@@ -1,0 +1,356 @@
+// Package query builds and executes grid queries and SQL-runner
+// statements. Identifiers are whitelisted against introspected schema and
+// quoted per dialect; values are always bound parameters, never spliced.
+package query
+
+import (
+	"context"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"dbquickbrowser/internal/drivers"
+	"dbquickbrowser/internal/model"
+)
+
+// ResultCap is the maximum rows a SQL-runner SELECT returns before the
+// result is flagged truncated (protects memory and the Wails bridge).
+const ResultCap = 10000
+
+const previewLen = 200
+
+var filterOps = map[string]string{
+	"eq": "=", "ne": "<>", "gt": ">", "gte": ">=", "lt": "<", "lte": "<=",
+	"like": "LIKE",
+}
+
+// BuildPageQuery turns a structured PageRequest into parameterized SQL.
+// detail is the whitelist: sort/filter/search columns not present in the
+// table are rejected. Exported for golden tests.
+func BuildPageQuery(d drivers.Dialect, detail model.TableDetail, req model.PageRequest) (string, []any, error) {
+	if len(detail.Columns) == 0 {
+		return "", nil, model.NewError("unknown_table", "Table has no columns: "+req.Table, "", false)
+	}
+	byName := map[string]model.ColumnInfo{}
+	for _, c := range detail.Columns {
+		byName[c.Name] = c
+	}
+	page := req.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := req.PageSize
+	if pageSize < 1 {
+		pageSize = 100
+	}
+	if pageSize > 1000 {
+		pageSize = 1000
+	}
+
+	quoted := make([]string, len(detail.Columns))
+	for i, c := range detail.Columns {
+		quoted[i] = d.QuoteIdent(c.Name)
+	}
+	var sb strings.Builder
+	sb.WriteString("SELECT " + strings.Join(quoted, ", ") + " FROM " + d.QuoteIdent(detail.Table.Name))
+
+	var args []any
+	var where []string
+	ph := func() string { return d.Placeholder(len(args) + 1) }
+
+	for _, f := range req.Filters {
+		if _, ok := byName[f.Column]; !ok {
+			return "", nil, model.NewError("unknown_column", "Unknown filter column: "+f.Column, "", false)
+		}
+		col := d.QuoteIdent(f.Column)
+		switch f.Operator {
+		case "isnull":
+			where = append(where, col+" IS NULL")
+		case "notnull":
+			where = append(where, col+" IS NOT NULL")
+		case "in":
+			parts := strings.Split(f.Value, ",")
+			placeholders := make([]string, 0, len(parts))
+			for _, p := range parts {
+				placeholders = append(placeholders, ph())
+				args = append(args, strings.TrimSpace(p))
+			}
+			where = append(where, col+" IN ("+strings.Join(placeholders, ", ")+")")
+		default:
+			op, ok := filterOps[f.Operator]
+			if !ok {
+				return "", nil, model.NewError("invalid_filter", "Unknown filter operator: "+f.Operator, "", false)
+			}
+			where = append(where, col+" "+op+" "+ph())
+			args = append(args, f.Value)
+		}
+	}
+
+	if term := strings.TrimSpace(req.Search); term != "" {
+		var likes []string
+		pattern := "%" + escapeLike(term) + "%"
+		for _, c := range detail.Columns {
+			if isTextType(c.Type) {
+				likes = append(likes, d.QuoteIdent(c.Name)+" LIKE "+ph()+" ESCAPE '\\'")
+				args = append(args, pattern)
+			}
+		}
+		if len(likes) > 0 {
+			where = append(where, "("+strings.Join(likes, " OR ")+")")
+		}
+	}
+	if len(where) > 0 {
+		sb.WriteString(" WHERE " + strings.Join(where, " AND "))
+	}
+
+	// Stable sort: requested column first, PK columns as tie-breakers so
+	// rows never repeat or vanish between pages.
+	var order []string
+	seen := map[string]bool{}
+	if req.SortColumn != "" {
+		if _, ok := byName[req.SortColumn]; !ok {
+			return "", nil, model.NewError("unknown_column", "Unknown sort column: "+req.SortColumn, "", false)
+		}
+		dir := "ASC"
+		if req.SortDesc {
+			dir = "DESC"
+		}
+		order = append(order, d.QuoteIdent(req.SortColumn)+" "+dir)
+		seen[req.SortColumn] = true
+	}
+	for _, c := range detail.Columns {
+		if c.PK && !seen[c.Name] {
+			order = append(order, d.QuoteIdent(c.Name)+" ASC")
+			seen[c.Name] = true
+		}
+	}
+	if len(order) > 0 {
+		sb.WriteString(" ORDER BY " + strings.Join(order, ", "))
+	}
+
+	// Fetch one extra row to compute hasMore without an exact COUNT.
+	sb.WriteString(" LIMIT " + ph())
+	args = append(args, pageSize+1)
+	sb.WriteString(" OFFSET " + ph())
+	args = append(args, (page-1)*pageSize)
+	return sb.String(), args, nil
+}
+
+func escapeLike(s string) string {
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return r.Replace(s)
+}
+
+func isTextType(t string) bool {
+	t = strings.ToUpper(t)
+	return t == "" || strings.Contains(t, "CHAR") || strings.Contains(t, "TEXT") ||
+		strings.Contains(t, "CLOB") || strings.Contains(t, "JSON")
+}
+
+// FetchPage executes a structured grid request.
+func FetchPage(ctx context.Context, db *sql.DB, d drivers.Dialect, detail model.TableDetail, req model.PageRequest) (model.Page, error) {
+	page := req.Page
+	if page < 1 {
+		page = 1
+	}
+	pageSize := req.PageSize
+	if pageSize < 1 {
+		pageSize = 100
+	}
+	if pageSize > 1000 {
+		pageSize = 1000
+	}
+	sqlText, args, err := BuildPageQuery(d, detail, req)
+	if err != nil {
+		return model.Page{}, err
+	}
+	start := time.Now()
+	rows, err := db.QueryContext(ctx, sqlText, args...)
+	if err != nil {
+		return model.Page{}, err
+	}
+	defer rows.Close()
+	cells, err := scanRows(rows, detail.Columns, pageSize+1)
+	if err != nil {
+		return model.Page{}, err
+	}
+	hasMore := len(cells) > pageSize
+	if hasMore {
+		cells = cells[:pageSize]
+	}
+	if cells == nil {
+		cells = [][]model.Cell{}
+	}
+	return model.Page{
+		Table: detail.Table.Name, Columns: detail.Columns, Rows: cells,
+		Page: page, PageSize: pageSize, HasMore: hasMore,
+		DurationMs: time.Since(start).Milliseconds(),
+	}, nil
+}
+
+// RunQuery executes one SQL-runner statement with a timeout. Read-only
+// sessions reject mutations and unrecognised statements before execution
+// (backend layer of the read-only guard). SELECT results are capped at
+// ResultCap rows with a truncated flag.
+func RunQuery(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText string, readOnly bool, timeout time.Duration) (model.QueryResult, error) {
+	trimmed := strings.TrimSpace(sqlText)
+	if trimmed == "" {
+		return model.QueryResult{}, model.NewError("empty_query", "Query is empty", "", false)
+	}
+	kind := d.Classify(trimmed)
+	if readOnly && kind != drivers.KindSelect {
+		return model.QueryResult{}, model.NewError(
+			"read_only",
+			"This connection is read-only — only SELECT statements can run",
+			"statement kind: "+string(kind), false)
+	}
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	start := time.Now()
+	result := model.QueryResult{Kind: string(kind), Columns: []string{}, Rows: [][]model.Cell{}}
+
+	returnsRows := kind == drivers.KindSelect ||
+		strings.Contains(strings.ToUpper(trimmed), "RETURNING")
+	if returnsRows {
+		rows, err := db.QueryContext(ctx, trimmed)
+		if err != nil {
+			return result, wrapExecError(ctx, err)
+		}
+		defer rows.Close()
+		cols, err := rows.Columns()
+		if err != nil {
+			return result, err
+		}
+		result.Columns = cols
+		cells, err := scanRows(rows, nil, ResultCap+1)
+		if err != nil {
+			return result, wrapExecError(ctx, err)
+		}
+		if len(cells) > ResultCap {
+			result.Truncated = true
+			cells = cells[:ResultCap]
+		}
+		result.Rows = cells
+		result.RowsReturned = len(cells)
+	} else {
+		res, err := db.ExecContext(ctx, trimmed)
+		if err != nil {
+			return result, wrapExecError(ctx, err)
+		}
+		if n, err := res.RowsAffected(); err == nil {
+			result.RowsAffected = n
+		}
+	}
+	result.DurationMs = time.Since(start).Milliseconds()
+	return result, nil
+}
+
+func wrapExecError(ctx context.Context, err error) error {
+	if ctx.Err() == context.DeadlineExceeded {
+		return model.NewError("query_timeout", "Query timed out and was cancelled", err.Error(), true)
+	}
+	if strings.Contains(err.Error(), "readonly") || strings.Contains(err.Error(), "read-only") {
+		return model.NewError("read_only", "Database refused the write (read-only connection)", err.Error(), false)
+	}
+	if strings.Contains(err.Error(), "database is locked") {
+		return model.NewError("db_locked", "Database is locked by another app — close it and retry", err.Error(), true)
+	}
+	return model.NewError("query_failed", "Query failed", err.Error(), false)
+}
+
+// scanRows reads up to limit rows as typed cells. colMeta (when provided)
+// supplies declared types for decimal/json detection.
+func scanRows(rows *sql.Rows, colMeta []model.ColumnInfo, limit int) ([][]model.Cell, error) {
+	cols, err := rows.Columns()
+	if err != nil {
+		return nil, err
+	}
+	var out [][]model.Cell
+	for rows.Next() {
+		if len(out) >= limit {
+			break
+		}
+		raw := make([]any, len(cols))
+		ptrs := make([]any, len(cols))
+		for i := range raw {
+			ptrs[i] = &raw[i]
+		}
+		if err := rows.Scan(ptrs...); err != nil {
+			return nil, err
+		}
+		row := make([]model.Cell, len(cols))
+		for i, v := range raw {
+			declared := ""
+			if i < len(colMeta) {
+				declared = colMeta[i].Type
+			}
+			row[i] = ToCell(v, declared)
+		}
+		out = append(out, row)
+	}
+	return out, rows.Err()
+}
+
+// ToCell converts a driver value into a typed Cell. NULL and empty string
+// stay distinct; blobs never cross the bridge in full.
+func ToCell(v any, declaredType string) model.Cell {
+	switch val := v.(type) {
+	case nil:
+		return model.Cell{Kind: "null"}
+	case int64:
+		return model.Cell{Kind: "int", Value: strconv.FormatInt(val, 10)}
+	case float64:
+		s := strconv.FormatFloat(val, 'f', -1, 64)
+		if isDecimalType(declaredType) {
+			return model.Cell{Kind: "decimal", Value: s}
+		}
+		return model.Cell{Kind: "float", Value: s}
+	case bool:
+		return model.Cell{Kind: "bool", Value: strconv.FormatBool(val)}
+	case time.Time:
+		return model.Cell{Kind: "date", Value: val.Format(time.RFC3339)}
+	case []byte:
+		if utf8.Valid(val) && isTextType(declaredType) {
+			return textCell(string(val))
+		}
+		preview := val
+		if len(preview) > 32 {
+			preview = preview[:32]
+		}
+		return model.Cell{
+			Kind: "bytes", Size: len(val),
+			Preview: "0x" + hex.EncodeToString(preview),
+		}
+	case string:
+		return textCell(val)
+	default:
+		return textCell(fmt.Sprintf("%v", val))
+	}
+}
+
+func textCell(s string) model.Cell {
+	kind := "text"
+	trimmed := strings.TrimSpace(s)
+	if (strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[")) && json.Valid([]byte(trimmed)) {
+		kind = "json"
+	}
+	cell := model.Cell{Kind: kind, Value: s, Size: len(s)}
+	if len(s) > previewLen {
+		cell.Preview = s[:previewLen] + "…"
+	}
+	return cell
+}
+
+func isDecimalType(t string) bool {
+	t = strings.ToUpper(t)
+	return strings.Contains(t, "DECIMAL") || strings.Contains(t, "NUMERIC")
+}

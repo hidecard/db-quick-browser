@@ -1,0 +1,48 @@
+# TODO
+
+## Phase 1 — SQLite vertical slice
+
+- [x] Wails v2 scaffold (`wails.json`, `main.go`, embed `frontend/dist`)
+- [x] `internal/model` DTOs incl. typed `Cell` and `AppError`
+- [x] `internal/drivers` Dialect interface + SQLite (`mode=ro`, PRAGMA introspection, classify)
+- [x] `internal/schema` lazy introspection + cache
+- [x] `internal/query` structured FetchPage (whitelist + quoting + params, hasMore, PK tie-breaker)
+- [x] `internal/query` RunQuery (timeout, read-only rejection, 10k cap, telemetry)
+- [x] `internal/storage` app.db (profiles, history, saved_queries, settings, schema version)
+- [x] `internal/app` bound methods + session registry + error mapping
+- [x] Frontend: sidebar connections/tables, Data Grid, SQL Runner + history, Connections form
+- [x] Frontend browser mock fallback (sample data outside Wails)
+- [x] Read-only banner + disabled mutation buttons
+- [x] Go tests (12) passing; `go vet` clean
+- [x] `npm run build` (tsc + vite) passing; `go build` links full app
+- [ ] Launch real Wails window and exercise `window.go.app.App` bridge (needs a desktop machine)
+- [ ] Windows build + WebView2 check
+
+## Phase 2 — MySQL + PostgreSQL
+
+- [ ] MySQL dialect (`go-sql-driver/mysql`, TLS, session read-only)
+- [ ] PostgreSQL dialect (`pgx` stdlib, `default_transaction_read_only`)
+- [ ] Passwords in OS keyring (`zalando/go-keyring`), never in app.db
+- [ ] Connection URL paste (`postgres://…` / `mysql://…`)
+- [ ] File picker + drag & drop `.db` files; recent connections / session restore
+
+## Phase 3 — Safe editing
+
+- [ ] Inline cell edit with pending changes + SQL preview + transaction
+- [ ] Insert / delete / duplicate row (PK-less tables stay read-only)
+- [ ] Filter builder UI; FK quick jump + referenced-by
+- [ ] Row detail drawer (JSON/key-value, copy as JSON/INSERT)
+- [ ] Destructive-statement confirmations (WHERE-less UPDATE/DELETE, DROP typing)
+
+## Phase 4 — Daily-driver polish
+
+- [ ] Ctrl+K command palette; multi-tab SQL scratchpad + restore; saved queries UI
+- [ ] CodeMirror 6 editor + schema autocomplete; query cancellation button
+- [ ] Export CSV/JSON/SQL streaming with progress
+- [ ] Code generation (Laravel Model / Go struct / TS type)
+- [ ] Column stats popover; backup/dump; query result chart
+- [ ] Settings (theme, page size, timeouts); keyboard shortcuts
+
+## v1.5
+
+- [ ] SSH tunnel, CSV import, read-only ERD view, schema compare

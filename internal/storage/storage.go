@@ -1,0 +1,298 @@
+// Package storage persists the app's own state — profiles, query
+// history, saved queries and settings — in a local SQLite database
+// (app.db) inside the OS config directory. Passwords are never stored
+// here; Phase 2 puts them in the OS keyring.
+package storage
+
+import (
+	"database/sql"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"dbquickbrowser/internal/model"
+
+	_ "modernc.org/sqlite"
+)
+
+const schemaVersion = 1
+
+// Store wraps the app.db connection.
+type Store struct {
+	db *sql.DB
+}
+
+// DefaultPath returns <config dir>/db-quick-browser/app.db.
+// DBQB_DATA_DIR overrides the directory (tests, portable installs).
+func DefaultPath() (string, error) {
+	if dir := os.Getenv("DBQB_DATA_DIR"); dir != "" {
+		return filepath.Join(dir, "app.db"), nil
+	}
+	cfg, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(cfg, "db-quick-browser", "app.db"), nil
+}
+
+// Open creates (if needed) and migrates the app database at path.
+func Open(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	if err != nil {
+		return nil, err
+	}
+	db.SetMaxOpenConns(1)
+	s := &Store{db: db}
+	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+func (s *Store) Close() error { return s.db.Close() }
+
+func (s *Store) migrate() error {
+	stmts := []string{
+		`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS profiles (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			driver TEXT NOT NULL DEFAULT 'sqlite',
+			path TEXT NOT NULL DEFAULT '',
+			host TEXT NOT NULL DEFAULT '',
+			port INTEGER NOT NULL DEFAULT 0,
+			database_name TEXT NOT NULL DEFAULT '',
+			username TEXT NOT NULL DEFAULT '',
+			group_name TEXT NOT NULL DEFAULT '',
+			color TEXT NOT NULL DEFAULT 'local',
+			read_only INTEGER NOT NULL DEFAULT 0,
+			connect_timeout_sec INTEGER NOT NULL DEFAULT 5,
+			query_timeout_sec INTEGER NOT NULL DEFAULT 30,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS history (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			sql_text TEXT NOT NULL,
+			kind TEXT NOT NULL DEFAULT '',
+			duration_ms INTEGER NOT NULL DEFAULT 0,
+			rows_returned INTEGER NOT NULL DEFAULT 0,
+			rows_affected INTEGER NOT NULL DEFAULT 0,
+			success INTEGER NOT NULL DEFAULT 1,
+			error TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS saved_queries (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			sql_text TEXT NOT NULL,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS settings (
+			key TEXT PRIMARY KEY,
+			value TEXT NOT NULL
+		)`,
+		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
+			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
+	}
+	for _, stmt := range stmts {
+		if _, err := s.db.Exec(stmt); err != nil {
+			return fmt.Errorf("migrate: %w", err)
+		}
+	}
+	return nil
+}
+
+func now() string { return time.Now().UTC().Format(time.RFC3339) }
+
+func boolToInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// --- Profiles ---
+
+const profileCols = `id, name, driver, path, host, port, database_name, username,
+	group_name, color, read_only, connect_timeout_sec, query_timeout_sec, created_at, updated_at`
+
+func scanProfile(rows interface{ Scan(...any) error }) (model.Profile, error) {
+	var p model.Profile
+	var readOnly int
+	err := rows.Scan(&p.ID, &p.Name, &p.Driver, &p.Path, &p.Host, &p.Port,
+		&p.Database, &p.Username, &p.Group, &p.Color, &readOnly,
+		&p.ConnectTimeoutSec, &p.QueryTimeoutSec, &p.CreatedAt, &p.UpdatedAt)
+	p.ReadOnly = readOnly != 0
+	return p, err
+}
+
+func (s *Store) ListProfiles() ([]model.Profile, error) {
+	rows, err := s.db.Query(`SELECT ` + profileCols + ` FROM profiles ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	profiles := []model.Profile{}
+	for rows.Next() {
+		p, err := scanProfile(rows)
+		if err != nil {
+			return nil, err
+		}
+		profiles = append(profiles, p)
+	}
+	return profiles, rows.Err()
+}
+
+func (s *Store) GetProfile(id int64) (model.Profile, error) {
+	p, err := scanProfile(s.db.QueryRow(
+		`SELECT `+profileCols+` FROM profiles WHERE id = ?`, id))
+	if err == sql.ErrNoRows {
+		return p, model.NewError("profile_not_found", "Profile not found", "", false)
+	}
+	return p, err
+}
+
+// SaveProfile inserts (ID == 0) or updates a profile, applying defaults.
+func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
+	if p.Name == "" {
+		return p, model.NewError("invalid_profile", "Profile name is required", "", false)
+	}
+	if p.Driver == "" {
+		p.Driver = "sqlite"
+	}
+	if p.Color == "" {
+		if p.ReadOnly {
+			p.Color = "prod"
+		} else {
+			p.Color = "local"
+		}
+	}
+	if p.ConnectTimeoutSec <= 0 {
+		p.ConnectTimeoutSec = 5
+	}
+	if p.QueryTimeoutSec <= 0 {
+		p.QueryTimeoutSec = 30
+	}
+	ts := now()
+	if p.ID == 0 {
+		res, err := s.db.Exec(`
+			INSERT INTO profiles(name, driver, path, host, port, database_name, username,
+				group_name, color, read_only, connect_timeout_sec, query_timeout_sec, created_at, updated_at)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
+			p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec, ts, ts)
+		if err != nil {
+			return p, err
+		}
+		p.ID, _ = res.LastInsertId()
+		p.CreatedAt, p.UpdatedAt = ts, ts
+		return p, nil
+	}
+	_, err := s.db.Exec(`
+		UPDATE profiles SET name=?, driver=?, path=?, host=?, port=?, database_name=?,
+			username=?, group_name=?, color=?, read_only=?, connect_timeout_sec=?,
+			query_timeout_sec=?, updated_at=? WHERE id=?`,
+		p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
+		p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec, ts, p.ID)
+	if err != nil {
+		return p, err
+	}
+	return s.GetProfile(p.ID)
+}
+
+func (s *Store) DeleteProfile(id int64) error {
+	_, err := s.db.Exec(`DELETE FROM profiles WHERE id = ?`, id)
+	return err
+}
+
+// --- History ---
+
+func (s *Store) AddHistory(h model.HistoryEntry) error {
+	_, err := s.db.Exec(`
+		INSERT INTO history(profile_id, sql_text, kind, duration_ms, rows_returned,
+			rows_affected, success, error, created_at)
+		VALUES(?,?,?,?,?,?,?,?,?)`,
+		h.ProfileID, h.SQL, h.Kind, h.DurationMs, h.RowsReturned,
+		h.RowsAffected, boolToInt(h.Success), h.Error, now())
+	return err
+}
+
+func (s *Store) ListHistory(limit int) ([]model.HistoryEntry, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	rows, err := s.db.Query(`
+		SELECT id, profile_id, sql_text, kind, duration_ms, rows_returned,
+			rows_affected, success, error, created_at
+		FROM history ORDER BY id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	entries := []model.HistoryEntry{}
+	for rows.Next() {
+		var h model.HistoryEntry
+		var success int
+		if err := rows.Scan(&h.ID, &h.ProfileID, &h.SQL, &h.Kind, &h.DurationMs,
+			&h.RowsReturned, &h.RowsAffected, &success, &h.Error, &h.CreatedAt); err != nil {
+			return nil, err
+		}
+		h.Success = success != 0
+		entries = append(entries, h)
+	}
+	return entries, rows.Err()
+}
+
+// --- Saved queries & settings (tables ready; UI lands in Phase 4) ---
+
+func (s *Store) SaveQuery(q model.SavedQuery) (model.SavedQuery, error) {
+	res, err := s.db.Exec(
+		`INSERT INTO saved_queries(name, sql_text, profile_id, created_at) VALUES(?,?,?,?)`,
+		q.Name, q.SQL, q.ProfileID, now())
+	if err != nil {
+		return q, err
+	}
+	q.ID, _ = res.LastInsertId()
+	return q, nil
+}
+
+func (s *Store) ListSavedQueries() ([]model.SavedQuery, error) {
+	rows, err := s.db.Query(
+		`SELECT id, name, sql_text, profile_id, created_at FROM saved_queries ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	queries := []model.SavedQuery{}
+	for rows.Next() {
+		var q model.SavedQuery
+		if err := rows.Scan(&q.ID, &q.Name, &q.SQL, &q.ProfileID, &q.CreatedAt); err != nil {
+			return nil, err
+		}
+		queries = append(queries, q)
+	}
+	return queries, rows.Err()
+}
+
+func (s *Store) GetSetting(key, fallback string) string {
+	var v string
+	if err := s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&v); err != nil {
+		return fallback
+	}
+	return v
+}
+
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(
+		`INSERT INTO settings(key, value) VALUES(?,?)
+		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
+}
