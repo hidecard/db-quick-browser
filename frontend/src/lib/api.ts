@@ -24,6 +24,16 @@ export interface Profile {
   // `draftToken` references a password parsed from a connection URL.
   password?: string;
   draftToken?: string;
+  // v1.5 SSH tunnel (remote drivers only). sshPassword is transient
+  // send-only like `password`; sshHasPassword reports a stored secret.
+  sshEnabled: boolean;
+  sshHost: string;
+  sshPort: number;
+  sshUser: string;
+  sshKeyPath: string;
+  sshHostKeyPolicy: 'strict' | 'accept-new' | '';
+  sshPassword?: string;
+  sshHasPassword: boolean;
   group: string;
   color: string; // 'local' | 'staging' | 'prod'
   readOnly: boolean;
@@ -272,12 +282,28 @@ export interface ProgressEvent { jobId:string; rows:number; bytes:number; done:b
 /** Subscribe to backend progress events; no-op unsubscribe in browser mock
  *  (mock jobs emit through the local emitter below instead). */
 const mockProgressListeners:Record<string,Set<(e:ProgressEvent)=>void>>={};
-export function onProgress(event:'export:progress'|'backup:progress',cb:(e:ProgressEvent)=>void):()=>void{
+export function onProgress(event:'export:progress'|'backup:progress'|'import:progress',cb:(e:ProgressEvent)=>void):()=>void{
   const off=window.runtime?.EventsOn?.(event,(...data:unknown[])=>{ const d=data[0] as ProgressEvent; if(d) cb(d); });
   if(!isWails()){ (mockProgressListeners[event]??=new Set()).add(cb); }
   return ()=>{ if(typeof off==='function') off(); mockProgressListeners[event]?.delete(cb); };
 }
 function emitMockProgress(event:string,e:ProgressEvent){ mockProgressListeners[event]?.forEach(cb=>cb(e)); }
+
+// --- v1.5 contract: CSV import, ERD, schema compare ---
+export interface CSVPreview { headers:string[]; rows:string[][]; inferredTypes:string[]; hasHeader:boolean; totalRows:number }
+export interface CSVColumnMapping { source:string; target:string; type:string }
+export interface ImportCSVRequest { jobId:string; filePath:string; table:string; createTable:boolean; hasHeader:boolean; mapping:CSVColumnMapping[]; conflictMode:'skip'|'abort'; emptyAsNull:boolean }
+export interface ImportRowError { row:number; message:string }
+export interface ImportCSVResult { rowsInserted:number; rowsSkipped:number; errors:ImportRowError[] }
+export interface ERDTable { name:string; type:string; columns:ColumnInfo[]; foreignKeys:FKInfo[] }
+export interface ERDResult { tables:ERDTable[]; totalTables:number; truncated:boolean }
+// Direction: A is the source, B the target. The diff/migration describe
+// what B needs to match A: tablesAdded are in A but missing from B
+// (migration creates them); tablesRemoved are in B but not A (drops are
+// comments only in the preview SQL).
+export interface ColumnChange { name:string; sourceType:string; targetType:string; sourceNotNull:boolean; targetNotNull:boolean; sourceDefault?:string; targetDefault?:string; hasSourceDefault:boolean; hasTargetDefault:boolean }
+export interface TableDiff { name:string; columnsAdded:ColumnInfo[]; columnsRemoved:ColumnInfo[]; columnsChanged:ColumnChange[]; indexesAdded:IndexInfo[]; indexesRemoved:IndexInfo[]; foreignKeysAdded:FKInfo[]; foreignKeysRemoved:FKInfo[] }
+export interface SchemaCompareResult { sourceTables:number; targetTables:number; tablesAdded:string[]; tablesRemoved:string[]; tablesChanged:TableDiff[]; migrationSql:string }
 
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
@@ -319,6 +345,11 @@ export interface Api {
   GenerateCode(sessionId:string,table:string,target:string):Promise<string>;
   ColumnStats(sessionId:string,table:string,column:string):Promise<ColumnStats>;
   BackupDatabase(sessionId:string,jobId:string):Promise<BackupResult>;
+  PickCSVFile():Promise<string>;
+  PreviewCSV(filePath:string):Promise<CSVPreview>;
+  ImportCSV(sessionId:string,req:ImportCSVRequest):Promise<ImportCSVResult>;
+  GetERD(sessionId:string):Promise<ERDResult>;
+  CompareSchemas(sessionA:string,sessionB:string):Promise<SchemaCompareResult>;
 }
 
 declare global {
@@ -420,6 +451,31 @@ const mockTables: Record<string, MockTable> = {
       [cell('3', 'int'), cell('Korean Foundations'), cell('82', 'int'), cell('Language')],
     ],
   },
+  order_items: {
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, hasDefault: false, pk: true },
+      { name: 'order_id', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
+      { name: 'product_id', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
+      { name: 'qty', type: 'INTEGER', notNull: true, hasDefault: true, defaultValue: '1', pk: false },
+      { name: 'unit_price', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
+    ],
+    rows: [
+      [cell('1', 'int'), cell('10241', 'int'), cell('501', 'int'), cell('1', 'int'), cell('35000', 'int')],
+      [cell('2', 'int'), cell('10241', 'int'), cell('503', 'int'), cell('2', 'int'), cell('6000', 'int')],
+    ],
+  },
+  reviews: {
+    columns: [
+      { name: 'id', type: 'INTEGER', notNull: false, hasDefault: false, pk: true },
+      { name: 'user_id', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
+      { name: 'product_id', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
+      { name: 'rating', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
+      { name: 'body', type: 'TEXT', notNull: false, hasDefault: false, pk: false },
+    ],
+    rows: [
+      [cell('1', 'int'), cell('1', 'int'), cell('501', 'int'), cell('5', 'int'), cell('Great sound')],
+    ],
+  },
   // PK-less view: demos the not-editable state (no key identifies a row).
   daily_sales: {
     type: 'view',
@@ -443,12 +499,27 @@ const mockForeignKeys: Record<string, FKInfo[]> = {
   orders: [
     { id: 0, fromColumn: 'user_id', toTable: 'users', toColumn: 'id', onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
   ],
+  order_items: [
+    { id: 0, fromColumn: 'order_id', toTable: 'orders', toColumn: 'id', onUpdate: 'CASCADE', onDelete: 'CASCADE' },
+    { id: 1, fromColumn: 'product_id', toTable: 'products', toColumn: 'id', onUpdate: 'NO ACTION', onDelete: 'RESTRICT' },
+  ],
+  reviews: [
+    { id: 0, fromColumn: 'user_id', toTable: 'users', toColumn: 'id', onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+    { id: 1, fromColumn: 'product_id', toTable: 'products', toColumn: 'id', onUpdate: 'NO ACTION', onDelete: 'CASCADE' },
+  ],
+};
+
+const mockIndexes: Record<string, IndexInfo[]> = {
+  users: [{ name: 'idx_users_city', unique: false, columns: ['city'] }],
+  orders: [{ name: 'idx_orders_user', unique: false, columns: ['user_id'] }],
 };
 
 const mockProfileBase = {
   path: '', host: '', port: 0, database: '', username: '', schema: '',
   tlsMode: '' as TlsMode | '', tlsCaPath: '', secretRef: '', hasPassword: false,
   group: '', color: 'local', readOnly: false,
+  sshEnabled: false, sshHost: '', sshPort: 22, sshUser: '', sshKeyPath: '',
+  sshHostKeyPolicy: 'strict' as Profile['sshHostKeyPolicy'], sshHasPassword: false,
   connectTimeoutSec: 5, queryTimeoutSec: 30,
   createdAt: '', updatedAt: '', lastUsedAt: '',
 };
@@ -471,6 +542,9 @@ let mockProfiles: Profile[] = [
     username: 'easyzay_app', tlsMode: 'preferred',
     secretRef: 'mock-secret-3', hasPassword: true,
     group: 'EasyZay', color: 'staging',
+    sshEnabled: true, sshHost: 'bastion.easyzay.com', sshPort: 22,
+    sshUser: 'deploy', sshKeyPath: '~/.ssh/id_ed25519',
+    sshHostKeyPolicy: 'strict', sshHasPassword: false,
   },
   {
     ...mockProfileBase,
@@ -761,13 +835,14 @@ const mockApi: Api = {
   async SaveProfile(p) {
     // Strip transient secrets like the real backend: the password goes to
     // the keyring, only hasPassword/secretRef stay on the profile.
-    const { password, draftToken, ...rest } = p;
+    const { password, draftToken, sshPassword, ...rest } = p;
     const id = p.id || Math.max(0, ...mockProfiles.map((x) => x.id)) + 1;
     const hasPassword = p.hasPassword || Boolean(password) || Boolean(draftToken);
     const saved: Profile = {
       ...rest,
       id,
       hasPassword,
+      sshHasPassword: p.sshHasPassword || Boolean(sshPassword),
       secretRef: hasPassword ? p.secretRef || `mock-secret-${id}` : '',
       readOnly: p.color === 'prod' ? true : p.readOnly,
     };
@@ -791,7 +866,7 @@ const mockApi: Api = {
     if (!profile) throw new Error('profile_not_found: Profile not found');
     mockSessionProfile = profile;
     return {
-      id: 'mock-session', profileId: profile.id, profileName: profile.name,
+      id: `mock-session-${profile.id}`, profileId: profile.id, profileName: profile.name,
       driver: profile.driver, readOnly: profile.readOnly,
       serverVersion: `${mockVersions[profile.driver] ?? '0.0.0'} (mock)`,
     };
@@ -812,7 +887,7 @@ const mockApi: Api = {
     return {
       table: { name: table, type: t.type ?? 'table', rowEstimate: t.rows.length },
       columns: t.columns,
-      indexes: [],
+      indexes: mockIndexes[table] ?? [],
       foreignKeys: mockForeignKeys[table] ?? [],
       editable,
       editReason,
@@ -1097,6 +1172,81 @@ const mockApi: Api = {
     const rows=Object.values(mockTables).reduce((n,t)=>n+t.rows.length,0)*40;
     await mockJob('backup:progress',jobId,rows);
     return {filePath:`~/Downloads/backup-${new Date().toISOString().slice(0,10)}.sql`,tables,rows,bytes:rows*64};
+  },
+  async PickCSVFile(){ return '~/Downloads/customers.csv'; },
+  async PreviewCSV(){
+    return {
+      headers:['id','name','phone','city','balance','joined'],
+      rows:[
+        ['101','Aung Khant','09-111-222333','Yangon','150000','2026-01-05'],
+        ['102','Su Myat','09-222-333444','Mandalay','0','2026-02-11'],
+        ['103','Nyi Nyi','','Bago','27500','2026-03-01'],
+        ['104','Ei Ei','09-444-555666','Yangon','','2026-03-19'],
+        ['105','Thura','09-555-666777','Taunggyi','98000','2026-04-02'],
+        ['106','Moe Moe','09-666-777888','Yangon','45000','2026-04-25'],
+      ],
+      inferredTypes:['int','text','text','text','int','date'],
+      hasHeader:true,totalRows:1240,
+    };
+  },
+  async ImportCSV(_sessionId,req){
+    if(mockSessionProfile?.readOnly) throw new Error('read_only: This connection is read-only — import is disabled');
+    await mockJob('import:progress',req.jobId,1240);
+    // Materialise the target so the sidebar/grid show the import landed.
+    if(req.createTable&&!mockTables[req.table]){
+      mockTables[req.table]={
+        columns:req.mapping.filter(m=>m.target).map((m,i)=>({name:m.target,type:({int:'INTEGER',float:'REAL',bool:'BOOLEAN',date:'DATE',text:'TEXT'} as Record<string,string>)[m.type]??m.type??'TEXT',notNull:false,hasDefault:false,pk:i===0&&m.type==='int'})),
+        rows:[req.mapping.filter(m=>m.target).map(m=>cell(m.source==='id'?'101':m.source==='name'?'Aung Khant':'',m.type==='int'?'int':'text'))],
+      };
+    }else if(mockTables[req.table]){
+      const t=mockTables[req.table];
+      t.rows.push(t.columns.map(c=>{ const m=req.mapping.find(x=>x.target===c.name);
+        return m?cell(m.source==='name'?'Imported Customer':'',/INT/i.test(c.type)?'int':'text'):{kind:'null',value:''}; }));
+    }
+    const errors=req.conflictMode==='skip'
+      ?[{row:412,message:'duplicate key — skipped'},{row:977,message:'invalid INTEGER for balance — skipped'}]
+      :[];
+    return {rowsInserted:1240-errors.length,rowsSkipped:errors.length,errors};
+  },
+  async GetERD(){
+    const tables=Object.entries(mockTables).map(([name,t])=>({
+      name,type:t.type??'table',columns:t.columns,
+      foreignKeys:mockForeignKeys[name]??[],
+    }));
+    return {tables,totalTables:tables.length,truncated:false};
+  },
+  async CompareSchemas(sessionA,sessionB){
+    const total=Object.keys(mockTables).length;
+    if(sessionA===sessionB){
+      return {sourceTables:total,targetTables:total,tablesAdded:[],tablesRemoved:[],tablesChanged:[],
+        migrationSql:'-- Schemas are identical (mock).\n'};
+    }
+    const col=(name:string,type:string):ColumnInfo=>({name,type,notNull:false,hasDefault:false,pk:false});
+    return {
+      sourceTables:total,targetTables:total-1,
+      tablesAdded:['coupons'],tablesRemoved:['legacy_imports'],
+      tablesChanged:[
+        {name:'users',
+         columnsAdded:[col('email','TEXT')],columnsRemoved:[col('bio','TEXT')],
+         columnsChanged:[{name:'phone',sourceType:'TEXT',targetType:'VARCHAR(32)',
+           sourceNotNull:true,targetNotNull:false,hasSourceDefault:false,hasTargetDefault:false}],
+         indexesAdded:[{name:'idx_users_email',unique:true,columns:['email']}],indexesRemoved:[],
+         foreignKeysAdded:[],foreignKeysRemoved:[]},
+        {name:'orders',columnsAdded:[],columnsRemoved:[],columnsChanged:[],
+         indexesAdded:[],indexesRemoved:[],
+         foreignKeysAdded:[{id:0,fromColumn:'user_id',toTable:'users',toColumn:'id',onUpdate:'NO ACTION',onDelete:'CASCADE'}],
+         foreignKeysRemoved:[{id:0,fromColumn:'user_id',toTable:'users',toColumn:'id',onUpdate:'NO ACTION',onDelete:'NO ACTION'}]},
+      ],
+      migrationSql:[
+        '-- Migration preview (mock): transform B to match A. Review before running.',
+        'CREATE TABLE coupons (id INTEGER PRIMARY KEY, code TEXT);',
+        'ALTER TABLE users ADD COLUMN email TEXT;',
+        'CREATE UNIQUE INDEX idx_users_email ON users (email);',
+        '-- ALTER TABLE users DROP COLUMN bio;  -- destructive, commented out',
+        '-- DROP TABLE legacy_imports;  -- destructive, commented out',
+        '',
+      ].join('\n'),
+    };
   },
 };
 

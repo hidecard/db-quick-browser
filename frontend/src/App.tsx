@@ -8,6 +8,7 @@ import {
   type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState,
 } from './lib/api';
 import SqlWorkspace from './components/SqlWorkspace';
+import { CompareView, CsvImportModal, ErdView } from './components/v15';
 import { Palette } from './components/Palette';
 import {
   BackupModal, CodegenModal, ColumnStatsPopover, ExportModal,
@@ -31,12 +32,14 @@ interface NavEntry {
 
 type PreviewSource = 'pending' | 'delete' | 'insert';
 
-type Tab = 'grid' | 'sql' | 'conn';
+type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare';
 
 const emptyProfile = (): Profile => ({
   id: 0, name: '', driver: 'sqlite', path: '', host: '', port: 0,
   database: '', username: '', schema: '', tlsMode: '', tlsCaPath: '',
   secretRef: '', hasPassword: false, password: '', draftToken: '',
+  sshEnabled: false, sshHost: '', sshPort: 22, sshUser: '', sshKeyPath: '',
+  sshHostKeyPolicy: 'strict', sshPassword: '', sshHasPassword: false,
   group: '', color: 'local', readOnly: false,
   connectTimeoutSec: 5, queryTimeoutSec: 30,
   createdAt: '', updatedAt: '', lastUsedAt: '',
@@ -63,17 +66,32 @@ function driverIcon(driver: string): string {
   return '🗄';
 }
 
+/** Fill v1.5 SSH defaults for profiles saved by older backends. */
+function normalizeProfile(p: Profile): Profile {
+  return {
+    ...emptyProfile(), ...p,
+    sshPort: p.sshPort || 22,
+    sshHostKeyPolicy: p.sshHostKeyPolicy || 'strict',
+  };
+}
+
 function profileSummary(p: Profile): string {
   if (!isRemote(p.driver)) return p.path;
+  const via = p.sshEnabled && p.sshHost ? ` via SSH ${p.sshUser ? `${p.sshUser}@` : ''}${p.sshHost}:${p.sshPort || 22}` : '';
   const auth = p.username ? `${p.username}@` : '';
   const schema = p.driver === 'postgres' && p.schema && p.schema !== 'public' ? ` · schema ${p.schema}` : '';
-  return `${auth}${p.host}:${p.port || defaultPort(p.driver)}/${p.database}${schema}`;
+  return `${auth}${p.host}:${p.port || defaultPort(p.driver)}/${p.database}${schema}${via}`;
 }
 
 function ColorPill({ profile }: { profile: Profile }) {
   const cls = profile.color === 'prod' ? 'pill prod' : profile.color === 'staging' ? 'pill stage' : 'pill local';
   const label = profile.color === 'prod' ? 'PROD' : profile.color === 'staging' ? 'STAGING' : 'LOCAL';
   return <span className={cls}>{label}{profile.readOnly ? ' · RO' : ''}</span>;
+}
+
+function SshPill({ profile }: { profile: Profile }) {
+  if (!profile.sshEnabled) return null;
+  return <span className="pill ssh" title={`SSH tunnel via ${profile.sshHost}`}>SSH</span>;
 }
 
 function DriverPill({ driver }: { driver: string }) {
@@ -123,6 +141,13 @@ export default function App() {
 
   const readOnly = session?.readOnly ?? false;
 
+  // Notice toast auto-dismisses; errors stay until dismissed.
+  useEffect(() => {
+    if (!notice) return undefined;
+    const t = window.setTimeout(() => setNotice(''), 7000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+
   // --- Phase 3 safe-editing state ---
   const [filters, setFilters] = useState<Filter[]>([]);
   const [showFilters, setShowFilters] = useState(false);
@@ -164,6 +189,12 @@ export default function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
+  // v1.5 state
+  const [showImport, setShowImport] = useState(false);
+  const [compareOpened, setCompareOpened] = useState(false);
+  const [tableSearch, setTableSearch] = useState('');
+  const [tableCap, setTableCap] = useState(200);
+  const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
 
   const pendingCount = Object.keys(pending).length;
@@ -210,7 +241,7 @@ export default function App() {
 
   const refreshProfiles = useCallback(async (silent = false): Promise<Profile[]> => {
     try {
-      const list = await api.ListProfiles();
+      const list = (await api.ListProfiles()).map(normalizeProfile);
       setProfiles(list);
       return list;
     } catch (e) {
@@ -412,7 +443,7 @@ export default function App() {
       } catch {
         ui = null;
       }
-      const savedTab: Tab = ui?.tab === 'sql' || ui?.tab === 'conn' ? ui.tab : 'grid';
+      const savedTab: Tab = ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' ? ui.tab : 'grid';
       uiRef.current = {
         profileId: ui?.profileId ?? 0,
         table: ui?.table ?? '',
@@ -625,7 +656,8 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        if (showPalette) setShowPalette(false);
+        if (showImport) setShowImport(false);
+        else if (showPalette) setShowPalette(false);
         else if (exportCtx) setExportCtx(null);
         else if (showBackup) setShowBackup(false);
         else if (codegenTable) setCodegenTable('');
@@ -642,7 +674,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undoPending, refreshSchema, tab, showPalette, exportCtx, showBackup, codegenTable,
+  }, [undoPending, refreshSchema, tab, showImport, showPalette, exportCtx, showBackup, codegenTable,
     statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy,
     rowDetail, longEdit, insertState, editingId]);
 
@@ -831,9 +863,10 @@ export default function App() {
 
   const editProfile = (p: Profile) => {
     setForm({
-      ...p,
+      ...normalizeProfile(p),
       password: '',
       draftToken: '',
+      sshPassword: '',
       tlsMode: isRemote(p.driver) && !p.tlsMode ? 'preferred' : p.tlsMode,
       schema: p.driver === 'postgres' && !p.schema ? 'public' : p.schema,
     });
@@ -868,6 +901,11 @@ export default function App() {
         group: d.group || f.group,
         // Keep the existing saved password when editing and the URL had
         // none; a URL password arrives via draftToken, never in the form.
+        // A pasted URL says nothing about SSH: keep the form's tunnel setup.
+        sshEnabled: f.sshEnabled, sshHost: f.sshHost, sshPort: f.sshPort,
+        sshUser: f.sshUser, sshKeyPath: f.sshKeyPath,
+        sshHostKeyPolicy: f.sshHostKeyPolicy, sshPassword: f.sshPassword,
+        sshHasPassword: f.sshHasPassword,
         hasPassword: f.id !== 0 && !draft.passwordSet ? f.hasPassword : d.hasPassword,
         secretRef: f.id !== 0 && !draft.passwordSet ? f.secretRef : d.secretRef,
         createdAt: f.id !== 0 ? f.createdAt : d.createdAt,
@@ -892,7 +930,18 @@ export default function App() {
     }
   };
 
+  const sshProblems = (): string[] => {
+    if (!form.sshEnabled || !isRemote(form.driver)) return [];
+    const out: string[] = [];
+    if (!form.sshHost.trim()) out.push('SSH host is required');
+    if (!form.sshUser.trim()) out.push('SSH user is required');
+    if (!(form.sshPort >= 1 && form.sshPort <= 65535)) out.push('SSH port must be 1–65535');
+    return out;
+  };
+
   const testConnection = async () => {
+    const problems = sshProblems();
+    if (problems.length > 0) { setError(problems.join(' · ')); return; }
     setBusy(true);
     setError('');
     setNotice('');
@@ -910,6 +959,8 @@ export default function App() {
   };
 
   const saveProfile = async () => {
+    const problems = sshProblems();
+    if (problems.length > 0) { setError(problems.join(' · ')); return; }
     setBusy(true);
     setError('');
     try {
@@ -917,7 +968,7 @@ export default function App() {
         ...form,
         readOnly: form.color === 'prod' ? true : form.readOnly,
       });
-      setForm({ ...saved, password: '', draftToken: '' });
+      setForm({ ...normalizeProfile(saved), password: '', draftToken: '', sshPassword: '' });
       setUrlInput('');
       setUrlNote('');
       setNotice(`Saved profile: ${saved.name}`);
@@ -975,7 +1026,7 @@ export default function App() {
       >
         <button
           className={pinned ? 'pin-btn pinned' : 'pin-btn'}
-          title={pinned ? 'Unpin table' : 'Pin table'}
+          title={pinned ? 'Unpin table' : 'Pin table'} aria-label={`${pinned ? 'Unpin' : 'Pin'} table ${t.name}`} aria-pressed={pinned}
           onClick={(e) => { e.stopPropagation(); togglePin(t.name); }}
         >📌</button>
         <span className="tbl-main">{t.name}</span>
@@ -1005,7 +1056,12 @@ export default function App() {
     } else if (id === 'codegen') {
       if (detail && session) setCodegenTable(detail.table.name);
       else setError('Open a table first to generate code');
-    } else if (id === 'settings') setShowSettings(true);
+    } else if (id === 'import') {
+      if (session) setShowImport(true);
+      else setError('Connect first to import CSV');
+    } else if (id === 'erd') changeTab('erd');
+    else if (id === 'compare') { setCompareOpened(true); changeTab('compare'); }
+    else if (id === 'settings') setShowSettings(true);
     else if (id === 'shortcuts') setShowShortcuts(true);
     else if (id === 'refresh') void refreshSchema();
   };
@@ -1052,6 +1108,8 @@ export default function App() {
       <nav className="tabs">
         <button className={tab === 'grid' ? 'tab on' : 'tab'} onClick={() => changeTab('grid')}>▦ Data Grid</button>
         <button className={tab === 'sql' ? 'tab on' : 'tab'} onClick={() => changeTab('sql')}>&lt;/&gt; SQL Runner</button>
+        <button className={tab === 'erd' ? 'tab on' : 'tab'} onClick={() => changeTab('erd')}>⬡ ERD</button>
+        <button className={tab === 'compare' ? 'tab on' : 'tab'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
         <button className={tab === 'conn' ? 'tab on' : 'tab'} onClick={() => changeTab('conn')}>⚡ Connections</button>
       </nav>
 
@@ -1079,6 +1137,7 @@ export default function App() {
               </span>
               <span className="conn-pills">
                 <DriverPill driver={p.driver} />
+                <SshPill profile={p} />
                 <ColorPill profile={p} />
               </span>
             </div>
@@ -1087,6 +1146,9 @@ export default function App() {
             <div className="side-actions">
               <button className="btn small" onClick={() => setShowBackup(true)} title="Backup / dump this database">💾 Backup</button>
               <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)">↻ Schema</button>
+              <button className="btn small" onClick={() => setShowImport(true)} title="Import a CSV file">⬆ Import CSV</button>
+              <button className="btn small" onClick={() => changeTab('erd')} title="Entity-relationship diagram">⬡ ERD</button>
+              <button className="btn small" onClick={() => { setCompareOpened(true); changeTab('compare'); }} title="Compare schemas">⇄ Compare</button>
             </div>
           )}
           {pinnedNames.length > 0 && (
@@ -1101,9 +1163,32 @@ export default function App() {
               {recentNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
             </>
           )}
-          <h4>TABLES</h4>
+          <h4>TABLES{tables.length > 0 ? ` (${tables.length})` : ''}</h4>
           {!session && <p className="hint">Connection ရွေးပြီး ချိတ်ပါ</p>}
-          {tables.map((t) => renderTableRow(t))}
+          {session && tables.length > 12 && (
+            <input
+              className="search side-search" placeholder="🔍 Filter tables…"
+              aria-label="Filter tables" value={tableSearch}
+              onChange={(e) => { setTableSearch(e.target.value); setTableCap(200); }}
+            />
+          )}
+          {(() => {
+            const q = tableSearch.trim().toLowerCase();
+            const filtered = q ? tables.filter((t) => t.name.toLowerCase().includes(q)) : tables;
+            const shown = filtered.slice(0, tableCap);
+            return (
+              <>
+                {shown.map((t) => renderTableRow(t))}
+                {filtered.length === 0 && tables.length > 0 && <p className="hint">No table matches “{tableSearch}”.</p>}
+                {filtered.length > shown.length && (
+                  <button className="btn small" style={{ marginTop: 6 }}
+                    onClick={() => setTableCap((c) => c + 200)}>
+                    Show more ({shown.length} / {filtered.length})
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </aside>
 
         <main className="main">
@@ -1112,8 +1197,22 @@ export default function App() {
               🔒 <b>Read-Only — {session?.profileName}</b> · ဒီ connection မှာ ပြင်/ဖျက် လုံးဝ လုပ်လို့မရပါ (DB session level lock)
             </div>
           )}
-          {error && <div className="error-box">{error}</div>}
-          {notice && <div className="notice-box">{notice}</div>}
+          {(error || notice) && (
+            <div className="toasts" aria-live="polite">
+              {error && (
+                <div className="toast error" role="alert">
+                  <span>{error}</span>
+                  <button aria-label="Dismiss error" onClick={() => setError('')}>✕</button>
+                </div>
+              )}
+              {notice && (
+                <div className="toast notice" role="status">
+                  <span>{notice}</span>
+                  <button aria-label="Dismiss notice" onClick={() => setNotice('')}>✕</button>
+                </div>
+              )}
+            </div>
+          )}
 
           {tab === 'grid' && (
             <section>
@@ -1145,7 +1244,7 @@ export default function App() {
                       {detail.indexes.length > 0 && ` · ${detail.indexes.length} indexes`}
                     </span>
                     <input
-                      className="search" placeholder="🔍 Quick search…"
+                      className="search" placeholder="🔍 Quick search…" aria-label="Quick search in table"
                       value={search} onChange={(e) => onSearch(e.target.value)}
                     />
                     <button
@@ -1176,6 +1275,11 @@ export default function App() {
                     <button className="btn" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}>
                       ⬇ Export
                     </button>
+                    <button className="btn" disabled={readOnly}
+                      title={readOnly ? 'Read-only connection — import disabled' : 'Import a CSV file into a table'}
+                      onClick={() => setShowImport(true)}>
+                      ⬆ Import CSV
+                    </button>
                   </div>
 
                   {filters.length > 0 && (
@@ -1184,7 +1288,7 @@ export default function App() {
                         <span className="chip" key={i}>
                           {filterLabel(f)}
                           <button
-                            title="Remove filter"
+                            title="Remove filter" aria-label={`Remove filter ${filterLabel(f)}`}
                             onClick={() => applyFilters(filters.filter((_, j) => j !== i))}
                           >
                             ✕
@@ -1211,7 +1315,7 @@ export default function App() {
                           {canEdit && (
                             <th className="check-col" title="Select all rows on this page">
                               <input
-                                type="checkbox"
+                                type="checkbox" aria-label="Select all rows on this page"
                                 checked={page.rows.length > 0 && page.rows.every(
                                   (row) => selected[keySig(keyOf(detail, row))],
                                 )}
@@ -1236,14 +1340,36 @@ export default function App() {
                               {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
                               {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
                               <button
-                                className="col-info" title={`Column stats for ${c.name}`}
+                                className="col-info" title={`Column stats for ${c.name}`} aria-label={`Column stats for ${c.name}`}
                                 onClick={(e) => { e.stopPropagation(); setStatsColumn(c.name); }}
                               >ⓘ</button>
                             </th>
                           ))}
                         </tr>
                       </thead>
-                      <tbody>
+                      <tbody
+                        onKeyDown={(e) => {
+                          const td = (e.target as HTMLElement).closest<HTMLElement>('td[data-cell]');
+                          if (!td || editingId) return;
+                          const [r, c] = (td.dataset.cell ?? '0,0').split(',').map(Number);
+                          const move = (nr: number, nc: number) => {
+                            const cr = Math.max(0, Math.min(page.rows.length - 1, nr));
+                            const cc = Math.max(0, Math.min(page.columns.length - 1, nc));
+                            setFocusCell({ r: cr, c: cc });
+                            td.closest('tbody')?.querySelector<HTMLElement>(`td[data-cell="${cr},${cc}"]`)?.focus();
+                          };
+                          if (e.key === 'ArrowDown') { e.preventDefault(); move(r + 1, c); }
+                          else if (e.key === 'ArrowUp') { e.preventDefault(); move(r - 1, c); }
+                          else if (e.key === 'ArrowRight') { e.preventDefault(); move(r, c + 1); }
+                          else if (e.key === 'ArrowLeft') { e.preventDefault(); move(r, c - 1); }
+                          else if (e.key === 'Enter') {
+                            e.preventDefault();
+                            const row = page.rows[r];
+                            if (row && canEdit && !page.columns[c].pk) startEdit(row, row[c], page.columns[c]);
+                            else if (row) openRowDetail(row);
+                          }
+                        }}
+                      >
                         {page.rows.map((row, i) => {
                           const rowKey = keyOf(detail, row);
                           const sig = keySig(rowKey);
@@ -1264,16 +1390,17 @@ export default function App() {
                                 </td>
                               )}
                               <td className="row-actions">
-                                <button className="btn" title="Row detail" onClick={() => openRowDetail(row)}>👁</button>
+                                <button className="btn" title="Row detail" aria-label="Row detail" onClick={() => openRowDetail(row)}>👁</button>
                                 <button
                                   className="btn" disabled={!canEdit}
-                                  title={canEdit ? 'Duplicate row' : editBlockReason}
+                                  title={canEdit ? 'Duplicate row' : editBlockReason} aria-label="Duplicate row"
                                   onClick={() => openDuplicate(row)}
                                 >
                                   ⧉
                                 </button>
                                 <button
                                   className="btn" disabled={detail.keyColumns.length === 0}
+                                  aria-label="Referenced by"
                                   title={detail.keyColumns.length === 0
                                     ? 'No key columns — referenced-by lookup unavailable'
                                     : 'Referenced by…'}
@@ -1305,6 +1432,9 @@ export default function App() {
                                 return (
                                   <td
                                     key={j}
+                                    data-cell={`${i},${j}`}
+                                    tabIndex={focusCell.r === i && focusCell.c === j ? 0 : -1}
+                                    onFocus={() => setFocusCell({ r: i, c: j })}
                                     className={[
                                       col.pk ? 'pk' : '',
                                       pend ? 'pending' : '',
@@ -1329,6 +1459,7 @@ export default function App() {
                                         {fk && display.kind !== 'null' && (
                                           <button
                                             className="fk-jump"
+                                            aria-label={`Open ${fk.toTable} where ${fk.toColumn} = ${display.value}`}
                                             title={`Open ${fk.toTable} where ${fk.toColumn} = ${display.value}`}
                                             onClick={(e) => {
                                               e.stopPropagation();
@@ -1439,6 +1570,16 @@ export default function App() {
               onNotice={setNotice}
             />
           </div>
+
+          {tab === 'erd' && (
+            <ErdView session={session} onOpenTable={openTableFromSidebar} />
+          )}
+          {/* Kept mounted once opened so compare sessions/results survive tab switches */}
+          {compareOpened && (
+            <div style={{ display: tab === 'compare' ? 'block' : 'none' }}>
+              <CompareView profiles={profiles} session={session} onError={setError} />
+            </div>
+          )}
 
           {tab === 'conn' && (
             <section>
@@ -1565,6 +1706,75 @@ export default function App() {
                       </div>
                     )}
                     {form.driver === 'mysql' && caField}
+
+                    <label className="switch">
+                      <input
+                        type="checkbox" checked={form.sshEnabled}
+                        onChange={(e) => setForm({ ...form, sshEnabled: e.target.checked })}
+                      />
+                      🔐 <b>SSH tunnel</b>
+                      <span className="meta">DB ကို SSH server ကနေတဆင့် ချိတ်မယ် (bastion / jump host)</span>
+                    </label>
+                    {form.sshEnabled && (
+                      <div className="ssh-box">
+                        <div className="form-grid">
+                          <div className="field">
+                            <label htmlFor="ssh-host">SSH host *</label>
+                            <input id="ssh-host" value={form.sshHost} placeholder="bastion.example.com"
+                              autoComplete="off" aria-required="true"
+                              onChange={(e) => setForm({ ...form, sshHost: e.target.value })} />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="ssh-port">SSH port</label>
+                            <input id="ssh-port" type="number" min={1} max={65535}
+                              value={form.sshPort || ''} placeholder="22"
+                              onChange={(e) => setForm({ ...form, sshPort: Number(e.target.value) || 0 })} />
+                          </div>
+                        </div>
+                        <div className="form-grid">
+                          <div className="field">
+                            <label htmlFor="ssh-user">SSH user *</label>
+                            <input id="ssh-user" value={form.sshUser} placeholder="deploy"
+                              autoComplete="off" aria-required="true"
+                              onChange={(e) => setForm({ ...form, sshUser: e.target.value })} />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="ssh-key">Private key path</label>
+                            <input id="ssh-key" value={form.sshKeyPath} placeholder="~/.ssh/id_ed25519 (blank = SSH agent)"
+                              autoComplete="off" spellCheck={false}
+                              onChange={(e) => setForm({ ...form, sshKeyPath: e.target.value })} />
+                          </div>
+                        </div>
+                        <div className="form-grid">
+                          <div className="field">
+                            <label htmlFor="ssh-password">SSH password</label>
+                            <input id="ssh-password" type="password" autoComplete="new-password"
+                              value={form.sshPassword ?? ''}
+                              placeholder={form.sshHasPassword ? '•••••• (saved — blank keeps existing)' : 'Only if no key / agent'}
+                              onChange={(e) => setForm({ ...form, sshPassword: e.target.value })} />
+                          </div>
+                          <div className="field">
+                            <label htmlFor="ssh-hostkey">Host-key policy</label>
+                            <select id="ssh-hostkey" value={form.sshHostKeyPolicy || 'strict'}
+                              onChange={(e) => setForm({ ...form, sshHostKeyPolicy: e.target.value as Profile['sshHostKeyPolicy'] })}>
+                              <option value="strict">Strict — known_hosts နဲ့ တိုက်စစ် (recommended)</option>
+                              <option value="accept-new">Accept new — ပထမအကြိမ် key ကို လက်ခံ၊ နောက် ပြောင်းရင် ငြင်း</option>
+                            </select>
+                          </div>
+                        </div>
+                        <p className="hint">
+                          {form.sshHostKeyPolicy === 'accept-new'
+                            ? '⚠ Accept-new: first connection trusts whatever key the server presents (TOFU) — a changed key later is rejected. Use strict with a known_hosts entry for production bastions.'
+                            : 'Strict: the server key must already be in ~/.ssh/known_hosts; unknown or changed keys fail the connection.'}
+                          {' '}SSH password ကို OS keyring ထဲမှာပဲ သိမ်းတယ်။ DB host/port က tunnel အတွင်းကနေ ချိတ်မယ့် လိပ်စာ ဖြစ်ရမယ်။
+                        </p>
+                        {sshProblems().length > 0 && (
+                          <div className="warn-banner" role="alert">
+                            {sshProblems().map((x) => <div key={x}>⚠ {x}</div>)}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
 
@@ -1618,6 +1828,7 @@ export default function App() {
                       </span>
                     </span>
                     <DriverPill driver={p.driver} />
+                    <SshPill profile={p} />
                     <ColorPill profile={p} />
                     <button className="btn" disabled={busy} onClick={() => void connect(p)}>Connect</button>
                     <button className="btn" onClick={() => editProfile(p)}>Edit</button>
@@ -1706,6 +1917,9 @@ export default function App() {
             { id: 'new-query', label: 'New query tab', hint: 'Ctrl+T' },
             { id: 'export', label: 'Export current table…', hint: 'CSV / JSON / SQL' },
             { id: 'backup', label: 'Backup database…', hint: 'dump, no restore' },
+            { id: 'import', label: 'Import CSV…', hint: 'wizard: preview, mapping, progress' },
+            { id: 'erd', label: 'Open ERD diagram', hint: 'foreign-key graph' },
+            { id: 'compare', label: 'Compare schemas…', hint: 'diff + migration SQL preview' },
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
             { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
             { id: 'settings', label: 'Settings…', hint: 'theme, page size, timeouts' },
@@ -1733,6 +1947,19 @@ export default function App() {
         <ColumnStatsPopover
           sessionId={session.id} table={detail.table.name} column={statsColumn}
           onClose={() => setStatsColumn('')}
+        />
+      )}
+      {showImport && session && (
+        <CsvImportModal
+          sessionId={session.id}
+          readOnly={readOnly}
+          tables={tables}
+          defaultTable={detail?.table.name ?? ''}
+          onClose={() => setShowImport(false)}
+          onImported={(table) => {
+            void api.ListTables(session.id).then(setTables).catch(() => { /* refresh best-effort */ });
+            setNotice(`CSV import finished into ${table}`);
+          }}
         />
       )}
       {showSettings && (

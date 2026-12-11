@@ -17,12 +17,37 @@ export function ModalShell({
   footer?: React.ReactNode;
   danger?: boolean;
 }) {
+  // Focus trap-ish: focus the first control on open, keep Tab inside the
+  // modal, and restore focus to the opener on close. Esc is handled by App.
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    const box = boxRef.current;
+    const focusables = () => [...(box?.querySelectorAll<HTMLElement>(
+      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+    ) ?? [])].filter((el) => el.offsetParent !== null);
+    focusables()[0]?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !box) return;
+      const items = focusables();
+      if (items.length === 0) return;
+      const first = items[0]; const last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('keydown', onKey, true);
+      opener?.focus?.();
+    };
+  }, []);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className={danger ? 'modal danger' : 'modal'} onClick={(e) => e.stopPropagation()}>
+      <div ref={boxRef} role="dialog" aria-modal="true" aria-label={title}
+        className={danger ? 'modal danger' : 'modal'} onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>{title}</span>
-          <button className="btn small" onClick={onClose} title="Close (Esc)">✕</button>
+          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog">✕</button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="drawer-foot">{footer}</div>}
@@ -444,6 +469,8 @@ const SHORTCUTS: [string, string][] = [
   ['F5', 'Refresh schema (table list)'],
   ['Esc', 'Close top modal / drawer / palette'],
   ['?', 'This shortcuts help'],
+  ['← ↑ ↓ →', 'Move between grid cells (when a cell is focused)'],
+  ['Enter', 'Edit focused grid cell (or view row when read-only)'],
 ];
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {
