@@ -51,4 +51,9 @@
 
 ## v1.5
 
-- [ ] SSH tunnel, CSV import, read-only ERD view, schema compare
+- [x] SSH tunnel (key/password auth, known_hosts strict/accept-new, session lifecycle)
+- [x] CSV import wizard (preview, mapping, create/existing table, skip/abort, progress)
+- [x] Read-only ERD view (SVG FK graph, pan/zoom, search)
+- [x] Schema compare (diff + migration SQL preview only)
+- [x] Quality pass (a11y focus trap/aria/grid keyboard nav, toasts, sidebar cap, theme tokens fixed)
+- [ ] v1.5 UX in the real Wails window; SSH against a real remote host; CSV import live on PG/MySQL (servers down during v1.5 verification)

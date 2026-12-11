@@ -10,9 +10,9 @@ MySQL and PostgreSQL — built with **Go + Wails v2** and a
 **React + TypeScript** UI. Made for daily quick use: open a database,
 browse tables, run a query, get out. Not a DBeaver clone.
 
-> **Status: Phases 1–4 are done** (SQLite/MySQL/PostgreSQL, safe
-> editing, daily-driver polish). v1.5 items (SSH tunnel, CSV import,
-> ERD, schema compare) are next candidates.
+> **Status: Phases 1–4 + v1.5 are done** (SQLite/MySQL/PostgreSQL,
+> safe editing, daily-driver polish, SSH tunnel, CSV import, ERD,
+> schema compare).
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -20,7 +20,7 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 ## Features
 
-### ✅ Phases 1–4 — done (SQLite, MySQL, PostgreSQL)
+### ✅ Phases 1–4 + v1.5 — done (SQLite, MySQL, PostgreSQL)
 
 - **Connection profiles** — SQLite files (native file picker, or drag &
   drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
@@ -102,6 +102,22 @@ browse tables, run a query, get out. Not a DBeaver clone.
 - **Settings** — dark/light/system theme, default page size, query
   timeout, result cap, grid font size, confirm-before-delete
   (cannot be disabled for prod profiles).
+- **SSH tunnel** — MySQL/PostgreSQL through a bastion host (key file or
+  password auth, password in the OS keyring), host-key verification
+  against `~/.ssh/known_hosts` (strict, or accept-new TOFU; a changed
+  key is always rejected), tunnel lifecycle tied to the session.
+  TLS-required MySQL still verifies against the real hostname.
+  Passphrase-protected keys are not supported yet (clear error).
+- **CSV import wizard** — file pick, delimiter/BOM sniffing, header
+  detection, type inference, preview, column mapping into an existing
+  table or a newly created one, skip/abort conflict modes, progress +
+  cancel, per-row error report; transactional (cancel/abort rolls back).
+- **ERD view** — read-only foreign-key graph (SVG, layered layout,
+  pan/zoom, search highlight, click a table to open its grid).
+- **Schema compare** — diff two connections (tables/columns/indexes/
+  FKs) with a migration-SQL **preview only** — it is never auto-applied.
+- **Accessibility** — focus-visible outlines, modal focus trap, grid
+  arrow-key navigation, aria labels, reduced-motion support, toasts.
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs against
   in-memory sample data, so the design can be previewed in a browser.
 
@@ -109,7 +125,7 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 | Phase | What's coming |
 |---|---|
-| **v1.5** | SSH tunnel, CSV import, read-only ERD view, schema compare |
+| **Next candidates** | Passphrase SSH keys, Oracle MySQL + TLS live check, desktop-window verification |
 
 ## Keyboard shortcuts
 
@@ -240,6 +256,9 @@ internal/app        Wails bound methods, session registry, error mapping
    ├── internal/export    Streaming CSV/JSON/SQL writers + literal escaping
    ├── internal/codegen   Laravel Model / Go struct / TypeScript generation
    ├── internal/backup    SQLite copy, MySQL/PG streaming SQL dump
+   ├── internal/sshtunnel SSH tunnel + host-key verification
+   ├── internal/csvimport CSV preview/inference/transactional import
+   ├── internal/compare   ERD data + schema diff + migration preview
    ├── internal/storage   app.db: profiles, history, audit log, settings
    └── internal/model     DTOs + AppError (the binding contract)
 ```
@@ -261,7 +280,7 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 
 - `go vet ./...` — clean
-- `go test ./...` — 90 top-level tests pass (Phase 4 adds: dialect-safe
+- `go test ./...` — all packages pass, 146 test runs incl. subtests (v1.5 adds in-process SSH server tests, CSV import, ERD/compare; Phase 4 added: dialect-safe
   statement splitting, deterministic query/export cancellation, 10k-row
   streaming export in 3 formats + formula escaping + SQL round-trip,
   codegen goldens, column stats, SQLite backup round-trip incl.
