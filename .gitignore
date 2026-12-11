@@ -1,7 +1,14 @@
 node_modules/
 frontend/dist/*
 !frontend/dist/.gitkeep
-build/
+# Wails build output, except the app icon and Linux desktop entry
+# that packaging depends on.
+build/*
+!build/appicon.png
+!build/linux/
+build/linux/*
+!build/linux/db-quick-browser.desktop
+dist-artifacts/
 *.db
 *.db-wal
 *.db-shm

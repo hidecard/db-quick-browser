@@ -1,0 +1,182 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  WAILS_VERSION: v2.17.2
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Frontend build (tsc + vite)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Go test
+        run: go test ./...
+
+  build:
+    name: Build (${{ matrix.os }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION="0.1.0-dev+${GITHUB_SHA::7}"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION"
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
+
+      - name: Install NSIS (Windows installer)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          Add-Content $env:GITHUB_PATH "C:\Program Files (x86)\NSIS"
+
+      - name: Install Wails CLI
+        shell: bash
+        run: |
+          go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      # wails build runs the frontend build itself (frontend:build in
+      # wails.json), which embeds frontend/dist into the binary.
+      - name: Build Windows (.exe + NSIS installer)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          wails build -platform windows/amd64 -nsis
+          mkdir -p dist-artifacts
+          cp build/bin/db-quick-browser.exe \
+            "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_windows_amd64.exe"
+          # NSIS installer name varies by Wails version; copy it if produced.
+          for f in build/bin/*installer*.exe; do
+            [ -e "$f" ] && cp "$f" \
+              "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_windows_amd64_installer.exe"
+          done
+          ls -la dist-artifacts
+
+      - name: Build Linux (tar.gz + .deb)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          wails build -platform linux/amd64 -tags webkit2_41
+          mkdir -p dist-artifacts
+          tar -czf "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_linux_amd64.tar.gz" \
+            -C build/bin db-quick-browser
+          ./scripts/package-deb.sh build/bin/db-quick-browser \
+            "${{ steps.version.outputs.version }}" dist-artifacts
+          ls -la dist-artifacts
+
+      # Universal binary (Apple Silicon + Intel in one .app).
+      - name: Build macOS (.dmg + .app zip)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          wails build -platform darwin/universal
+          mkdir -p dist-artifacts
+          ./scripts/package-dmg.sh build/bin/db-quick-browser.app \
+            "${{ steps.version.outputs.version }}" dist-artifacts
+          ditto -c -k --keepParent build/bin/db-quick-browser.app \
+            "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_macos_app.zip"
+          ls -la dist-artifacts
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-quick-browser-${{ runner.os }}-${{ steps.version.outputs.version }}
+          path: dist-artifacts/*
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist-artifacts
+          merge-multiple: true
+
+      - name: List release files
+        run: ls -la dist-artifacts
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist-artifacts/*
+          generate_release_notes: true
+          body: |
+            ## Downloads
+
+            | Platform | File |
+            |---|---|
+            | Windows | `*_windows_amd64_installer.exe` (installer) or `*_windows_amd64.exe` (portable) |
+            | Linux | `*_amd64.deb` (Debian/Ubuntu) or `*_linux_amd64.tar.gz` |
+            | macOS | `*_macos.dmg` (universal: Apple Silicon + Intel) or `*_macos_app.zip` |
+
+            Builds are **unsigned**: Windows SmartScreen may warn
+            ("More info" → "Run anyway") and macOS Gatekeeper requires
+            right-click → Open the first time.
