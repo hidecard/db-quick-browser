@@ -55,9 +55,27 @@ type Profile struct {
 	HasPassword       bool   `json:"hasPassword"`
 	Password          string `json:"password,omitempty"`   // transient input only
 	DraftToken        string `json:"draftToken,omitempty"` // transient input only
-	LastUsedAt        string `json:"lastUsedAt"`
-	CreatedAt         string `json:"createdAt"`
-	UpdatedAt         string `json:"updatedAt"`
+	// v1.5 SSH tunnel (MySQL/PostgreSQL only). Non-secret fields persist
+	// in app.db; SSHPassword is transient input only and the stored SSH
+	// password lives in the secrets store under SSHSecretRef, exactly
+	// like the database password. ListProfiles never returns it.
+	SSHEnabled       bool   `json:"sshEnabled"`
+	SSHHost          string `json:"sshHost"`
+	SSHPort          int    `json:"sshPort"`
+	SSHUser          string `json:"sshUser"`
+	SSHKeyPath       string `json:"sshKeyPath"`
+	SSHHostKeyPolicy string `json:"sshHostKeyPolicy"`      // strict | accept-new
+	SSHPassword      string `json:"sshPassword,omitempty"` // transient input only
+	SSHHasPassword   bool   `json:"sshHasPassword"`
+	SSHSecretRef     string `json:"-"` // keyring reference, never sent to the frontend
+	// TLSServerName is a transient connect-time override (never persisted
+	// or sent to the frontend): when an SSH tunnel rewrites Host to
+	// 127.0.0.1, TLS certificate verification must still use the
+	// original database host name.
+	TLSServerName string `json:"-"`
+	LastUsedAt    string `json:"lastUsedAt"`
+	CreatedAt     string `json:"createdAt"`
+	UpdatedAt     string `json:"updatedAt"`
 }
 
 // ProfileDraft is the result of parsing a connection URL: the filled-in

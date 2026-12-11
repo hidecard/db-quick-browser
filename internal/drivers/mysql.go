@@ -76,9 +76,22 @@ func BuildMySQLConfig(p model.Profile, secret string) (*mysql.Config, error) {
 	case "disable":
 		cfg.TLSConfig = ""
 	case "required":
-		if strings.TrimSpace(p.TLSCAPath) == "" {
+		if strings.TrimSpace(p.TLSCAPath) == "" && strings.TrimSpace(p.TLSServerName) == "" {
 			// "true" = TLS with full verification against system roots.
 			cfg.TLSConfig = "true"
+			break
+		}
+		if strings.TrimSpace(p.TLSCAPath) == "" {
+			// SSH-tunnel connect: Addr is 127.0.0.1:<local port>, so the
+			// driver's "true" would verify the certificate against
+			// 127.0.0.1 and fail. Verify against the original database
+			// host name instead (system roots, full verification).
+			name := fmt.Sprintf("dbqb-%d", tlsConfigSeq.Add(1))
+			tlsCfg := &tls.Config{ServerName: strings.TrimSpace(p.TLSServerName), MinVersion: tls.VersionTLS12}
+			if err := mysql.RegisterTLSConfig(name, tlsCfg); err != nil {
+				return nil, err
+			}
+			cfg.TLSConfig = name
 			break
 		}
 		pem, err := os.ReadFile(p.TLSCAPath)
@@ -92,7 +105,13 @@ func BuildMySQLConfig(p model.Profile, secret string) (*mysql.Config, error) {
 				"The TLS CA file does not contain a valid PEM certificate", p.TLSCAPath, false)
 		}
 		name := fmt.Sprintf("dbqb-%d", tlsConfigSeq.Add(1))
-		tlsCfg := &tls.Config{RootCAs: pool, ServerName: host, MinVersion: tls.VersionTLS12}
+		// TLSServerName (SSH tunnel: host is 127.0.0.1) wins over the
+		// dial host for certificate verification.
+		serverName := host
+		if strings.TrimSpace(p.TLSServerName) != "" {
+			serverName = strings.TrimSpace(p.TLSServerName)
+		}
+		tlsCfg := &tls.Config{RootCAs: pool, ServerName: serverName, MinVersion: tls.VersionTLS12}
 		if err := mysql.RegisterTLSConfig(name, tlsCfg); err != nil {
 			return nil, err
 		}

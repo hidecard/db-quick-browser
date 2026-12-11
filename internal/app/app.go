@@ -20,6 +20,7 @@ import (
 	"dbquickbrowser/internal/query"
 	"dbquickbrowser/internal/schema"
 	"dbquickbrowser/internal/secrets"
+	"dbquickbrowser/internal/sshtunnel"
 	"dbquickbrowser/internal/storage"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -31,6 +32,7 @@ type session struct {
 	db      *sql.DB
 	dialect drivers.Dialect
 	schema  *schema.Service
+	tunnel  *sshtunnel.Tunnel // nil unless the profile uses SSH
 }
 
 // draftEntry is a password parsed from a connection URL, held in memory
@@ -101,6 +103,9 @@ func (a *App) Shutdown(context.Context) {
 	defer a.mu.Unlock()
 	for id, s := range a.sessions {
 		s.db.Close()
+		if s.tunnel != nil {
+			s.tunnel.Close()
+		}
 		delete(a.sessions, id)
 	}
 	if a.store != nil {
@@ -216,7 +221,9 @@ func (a *App) ListProfiles() ([]model.Profile, error) {
 	}
 	for i := range profiles {
 		profiles[i].Password, profiles[i].DraftToken = "", ""
+		profiles[i].SSHPassword = ""
 		profiles[i].HasPassword = profiles[i].SecretRef != ""
+		profiles[i].SSHHasPassword = profiles[i].SSHSecretRef != ""
 	}
 	return profiles, nil
 }
@@ -295,12 +302,26 @@ func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
 			password = pw
 		}
 	}
-	// Preserve the existing secret ref on update when the form did not
-	// send one back.
-	if p.SecretRef == "" && p.ID != 0 {
+	// Preserve the existing secret refs on update when the form did
+	// not send them back (the SSH ref is never sent to the frontend).
+	if p.ID != 0 && (p.SecretRef == "" || p.SSHSecretRef == "") {
 		if saved, err := store.GetProfile(p.ID); err == nil {
-			p.SecretRef = saved.SecretRef
+			if p.SecretRef == "" {
+				p.SecretRef = saved.SecretRef
+			}
+			if p.SSHSecretRef == "" {
+				p.SSHSecretRef = saved.SSHSecretRef
+			}
 		}
+	}
+	// Validate SSH before storing anything, seeing the stored SSH
+	// password as satisfying the key-or-password rule.
+	sshPassword := p.SSHPassword
+	if sshPassword == "" {
+		sshPassword = a.storedSSHSecret(p)
+	}
+	if err := validateSSHProfile(p, sshPassword); err != nil {
+		return p, err
 	}
 	if password != "" {
 		if a.secrets == nil {
@@ -319,13 +340,31 @@ func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
 				"Could not store the password securely", err.Error(), true)
 		}
 	}
-	p.Password, p.DraftToken = "", ""
+	if p.SSHPassword != "" {
+		if a.secrets == nil {
+			return p, model.NewError("storage_unavailable",
+				"Secret storage could not be opened", "", true)
+		}
+		if p.SSHSecretRef == "" {
+			ref, err := newSecretRef()
+			if err != nil {
+				return p, mapError(err)
+			}
+			p.SSHSecretRef = ref + ":ssh"
+		}
+		if err := a.secrets.Set(p.SSHSecretRef, p.SSHPassword); err != nil {
+			return p, model.NewError("secret_store_failed",
+				"Could not store the SSH password securely", err.Error(), true)
+		}
+	}
+	p.Password, p.DraftToken, p.SSHPassword = "", "", ""
 	saved, err := store.SaveProfile(p)
 	if err != nil {
 		return saved, mapError(err)
 	}
-	saved.Password, saved.DraftToken = "", ""
+	saved.Password, saved.DraftToken, saved.SSHPassword = "", "", ""
 	saved.HasPassword = saved.SecretRef != ""
+	saved.SSHHasPassword = saved.SSHSecretRef != ""
 	return saved, nil
 }
 
@@ -346,8 +385,13 @@ func (a *App) DeleteProfile(id int64) error {
 	if err := store.DeleteProfile(id); err != nil {
 		return mapError(err)
 	}
-	if getErr == nil && a.secrets != nil && profile.SecretRef != "" {
-		_ = a.secrets.Delete(profile.SecretRef)
+	if getErr == nil && a.secrets != nil {
+		if profile.SecretRef != "" {
+			_ = a.secrets.Delete(profile.SecretRef)
+		}
+		if profile.SSHSecretRef != "" {
+			_ = a.secrets.Delete(profile.SSHSecretRef)
+		}
 	}
 	return nil
 }
@@ -360,11 +404,14 @@ func (a *App) TestConnection(p model.Profile) (model.TestResult, error) {
 		return model.TestResult{}, err
 	}
 	start := time.Now()
-	db, err := dialect.Open(p, a.passwordFor(p))
+	db, tunnel, err := a.openProfile(p, dialect, a.passwordFor(p), a.sshPasswordFor(p))
 	if err != nil {
 		return model.TestResult{}, mapError(err)
 	}
 	defer db.Close()
+	if tunnel != nil {
+		defer tunnel.Close()
+	}
 	timeout := time.Duration(p.ConnectTimeoutSec) * time.Second
 	if timeout <= 0 {
 		timeout = 5 * time.Second
@@ -382,10 +429,14 @@ func (a *App) TestConnection(p model.Profile) (model.TestResult, error) {
 	if database == "" {
 		database = p.Path
 	}
+	message := fmt.Sprintf("%s %s · %d ms", dialect.Name(), version, time.Since(start).Milliseconds())
+	if p.SSHEnabled {
+		message += " · via SSH " + p.SSHHost
+	}
 	return model.TestResult{
 		OK: true, ServerVersion: version, Database: database,
 		ReadOnly: p.ReadOnly, DurationMs: time.Since(start).Milliseconds(),
-		Message: fmt.Sprintf("%s %s · %d ms", dialect.Name(), version, time.Since(start).Milliseconds()),
+		Message: message,
 	}, nil
 }
 
@@ -488,9 +539,16 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 	if err != nil {
 		return model.SessionInfo{}, err
 	}
-	db, err := dialect.Open(profile, a.storedSecret(profile))
+	db, tunnel, err := a.openProfile(profile, dialect,
+		a.storedSecret(profile), a.storedSSHSecret(profile))
 	if err != nil {
 		return model.SessionInfo{}, mapError(err)
+	}
+	closeOnFail := func() {
+		db.Close()
+		if tunnel != nil {
+			tunnel.Close()
+		}
 	}
 	timeout := time.Duration(profile.ConnectTimeoutSec) * time.Second
 	if timeout <= 0 {
@@ -499,7 +557,7 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
-		db.Close()
+		closeOnFail()
 		return model.SessionInfo{}, mapError(err)
 	}
 	if profile.ReadOnly {
@@ -507,7 +565,7 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 		// read-only connector / PG startup param already applied in
 		// Open; ApplyReadOnly is belt-and-braces on this connection.
 		if err := dialect.ApplyReadOnly(ctx, db); err != nil {
-			db.Close()
+			closeOnFail()
 			return model.SessionInfo{}, mapError(err)
 		}
 	}
@@ -519,10 +577,10 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 		Driver: dialect.Name(), ReadOnly: profile.ReadOnly, ServerVersion: version,
 	}
 	a.mu.Lock()
-	profile.Password, profile.DraftToken = "", ""
+	profile.Password, profile.DraftToken, profile.SSHPassword = "", "", ""
 	a.sessions[id] = &session{
 		info: info, profile: profile, db: db, dialect: dialect,
-		schema: schema.New(dialect, db),
+		schema: schema.New(dialect, db), tunnel: tunnel,
 	}
 	a.mu.Unlock()
 	return info, nil
@@ -538,7 +596,14 @@ func (a *App) Disconnect(sessionID string) error {
 	delete(a.sessions, sessionID)
 	a.mu.Unlock()
 	a.clearStatsCache(sessionID)
-	return s.db.Close()
+	err := s.db.Close()
+	if s.tunnel != nil {
+		// Tunnel lifecycle is tied to the session.
+		if terr := s.tunnel.Close(); err == nil {
+			err = terr
+		}
+	}
+	return err
 }
 
 // --- Schema & data ---

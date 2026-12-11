@@ -51,6 +51,11 @@ func BuildPostgresDSN(p model.Profile, secret string) (string, error) {
 		connectTimeout = 5
 	}
 
+	// TLS over an SSH tunnel: Host is rewritten to 127.0.0.1 by the
+	// app layer. sslmode=require encrypts without hostname
+	// verification and verify-ca checks the chain only, so neither
+	// breaks on the loopback name (unlike verify-full, which this app
+	// does not use). TLSServerName is therefore MySQL-only.
 	q := url.Values{}
 	switch strings.ToLower(strings.TrimSpace(p.TLSMode)) {
 	case "", "preferred":

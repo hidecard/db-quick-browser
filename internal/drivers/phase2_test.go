@@ -342,3 +342,23 @@ func TestClassifyPhase2(t *testing.T) {
 		}
 	}
 }
+
+// TestBuildMySQLConfigTLSServerNameOverTunnel: when the app rewrites
+// Host to 127.0.0.1 for an SSH tunnel it sets TLSServerName to the
+// original host; required TLS must then use a named config verifying
+// against that name, not the driver's "true" (loopback) check.
+func TestBuildMySQLConfigTLSServerNameOverTunnel(t *testing.T) {
+	cfg, err := BuildMySQLConfig(model.Profile{
+		Host: "127.0.0.1", Port: 41000, TLSMode: "required",
+		TLSServerName: "db.example.com",
+	}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TLSConfig == "" || cfg.TLSConfig == "true" || cfg.TLSConfig == "preferred" {
+		t.Fatalf("tunnel TLS should register a named config, got %q", cfg.TLSConfig)
+	}
+	if cfg.Addr != "127.0.0.1:41000" {
+		t.Fatalf("Addr = %q", cfg.Addr)
+	}
+}

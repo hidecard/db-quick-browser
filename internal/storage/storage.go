@@ -18,7 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 4
+const schemaVersion = 5
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -84,6 +84,13 @@ func (s *Store) migrate() error {
 			tls_mode TEXT NOT NULL DEFAULT '',
 			tls_ca_path TEXT NOT NULL DEFAULT '',
 			secret_ref TEXT NOT NULL DEFAULT '',
+			ssh_enabled INTEGER NOT NULL DEFAULT 0,
+			ssh_host TEXT NOT NULL DEFAULT '',
+			ssh_port INTEGER NOT NULL DEFAULT 0,
+			ssh_user TEXT NOT NULL DEFAULT '',
+			ssh_key_path TEXT NOT NULL DEFAULT '',
+			ssh_host_key_policy TEXT NOT NULL DEFAULT '',
+			ssh_secret_ref TEXT NOT NULL DEFAULT '',
 			last_used_at TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
@@ -158,6 +165,30 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("migrate add pinned: %w", err)
 		}
 	}
+	// v5: SSH tunnel profile fields (v1.5). Only non-secret fields and
+	// the secret reference live here; the SSH password itself is in the
+	// secrets store, like the database password.
+	profileColsNow, err := s.tableColumns("profiles")
+	if err != nil {
+		return err
+	}
+	for col, decl := range map[string]string{
+		"ssh_enabled":         "INTEGER NOT NULL DEFAULT 0",
+		"ssh_host":            "TEXT NOT NULL DEFAULT ''",
+		"ssh_port":            "INTEGER NOT NULL DEFAULT 0",
+		"ssh_user":            "TEXT NOT NULL DEFAULT ''",
+		"ssh_key_path":        "TEXT NOT NULL DEFAULT ''",
+		"ssh_host_key_policy": "TEXT NOT NULL DEFAULT ''",
+		"ssh_secret_ref":      "TEXT NOT NULL DEFAULT ''",
+	} {
+		if profileColsNow[col] {
+			continue
+		}
+		if _, err := s.db.Exec(
+			`ALTER TABLE profiles ADD COLUMN ` + col + ` ` + decl); err != nil {
+			return fmt.Errorf("migrate add %s: %w", col, err)
+		}
+	}
 	return nil
 }
 
@@ -196,20 +227,26 @@ func boolToInt(b bool) int {
 
 const profileCols = `id, name, driver, path, host, port, database_name, username,
 	group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
-	schema_name, tls_mode, tls_ca_path, secret_ref, last_used_at, created_at, updated_at`
+	schema_name, tls_mode, tls_ca_path, secret_ref,
+	ssh_enabled, ssh_host, ssh_port, ssh_user, ssh_key_path, ssh_host_key_policy,
+	ssh_secret_ref, last_used_at, created_at, updated_at`
 
 func scanProfile(rows interface{ Scan(...any) error }) (model.Profile, error) {
 	var p model.Profile
-	var readOnly int
+	var readOnly, sshEnabled int
 	err := rows.Scan(&p.ID, &p.Name, &p.Driver, &p.Path, &p.Host, &p.Port,
 		&p.Database, &p.Username, &p.Group, &p.Color, &readOnly,
 		&p.ConnectTimeoutSec, &p.QueryTimeoutSec,
-		&p.Schema, &p.TLSMode, &p.TLSCAPath, &p.SecretRef, &p.LastUsedAt,
+		&p.Schema, &p.TLSMode, &p.TLSCAPath, &p.SecretRef,
+		&sshEnabled, &p.SSHHost, &p.SSHPort, &p.SSHUser, &p.SSHKeyPath,
+		&p.SSHHostKeyPolicy, &p.SSHSecretRef, &p.LastUsedAt,
 		&p.CreatedAt, &p.UpdatedAt)
 	p.ReadOnly = readOnly != 0
+	p.SSHEnabled = sshEnabled != 0
 	p.HasPassword = p.SecretRef != ""
-	// Password/DraftToken are transient and never persisted.
-	p.Password, p.DraftToken = "", ""
+	p.SSHHasPassword = p.SSHSecretRef != ""
+	// Password/DraftToken/SSHPassword are transient, never persisted.
+	p.Password, p.DraftToken, p.SSHPassword = "", "", ""
 	return p, err
 }
 
@@ -267,35 +304,50 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 	if p.Schema == "" && p.Driver == "postgres" {
 		p.Schema = "public"
 	}
+	if p.SSHEnabled && p.SSHPort <= 0 {
+		p.SSHPort = 22
+	}
+	if p.SSHEnabled && p.SSHHostKeyPolicy == "" {
+		p.SSHHostKeyPolicy = "accept-new"
+	}
 	// Transient fields are never persisted.
-	p.Password, p.DraftToken = "", ""
+	p.Password, p.DraftToken, p.SSHPassword, p.TLSServerName = "", "", "", ""
 	ts := now()
 	if p.ID == 0 {
 		res, err := s.db.Exec(`
 			INSERT INTO profiles(name, driver, path, host, port, database_name, username,
 				group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
-				schema_name, tls_mode, tls_ca_path, secret_ref, last_used_at, created_at, updated_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				schema_name, tls_mode, tls_ca_path, secret_ref,
+				ssh_enabled, ssh_host, ssh_port, ssh_user, ssh_key_path,
+				ssh_host_key_policy, ssh_secret_ref, last_used_at, created_at, updated_at)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
 			p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
-			p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef, p.LastUsedAt, ts, ts)
+			p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef,
+			boolToInt(p.SSHEnabled), p.SSHHost, p.SSHPort, p.SSHUser, p.SSHKeyPath,
+			p.SSHHostKeyPolicy, p.SSHSecretRef, p.LastUsedAt, ts, ts)
 		if err != nil {
 			return p, err
 		}
 		p.ID, _ = res.LastInsertId()
 		p.CreatedAt, p.UpdatedAt = ts, ts
 		p.HasPassword = p.SecretRef != ""
+		p.SSHHasPassword = p.SSHSecretRef != ""
 		return p, nil
 	}
 	_, err := s.db.Exec(`
 		UPDATE profiles SET name=?, driver=?, path=?, host=?, port=?, database_name=?,
 			username=?, group_name=?, color=?, read_only=?, connect_timeout_sec=?,
 			query_timeout_sec=?, schema_name=?, tls_mode=?, tls_ca_path=?, secret_ref=?,
+			ssh_enabled=?, ssh_host=?, ssh_port=?, ssh_user=?, ssh_key_path=?,
+			ssh_host_key_policy=?, ssh_secret_ref=?,
 			last_used_at=CASE WHEN ? = '' THEN last_used_at ELSE ? END,
 			updated_at=? WHERE id=?`,
 		p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
 		p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
-		p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef, p.LastUsedAt, p.LastUsedAt, ts, p.ID)
+		p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef,
+		boolToInt(p.SSHEnabled), p.SSHHost, p.SSHPort, p.SSHUser, p.SSHKeyPath,
+		p.SSHHostKeyPolicy, p.SSHSecretRef, p.LastUsedAt, p.LastUsedAt, ts, p.ID)
 	if err != nil {
 		return p, err
 	}
