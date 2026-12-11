@@ -525,7 +525,7 @@ export function InsertDrawer({
 // --- row detail drawer ---
 
 export function RowDetailDrawer({
-  table, columns, row, loading, error, onCopyInsert, onClose,
+  table, columns, row, loading, error, onCopyInsert, onEditJson, onClose,
 }: {
   table: string;
   columns: ColumnInfo[];
@@ -533,6 +533,8 @@ export function RowDetailDrawer({
   loading: boolean;
   error: string;
   onCopyInsert: () => Promise<string>;
+  /** Open the JSON editor for a column; applying creates a pending change. */
+  onEditJson?: (column: ColumnInfo, cell: Cell) => void;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState('');
@@ -602,9 +604,20 @@ export function RowDetailDrawer({
           <div className="detail-field" key={col.name}>
             <div className="detail-head">
               <span><b>{col.name}</b>{col.pk ? ' 🔑' : ''} <span className="meta">{col.type}</span></span>
-              <button className="btn small" onClick={() => void copyField(col, cell)}>
-                {copied === col.name ? 'Copied ✓' : 'Copy'}
-              </button>
+              <span>
+                {onEditJson && (cell.kind === 'json' || /JSON/i.test(col.type)) && (
+                  <button
+                    className="btn small" style={{ marginRight: 6 }}
+                    title="Edit JSON (applies as a pending change)"
+                    onClick={() => onEditJson(col, cell)}
+                  >
+                    ✎ Edit JSON
+                  </button>
+                )}
+                <button className="btn small" onClick={() => void copyField(col, cell)}>
+                  {copied === col.name ? 'Copied ✓' : 'Copy'}
+                </button>
+              </span>
             </div>
             {cell.kind === 'null'
               ? <span className="null">NULL</span>

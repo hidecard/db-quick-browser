@@ -20,6 +20,7 @@ import {
   RowDetailDrawer, cellValueOf, editorKind, filterLabel, keyOf, keySig,
   pendingId, valuesEqual, type PendingEntry,
 } from './components/editing';
+import { AISettingsSection, FakeDataModal, JsonEditDrawer } from './components/phase6';
 
 interface NavEntry {
   table: string;
@@ -156,7 +157,7 @@ export default function App() {
   const [selected, setSelected] = useState<Record<string, KeyValue[]>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [longEdit, setLongEdit] = useState<{
-    column: ColumnInfo; key: KeyValue[]; original: CellValue; initial: CellValue;
+    column: ColumnInfo; key: KeyValue[]; original: CellValue; initial: CellValue; isJson?: boolean;
   } | null>(null);
   const [navStack, setNavStack] = useState<NavEntry[]>([]);
   const [insertState, setInsertState] = useState<{
@@ -191,6 +192,7 @@ export default function App() {
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   // v1.5 state
   const [showImport, setShowImport] = useState(false);
+  const [showFake, setShowFake] = useState(false);
   const [compareOpened, setCompareOpened] = useState(false);
   const [tableSearch, setTableSearch] = useState('');
   const [tableCap, setTableCap] = useState(200);
@@ -656,7 +658,8 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        if (showImport) setShowImport(false);
+        if (showFake) setShowFake(false);
+        else if (showImport) setShowImport(false);
         else if (showPalette) setShowPalette(false);
         else if (exportCtx) setExportCtx(null);
         else if (showBackup) setShowBackup(false);
@@ -674,7 +677,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undoPending, refreshSchema, tab, showImport, showPalette, exportCtx, showBackup, codegenTable,
+  }, [undoPending, refreshSchema, tab, showFake, showImport, showPalette, exportCtx, showBackup, codegenTable,
     statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy,
     rowDetail, longEdit, insertState, editingId]);
 
@@ -686,7 +689,10 @@ export default function App() {
     const initial = pending[id]?.change.value ?? original;
     const kind = editorKind(column, { kind: cell.kind, value: initial.value });
     if (kind === 'long') {
-      setLongEdit({ column, key, original, initial });
+      setLongEdit({
+        column, key, original, initial,
+        isJson: cell.kind === 'json' || /JSON/i.test(column.type),
+      });
     } else {
       setEditingId(id);
     }
@@ -1059,6 +1065,15 @@ export default function App() {
     } else if (id === 'import') {
       if (session) setShowImport(true);
       else setError('Connect first to import CSV');
+    } else if (id === 'explain') {
+      changeTab('sql');
+      window.dispatchEvent(new CustomEvent('dbqb:explain-query'));
+    } else if (id === 'ask-ai') {
+      changeTab('sql');
+      window.dispatchEvent(new CustomEvent('dbqb:ask-ai'));
+    } else if (id === 'fake-data') {
+      if (detail && session) setShowFake(true);
+      else setError('Open a table first to generate fake data');
     } else if (id === 'erd') changeTab('erd');
     else if (id === 'compare') { setCompareOpened(true); changeTab('compare'); }
     else if (id === 'settings') setShowSettings(true);
@@ -1279,6 +1294,15 @@ export default function App() {
                       title={readOnly ? 'Read-only connection — import disabled' : 'Import a CSV file into a table'}
                       onClick={() => setShowImport(true)}>
                       ⬆ Import CSV
+                    </button>
+                    <button className="btn" disabled={readOnly || detail.table.type === 'view'}
+                      title={readOnly
+                        ? 'Read-only connection — fake-data generation is disabled'
+                        : detail.table.type === 'view'
+                          ? 'Views cannot receive generated rows'
+                          : 'Generate fake rows for this table'}
+                      onClick={() => setShowFake(true)}>
+                      🎲 Fake data
                     </button>
                   </div>
 
@@ -1848,14 +1872,23 @@ export default function App() {
         </main>
       </div>
 
-      {longEdit && (
+      {longEdit && (longEdit.isJson ? (
+        <JsonEditDrawer
+          columnName={longEdit.column.name}
+          columnType={longEdit.column.type}
+          notNull={longEdit.column.notNull}
+          initial={longEdit.initial}
+          onSave={(v) => commitPending(longEdit.column, longEdit.key, longEdit.original, v)}
+          onCancel={() => setLongEdit(null)}
+        />
+      ) : (
         <LongTextDrawer
           column={longEdit.column}
           initial={longEdit.initial}
           onSave={(v) => commitPending(longEdit.column, longEdit.key, longEdit.original, v)}
           onCancel={() => setLongEdit(null)}
         />
-      )}
+      ))}
       {insertState && detail && (
         <InsertDrawer
           detail={detail}
@@ -1884,6 +1917,18 @@ export default function App() {
             }));
             return api.InsertSQLForRow(session.id, detail.table.name, values);
           }}
+          onEditJson={canEdit ? (column, cell) => {
+            if (column.pk) return;
+            const key = keyOf(detail, rowDetail.row);
+            const id = pendingId(detail.table.name, key, column.name);
+            const original = cellValueOf(cell);
+            setRowDetail(null);
+            setLongEdit({
+              column, key, original,
+              initial: pending[id]?.change.value ?? original,
+              isJson: true,
+            });
+          } : undefined}
           onClose={() => setRowDetail(null)}
         />
       )}
@@ -1915,6 +1960,9 @@ export default function App() {
           recentTables={recentNames}
           actions={[
             { id: 'new-query', label: 'New query tab', hint: 'Ctrl+T' },
+            { id: 'explain', label: 'Explain current query', hint: 'plan tree, no execution' },
+            { id: 'fake-data', label: 'Generate fake data…', hint: 'seeded rows for current table' },
+            { id: 'ask-ai', label: 'Ask AI…', hint: 'SQL from a question (schema only)' },
             { id: 'export', label: 'Export current table…', hint: 'CSV / JSON / SQL' },
             { id: 'backup', label: 'Backup database…', hint: 'dump, no restore' },
             { id: 'import', label: 'Import CSV…', hint: 'wizard: preview, mapping, progress' },
@@ -1962,10 +2010,25 @@ export default function App() {
           }}
         />
       )}
+      {showFake && session && detail && (
+        <FakeDataModal
+          sessionId={session.id}
+          table={detail.table.name}
+          readOnly={readOnly}
+          onClose={() => setShowFake(false)}
+          onGenerated={(res) => {
+            setNotice(`🎲 Inserted ${res.inserted.toLocaleString()} fake rows into ${detail.table.name}`);
+            void loadPage(session, detail.table.name, pageNum, pageSize, search, sortColumn, sortDesc, filters)
+              .catch((e) => setError(errorMessage(e)));
+            void api.ListTables(session.id).then(setTables).catch(() => { /* refresh best-effort */ });
+          }}
+        />
+      )}
       {showSettings && (
         <SettingsModal
           settings={settings}
           isProd={isProd}
+          aiSection={<AISettingsSection />}
           onSave={(next) => {
             saveSettings(next);
             if ([100, 500, 1000].includes(next.defaultPageSize)) {

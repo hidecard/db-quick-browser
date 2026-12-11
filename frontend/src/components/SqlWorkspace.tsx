@@ -10,12 +10,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   api, errorMessage,
-  type ClassifyResult, type HistoryEntry, type Profile, type QueryTab,
+  type ClassifyResult, type ExplainResult, type HistoryEntry, type Profile, type QueryTab,
   type SavedQuery, type SessionInfo, type StatementResult, type TableInfo,
 } from '../lib/api';
 import SqlEditor, { jsIndexToRuneOffset, type SqlEditorHandle } from './SqlEditor';
 import { ResultChart, numericColumns } from './Chart';
 import { ClassifyModal } from './editing';
+import { AIPanel, ExplainPanel } from './phase6';
 
 const DEFAULT_SQL =
   "-- နေ့အလိုက် order အရေအတွက်\nSELECT date(created_at) AS day, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;";
@@ -35,10 +36,11 @@ function CellText({ cell }: { cell: { kind: string; value: string; preview?: str
 }
 
 function StatementView({
-  stmt, onExport,
+  stmt, onExport, onExplain,
 }: {
   stmt: StatementResult;
   onExport(sql: string): void;
+  onExplain(sql: string): void;
 }) {
   const [view, setView] = useState<'grid' | 'chart'>('grid');
   const r = stmt.result;
@@ -66,6 +68,9 @@ function StatementView({
         {r && r.columns.length > 0 && (
           <button className="btn small" onClick={() => onExport(stmt.sql)}>⬇ Export</button>
         )}
+        <button className="btn small" onClick={() => onExplain(stmt.sql)} title="Explain plan for this statement">
+          🔍 Explain
+        </button>
       </div>
       {stmt.error && <div className="error-box">✗ Statement {stmt.index + 1} failed: {stmt.error}</div>}
       {r && r.columns.length > 0 && (view === 'chart' && canChart ? (
@@ -117,6 +122,11 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
   const [saveName, setSaveName] = useState('');
   const [renamingId, setRenamingId] = useState('');
   const [classifyState, setClassifyState] = useState<{ classify: ClassifyResult; sql: string } | null>(null);
+  const [explainState, setExplainState] = useState<{
+    tabId: string; sql: string; analyze: boolean; busy: boolean;
+    result: ExplainResult | null; error: string;
+  } | null>(null);
+  const [showAI, setShowAI] = useState(false);
   const editorRef = useRef<SqlEditorHandle | null>(null);
   const restoredRef = useRef(false);
   const persistTimer = useRef<number | undefined>(undefined);
@@ -284,6 +294,22 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     }
   }, [refreshHistory, historyQuery]);
 
+  /** Live session for the active tab, reconnecting to its profile if needed. */
+  const ensureSessionForTab = useCallback(async (tab: QueryTab): Promise<SessionInfo | null> => {
+    let sess = propsRef.current.session;
+    if (!sess || (tab.profileId !== 0 && sess.profileId !== tab.profileId)) {
+      const targetId = tab.profileId || sess?.profileId || 0;
+      if (!targetId) {
+        propsRef.current.onError('အရင် connection တစ်ခု ချိတ်ပါ (Connections tab)');
+        return null;
+      }
+      sess = await propsRef.current.onEnsureSession(targetId);
+      if (!sess) return null; // App already reported the connect error
+    }
+    if (tab.profileId === 0) updateTab(tab.id, { profileId: sess.profileId });
+    return sess;
+  }, [updateTab]);
+
   const run = useCallback(async (sqlText: string) => {
     const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
     if (!tab) return;
@@ -291,17 +317,8 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       propsRef.current.onError('Nothing to run — write some SQL first');
       return;
     }
-    let sess = propsRef.current.session;
-    if (!sess || (tab.profileId !== 0 && sess.profileId !== tab.profileId)) {
-      const targetId = tab.profileId || sess?.profileId || 0;
-      if (!targetId) {
-        propsRef.current.onError('အရင် connection တစ်ခု ချိတ်ပါ (Connections tab)');
-        return;
-      }
-      sess = await propsRef.current.onEnsureSession(targetId);
-      if (!sess) return; // App already reported the connect error
-    }
-    if (tab.profileId === 0) updateTab(tab.id, { profileId: sess.profileId });
+    const sess = await ensureSessionForTab(tab);
+    if (!sess) return;
     // Safety classify each statement; confirm before destructive ones.
     // Read-only sessions skip the modal — backend rejection is the message.
     try {
@@ -325,16 +342,14 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       return;
     }
     await execute(sess, tab, sqlText);
-  }, [tabs, activeId, execute, updateTab]);
+  }, [tabs, activeId, execute, ensureSessionForTab]);
 
-  const runStatementUnderCursor = useCallback(async () => {
+  /** Selected text, else the statement under the cursor, else whole tab. */
+  const currentStatement = useCallback(async (): Promise<string> => {
     const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
-    if (!tab) return;
+    if (!tab) return '';
     const selection = editorRef.current?.getSelection() ?? '';
-    if (selection.trim()) {
-      await run(selection);
-      return;
-    }
+    if (selection.trim()) return selection;
     const sess = propsRef.current.session;
     const { doc, index } = editorRef.current?.getCursor() ?? { doc: tab.sql, index: tab.sql.length };
     if (sess) {
@@ -345,20 +360,68 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           const cursorRunes = jsIndexToRuneOffset(doc, index);
           const span = spans.find((s) => cursorRunes >= s.start && cursorRunes <= s.end)
             ?? spans[spans.length - 1];
-          await run(span.sql);
-          return;
+          return span.sql;
         }
       } catch { /* fall through to whole tab */ }
     }
-    await run(doc);
-  }, [tabs, activeId, run]);
+    return doc;
+  }, [tabs, activeId]);
+
+  const runStatementUnderCursor = useCallback(async () => {
+    await run(await currentStatement());
+  }, [run, currentStatement]);
+
+  const explainCurrent = useCallback(async (analyze: boolean, sqlOverride?: string) => {
+    const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
+    if (!tab) return;
+    const sqlText = sqlOverride ?? (await currentStatement());
+    if (!sqlText.trim()) {
+      propsRef.current.onError('Nothing to explain — write some SQL first');
+      return;
+    }
+    const sess = await ensureSessionForTab(tab);
+    if (!sess) return;
+    setExplainState((cur) => ({
+      tabId: tab.id, sql: sqlText, analyze, busy: true,
+      result: cur?.tabId === tab.id ? cur.result : null, error: '',
+    }));
+    try {
+      const result = await api.ExplainQuery(sess.id, sqlText, analyze);
+      setExplainState({
+        tabId: tab.id, sql: sqlText, analyze, busy: false,
+        result: { ...result, warnings: result.warnings ?? [] }, error: '',
+      });
+    } catch (e) {
+      setExplainState({
+        tabId: tab.id, sql: sqlText, analyze, busy: false,
+        result: null, error: errorMessage(e),
+      });
+    }
+  }, [tabs, activeId, currentStatement, ensureSessionForTab]);
+
+  const openAI = useCallback(async () => {
+    const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
+    if (!tab) return;
+    propsRef.current.onActivate();
+    const sess = await ensureSessionForTab(tab);
+    if (sess) setShowAI(true);
+  }, [tabs, activeId, ensureSessionForTab]);
 
   // Ctrl+Enter outside the editor (App dispatches; editor handles its own).
+  // Palette actions for explain / AI arrive the same way.
   useEffect(() => {
     const onRun = () => void runStatementUnderCursor();
+    const onExplain = () => { propsRef.current.onActivate(); void explainCurrent(false); };
+    const onAI = () => void openAI();
     window.addEventListener('dbqb:run-statement', onRun);
-    return () => window.removeEventListener('dbqb:run-statement', onRun);
-  }, [runStatementUnderCursor]);
+    window.addEventListener('dbqb:explain-query', onExplain);
+    window.addEventListener('dbqb:ask-ai', onAI);
+    return () => {
+      window.removeEventListener('dbqb:run-statement', onRun);
+      window.removeEventListener('dbqb:explain-query', onExplain);
+      window.removeEventListener('dbqb:ask-ai', onAI);
+    };
+  }, [runStatementUnderCursor, explainCurrent, openAI]);
 
   if (!active) return <p className="hint">Loading query tabs…</p>;
 
@@ -418,6 +481,14 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
             : 'not connected'}
         </span>
         <span className="sp" />
+        <button className="btn" disabled={explainState?.busy} onClick={() => void explainCurrent(false)}
+          title="Explain plan for the selected / current statement (does not execute it)">
+          🔍 Explain
+        </button>
+        <button className="btn" onClick={() => void openAI()}
+          title="Ask AI for SQL (schema names/types only — never row data)">
+          ✨ Ask AI
+        </button>
         <button className="btn" disabled={running} onClick={() => void run(editorRef.current?.getSelection() || '')}
           title="Run selected text">
           ▶ Selected
@@ -462,8 +533,30 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
               key={`${active.id}-${stmt.index}-${stmt.sql.slice(0, 40)}`}
               stmt={stmt}
               onExport={props.onExportQuery}
+              onExplain={(sql) => void explainCurrent(false, sql)}
             />
           ))}
+        </div>
+      )}
+
+      {explainState && explainState.tabId === active.id && (
+        <div style={{ marginTop: 12 }}>
+          {explainState.error && (
+            <div className="error-box">
+              ✗ Explain failed: {explainState.error}
+              <button className="btn small" style={{ marginLeft: 10 }} onClick={() => setExplainState(null)}>✕</button>
+            </div>
+          )}
+          {explainState.busy && !explainState.result && <p className="hint">Explaining…</p>}
+          {explainState.result && (
+            <ExplainPanel
+              result={explainState.result}
+              analyze={explainState.analyze}
+              busy={explainState.busy}
+              onToggleAnalyze={(next) => void explainCurrent(next, explainState.sql)}
+              onClose={() => setExplainState(null)}
+            />
+          )}
         </div>
       )}
 
@@ -517,6 +610,15 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           ))}
         </div>
       </div>
+
+      {showAI && session && (
+        <AIPanel
+          sessionId={session.id}
+          onInsert={(sql) => insertSql(sql)}
+          onRun={(sql) => void run(sql)}
+          onClose={() => setShowAI(false)}
+        />
+      )}
 
       {classifyState && (
         <ClassifyModal

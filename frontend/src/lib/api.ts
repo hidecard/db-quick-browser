@@ -305,6 +305,30 @@ export interface ColumnChange { name:string; sourceType:string; targetType:strin
 export interface TableDiff { name:string; columnsAdded:ColumnInfo[]; columnsRemoved:ColumnInfo[]; columnsChanged:ColumnChange[]; indexesAdded:IndexInfo[]; indexesRemoved:IndexInfo[]; foreignKeysAdded:FKInfo[]; foreignKeysRemoved:FKInfo[] }
 export interface SchemaCompareResult { sourceTables:number; targetTables:number; tablesAdded:string[]; tablesRemoved:string[]; tablesChanged:TableDiff[]; migrationSql:string }
 
+// --- Phase 6 contract: explain, fake data, AI assistant, JSON validator ---
+export interface ExplainNode { id:string; label:string; nodeType:string; table:string; detail:string; cost:number; rows:number; actualMs:number; warning:boolean; children:ExplainNode[] }
+export interface ExplainResult { dialect:string; analyze:boolean; sql:string; root:ExplainNode|null; raw:string; durationMs:number; warnings:string[] }
+export const FAKE_GENERATORS = ['name','email','phone','city','company','lorem','text','int','float','decimal','money','date','datetime','bool','uuid','enum','fk','skip'] as const;
+export type FakeGenerator = typeof FAKE_GENERATORS[number];
+export interface FakeColumnPlan { column:string; generator:string; enumValues?:string[] }
+export interface FakeRequest { sessionId:string; table:string; count:number; seed:number; columns:FakeColumnPlan[] }
+export interface FakePreview { table:string; columns:string[]; plans:FakeColumnPlan[]; rows:string[][] }
+export interface FakeResult { inserted:number; durationMs:number }
+export interface FakeProgressEvent { done:number; total:number }
+const mockFakeListeners=new Set<(e:FakeProgressEvent)=>void>();
+/** Subscribe to "fake:progress" {done,total}; mock emits locally. */
+export function onFakeProgress(cb:(e:FakeProgressEvent)=>void):()=>void{
+  const off=window.runtime?.EventsOn?.('fake:progress',(...data:unknown[])=>{ const d=data[0] as FakeProgressEvent; if(d) cb(d); });
+  if(!isWails()) mockFakeListeners.add(cb);
+  return ()=>{ if(typeof off==='function') off(); mockFakeListeners.delete(cb); };
+}
+function emitMockFakeProgress(e:FakeProgressEvent){ mockFakeListeners.forEach(cb=>cb(e)); }
+export interface AISettings { baseUrl:string; model:string; hasKey:boolean }
+export interface SaveAISettingsRequest { baseUrl:string; model:string; apiKey:string }
+export interface AIRequest { sessionId:string; question:string }
+export interface AIResponse { sql:string; explanation:string; model:string }
+export interface ValidateJSONResult { valid:boolean; error:string; position:number; formatted:string; minified:string; size:number }
+
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
   SaveProfile(p: Profile): Promise<Profile>;
@@ -350,6 +374,14 @@ export interface Api {
   ImportCSV(sessionId:string,req:ImportCSVRequest):Promise<ImportCSVResult>;
   GetERD(sessionId:string):Promise<ERDResult>;
   CompareSchemas(sessionA:string,sessionB:string):Promise<SchemaCompareResult>;
+  ExplainQuery(sessionId:string,sql:string,analyze:boolean):Promise<ExplainResult>;
+  PreviewFakeRows(req:FakeRequest):Promise<FakePreview>;
+  GenerateFakeRows(req:FakeRequest):Promise<FakeResult>;
+  CancelFakeGeneration():Promise<void>;
+  GetAISettings():Promise<AISettings>;
+  SaveAISettings(req:SaveAISettingsRequest):Promise<AISettings>;
+  AskAI(req:AIRequest):Promise<AIResponse>;
+  ValidateJSON(text:string):Promise<ValidateJSONResult>;
 }
 
 declare global {
@@ -828,6 +860,165 @@ function mockCodegen(table:string,target:string):string{
   return `export interface ${pascal} {\n${fields}\n}\n`;
 }
 
+// --- Mock Phase 6 helpers ---
+let mockAI: AISettings & { apiKey: string } = {
+  baseUrl: 'https://api.openai.com/v1', model: '', hasKey: false, apiKey: '',
+};
+let mockFakeCancelled = false;
+
+/** Deterministic PRNG so mock preview/generate agree for a seed. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const MOCK_FIRST = ['Aung', 'Thiri', 'Ko', 'May', 'Su', 'Nyi', 'Ei', 'Thura', 'Moe', 'Zaw', 'Hnin', 'Phyo'];
+const MOCK_LAST = ['Khant', 'Nanda', 'Thu', 'Myat', 'Htet', 'Aye', 'Win', 'Oo', 'Shwe', 'Lin'];
+const MOCK_CITIES = ['Yangon', 'Mandalay', 'Naypyidaw', 'Bago', 'Taunggyi', 'Mawlamyine', 'Pathein'];
+const MOCK_COMPANIES = ['AtuThin', 'Easy Zay', 'Shwe Mart', 'Golden Rice Co', 'Mandalay Tech', 'Ayeyar Logistics'];
+const MOCK_WORDS = 'quick brown fox jumps over lazy dog sample data for testing the grid'.split(' ');
+
+function mockInferGenerator(table: string, col: ColumnInfo): string {
+  if (col.pk || /BLOB|BYTEA|BINARY/i.test(col.type)) return 'skip';
+  if ((mockForeignKeys[table] ?? []).some((fk) => fk.fromColumn === col.name)) return 'fk';
+  const n = col.name.toLowerCase(); const t = col.type.toUpperCase();
+  if (/email/.test(n)) return 'email';
+  if (/phone|mobile/.test(n)) return 'phone';
+  if (/city|town/.test(n)) return 'city';
+  if (/company|shop|business/.test(n)) return 'company';
+  if (/name|title/.test(n)) return 'name';
+  if (/price|total|amount|balance|revenue|cost/.test(n)) return 'money';
+  if (/status|category|type|role/.test(n)) return 'enum';
+  if (/BOOL/.test(t) || /^is_|^has_/.test(n)) return 'bool';
+  if (/TIMESTAMP|DATETIME/.test(t)) return 'datetime';
+  if (/DATE/.test(t)) return 'date';
+  if (/DECIMAL|NUMERIC|REAL|FLOAT|DOUBLE/.test(t)) return 'decimal';
+  if (/INT/.test(t)) return 'int';
+  if (/JSON/.test(t)) return 'skip';
+  return 'text';
+}
+
+function mockResolvePlans(table: string, requested: FakeColumnPlan[]): FakeColumnPlan[] {
+  const t = mockTables[table];
+  if (!t) throw new Error('unknown_table: Table not found: ' + table);
+  return t.columns.map((col) => {
+    const req = requested.find((p) => p.column === col.name);
+    const inferred = mockInferGenerator(table, col);
+    // FK columns always resolve to fk and PK/blob to skip, like the backend.
+    const generator = inferred === 'fk' || inferred === 'skip' ? inferred : (req?.generator || inferred);
+    return { column: col.name, generator, ...(req?.enumValues?.length ? { enumValues: req.enumValues } : {}) };
+  });
+}
+
+function mockFakeValue(table: string, plan: FakeColumnPlan, rnd: () => number, i: number): string {
+  const pick = <T,>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)];
+  const t = mockTables[table];
+  switch (plan.generator) {
+    case 'skip': return '';
+    case 'name': return `${pick(MOCK_FIRST)} ${pick(MOCK_LAST)}`;
+    case 'email': return `user${i + 1}.${Math.floor(rnd() * 900 + 100)}@example.com`;
+    case 'phone': return `09-${Math.floor(rnd() * 900 + 100)}-${Math.floor(rnd() * 900000 + 100000)}`;
+    case 'city': return pick(MOCK_CITIES);
+    case 'company': return pick(MOCK_COMPANIES);
+    case 'lorem': return Array.from({ length: 8 }, () => pick(MOCK_WORDS)).join(' ') + '.';
+    case 'text': return `${pick(MOCK_WORDS)} ${pick(MOCK_WORDS)} ${i + 1}`;
+    case 'int': return String(Math.floor(rnd() * 1000));
+    case 'float': return (rnd() * 100).toFixed(4);
+    case 'decimal': return (rnd() * 1000).toFixed(2);
+    case 'money': return String(Math.floor(rnd() * 200) * 500);
+    case 'date': return `2026-${String(1 + Math.floor(rnd() * 12)).padStart(2, '0')}-${String(1 + Math.floor(rnd() * 28)).padStart(2, '0')}`;
+    case 'datetime': return `2026-12-${String(1 + Math.floor(rnd() * 28)).padStart(2, '0')} ${String(Math.floor(rnd() * 24)).padStart(2, '0')}:${String(Math.floor(rnd() * 60)).padStart(2, '0')}:00`;
+    case 'bool': return rnd() < 0.5 ? 'true' : 'false';
+    case 'uuid': return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+      const r = Math.floor(rnd() * 16); return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+    });
+    case 'enum': {
+      let values = plan.enumValues?.filter(Boolean) ?? [];
+      if (values.length === 0 && t) {
+        const idx = t.columns.findIndex((c) => c.name === plan.column);
+        values = [...new Set(t.rows.map((r) => r[idx]?.value).filter(Boolean))];
+      }
+      return values.length ? pick(values) : 'active';
+    }
+    case 'fk': {
+      const fk = (mockForeignKeys[table] ?? []).find((f) => f.fromColumn === plan.column);
+      const parent = fk ? mockTables[fk.toTable] : undefined;
+      if (fk && parent) {
+        const idx = parent.columns.findIndex((c) => c.name === fk.toColumn);
+        const vals = parent.rows.map((r) => r[idx]?.value).filter(Boolean);
+        if (vals.length) return pick(vals);
+      }
+      return '1';
+    }
+    default: return '';
+  }
+}
+
+function mockFakeRows(table: string, plans: FakeColumnPlan[], seed: number, count: number): string[][] {
+  const rnd = mulberry32(seed);
+  return Array.from({ length: count }, (_, i) => plans.map((p) => mockFakeValue(table, p, rnd, i)));
+}
+
+function mockExplain(sql: string, analyze: boolean): ExplainResult {
+  const spans = mockSplit(sql).filter((s) => s.sql.trim().replace(/;$/, '').trim());
+  if (spans.length !== 1) throw new Error('invalid_sql: Explain needs exactly one statement');
+  const text = spans[0].sql.trim().replace(/;$/, '');
+  const kind = (text.split(/\s+/)[0] ?? '').toLowerCase();
+  const driver = mockSessionProfile?.driver ?? 'sqlite';
+  if (analyze && kind !== 'select' && kind !== 'with') {
+    throw new Error('invalid_sql: EXPLAIN ANALYZE is only allowed for SELECT');
+  }
+  const tableMatch = text.match(/\bfrom\s+["'`]?([A-Za-z_][\w]*)/i);
+  const table = tableMatch?.[1] ?? 'users';
+  const hasWhere = /\bwhere\b/i.test(text);
+  const hasJoin = /\bjoin\b/i.test(text);
+  const warnings: string[] = [];
+  let effectiveAnalyze = analyze;
+  if (analyze && driver === 'sqlite') {
+    effectiveAnalyze = false;
+    warnings.push('SQLite has no EXPLAIN ANALYZE — showing the estimated plan; the query was not executed.');
+  }
+  if (!hasWhere && kind === 'select') warnings.push(`Full table scan on ${table} — consider adding a WHERE clause or an index.`);
+  const scan: ExplainNode = {
+    id: '2', label: hasWhere ? `Index Scan using idx_${table}_city` : `Seq Scan on ${table}`,
+    nodeType: hasWhere ? 'Index Scan' : 'Seq Scan', table,
+    detail: hasWhere ? 'Index Cond: (city = \'Yangon\')' : 'Filter: none (mock plan)',
+    cost: hasWhere ? 8.3 : 35.5, rows: hasWhere ? 12 : 1250,
+    actualMs: effectiveAnalyze ? (hasWhere ? 0.42 : 3.18) : 0,
+    warning: !hasWhere, children: [],
+  };
+  const children: ExplainNode[] = [scan];
+  if (hasJoin) {
+    children.push({
+      id: '3', label: 'Hash Join', nodeType: 'Hash Join', table: '',
+      detail: 'Hash Cond: (orders.user_id = users.id) (mock plan)',
+      cost: 22.1, rows: 480, actualMs: effectiveAnalyze ? 1.07 : 0, warning: false,
+      children: [{
+        id: '4', label: 'Seq Scan on orders', nodeType: 'Seq Scan', table: 'orders',
+        detail: '', cost: 18.0, rows: 900, actualMs: effectiveAnalyze ? 0.88 : 0,
+        warning: true, children: [],
+      }],
+    });
+    warnings.push('Sequential scan on orders in the join (mock plan).');
+  }
+  const root: ExplainNode = {
+    id: '1', label: /order\s+by/i.test(text) ? 'Sort' : 'Limit',
+    nodeType: /order\s+by/i.test(text) ? 'Sort' : 'Limit', table: '',
+    detail: /order\s+by/i.test(text) ? 'Sort Key: created_at DESC' : '',
+    cost: 42.17, rows: 100, actualMs: effectiveAnalyze ? 4.02 : 0,
+    warning: false, children,
+  };
+  return {
+    dialect: driver, analyze: effectiveAnalyze, sql: text, root,
+    raw: JSON.stringify([{ Plan: root }], null, 2) + '\n-- mock plan',
+    durationMs: effectiveAnalyze ? 5 : 2, warnings,
+  };
+}
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -1247,6 +1438,117 @@ const mockApi: Api = {
         '',
       ].join('\n'),
     };
+  },
+  async ExplainQuery(_sessionId, sql, analyze) {
+    return mockExplain(sql, analyze);
+  },
+  async PreviewFakeRows(req) {
+    const t = mockTables[req.table];
+    if (!t) throw new Error('unknown_table: Table not found: ' + req.table);
+    const plans = mockResolvePlans(req.table, req.columns ?? []);
+    const n = Math.min(10, Math.max(1, req.count || 10));
+    return {
+      table: req.table, columns: t.columns.map((c) => c.name), plans,
+      rows: mockFakeRows(req.table, plans, req.seed, n),
+    };
+  },
+  async GenerateFakeRows(req) {
+    if (mockSessionProfile?.readOnly) {
+      throw new Error('read_only: This connection is read-only — fake-data generation is disabled');
+    }
+    const t = mockTables[req.table];
+    if (!t) throw new Error('unknown_table: Table not found: ' + req.table);
+    if (!Number.isInteger(req.count) || req.count < 1 || req.count > 100000) {
+      throw new Error('invalid_count: Count must be between 1 and 100000');
+    }
+    const plans = mockResolvePlans(req.table, req.columns ?? []);
+    const started = Date.now();
+    mockFakeCancelled = false;
+    const steps = 8;
+    for (let i = 1; i <= steps; i++) {
+      await new Promise((r) => setTimeout(r, 140));
+      if (mockFakeCancelled) {
+        mockFakeCancelled = false;
+        throw new Error('cancelled: Fake-data generation cancelled — nothing was inserted');
+      }
+      emitMockFakeProgress({ done: Math.round((req.count * i) / steps), total: req.count });
+    }
+    // Materialise (capped in the mock so the grid stays light).
+    const rows = mockFakeRows(req.table, plans, req.seed, Math.min(req.count, 500));
+    for (const values of rows) {
+      t.rows.push(t.columns.map((col, idx) => {
+        if (plans[idx].generator === 'skip') {
+          if (col.pk) {
+            const max = Math.max(0, ...t.rows.map((r) => Number(r[idx].value) || 0));
+            return cell(String(max + 1), 'int');
+          }
+          if (col.hasDefault && col.defaultValue) {
+            return cellFromValue(col, { isNull: false, value: col.defaultValue.replace(/^'(.*)'$/, '$1') });
+          }
+          return { kind: 'null', value: '' };
+        }
+        return cellFromValue(col, { isNull: false, value: values[idx] });
+      }));
+    }
+    return { inserted: req.count, durationMs: Math.max(1, Date.now() - started) };
+  },
+  async CancelFakeGeneration() {
+    mockFakeCancelled = true;
+  },
+  async GetAISettings() {
+    return { baseUrl: mockAI.baseUrl, model: mockAI.model, hasKey: mockAI.hasKey };
+  },
+  async SaveAISettings(req) {
+    const baseUrl = req.baseUrl.trim() || 'https://api.openai.com/v1';
+    let url: URL;
+    try { url = new URL(baseUrl); } catch {
+      throw new Error('invalid_url: Base URL must be an http/https URL');
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error('invalid_url: Base URL must be an http/https URL');
+    }
+    if (req.apiKey) { mockAI.apiKey = req.apiKey; mockAI.hasKey = true; }
+    mockAI = { ...mockAI, baseUrl, model: req.model.trim() };
+    return { baseUrl: mockAI.baseUrl, model: mockAI.model, hasKey: mockAI.hasKey };
+  },
+  async AskAI(req) {
+    if (!req.question.trim()) throw new Error('invalid_question: Ask a question first');
+    if (!mockAI.model) {
+      throw new Error('ai_not_configured: Set a model in AI settings first (e.g. gpt-4o-mini, or a local Ollama model)');
+    }
+    await new Promise((r) => setTimeout(r, 500));
+    const q = req.question.toLowerCase();
+    const table = Object.keys(mockTables).find((name) => q.includes(name.replace(/_/g, ' ')) || q.includes(name)) ?? 'users';
+    const sql = /count|how many/.test(q)
+      ? `SELECT COUNT(*) AS total FROM ${table};`
+      : /per|by|group/.test(q) && table === 'orders'
+        ? "SELECT status, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY status\nORDER BY revenue DESC;"
+        : `SELECT * FROM ${table}\nORDER BY id DESC\nLIMIT 20;`;
+    return {
+      sql,
+      explanation: `Mock answer (browser preview — no provider was contacted). It reads from ${table}; review the SQL before running it.`,
+      model: mockAI.model,
+    };
+  },
+  async ValidateJSON(text) {
+    const size = new TextEncoder().encode(text).length;
+    if (size > 1024 * 1024) {
+      return { valid: false, error: 'JSON is larger than the 1 MB validation cap', position: 0, formatted: '', minified: '', size };
+    }
+    try {
+      const value: unknown = JSON.parse(text);
+      return {
+        valid: true, error: '', position: 0,
+        formatted: JSON.stringify(value, null, 2), minified: JSON.stringify(value), size,
+      };
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      const m = message.match(/position (\d+)/i);
+      return {
+        valid: false, error: message, position: m ? Number(m[1]) : 0,
+        formatted: '', minified: '', size,
+      };
+    }
   },
 };
 

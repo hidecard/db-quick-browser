@@ -376,12 +376,14 @@ export function ColumnStatsPopover({
 // --- Settings ---
 
 export function SettingsModal({
-  settings, isProd, onSave, onClose,
+  settings, isProd, onSave, onClose, aiSection,
 }: {
   settings: Settings;
   isProd: boolean;
   onSave(s: Settings): void;
   onClose(): void;
+  /** Phase 6 AI settings (own Save button; injected to avoid import cycle). */
+  aiSection?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<Settings>({ ...settings });
   const set = (patch: Partial<Settings>) => setDraft((d) => ({ ...d, ...patch }));
@@ -453,6 +455,7 @@ export function SettingsModal({
         History and saved queries are stored locally only (app.db on this machine).
         Avoid pasting secrets into SQL — history keeps what you ran.
       </p>
+      {aiSection}
     </ModalShell>
   );
 }
