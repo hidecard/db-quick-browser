@@ -65,6 +65,7 @@ func (a *App) ApplyChanges(sessionID string, cs model.ChangeSet) (model.ApplyRes
 	if err != nil {
 		return model.ApplyResult{}, mapError(err)
 	}
+	a.clearStatsCache(sessionID)
 	if store, err := a.requireStore(); err == nil {
 		// The change is already committed; an audit-write failure must
 		// not report the edit as failed.

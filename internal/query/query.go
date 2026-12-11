@@ -217,6 +217,16 @@ func FetchPage(ctx context.Context, db *sql.DB, d drivers.Dialect, detail model.
 // (backend layer of the read-only guard). SELECT results are capped at
 // ResultCap rows with a truncated flag.
 func RunQuery(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText string, readOnly bool, timeout time.Duration) (model.QueryResult, error) {
+	return RunQueryCap(ctx, db, d, sqlText, readOnly, timeout, ResultCap)
+}
+
+// RunQueryCap is RunQuery with a caller-chosen result cap (the Settings
+// result cap; <= 0 means ResultCap). Cancelling ctx aborts the running
+// statement and reports code "query_cancelled".
+func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText string, readOnly bool, timeout time.Duration, resultCap int) (model.QueryResult, error) {
+	if resultCap <= 0 {
+		resultCap = ResultCap
+	}
 	trimmed := strings.TrimSpace(sqlText)
 	if trimmed == "" {
 		return model.QueryResult{}, model.NewError("empty_query", "Query is empty", "", false)
@@ -250,13 +260,13 @@ func RunQuery(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText string
 			return result, err
 		}
 		result.Columns = cols
-		cells, err := scanRows(rows, nil, ResultCap+1)
+		cells, err := scanRows(rows, nil, resultCap+1)
 		if err != nil {
 			return result, wrapExecError(ctx, err)
 		}
-		if len(cells) > ResultCap {
+		if len(cells) > resultCap {
 			result.Truncated = true
-			cells = cells[:ResultCap]
+			cells = cells[:resultCap]
 		}
 		result.Rows = cells
 		result.RowsReturned = len(cells)
@@ -274,6 +284,9 @@ func RunQuery(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText string
 }
 
 func wrapExecError(ctx context.Context, err error) error {
+	if ctx.Err() == context.Canceled {
+		return model.NewError("query_cancelled", "Query was cancelled", err.Error(), true)
+	}
 	if ctx.Err() == context.DeadlineExceeded {
 		return model.NewError("query_timeout", "Query timed out and was cancelled", err.Error(), true)
 	}

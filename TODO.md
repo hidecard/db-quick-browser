@@ -41,12 +41,13 @@
 
 ## Phase 4 — Daily-driver polish
 
-- [ ] Ctrl+K command palette; multi-tab SQL scratchpad + restore; saved queries UI
-- [ ] CodeMirror 6 editor + schema autocomplete; query cancellation button
-- [ ] Export CSV/JSON/SQL streaming with progress
-- [ ] Code generation (Laravel Model / Go struct / TS type)
-- [ ] Column stats popover; backup/dump; query result chart
-- [ ] Settings (theme, page size, timeouts); keyboard shortcuts
+- [x] Ctrl+K command palette; multi-tab SQL scratchpad + restore; saved queries UI (+ history search, pin/recent tables)
+- [x] CodeMirror 6 editor + schema autocomplete; query cancellation button (+ run selected/statement, multi-statement)
+- [x] Export CSV/JSON/SQL streaming with progress + cancel (page/filtered/query scopes)
+- [x] Code generation (Laravel Model / Go struct / TS type)
+- [x] Column stats popover; backup/dump (no restore); query result chart (SVG/PNG)
+- [x] Settings (theme dark/light/system, page size, timeouts, result cap, font size); keyboard shortcuts + help
+- [ ] Phase 4 UX in the real Wails window (palette, editor, save dialogs, progress events) — needs a desktop machine
 
 ## v1.5
 

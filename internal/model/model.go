@@ -215,12 +215,14 @@ type HistoryEntry struct {
 	CreatedAt    string `json:"createdAt"`
 }
 
-// SavedQuery is a pinned query.
+// SavedQuery is a named, reusable query. Pinned queries sort first in
+// ListSavedQueries.
 type SavedQuery struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`
 	SQL       string `json:"sql"`
 	ProfileID int64  `json:"profileId"`
+	Pinned    bool   `json:"pinned"`
 	CreatedAt string `json:"createdAt"`
 }
 

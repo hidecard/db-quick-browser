@@ -18,7 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 3
+const schemaVersion = 4
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -105,6 +105,7 @@ func (s *Store) migrate() error {
 			name TEXT NOT NULL,
 			sql_text TEXT NOT NULL,
 			profile_id INTEGER NOT NULL DEFAULT 0,
+			pinned INTEGER NOT NULL DEFAULT 0,
 			created_at TEXT NOT NULL
 		)`,
 		`CREATE TABLE IF NOT EXISTS settings (
@@ -133,7 +134,7 @@ func (s *Store) migrate() error {
 	}
 	// v2 columns for databases created by Phase 1 (CREATE TABLE above is
 	// a no-op for them). Check pragma first so re-running is harmless.
-	existing, err := s.profileColumns()
+	existing, err := s.tableColumns("profiles")
 	if err != nil {
 		return err
 	}
@@ -146,11 +147,24 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("migrate add %s: %w", col, err)
 		}
 	}
+	// v4: saved_queries.pinned (Phase 4 saved-queries UI).
+	savedCols, err := s.tableColumns("saved_queries")
+	if err != nil {
+		return err
+	}
+	if !savedCols["pinned"] {
+		if _, err := s.db.Exec(
+			`ALTER TABLE saved_queries ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0`); err != nil {
+			return fmt.Errorf("migrate add pinned: %w", err)
+		}
+	}
 	return nil
 }
 
-func (s *Store) profileColumns() (map[string]bool, error) {
-	rows, err := s.db.Query(`PRAGMA table_info(profiles)`)
+// tableColumns returns the column set of one of the app's own tables.
+// The name is only ever a literal from migrate, never user input.
+func (s *Store) tableColumns(table string) (map[string]bool, error) {
+	rows, err := s.db.Query(`PRAGMA table_info(` + table + `)`)
 	if err != nil {
 		return nil, err
 	}
@@ -362,22 +376,20 @@ func (s *Store) ListHistory(limit int) ([]model.HistoryEntry, error) {
 	return entries, rows.Err()
 }
 
-// --- Saved queries & settings (tables ready; UI lands in Phase 4) ---
+// --- Saved queries & settings ---
+// (Phase 4 methods — SaveSavedQuery/DeleteSavedQuery/SearchHistory and
+// the Settings/QueryTabs JSON objects — live in phase4.go.)
 
+// SaveQuery is the Phase 1 name for SaveSavedQuery, kept for existing
+// callers.
 func (s *Store) SaveQuery(q model.SavedQuery) (model.SavedQuery, error) {
-	res, err := s.db.Exec(
-		`INSERT INTO saved_queries(name, sql_text, profile_id, created_at) VALUES(?,?,?,?)`,
-		q.Name, q.SQL, q.ProfileID, now())
-	if err != nil {
-		return q, err
-	}
-	q.ID, _ = res.LastInsertId()
-	return q, nil
+	return s.SaveSavedQuery(q)
 }
 
 func (s *Store) ListSavedQueries() ([]model.SavedQuery, error) {
 	rows, err := s.db.Query(
-		`SELECT id, name, sql_text, profile_id, created_at FROM saved_queries ORDER BY name`)
+		`SELECT id, name, sql_text, profile_id, pinned, created_at
+		 FROM saved_queries ORDER BY pinned DESC, name ASC, id ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -385,9 +397,11 @@ func (s *Store) ListSavedQueries() ([]model.SavedQuery, error) {
 	queries := []model.SavedQuery{}
 	for rows.Next() {
 		var q model.SavedQuery
-		if err := rows.Scan(&q.ID, &q.Name, &q.SQL, &q.ProfileID, &q.CreatedAt); err != nil {
+		var pinned int
+		if err := rows.Scan(&q.ID, &q.Name, &q.SQL, &q.ProfileID, &pinned, &q.CreatedAt); err != nil {
 			return nil, err
 		}
+		q.Pinned = pinned != 0
 		queries = append(queries, q)
 	}
 	return queries, rows.Err()

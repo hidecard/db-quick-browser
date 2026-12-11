@@ -1,0 +1,177 @@
+package model
+
+// Phase 4 DTOs: multi-statement tabs, saved queries/settings/tabs
+// persistence, streaming export, column stats and backup/dump. Field
+// names and JSON tags are the binding contract the frontend is built
+// against; keep them stable.
+
+// StatementSpan is one statement carved out of a multi-statement SQL
+// text by the dialect-aware splitter. Start/End are rune offsets into
+// the original text (End exclusive) covering the trimmed statement
+// without its terminating semicolon; SQL is that trimmed text.
+type StatementSpan struct {
+	SQL   string `json:"sql"`
+	Start int    `json:"start"`
+	End   int    `json:"end"`
+}
+
+// StatementResult is the outcome of one statement inside RunQueryTab.
+// Execution stops at the first failing statement; that statement carries
+// Error (the mapped AppError text) and later statements are not run and
+// not present in the slice.
+type StatementResult struct {
+	Index  int         `json:"index"`
+	SQL    string      `json:"sql"`
+	Result QueryResult `json:"result"`
+	Error  string      `json:"error,omitempty"`
+}
+
+// Settings is the persisted user-settings object (one JSON value in the
+// settings table). PinnedTables/RecentTables hold "profileID:table"
+// strings managed by the frontend; the backend only persists them.
+type Settings struct {
+	Theme               string   `json:"theme"` // system | dark | light
+	DefaultPageSize     int      `json:"defaultPageSize"`
+	QueryTimeoutSec     int      `json:"queryTimeoutSec"`
+	ResultCap           int      `json:"resultCap"`
+	ConfirmBeforeDelete bool     `json:"confirmBeforeDelete"`
+	GridFontSize        int      `json:"gridFontSize"`
+	PinnedTables        []string `json:"pinnedTables"`
+	RecentTables        []string `json:"recentTables"`
+}
+
+// DefaultSettings returns the settings used before anything is saved
+// (and the fallback for any field missing from a stored object).
+func DefaultSettings() Settings {
+	return Settings{
+		Theme:               "system",
+		DefaultPageSize:     100,
+		QueryTimeoutSec:     30,
+		ResultCap:           10000,
+		ConfirmBeforeDelete: true,
+		GridFontSize:        13,
+		PinnedTables:        []string{},
+		RecentTables:        []string{},
+	}
+}
+
+// NormalizeSettings clamps a settings object into the supported ranges,
+// substituting defaults for missing/invalid values. ConfirmBeforeDelete
+// is left untouched: false is a legitimate saved value.
+func NormalizeSettings(s Settings) Settings {
+	d := DefaultSettings()
+	switch s.Theme {
+	case "system", "dark", "light":
+	default:
+		s.Theme = d.Theme
+	}
+	if s.DefaultPageSize <= 0 {
+		s.DefaultPageSize = d.DefaultPageSize
+	}
+	if s.DefaultPageSize > 1000 {
+		s.DefaultPageSize = 1000
+	}
+	if s.QueryTimeoutSec <= 0 {
+		s.QueryTimeoutSec = d.QueryTimeoutSec
+	}
+	if s.QueryTimeoutSec > 3600 {
+		s.QueryTimeoutSec = 3600
+	}
+	if s.ResultCap <= 0 {
+		s.ResultCap = d.ResultCap
+	}
+	if s.ResultCap > 1000000 {
+		s.ResultCap = 1000000
+	}
+	if s.GridFontSize <= 0 {
+		s.GridFontSize = d.GridFontSize
+	}
+	if s.GridFontSize < 10 {
+		s.GridFontSize = 10
+	}
+	if s.GridFontSize > 24 {
+		s.GridFontSize = 24
+	}
+	if s.PinnedTables == nil {
+		s.PinnedTables = []string{}
+	}
+	if s.RecentTables == nil {
+		s.RecentTables = []string{}
+	}
+	return s
+}
+
+// QueryTab is one persisted SQL scratchpad tab, restored on startup.
+type QueryTab struct {
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+	SQL       string `json:"sql"`
+	ProfileID int64  `json:"profileId"`
+}
+
+// ExportRequest describes one streaming export job. Scope is "page"
+// (the PageRequest page as-is), "filtered" (every row matching the
+// PageRequest search/filters/sort, streamed in chunks) or "query"
+// (req.SQL, SELECT only, streamed). Format is csv|json|sql; the SQL
+// format inserts into Table (or Page.Table, or "query_result").
+// FilePath may be empty in the desktop window, in which case a native
+// save dialog asks for it; JobID keys progress events and CancelJob.
+type ExportRequest struct {
+	JobID    string      `json:"jobId"`
+	Format   string      `json:"format"` // csv | json | sql
+	Scope    string      `json:"scope"`  // page | filtered | query
+	Table    string      `json:"table"`
+	Page     PageRequest `json:"page"`
+	SQL      string      `json:"sql"`
+	FilePath string      `json:"filePath"`
+}
+
+// ExportResult reports a finished export file.
+type ExportResult struct {
+	FilePath string `json:"filePath"`
+	Rows     int64  `json:"rows"`
+	Bytes    int64  `json:"bytes"`
+	Format   string `json:"format"`
+}
+
+// ProgressEvent is emitted on "export:progress" / "backup:progress"
+// while a job streams (throttled), once more with Done=true on success,
+// and with Error set on failure/cancellation. On failure the partial
+// file is removed.
+type ProgressEvent struct {
+	JobID string `json:"jobId"`
+	Rows  int64  `json:"rows"`
+	Bytes int64  `json:"bytes"`
+	Done  bool   `json:"done"`
+	Error string `json:"error,omitempty"`
+}
+
+// ColumnStats summarises one column. Min/Max are the text form of the
+// native MIN/MAX ("" when the table is empty or all values are NULL).
+// MaxLength is the maximum LENGTH of the value's text form (bytes for
+// MySQL LENGTH). Cached marks a result served from the in-memory cache;
+// FullScanHint is set for large tables where computing stats scanned
+// the whole table and may be slow on bigger data.
+type ColumnStats struct {
+	Table         string  `json:"table"`
+	Column        string  `json:"column"`
+	TotalRows     int64   `json:"totalRows"`
+	NullCount     int64   `json:"nullCount"`
+	DistinctCount int64   `json:"distinctCount"`
+	NullPercent   float64 `json:"nullPercent"`
+	Min           string  `json:"min"`
+	Max           string  `json:"max"`
+	MaxLength     int     `json:"maxLength"`
+	Cached        bool    `json:"cached"`
+	FullScanHint  bool    `json:"fullScanHint"`
+}
+
+// BackupResult reports a finished backup/dump file. Tables counts base
+// tables dumped (views are not counted); Rows is the total data rows
+// written (for SQLite, counted in the source before VACUUM INTO).
+type BackupResult struct {
+	FilePath string `json:"filePath"`
+	Tables   int    `json:"tables"`
+	Rows     int64  `json:"rows"`
+	Bytes    int64  `json:"bytes"`
+}

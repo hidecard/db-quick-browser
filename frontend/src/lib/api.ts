@@ -256,6 +256,29 @@ export interface TestResult {
   message: string;
 }
 
+
+// --- Phase 4 contract ---
+export interface StatementResult { index:number; sql:string; result:QueryResult|null; error:string }
+export interface SplitSpan { sql:string; start:number; end:number } // rune offsets
+export interface SavedQuery { id:number; name:string; sql:string; profileId:number; createdAt:string; pinned?:boolean }
+export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; pinnedTables:string[]; recentTables:string[] }
+export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,pinnedTables:[],recentTables:[]});
+export interface QueryTab { id:string; title:string; sql:string; profileId:number }
+export interface ExportRequest { jobId:string; format:string; scope:string; table:string; page?:PageRequest; sql:string; filePath:string }
+export interface ExportResult { filePath:string; rows:number; bytes:number; format:string }
+export interface ColumnStats { table:string; column:string; totalRows:number; nullCount:number; distinctCount:number; nullPercent:number; min:string; max:string; maxLength:number; cached:boolean; fullScanHint:boolean }
+export interface BackupResult { filePath:string; tables:number; rows:number; bytes:number }
+export interface ProgressEvent { jobId:string; rows:number; bytes:number; done:boolean; error:string }
+/** Subscribe to backend progress events; no-op unsubscribe in browser mock
+ *  (mock jobs emit through the local emitter below instead). */
+const mockProgressListeners:Record<string,Set<(e:ProgressEvent)=>void>>={};
+export function onProgress(event:'export:progress'|'backup:progress',cb:(e:ProgressEvent)=>void):()=>void{
+  const off=window.runtime?.EventsOn?.(event,(...data:unknown[])=>{ const d=data[0] as ProgressEvent; if(d) cb(d); });
+  if(!isWails()){ (mockProgressListeners[event]??=new Set()).add(cb); }
+  return ()=>{ if(typeof off==='function') off(); mockProgressListeners[event]?.delete(cb); };
+}
+function emitMockProgress(event:string,e:ProgressEvent){ mockProgressListeners[event]?.forEach(cb=>cb(e)); }
+
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
   SaveProfile(p: Profile): Promise<Profile>;
@@ -280,6 +303,22 @@ export interface Api {
   GetUIState(): Promise<UIState>;
   SetUIState(state: UIState): Promise<void>;
   SecretStoreInfo(): Promise<SecretStoreInfo>;
+  RunQueryTab(sessionId:string,tabId:string,sql:string):Promise<StatementResult[]>;
+  SplitSQL(sessionId:string,sql:string):Promise<SplitSpan[]>;
+  CancelQuery(tabId:string):Promise<void>;
+  ListSavedQueries():Promise<SavedQuery[]>;
+  SaveSavedQuery(q:SavedQuery):Promise<SavedQuery>;
+  DeleteSavedQuery(id:number):Promise<void>;
+  SearchHistory(query:string,limit:number):Promise<HistoryEntry[]>;
+  GetSettings():Promise<Settings>;
+  SaveSettings(s:Settings):Promise<void>;
+  GetQueryTabs():Promise<QueryTab[]>;
+  SaveQueryTabs(tabs:QueryTab[]):Promise<void>;
+  ExportData(sessionId:string,req:ExportRequest):Promise<ExportResult>;
+  CancelJob(jobId:string):Promise<void>;
+  GenerateCode(sessionId:string,table:string,target:string):Promise<string>;
+  ColumnStats(sessionId:string,table:string,column:string):Promise<ColumnStats>;
+  BackupDatabase(sessionId:string,jobId:string):Promise<BackupResult>;
 }
 
 declare global {
@@ -661,6 +700,60 @@ function mockFilterMatch(cellValue: Cell, f: Filter): boolean {
   }
 }
 
+
+// --- Mock Phase 4 state (localStorage so browser preview persists) ---
+function lsGet<T>(k:string,fallback:T):T{ try{ const v=localStorage.getItem('dbqb:'+k); return v?JSON.parse(v) as T:fallback; }catch{ return fallback; } }
+function lsSet(k:string,v:unknown){ try{ localStorage.setItem('dbqb:'+k,JSON.stringify(v)); }catch{/* ignore */} }
+let mockSaved:SavedQuery[]=lsGet('saved',[
+ {id:1,name:'Daily sales',sql:'SELECT day, orders, revenue FROM daily_sales ORDER BY day DESC;',profileId:1,createdAt:'',pinned:true},
+ {id:2,name:'Active users',sql:"SELECT id, name, city FROM users WHERE status = 'active';",profileId:1,createdAt:''},
+]);
+let mockSettings:Settings={...defaultSettings(),...lsGet<Partial<Settings>>('settings',{})};
+let mockTabs:QueryTab[]=lsGet('tabs',[]);
+const mockCancelledJobs=new Set<string>();
+const mockCancelledTabs=new Set<string>();
+function mockSplit(sql:string):SplitSpan[]{
+  // Naive splitter for the mock only: semicolons outside single quotes.
+  const spans:SplitSpan[]=[]; let start=0; let inStr=false;
+  const runes=[...sql];
+  for(let i=0;i<runes.length;i++){ const ch=runes[i];
+    if(ch==="'"){ if(inStr&&runes[i+1]==="'") i++; else inStr=!inStr; }
+    else if(ch===';'&&!inStr){ const text=runes.slice(start,i+1).join(''); if(text.trim().replace(/;$/,'').trim()) spans.push({sql:text,start,end:i+1}); start=i+1; }
+  }
+  const tail=runes.slice(start).join('');
+  if(tail.trim()) spans.push({sql:tail,start,end:runes.length});
+  return spans;
+}
+async function mockJob(event:string,jobId:string,totalRows:number):Promise<void>{
+  const steps=8;
+  for(let i=1;i<=steps;i++){
+    await new Promise(r=>setTimeout(r,160));
+    if(mockCancelledJobs.has(jobId)){ mockCancelledJobs.delete(jobId);
+      emitMockProgress(event,{jobId,rows:Math.round(totalRows*(i-1)/steps),bytes:0,done:true,error:'cancelled'});
+      throw new Error('cancelled: Job cancelled'); }
+    emitMockProgress(event,{jobId,rows:Math.round(totalRows*i/steps),bytes:Math.round(totalRows*i/steps)*64,done:i===steps,error:''});
+  }
+}
+function mockCodegen(table:string,target:string):string{
+  const t=mockTables[table]; if(!t) throw new Error('unknown_table: Table not found: '+table);
+  const pascal=table.split('_').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join('').replace(/s$/,'');
+  if(target==='laravel'){
+    const fill=t.columns.filter(c=>!c.pk).map(c=>`'${c.name}'`).join(', ');
+    const casts=t.columns.filter(c=>/BOOL|DATE|JSON/i.test(c.type)).map(c=>`'${c.name}' => '${/BOOL/i.test(c.type)?'boolean':/JSON/i.test(c.type)?'array':'datetime'}'`).join(', ');
+    const rels=(mockForeignKeys[table]??[]).map(fk=>`\n    public function ${fk.toTable.replace(/s$/,'')}() { return $this->belongsTo(${fk.toTable.split('_').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join('').replace(/s$/,'')}::class, '${fk.fromColumn}'); }`).join('');
+    return `<?php\n\nnamespace App\\Models;\n\nuse Illuminate\\Database\\Eloquent\\Model;\n\nclass ${pascal} extends Model\n{\n    protected $table = '${table}';\n    protected $fillable = [${fill}];\n    protected $casts = [${casts}];${rels}\n}\n`;
+  }
+  if(target==='go'){
+    const goType=(c:ColumnInfo)=>/INT/i.test(c.type)?'int64':/REAL|FLOAT|DOUBLE|DECIMAL/i.test(c.type)?'float64':/BOOL/i.test(c.type)?'bool':/DATE|TIME/i.test(c.type)?'time.Time':'string';
+    const fields=t.columns.map(c=>{ const name=c.name.split('_').map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(''); const ty=c.notNull||c.pk?goType(c):'*'+goType(c);
+      return `\t${name} ${ty} \`db:"${c.name}" json:"${c.name}"\``; }).join('\n');
+    return `package models\n\nimport "time"\n\ntype ${pascal} struct {\n${fields}\n}\n`;
+  }
+  const tsType=(c:ColumnInfo)=>/INT|REAL|FLOAT|DOUBLE|DECIMAL/i.test(c.type)?'number':/BOOL/i.test(c.type)?'boolean':/JSON/i.test(c.type)?'Record<string, unknown>':'string';
+  const fields=t.columns.map(c=>`  ${c.name}: ${tsType(c)}${c.notNull||c.pk?'':' | null'};`).join('\n');
+  return `export interface ${pascal} {\n${fields}\n}\n`;
+}
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -949,6 +1042,61 @@ const mockApi: Api = {
   },
   async SecretStoreInfo() {
     return { backend: 'keyring' };
+  },
+  async RunQueryTab(sessionId,tabId,sql){
+    const spans=mockSplit(sql);
+    const out:StatementResult[]=[];
+    for(let i=0;i<spans.length;i++){
+      await new Promise(r=>setTimeout(r,120));
+      if(mockCancelledTabs.has(tabId)){ mockCancelledTabs.delete(tabId);
+        out.push({index:i,sql:spans[i].sql,result:null,error:'cancelled: Query cancelled'}); break; }
+      try{ const result=await mockApi.RunQuery(sessionId,spans[i].sql);
+        out.push({index:i,sql:spans[i].sql,result,error:''});
+      }catch(e){ out.push({index:i,sql:spans[i].sql,result:null,error:errorMessage(e)}); break; }
+    }
+    return out;
+  },
+  async SplitSQL(_sessionId,sql){ return mockSplit(sql); },
+  async CancelQuery(tabId){ mockCancelledTabs.add(tabId); },
+  async ListSavedQueries(){ return [...mockSaved].sort((a,b)=>Number(b.pinned??false)-Number(a.pinned??false)||a.name.localeCompare(b.name)); },
+  async SaveSavedQuery(q){
+    const saved={...q,id:q.id||Math.max(0,...mockSaved.map(x=>x.id))+1,createdAt:q.createdAt||new Date().toISOString()};
+    mockSaved=[...mockSaved.filter(x=>x.id!==saved.id),saved]; lsSet('saved',mockSaved); return saved;
+  },
+  async DeleteSavedQuery(id){ mockSaved=mockSaved.filter(x=>x.id!==id); lsSet('saved',mockSaved); },
+  async SearchHistory(query,limit){
+    const q=query.trim().toLowerCase();
+    return mockHistory.filter(h=>!q||h.sql.toLowerCase().includes(q)).slice(0,limit);
+  },
+  async GetSettings(){ return {...mockSettings,pinnedTables:[...mockSettings.pinnedTables],recentTables:[...mockSettings.recentTables]}; },
+  async SaveSettings(next){ mockSettings={...next}; lsSet('settings',mockSettings); },
+  async GetQueryTabs(){ return mockTabs.map(t=>({...t})); },
+  async SaveQueryTabs(tabs){ mockTabs=tabs.map(t=>({...t})); lsSet('tabs',mockTabs); },
+  async ExportData(_sessionId,req){
+    const rows=req.scope==='page'?(req.page?.pageSize??100):req.scope==='query'?2:(mockTables[req.table]?.rows.length??0)*40;
+    await mockJob('export:progress',req.jobId,rows);
+    const ext=req.format==='json'?'json':req.format==='sql'?'sql':'csv';
+    return {filePath:req.filePath||`~/Downloads/${req.table||'query'}-export.${ext}`,rows,bytes:rows*64,format:req.format};
+  },
+  async CancelJob(jobId){ mockCancelledJobs.add(jobId); },
+  async GenerateCode(_sessionId,table,target){ return mockCodegen(table,target); },
+  async ColumnStats(_sessionId,table,column){
+    const t=mockTables[table]; if(!t) throw new Error('unknown_table: Table not found: '+table);
+    const idx=t.columns.findIndex(c=>c.name===column); if(idx<0) throw new Error('unknown_column: '+column);
+    const vals=t.rows.map(r=>r[idx]); const nonNull=vals.filter(c=>c.kind!=='null');
+    const sorted=[...nonNull].sort((a,b)=>compareValues(a.value,b.value));
+    return {table,column,totalRows:t.rows.length,nullCount:vals.length-nonNull.length,
+      distinctCount:new Set(nonNull.map(c=>c.value)).size,
+      nullPercent:t.rows.length?Math.round((vals.length-nonNull.length)/t.rows.length*1000)/10:0,
+      min:sorted[0]?.value??'',max:sorted[sorted.length-1]?.value??'',
+      maxLength:Math.max(0,...nonNull.map(c=>c.value.length)),cached:false,
+      fullScanHint:t.rows.length>100000};
+  },
+  async BackupDatabase(_sessionId,jobId){
+    const tables=Object.keys(mockTables).length;
+    const rows=Object.values(mockTables).reduce((n,t)=>n+t.rows.length,0)*40;
+    await mockJob('backup:progress',jobId,rows);
+    return {filePath:`~/Downloads/backup-${new Date().toISOString().slice(0,10)}.sql`,tables,rows,bytes:rows*64};
   },
 };
 

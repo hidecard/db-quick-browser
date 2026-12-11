@@ -10,8 +10,9 @@ MySQL and PostgreSQL — built with **Go + Wails v2** and a
 **React + TypeScript** UI. Made for daily quick use: open a database,
 browse tables, run a query, get out. Not a DBeaver clone.
 
-> **Status: Phase 1 (SQLite) + Phase 2 (MySQL + PostgreSQL) +
-> Phase 3 (safe editing) are done.** Daily-driver polish is Phase 4.
+> **Status: Phases 1–4 are done** (SQLite/MySQL/PostgreSQL, safe
+> editing, daily-driver polish). v1.5 items (SSH tunnel, CSV import,
+> ERD, schema compare) are next candidates.
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -19,7 +20,7 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 ## Features
 
-### ✅ Phase 1 + 2 + 3 — done (SQLite, MySQL, PostgreSQL)
+### ✅ Phases 1–4 — done (SQLite, MySQL, PostgreSQL)
 
 - **Connection profiles** — SQLite files (native file picker, or drag &
   drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
@@ -41,11 +42,18 @@ browse tables, run a query, get out. Not a DBeaver clone.
   DECIMAL kept as string, BLOB preview-only, JSON detected, long text
   truncated). Identifiers are whitelisted against the schema and
   quoted; values are always bound parameters.
-- **SQL runner** — single-statement execution, `Ctrl+Enter` to run,
-  telemetry (ms, rows returned/affected, statement kind), a
-  10,000-row result cap with a truncated flag, per-profile query
-  timeout, and history recorded for successes and failures
-  (click a history row to reload it).
+- **SQL runner** — CodeMirror 6 editor (per-driver SQL dialect,
+  schema-aware table/column autocomplete), `Ctrl+Enter` to run all /
+  selected / statement-under-cursor, dialect-safe multi-statement
+  splitting (strings, comments, PG dollar-quoting), per-statement
+  results with stop-on-error, **query cancellation**, telemetry
+  (ms, rows returned/affected, statement kind), a configurable result
+  cap with a truncated flag, and searchable history.
+- **Multi-tab scratchpad** — query tabs bound to a connection profile,
+  restored after restart (unsaved SQL is never lost), saved queries
+  with search/pin, and a **Ctrl+K command palette** (fuzzy tables,
+  columns, saved queries, recent tables, actions). Pin favorite tables
+  in the sidebar; recent tables are one click away.
 - **Safe editing (Phase 3)** — double-click a cell to edit it (typed
   editors, NULL toggle, long text/JSON in a drawer); edits collect as
   **pending changes** (amber cells, `Ctrl+Z` undoes pending edits) and
@@ -73,6 +81,27 @@ browse tables, run a query, get out. Not a DBeaver clone.
   warning confirmation; `DROP`/`TRUNCATE`/`ALTER` requires typing the
   table name. (This is a UI gate against accidents; read-only profiles
   are still enforced in the backend and at the DB session.)
+- **Export** — streaming CSV / JSON / SQL-INSERT to a file (current
+  page, filtered-all, or a SELECT result) with progress + cancel;
+  CSV formula-injection escaping, typed JSON, batched INSERTs with
+  dialect literal escaping. Partial files are removed on cancel.
+- **Code generation** — from any table: **Laravel Model** (fillable,
+  casts, `belongsTo`/`hasMany` relations), **Go struct** (db/json
+  tags, nullable pointers), **TypeScript interface**, with per-dialect
+  type mapping. Copy-ready.
+- **Column stats** — NULL %, distinct count, min/max, max length from
+  the grid header (on-demand, cached, full-scan hint on huge tables).
+- **Backup / dump** — one click: SQLite consistent copy
+  (`VACUUM INTO`), MySQL `SHOW CREATE TABLE` + data, PostgreSQL
+  reconstructed DDL + data + FKs; streaming with progress + cancel,
+  timestamped filename. **No restore** (deliberate — run a dump through
+  the SQL runner yourself if you must). PG dump fidelity limits are
+  noted in the dump header.
+- **Query result chart** — Grid/Chart toggle on numeric results,
+  bar/line with X/Y pickers, hand-rolled SVG, PNG/SVG download.
+- **Settings** — dark/light/system theme, default page size, query
+  timeout, result cap, grid font size, confirm-before-delete
+  (cannot be disabled for prod profiles).
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs against
   in-memory sample data, so the design can be previewed in a browser.
 
@@ -80,8 +109,20 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 | Phase | What's coming |
 |---|---|
-| **4 — Daily-driver polish** | Ctrl+K command palette, multi-tab SQL scratchpad + restore, saved queries, CodeMirror 6 editor + schema autocomplete, query cancellation, streaming CSV/JSON/SQL export, **code generation** (Laravel Model / Go struct / TypeScript type from a table), **column stats** popover, **backup/dump** (no restore — deliberate), **query result chart**, settings + keyboard shortcuts |
 | **v1.5** | SSH tunnel, CSV import, read-only ERD view, schema compare |
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Ctrl+K` | Command palette (tables, columns, saved queries, actions) |
+| `Ctrl+T` / `Ctrl+W` | New / close query tab |
+| `Ctrl+Enter` | Run SQL (all / selected / statement under cursor) |
+| `Ctrl+S` | Save current query |
+| `Ctrl+Z` | Undo pending (unapplied) cell edits |
+| `F5` | Refresh schema |
+| `Esc` | Close top modal / drawer / palette |
+| `?` | Shortcuts help |
 
 ## Safety: read-only means read-only
 
@@ -162,8 +203,8 @@ wails build -platform linux/amd64 -tags webkit2_41 # Linux binary
 wails build -platform darwin/universal             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/db-quick-browser 0.1.0 dist-artifacts
-./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.1.0 dist-artifacts
+./scripts/package-deb.sh build/bin/db-quick-browser 0.2.0 dist-artifacts
+./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.2.0 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
@@ -196,6 +237,9 @@ internal/app        Wails bound methods, session registry, error mapping
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
    ├── internal/mutate    Structured changes -> preview/apply (transaction)
+   ├── internal/export    Streaming CSV/JSON/SQL writers + literal escaping
+   ├── internal/codegen   Laravel Model / Go struct / TypeScript generation
+   ├── internal/backup    SQLite copy, MySQL/PG streaming SQL dump
    ├── internal/storage   app.db: profiles, history, audit log, settings
    └── internal/model     DTOs + AppError (the binding contract)
 ```
@@ -217,17 +261,18 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 
 - `go vet ./...` — clean
-- `go test ./...` — 51 unit tests pass (33 Phase 1+2 + 18 Phase 3:
-  mutation plan goldens per dialect, masked previews, PK-less/read-only
-  rejection, affected-row mismatch rollback, copy-as-INSERT escaping,
-  statement analysis incl. WHERE-in-string/subquery, incoming FKs,
-  BETWEEN filters, audit log + app.db v2→v3 migration)
+- `go test ./...` — 90 top-level tests pass (Phase 4 adds: dialect-safe
+  statement splitting, deterministic query/export cancellation, 10k-row
+  streaming export in 3 formats + formula escaping + SQL round-trip,
+  codegen goldens, column stats, SQLite backup round-trip incl.
+  read-only, saved queries/history search/settings/tab persistence)
 - **Live servers**: integration tests (env-gated) pass against local
   **PostgreSQL 16.16** and **MariaDB 10.11** (MySQL-compatible; Oracle
   MySQL not yet exercised) — connect, introspection, grid, SQL runner,
   layer-3 read-only refusal, and Phase 3 mutations (insert + grouped
   update incl. no-op update + delete in one transaction, mismatch
-  rollback, read-only rejection, incoming FKs)
+  rollback, read-only rejection, incoming FKs; Phase 4: live PG/MariaDB
+  dumps content-checked, tab runner/export/stats/codegen on both)
 - `npm run build` — TypeScript clean, Vite production build succeeds
 - `go build` — the full app (including embedded frontend) links into a
   Linux binary; the `.deb` packaging script is exercised locally
@@ -237,7 +282,8 @@ Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 display in the build VM), the Wails JS bridge at runtime
 (`window.go.app.App` calls are typed against the Go method set and the
 frontend falls back to a mock in a browser, but they have not run in a
-live shell), the native file picker / drag-&-drop, a real OS keyring
+live shell), the native file picker / drag-&-drop, native save dialogs and
+progress-event delivery, editor rendering in WebView, a real OS keyring
 (the build VM has no Secret Service, so the encrypted-file fallback is
 what ran there), TLS handshakes against a TLS-enabled server, and
 Windows/macOS packaged builds — those are produced by CI and need a

@@ -51,6 +51,14 @@ type App struct {
 	sessions map[string]*session
 	drafts   map[string]draftEntry
 	counter  atomic.Int64
+
+	// Phase 4: cancellation registry shared by query tabs (CancelQuery)
+	// and export/backup jobs (CancelJob), plus the column-stats cache.
+	// Both maps are lazily initialised so a zero-value App still works.
+	jobsMu     sync.Mutex
+	cancels    map[string]cancelEntry
+	statsMu    sync.Mutex
+	statsCache map[string]model.ColumnStats
 }
 
 // New creates the app and opens app.db in the OS config directory.
@@ -522,12 +530,14 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 
 func (a *App) Disconnect(sessionID string) error {
 	a.mu.Lock()
-	defer a.mu.Unlock()
 	s, ok := a.sessions[sessionID]
 	if !ok {
+		a.mu.Unlock()
 		return nil
 	}
 	delete(a.sessions, sessionID)
+	a.mu.Unlock()
+	a.clearStatsCache(sessionID)
 	return s.db.Close()
 }
 
@@ -560,6 +570,9 @@ func (a *App) FetchPage(sessionID string, req model.PageRequest) (model.Page, er
 	if err != nil {
 		return model.Page{}, mapError(err)
 	}
+	if req.PageSize <= 0 {
+		req.PageSize = a.settings().DefaultPageSize
+	}
 	timeout := time.Duration(s.profile.QueryTimeoutSec) * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
@@ -568,34 +581,75 @@ func (a *App) FetchPage(sessionID string, req model.PageRequest) (model.Page, er
 }
 
 // RunQuery executes one statement and records it in history either way.
+// The Settings result cap applies, and the effective timeout is the
+// smaller of the profile and settings timeouts (a prod profile can
+// stay strict even if the global setting is raised).
 func (a *App) RunQuery(sessionID, sqlText string) (model.QueryResult, error) {
 	s, err := a.getSession(sessionID)
 	if err != nil {
 		return model.QueryResult{}, err
 	}
-	timeout := time.Duration(s.profile.QueryTimeoutSec) * time.Second
-	result, runErr := query.RunQuery(
-		context.Background(), s.db, s.dialect, sqlText, s.profile.ReadOnly, timeout)
-
-	if store, err := a.requireStore(); err == nil {
-		entry := model.HistoryEntry{
-			ProfileID: s.profile.ID, SQL: sqlText, Kind: result.Kind,
-			DurationMs: result.DurationMs, RowsReturned: result.RowsReturned,
-			RowsAffected: result.RowsAffected, Success: runErr == nil,
-		}
-		if entry.Kind == "" {
-			entry.Kind = string(s.dialect.Classify(sqlText))
-		}
-		if runErr != nil {
-			entry.Error = runErr.Error()
-		}
-		_ = store.AddHistory(entry)
-	}
-	// DDL may have changed the schema; drop the cache.
+	settings := a.settings()
+	result, runErr := query.RunQueryCap(
+		context.Background(), s.db, s.dialect, sqlText, s.profile.ReadOnly,
+		effectiveTimeout(s.profile, settings), settings.ResultCap)
+	a.recordHistory(s, sqlText, result, runErr)
 	if result.Kind == string(drivers.KindDDL) && runErr == nil {
 		s.schema.Invalidate()
+		a.clearStatsCache(sessionID)
 	}
 	return result, mapError(runErr)
+}
+
+// effectiveTimeout is min(profile, settings) over the positive values,
+// defaulting to 30s.
+func effectiveTimeout(profile model.Profile, settings model.Settings) time.Duration {
+	timeout := time.Duration(0)
+	for _, sec := range []int{profile.QueryTimeoutSec, settings.QueryTimeoutSec} {
+		if sec <= 0 {
+			continue
+		}
+		d := time.Duration(sec) * time.Second
+		if timeout == 0 || d < timeout {
+			timeout = d
+		}
+	}
+	if timeout == 0 {
+		timeout = 30 * time.Second
+	}
+	return timeout
+}
+
+// settings returns the persisted settings, or defaults when storage is
+// unavailable (settings must never block running a query).
+func (a *App) settings() model.Settings {
+	if store, err := a.requireStore(); err == nil {
+		if settings, err := store.GetSettings(); err == nil {
+			return settings
+		}
+	}
+	return model.DefaultSettings()
+}
+
+// recordHistory writes one history entry for an executed statement,
+// success or failure. History failures never fail the query itself.
+func (a *App) recordHistory(s *session, sqlText string, result model.QueryResult, runErr error) {
+	store, err := a.requireStore()
+	if err != nil {
+		return
+	}
+	entry := model.HistoryEntry{
+		ProfileID: s.profile.ID, SQL: sqlText, Kind: result.Kind,
+		DurationMs: result.DurationMs, RowsReturned: result.RowsReturned,
+		RowsAffected: result.RowsAffected, Success: runErr == nil,
+	}
+	if entry.Kind == "" {
+		entry.Kind = string(s.dialect.Classify(sqlText))
+	}
+	if runErr != nil {
+		entry.Error = runErr.Error()
+	}
+	_ = store.AddHistory(entry)
 }
 
 func (a *App) ListHistory(limit int) ([]model.HistoryEntry, error) {

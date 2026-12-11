@@ -1,14 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  api, errorMessage, isWails,
+  api, errorMessage, isWails, defaultSettings,
   type AuditEntry, type Cell, type CellValue, type ChangePreview,
-  type ChangeSet, type ClassifyResult, type ColumnInfo, type Filter,
-  type HistoryEntry, type KeyValue, type Page, type Profile,
-  type QueryResult, type ReferencedBy, type SecretStoreInfo,
-  type SessionInfo, type TableDetail, type TableInfo, type UIState,
+  type ChangeSet, type ColumnInfo, type Filter,
+  type KeyValue, type Page, type Profile,
+  type ReferencedBy, type SavedQuery, type SecretStoreInfo,
+  type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState,
 } from './lib/api';
+import SqlWorkspace from './components/SqlWorkspace';
+import { Palette } from './components/Palette';
 import {
-  AuditList, ChangeBar, ClassifyModal, FilterBuilder, InlineCellEditor,
+  BackupModal, CodegenModal, ColumnStatsPopover, ExportModal,
+  SettingsModal, ShortcutsModal, type ExportContext,
+} from './components/modals';
+import {
+  AuditList, ChangeBar, FilterBuilder, InlineCellEditor,
   InsertDrawer, LongTextDrawer, PreviewModal, ReferencedByModal,
   RowDetailDrawer, cellValueOf, editorKind, filterLabel, keyOf, keySig,
   pendingId, valuesEqual, type PendingEntry,
@@ -101,11 +107,6 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [sortColumn, setSortColumn] = useState('');
   const [sortDesc, setSortDesc] = useState(false);
-  const [sql, setSql] = useState(
-    "-- နေ့အလိုက် order အရေအတွက်\nSELECT date(created_at) AS day, COUNT(*) AS orders\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;",
-  );
-  const [result, setResult] = useState<QueryResult | null>(null);
-  const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [form, setForm] = useState<Profile>(emptyProfile());
   const [urlInput, setUrlInput] = useState('');
   const [urlNote, setUrlNote] = useState('');
@@ -147,9 +148,21 @@ export default function App() {
     cs: ChangeSet; preview: ChangePreview; source: PreviewSource; error: string;
   } | null>(null);
   const [applyBusy, setApplyBusy] = useState(false);
-  const [classifyState, setClassifyState] = useState<{
-    classify: ClassifyResult; sql: string;
-  } | null>(null);
+  // --- Phase 4 state ---
+  const [settings, setSettings] = useState<Settings>(defaultSettings());
+  const settingsRef = useRef<Settings>(defaultSettings());
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true,
+  );
+  const [savedQueries, setSavedQueries] = useState<SavedQuery[]>([]);
+  const [columnsByTable, setColumnsByTable] = useState<Record<string, string[]>>({});
+  const [showPalette, setShowPalette] = useState(false);
+  const [exportCtx, setExportCtx] = useState<ExportContext | null>(null);
+  const [showBackup, setShowBackup] = useState(false);
+  const [codegenTable, setCodegenTable] = useState('');
+  const [statsColumn, setStatsColumn] = useState('');
+  const [showSettings, setShowSettings] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
 
@@ -206,13 +219,94 @@ export default function App() {
     }
   }, []);
 
-  const refreshHistory = useCallback(async () => {
+  const refreshSaved = useCallback(async () => {
     try {
-      setHistory(await api.ListHistory(50));
+      setSavedQueries(await api.ListSavedQueries());
     } catch {
-      // history is best-effort in the UI
+      // saved queries are best-effort in the UI
     }
   }, []);
+
+  const dark = settings.theme === 'dark' || (settings.theme !== 'light' && systemDark);
+  const sessionProfile = profiles.find((p) => p.id === session?.profileId);
+  const isProd = sessionProfile?.color === 'prod';
+
+  const saveSettings = useCallback((next: Settings) => {
+    settingsRef.current = next;
+    setSettings(next);
+    void api.SaveSettings(next).catch((e) => setError(errorMessage(e)));
+  }, []);
+
+  // Theme + grid font apply.
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.style.setProperty('--grid-font', `${settings.gridFontSize}px`);
+  }, [dark, settings.gridFontSize]);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  // Load settings + saved queries once; default page size comes from settings.
+  useEffect(() => {
+    void (async () => {
+      try {
+        const loaded = { ...defaultSettings(), ...(await api.GetSettings()) };
+        settingsRef.current = loaded;
+        setSettings(loaded);
+        if ([100, 500, 1000].includes(loaded.defaultPageSize)) {
+          setPageSize(loaded.defaultPageSize);
+        }
+      } catch {
+        // older backend without settings: defaults apply
+      }
+      void refreshSaved();
+    })();
+  }, [refreshSaved]);
+
+  const pinKey = (profileId: number, table: string) => `${profileId}:${table}`;
+  const togglePin = useCallback((table: string) => {
+    if (!session) return;
+    const key = pinKey(session.profileId, table);
+    const cur = settingsRef.current;
+    const pinnedTables = cur.pinnedTables.includes(key)
+      ? cur.pinnedTables.filter((k) => k !== key)
+      : [...cur.pinnedTables, key];
+    saveSettings({ ...cur, pinnedTables });
+  }, [session, saveSettings]);
+
+  const touchRecent = useCallback((profileId: number, table: string) => {
+    const key = pinKey(profileId, table);
+    const cur = settingsRef.current;
+    const recentTables = [key, ...cur.recentTables.filter((k) => k !== key)].slice(0, 32);
+    if (JSON.stringify(recentTables) !== JSON.stringify(cur.recentTables)) {
+      saveSettings({ ...cur, recentTables });
+    }
+  }, [saveSettings]);
+
+  // Column cache for palette + editor autocomplete.
+  useEffect(() => {
+    if (detail) {
+      setColumnsByTable((cur) => ({
+        ...cur,
+        [detail.table.name]: detail.columns.map((c) => c.name),
+      }));
+    }
+  }, [detail]);
+
+  const describeForPalette = useCallback((names: string[]) => {
+    if (!session) return;
+    for (const name of names) {
+      void api.DescribeTable(session.id, name)
+        .then((d) => setColumnsByTable((cur) => (
+          cur[name] ? cur : { ...cur, [name]: d.columns.map((c) => c.name) }
+        )))
+        .catch(() => { /* palette column search is best-effort */ });
+    }
+  }, [session]);
 
   const loadPage = useCallback(
     async (
@@ -253,13 +347,14 @@ export default function App() {
       setSortDesc(desc);
       await loadPage(sess, table, opts?.page ?? 1, pageSize, term, sort, desc, flts);
       persistUI({ table });
+      touchRecent(sess.profileId, table);
     },
-    [loadPage, pageSize, persistUI, clearEditingState],
+    [loadPage, pageSize, persistUI, clearEditingState, touchRecent],
   );
 
   const connect = useCallback(
-    async (profile: Profile, opts?: { table?: string; tab?: Tab }): Promise<boolean> => {
-      if (!guardPending()) return false;
+    async (profile: Profile, opts?: { table?: string; tab?: Tab }): Promise<SessionInfo | null> => {
+      if (!guardPending()) return null;
       setBusy(true);
       setError('');
       setNotice('');
@@ -271,6 +366,7 @@ export default function App() {
         setNavStack([]);
         const list = await api.ListTables(sess.id);
         setTables(list);
+        setColumnsByTable({});
         setNotice(
           `Connected: ${sess.profileName} · ${driverLabel(sess.driver)} ${sess.serverVersion}` +
             `${sess.readOnly ? ' · read-only' : ''}`,
@@ -290,10 +386,10 @@ export default function App() {
           setDetail(null);
           setPage(null);
         }
-        return true;
+        return sess;
       } catch (e) {
         setError(errorMessage(e));
-        return false;
+        return null;
       } finally {
         setBusy(false);
       }
@@ -306,7 +402,6 @@ export default function App() {
   // / VPN and hit production) — highlight and let the user click.
   useEffect(() => {
     void (async () => {
-      void refreshHistory();
       void api.SecretStoreInfo().then(setSecretInfo).catch(() => {
         // older backend without the method: no banner
       });
@@ -404,44 +499,32 @@ export default function App() {
       .catch((e) => setError(errorMessage(e)));
   };
 
-  const executeQuery = async (sqlText: string) => {
-    if (!session) return;
-    setBusy(true);
-    setError('');
-    try {
-      setResult(await api.RunQuery(session.id, sqlText));
-      // DDL may have changed the schema; refresh the table list.
-      setTables(await api.ListTables(session.id));
-    } catch (e) {
-      setResult(null);
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-      void refreshHistory();
+  /** Ensure the live session is for profileId (query tabs bind a profile;
+   *  one live session at a time, so this may reconnect). */
+  const ensureSession = useCallback(async (profileId: number): Promise<SessionInfo | null> => {
+    if (session?.profileId === profileId) return session;
+    const profile = profiles.find((p) => p.id === profileId);
+    if (!profile) {
+      setError('Profile for this query tab no longer exists');
+      return null;
     }
-  };
+    return connect(profile, { tab: 'sql' });
+  }, [session, profiles, connect]);
 
-  const runQuery = async () => {
-    if (!session) {
-      setError('အရင် connection တစ်ခု ချိတ်ပါ (Connections tab)');
-      return;
-    }
-    let classify: ClassifyResult;
+  const refreshSchema = useCallback(async () => {
+    if (!session) return;
     try {
-      classify = await api.ClassifyQuery(session.id, sql);
+      setTables(await api.ListTables(session.id));
+      setColumnsByTable({});
+      if (detail) {
+        const d = await api.DescribeTable(session.id, detail.table.name);
+        setDetail(d);
+      }
+      setNotice('Schema refreshed');
     } catch (e) {
-      // Safety guard could not classify — do not run blind.
-      setError(`Could not classify statement, not running it: ${errorMessage(e)}`);
-      return;
+      setError(errorMessage(e));
     }
-    // Read-only sessions skip the confirm modal: the backend rejects the
-    // mutation and its error is the message the user should see.
-    if (classify.needsConfirm && !readOnly) {
-      setClassifyState({ classify, sql });
-      return;
-    }
-    await executeQuery(sql);
-  };
+  }, [session, detail]);
 
   // --- Phase 3: pending edits, preview/apply, navigation ---
 
@@ -492,18 +575,63 @@ export default function App() {
     });
   }, []);
 
-  // Ctrl+Z undoes pending (not yet applied) changes; Esc closes overlays.
+  // Keyboard shortcuts. Ctrl+Z undoes pending (not yet applied) changes;
+  // Esc closes the top overlay; Ctrl+K/T/W/S/F5/? are Phase 4.
+  // Note: in a plain browser Ctrl+T/W/F5 may be intercepted by the browser;
+  // inside Wails they reach the app.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const inField = Boolean(target?.closest('input, textarea, select, [contenteditable]'));
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !inField) {
+      const inField = Boolean(target?.closest('input, textarea, select, [contenteditable], .cm-editor'));
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'z' && !inField) {
         e.preventDefault();
         undoPending();
         return;
       }
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowPalette((v) => !v);
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 't') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('dbqb:new-query-tab'));
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'w') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('dbqb:close-query-tab'));
+        return;
+      }
+      if (mod && e.key === 'Enter' && tab === 'sql' && !target?.closest('.cm-editor')) {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('dbqb:run-statement'));
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        window.dispatchEvent(new CustomEvent('dbqb:save-query'));
+        return;
+      }
+      if (e.key === 'F5') {
+        e.preventDefault();
+        void refreshSchema();
+        return;
+      }
+      if (e.key === '?' && !inField) {
+        e.preventDefault();
+        setShowShortcuts(true);
+        return;
+      }
       if (e.key === 'Escape') {
-        if (classifyState) setClassifyState(null);
+        if (showPalette) setShowPalette(false);
+        else if (exportCtx) setExportCtx(null);
+        else if (showBackup) setShowBackup(false);
+        else if (codegenTable) setCodegenTable('');
+        else if (statsColumn) setStatsColumn('');
+        else if (showSettings) setShowSettings(false);
+        else if (showShortcuts) setShowShortcuts(false);
         else if (previewState && !applyBusy) setPreviewState(null);
         else if (refBy) setRefBy(null);
         else if (rowDetail) setRowDetail(null);
@@ -514,7 +642,9 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undoPending, classifyState, previewState, applyBusy, refBy, rowDetail, longEdit, insertState, editingId]);
+  }, [undoPending, refreshSchema, tab, showPalette, exportCtx, showBackup, codegenTable,
+    statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy,
+    rowDetail, longEdit, insertState, editingId]);
 
   const startEdit = (row: Cell[], cell: Cell, column: ColumnInfo) => {
     if (!detail || !canEdit || column.pk || cell.kind === 'bytes') return;
@@ -544,12 +674,11 @@ export default function App() {
     }
   };
 
-  const confirmApply = async () => {
-    if (!session || !detail || !previewState) return;
+  const doApply = async (cs: ChangeSet, source: PreviewSource) => {
+    if (!session || !detail) return;
     setApplyBusy(true);
     try {
-      const result = await api.ApplyChanges(session.id, previewState.cs);
-      const source = previewState.source;
+      const result = await api.ApplyChanges(session.id, cs);
       setPreviewState(null);
       if (source === 'pending') {
         setPending({});
@@ -565,7 +694,7 @@ export default function App() {
       );
       // Stay on the page, unless a delete emptied a later page.
       const emptiedPage = source === 'delete' && page !== null
-        && previewState.cs.deletes.length >= page.rows.length && pageNum > 1;
+        && cs.deletes.length >= page.rows.length && pageNum > 1;
       await loadPage(
         session, detail.table.name, emptiedPage ? pageNum - 1 : pageNum,
         pageSize, search, sortColumn, sortDesc, filters,
@@ -574,9 +703,32 @@ export default function App() {
       void refreshAudit();
     } catch (e) {
       // Keep pending changes / selection / form so the user can fix & retry.
-      setPreviewState((cur) => (cur ? { ...cur, error: errorMessage(e) } : cur));
+      if (previewState) {
+        setPreviewState((cur) => (cur ? { ...cur, error: errorMessage(e) } : cur));
+      } else {
+        setError(errorMessage(e));
+      }
     } finally {
       setApplyBusy(false);
+    }
+  };
+
+  const confirmApply = async () => {
+    if (previewState) await doApply(previewState.cs, previewState.source);
+  };
+
+  /** Grid delete: preview modal unless confirm-before-delete is OFF
+   *  (never skippable on a prod profile). */
+  const requestDelete = () => {
+    if (!detail) return;
+    const cs: ChangeSet = {
+      table: detail.table.name, updates: [], inserts: [],
+      deletes: Object.values(selected).map((key) => ({ key })),
+    };
+    if (!settings.confirmBeforeDelete && !isProd) {
+      void doApply(cs, 'delete');
+    } else {
+      void openPreview(cs, 'delete');
     }
   };
 
@@ -789,6 +941,74 @@ export default function App() {
   };
 
   const fkColumns = new Set(detail?.foreignKeys.map((fk) => fk.fromColumn) ?? []);
+
+  // --- Phase 4 derived: pinned / recent tables for the live profile ---
+  const pinnedNames = session
+    ? settings.pinnedTables
+      .filter((k) => k.startsWith(`${session.profileId}:`))
+      .map((k) => k.slice(String(session.profileId).length + 1))
+      .filter((name) => tables.some((t) => t.name === name))
+    : [];
+  const recentNames = session
+    ? settings.recentTables
+      .filter((k) => k.startsWith(`${session.profileId}:`))
+      .map((k) => k.slice(String(session.profileId).length + 1))
+      .filter((name) => tables.some((t) => t.name === name) && !pinnedNames.includes(name))
+      .slice(0, 8)
+    : [];
+
+  const openTableFromSidebar = (name: string) => {
+    if (session && guardPending()) {
+      setNavStack([]);
+      changeTab('grid');
+      void openTable(session, name).catch((e) => setError(errorMessage(e)));
+    }
+  };
+
+  const renderTableRow = (t: TableInfo) => {
+    const pinned = pinnedNames.includes(t.name);
+    return (
+      <div
+        key={t.name}
+        className={detail?.table.name === t.name ? 'tbl on' : 'tbl'}
+        onClick={() => openTableFromSidebar(t.name)}
+      >
+        <button
+          className={pinned ? 'pin-btn pinned' : 'pin-btn'}
+          title={pinned ? 'Unpin table' : 'Pin table'}
+          onClick={(e) => { e.stopPropagation(); togglePin(t.name); }}
+        >📌</button>
+        <span className="tbl-main">{t.name}</span>
+        <span>{t.type === 'view' ? 'view' : t.rowEstimate >= 0 ? t.rowEstimate.toLocaleString() : '—'}</span>
+      </div>
+    );
+  };
+
+  const gridExportCtx = (): ExportContext | null => (detail ? {
+    table: detail.table.name,
+    page: {
+      table: detail.table.name, page: pageNum, pageSize,
+      sortColumn, sortDesc, search, filters,
+    },
+    defaultScope: filters.length > 0 || search ? 'filtered' : 'page',
+  } : null);
+
+  const paletteAction = (id: string) => {
+    if (id === 'new-query') window.dispatchEvent(new CustomEvent('dbqb:new-query-tab'));
+    else if (id === 'export') {
+      const ctx = gridExportCtx();
+      if (ctx && session) setExportCtx(ctx);
+      else setError('Open a table first to export');
+    } else if (id === 'backup') {
+      if (session) setShowBackup(true);
+      else setError('Connect first to back up');
+    } else if (id === 'codegen') {
+      if (detail && session) setCodegenTable(detail.table.name);
+      else setError('Open a table first to generate code');
+    } else if (id === 'settings') setShowSettings(true);
+    else if (id === 'shortcuts') setShowShortcuts(true);
+    else if (id === 'refresh') void refreshSchema();
+  };
   const remote = isRemote(form.driver);
 
   const tlsField = (
@@ -823,7 +1043,10 @@ export default function App() {
         <span className="dot" style={{ background: '#34d399' }} />
         <span className="t">DB Quick-Browser</span>
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
-        <span className="kbd">Ctrl+K ရှာရန်</span>
+        <span className="sp" />
+        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings">⚙ Settings</button>
+        <button className="btn small" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts (?)">? Shortcuts</button>
+        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette">Ctrl+K ရှာရန်</button>
       </header>
 
       <nav className="tabs">
@@ -860,23 +1083,27 @@ export default function App() {
               </span>
             </div>
           ))}
+          {session && (
+            <div className="side-actions">
+              <button className="btn small" onClick={() => setShowBackup(true)} title="Backup / dump this database">💾 Backup</button>
+              <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)">↻ Schema</button>
+            </div>
+          )}
+          {pinnedNames.length > 0 && (
+            <>
+              <h4>📌 PINNED</h4>
+              {pinnedNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
+            </>
+          )}
+          {recentNames.length > 0 && (
+            <>
+              <h4>🕘 RECENT</h4>
+              {recentNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
+            </>
+          )}
           <h4>TABLES</h4>
           {!session && <p className="hint">Connection ရွေးပြီး ချိတ်ပါ</p>}
-          {tables.map((t) => (
-            <div
-              key={t.name}
-              className={detail?.table.name === t.name ? 'tbl on' : 'tbl'}
-              onClick={() => {
-                if (session && guardPending()) {
-                  setNavStack([]);
-                  void openTable(session, t.name).catch((e) => setError(errorMessage(e)));
-                }
-              }}
-            >
-              {t.name}
-              <span>{t.type === 'view' ? 'view' : t.rowEstimate >= 0 ? t.rowEstimate.toLocaleString() : '—'}</span>
-            </div>
-          ))}
+          {tables.map((t) => renderTableRow(t))}
         </aside>
 
         <main className="main">
@@ -931,13 +1158,7 @@ export default function App() {
                       className="btn danger"
                       disabled={applyBusy || !canEdit || selectedCount === 0}
                       title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to delete them' : 'Delete selected rows'}
-                      onClick={() => void openPreview(
-                        {
-                          table: detail.table.name, updates: [], inserts: [],
-                          deletes: Object.values(selected).map((key) => ({ key })),
-                        },
-                        'delete',
-                      )}
+                      onClick={requestDelete}
                       >
                       🗑 Delete selected ({selectedCount})
                     </button>
@@ -948,7 +1169,13 @@ export default function App() {
                     >
                       ＋ Row
                     </button>
-                    <button className="btn" disabled title="Phase 4 မှာ ပါမယ်">⬇ Export</button>
+                    <button className="btn" onClick={() => setCodegenTable(detail.table.name)} title="Generate Laravel / Go / TypeScript code for this table">
+                      {'</>'} Code
+                    </button>
+                    <button className="btn" onClick={() => setShowBackup(true)} title="Backup / dump this database">💾 Backup</button>
+                    <button className="btn" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}>
+                      ⬇ Export
+                    </button>
                   </div>
 
                   {filters.length > 0 && (
@@ -1008,6 +1235,10 @@ export default function App() {
                             <th key={c.name} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — sort လုပ်ရန် နှိပ်ပါ`}>
                               {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
                               {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
+                              <button
+                                className="col-info" title={`Column stats for ${c.name}`}
+                                onClick={(e) => { e.stopPropagation(); setStatsColumn(c.name); }}
+                              >ⓘ</button>
                             </th>
                           ))}
                         </tr>
@@ -1186,69 +1417,28 @@ export default function App() {
             </section>
           )}
 
-          {tab === 'sql' && (
-            <section>
-              <div className="toolbar">
-                <span className="name">Query</span>
-                <span className="meta">
-                  {session ? `${session.profileName} · ${driverLabel(session.driver)} ${session.serverVersion}` : 'not connected'}
-                </span>
-                <span className="sp" />
-                <button className="btn primary" disabled={busy} onClick={() => void runQuery()}>
-                  ▶ Run&nbsp; Ctrl+Enter
-                </button>
-              </div>
-              <textarea
-                className="sql-editor" value={sql} spellCheck={false} rows={7}
-                onChange={(e) => setSql(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-                    e.preventDefault();
-                    void runQuery();
-                  }
-                }}
-              />
-              {result && (
-                <>
-                  <div className="telemetry">
-                    <span>⏱ <b>{result.durationMs} ms</b></span>
-                    <span>Kind <b>{result.kind}</b></span>
-                    {result.columns.length > 0
-                      ? <span>Rows <b>{result.rowsReturned}</b>{result.truncated && ' (truncated at 10,000)'}</span>
-                      : <span>Affected <b>{result.rowsAffected}</b></span>}
-                    <span>Status <b>✓ success</b></span>
-                  </div>
-                  {result.columns.length > 0 && (
-                    <div className="gridwrap">
-                      <table>
-                        <thead>
-                          <tr>{result.columns.map((c) => <th key={c}>{c}</th>)}</tr>
-                        </thead>
-                        <tbody>
-                          {result.rows.map((row, i) => (
-                            <tr key={i}>
-                              {row.map((cell, j) => (
-                                <td key={j}><CellView cell={cell} isFK={false} /></td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </>
-              )}
-              <h4 className="section-h">HISTORY (နှိပ်ရင် editor ထဲ ပြန်ထည့်မယ်)</h4>
-              {history.length === 0 && <p className="hint">History မရှိသေးဘူး</p>}
-              {history.map((h) => (
-                <div key={h.id} className="history-row" onClick={() => setSql(h.sql)} title={h.error || h.createdAt}>
-                  <span className={h.success ? 'ok' : 'fail'}>{h.success ? '✓' : '✗'}</span>
-                  <code>{h.sql.replace(/\s+/g, ' ').slice(0, 90)}</code>
-                  <span className="meta">{h.kind} · {h.durationMs} ms</span>
-                </div>
-              ))}
-            </section>
-          )}
+          {/* Kept mounted (hidden) so query tabs/results survive main-tab switches */}
+          <div style={{ display: tab === 'sql' ? 'block' : 'none' }}>
+            <SqlWorkspace
+              session={session}
+              profiles={profiles}
+              tables={tables}
+              columnsByTable={columnsByTable}
+              savedQueries={savedQueries}
+              dark={dark}
+              onEnsureSession={ensureSession}
+              onSavedChanged={() => void refreshSaved()}
+              onSchemaChanged={(sess) => {
+                void api.ListTables(sess.id).then(setTables).catch(() => { /* DDL refresh best-effort */ });
+              }}
+              onExportQuery={(sqlText) => setExportCtx({
+                table: '', sql: sqlText, defaultScope: 'query',
+              })}
+              onActivate={() => changeTab('sql')}
+              onError={setError}
+              onNotice={setNotice}
+            />
+          </div>
 
           {tab === 'conn' && (
             <section>
@@ -1506,18 +1696,64 @@ export default function App() {
           onCancel={() => setPreviewState(null)}
         />
       )}
-      {classifyState && (
-        <ClassifyModal
-          classify={classifyState.classify}
-          sql={classifyState.sql}
-          onConfirm={() => {
-            const sqlText = classifyState.sql;
-            setClassifyState(null);
-            void executeQuery(sqlText);
-          }}
-          onCancel={() => setClassifyState(null)}
+      {showPalette && (
+        <Palette
+          tables={tables}
+          columnsByTable={columnsByTable}
+          savedQueries={savedQueries}
+          recentTables={recentNames}
+          actions={[
+            { id: 'new-query', label: 'New query tab', hint: 'Ctrl+T' },
+            { id: 'export', label: 'Export current table…', hint: 'CSV / JSON / SQL' },
+            { id: 'backup', label: 'Backup database…', hint: 'dump, no restore' },
+            { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
+            { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
+            { id: 'settings', label: 'Settings…', hint: 'theme, page size, timeouts' },
+            { id: 'shortcuts', label: 'Keyboard shortcuts', hint: '?' },
+          ]}
+          onOpenTable={openTableFromSidebar}
+          onInsertSaved={(q) => window.dispatchEvent(
+            new CustomEvent('dbqb:insert-sql', { detail: q.sql }),
+          )}
+          onAction={paletteAction}
+          onNeedColumns={describeForPalette}
+          onClose={() => setShowPalette(false)}
         />
       )}
+      {exportCtx && session && (
+        <ExportModal sessionId={session.id} ctx={exportCtx} onClose={() => setExportCtx(null)} />
+      )}
+      {showBackup && session && (
+        <BackupModal sessionId={session.id} profileName={session.profileName} onClose={() => setShowBackup(false)} />
+      )}
+      {codegenTable && session && (
+        <CodegenModal sessionId={session.id} table={codegenTable} onClose={() => setCodegenTable('')} />
+      )}
+      {statsColumn && session && detail && (
+        <ColumnStatsPopover
+          sessionId={session.id} table={detail.table.name} column={statsColumn}
+          onClose={() => setStatsColumn('')}
+        />
+      )}
+      {showSettings && (
+        <SettingsModal
+          settings={settings}
+          isProd={isProd}
+          onSave={(next) => {
+            saveSettings(next);
+            if ([100, 500, 1000].includes(next.defaultPageSize)) {
+              setPageSize(next.defaultPageSize);
+              if (session && detail && next.defaultPageSize !== pageSize) {
+                void loadPage(session, detail.table.name, 1, next.defaultPageSize,
+                  search, sortColumn, sortDesc, filters)
+                  .catch((e) => setError(errorMessage(e)));
+              }
+            }
+          }}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
+      {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
     </div>
   );
 }
