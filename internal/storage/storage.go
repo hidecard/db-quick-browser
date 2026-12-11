@@ -1,11 +1,13 @@
 // Package storage persists the app's own state — profiles, query
 // history, saved queries and settings — in a local SQLite database
 // (app.db) inside the OS config directory. Passwords are never stored
-// here; Phase 2 puts them in the OS keyring.
+// here; they live in the OS keyring (internal/secrets), referenced by
+// profile.secret_ref.
 package storage
 
 import (
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,12 +18,17 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 // Store wraps the app.db connection.
 type Store struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
 }
+
+// Path returns the app.db file path (its directory also holds the
+// encrypted-secret fallback files).
+func (s *Store) Path() string { return s.path }
 
 // DefaultPath returns <config dir>/db-quick-browser/app.db.
 // DBQB_DATA_DIR overrides the directory (tests, portable installs).
@@ -46,7 +53,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db}
+	s := &Store{db: db, path: path}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
@@ -73,6 +80,11 @@ func (s *Store) migrate() error {
 			read_only INTEGER NOT NULL DEFAULT 0,
 			connect_timeout_sec INTEGER NOT NULL DEFAULT 5,
 			query_timeout_sec INTEGER NOT NULL DEFAULT 30,
+			schema_name TEXT NOT NULL DEFAULT '',
+			tls_mode TEXT NOT NULL DEFAULT '',
+			tls_ca_path TEXT NOT NULL DEFAULT '',
+			secret_ref TEXT NOT NULL DEFAULT '',
+			last_used_at TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		)`,
@@ -107,7 +119,42 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("migrate: %w", err)
 		}
 	}
+	// v2 columns for databases created by Phase 1 (CREATE TABLE above is
+	// a no-op for them). Check pragma first so re-running is harmless.
+	existing, err := s.profileColumns()
+	if err != nil {
+		return err
+	}
+	for _, col := range []string{"schema_name", "tls_mode", "tls_ca_path", "secret_ref", "last_used_at"} {
+		if existing[col] {
+			continue
+		}
+		if _, err := s.db.Exec(
+			`ALTER TABLE profiles ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("migrate add %s: %w", col, err)
+		}
+	}
 	return nil
+}
+
+func (s *Store) profileColumns() (map[string]bool, error) {
+	rows, err := s.db.Query(`PRAGMA table_info(profiles)`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	cols := map[string]bool{}
+	for rows.Next() {
+		var cid int
+		var name, typ string
+		var notNull, pk int
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notNull, &dflt, &pk); err != nil {
+			return nil, err
+		}
+		cols[name] = true
+	}
+	return cols, rows.Err()
 }
 
 func now() string { return time.Now().UTC().Format(time.RFC3339) }
@@ -122,20 +169,27 @@ func boolToInt(b bool) int {
 // --- Profiles ---
 
 const profileCols = `id, name, driver, path, host, port, database_name, username,
-	group_name, color, read_only, connect_timeout_sec, query_timeout_sec, created_at, updated_at`
+	group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
+	schema_name, tls_mode, tls_ca_path, secret_ref, last_used_at, created_at, updated_at`
 
 func scanProfile(rows interface{ Scan(...any) error }) (model.Profile, error) {
 	var p model.Profile
 	var readOnly int
 	err := rows.Scan(&p.ID, &p.Name, &p.Driver, &p.Path, &p.Host, &p.Port,
 		&p.Database, &p.Username, &p.Group, &p.Color, &readOnly,
-		&p.ConnectTimeoutSec, &p.QueryTimeoutSec, &p.CreatedAt, &p.UpdatedAt)
+		&p.ConnectTimeoutSec, &p.QueryTimeoutSec,
+		&p.Schema, &p.TLSMode, &p.TLSCAPath, &p.SecretRef, &p.LastUsedAt,
+		&p.CreatedAt, &p.UpdatedAt)
 	p.ReadOnly = readOnly != 0
+	p.HasPassword = p.SecretRef != ""
+	// Password/DraftToken are transient and never persisted.
+	p.Password, p.DraftToken = "", ""
 	return p, err
 }
 
 func (s *Store) ListProfiles() ([]model.Profile, error) {
-	rows, err := s.db.Query(`SELECT ` + profileCols + ` FROM profiles ORDER BY name`)
+	rows, err := s.db.Query(`SELECT ` + profileCols + ` FROM profiles
+		ORDER BY (last_used_at = '') ASC, last_used_at DESC, name ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -181,27 +235,41 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 	if p.QueryTimeoutSec <= 0 {
 		p.QueryTimeoutSec = 30
 	}
+	if p.TLSMode == "" && p.Driver != "sqlite" {
+		p.TLSMode = "preferred"
+	}
+	if p.Schema == "" && p.Driver == "postgres" {
+		p.Schema = "public"
+	}
+	// Transient fields are never persisted.
+	p.Password, p.DraftToken = "", ""
 	ts := now()
 	if p.ID == 0 {
 		res, err := s.db.Exec(`
 			INSERT INTO profiles(name, driver, path, host, port, database_name, username,
-				group_name, color, read_only, connect_timeout_sec, query_timeout_sec, created_at, updated_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
+				schema_name, tls_mode, tls_ca_path, secret_ref, last_used_at, created_at, updated_at)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
-			p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec, ts, ts)
+			p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
+			p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef, p.LastUsedAt, ts, ts)
 		if err != nil {
 			return p, err
 		}
 		p.ID, _ = res.LastInsertId()
 		p.CreatedAt, p.UpdatedAt = ts, ts
+		p.HasPassword = p.SecretRef != ""
 		return p, nil
 	}
 	_, err := s.db.Exec(`
 		UPDATE profiles SET name=?, driver=?, path=?, host=?, port=?, database_name=?,
 			username=?, group_name=?, color=?, read_only=?, connect_timeout_sec=?,
-			query_timeout_sec=?, updated_at=? WHERE id=?`,
+			query_timeout_sec=?, schema_name=?, tls_mode=?, tls_ca_path=?, secret_ref=?,
+			last_used_at=CASE WHEN ? = '' THEN last_used_at ELSE ? END,
+			updated_at=? WHERE id=?`,
 		p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
-		p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec, ts, p.ID)
+		p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
+		p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef, p.LastUsedAt, p.LastUsedAt, ts, p.ID)
 	if err != nil {
 		return p, err
 	}
@@ -211,6 +279,37 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 func (s *Store) DeleteProfile(id int64) error {
 	_, err := s.db.Exec(`DELETE FROM profiles WHERE id = ?`, id)
 	return err
+}
+
+// TouchProfile records a successful connection for recent-first ordering.
+func (s *Store) TouchProfile(id int64) error {
+	_, err := s.db.Exec(`UPDATE profiles SET last_used_at = ? WHERE id = ?`, now(), id)
+	return err
+}
+
+// --- UI state (last profile/table/tab, stored as one settings JSON) ---
+
+const uiStateKey = "ui_state"
+
+func (s *Store) GetUIState() (model.UIState, error) {
+	raw := s.GetSetting(uiStateKey, "")
+	if raw == "" {
+		return model.UIState{}, nil
+	}
+	var state model.UIState
+	if err := json.Unmarshal([]byte(raw), &state); err != nil {
+		// Corrupt state should not block startup; start fresh.
+		return model.UIState{}, nil
+	}
+	return state, nil
+}
+
+func (s *Store) SetUIState(state model.UIState) error {
+	raw, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	return s.SetSetting(uiStateKey, string(raw))
 }
 
 // --- History ---

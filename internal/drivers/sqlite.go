@@ -200,6 +200,10 @@ func (SQLite) ApplyReadOnly(ctx context.Context, db *sql.DB) error {
 
 func (SQLite) Classify(sqlText string) StmtKind { return Classify(sqlText) }
 
+func (d SQLite) SearchExpr(c model.ColumnInfo, placeholder string) string {
+	return d.QuoteIdent(c.Name) + " LIKE " + placeholder + ` ESCAPE '\'`
+}
+
 func (SQLite) ServerVersion(ctx context.Context, db *sql.DB) (string, error) {
 	var v string
 	err := db.QueryRowContext(ctx, `SELECT sqlite_version()`).Scan(&v)

@@ -24,8 +24,12 @@ func main() {
 			Assets: assets,
 		},
 		BackgroundColour: &options.RGBA{R: 17, G: 22, B: 29, A: 1},
-		OnStartup:        application.Startup,
-		OnShutdown:       application.Shutdown,
+		DragAndDrop: &options.DragAndDrop{
+			EnableFileDrop:     true,
+			DisableWebViewDrop: true,
+		},
+		OnStartup:  application.Startup,
+		OnShutdown: application.Shutdown,
 		Bind: []interface{}{
 			application,
 		},

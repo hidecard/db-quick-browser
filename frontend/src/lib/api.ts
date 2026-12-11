@@ -3,22 +3,52 @@
 // mock with sample data in a plain browser (`npm run dev`), so the UI can
 // be previewed and built without Wails.
 
+export type TlsMode = 'disable' | 'preferred' | 'required';
+
 export interface Profile {
   id: number;
   name: string;
-  driver: string;
+  driver: string; // 'sqlite' | 'mysql' | 'postgres'
   path: string;
   host: string;
   port: number;
   database: string;
   username: string;
+  schema: string; // PostgreSQL only, default 'public'
+  tlsMode: TlsMode | ''; // '' for SQLite / unset
+  tlsCaPath: string;
+  secretRef: string;
+  hasPassword: boolean;
+  // Transient, send-only: never returned by the backend, never persisted
+  // in the profile store. `password` is a newly typed password;
+  // `draftToken` references a password parsed from a connection URL.
+  password?: string;
+  draftToken?: string;
   group: string;
-  color: string;
+  color: string; // 'local' | 'staging' | 'prod'
   readOnly: boolean;
   connectTimeoutSec: number;
   queryTimeoutSec: number;
   createdAt: string;
   updatedAt: string;
+  lastUsedAt: string;
+}
+
+export interface ProfileDraft {
+  profile: Profile;
+  passwordSet: boolean;
+  draftToken: string;
+}
+
+export interface UIState {
+  profileId: number;
+  table: string;
+  tab: string;
+}
+
+export interface SecretStoreInfo {
+  backend: string; // 'keyring' when the OS keyring is in use
+  warning?: string;
 }
 
 export interface SessionInfo {
@@ -146,11 +176,25 @@ export interface Api {
   FetchPage(sessionId: string, req: PageRequest): Promise<Page>;
   RunQuery(sessionId: string, sql: string): Promise<QueryResult>;
   ListHistory(limit: number): Promise<HistoryEntry[]>;
+  ParseConnectionURL(rawURL: string): Promise<ProfileDraft>;
+  PickSQLiteFile(): Promise<string>;
+  GetUIState(): Promise<UIState>;
+  SetUIState(state: UIState): Promise<void>;
+  SecretStoreInfo(): Promise<SecretStoreInfo>;
 }
 
 declare global {
   interface Window {
     go?: { app?: { App?: Api } };
+    // Wails runtime bridge (absent in the browser mock). The backend emits
+    // a "file-drop" event carrying string[] paths when files are dropped
+    // onto the window.
+    runtime?: {
+      EventsOn?: (
+        eventName: string,
+        callback: (...data: unknown[]) => void,
+      ) => (() => void) | void;
+    };
   }
 }
 
@@ -218,27 +262,70 @@ const mockTables: Record<string, { columns: ColumnInfo[]; rows: Cell[][] }> = {
   },
 };
 
+const mockProfileBase = {
+  path: '', host: '', port: 0, database: '', username: '', schema: '',
+  tlsMode: '' as TlsMode | '', tlsCaPath: '', secretRef: '', hasPassword: false,
+  group: '', color: 'local', readOnly: false,
+  connectTimeoutSec: 5, queryTimeoutSec: 30,
+  createdAt: '', updatedAt: '', lastUsedAt: '',
+};
+
 let mockProfiles: Profile[] = [
   {
+    ...mockProfileBase,
     id: 1, name: 'atuthin-local', driver: 'sqlite', path: '~/atuthin.db',
-    host: '', port: 0, database: '', username: '', group: '', color: 'local',
-    readOnly: false, connectTimeoutSec: 5, queryTimeoutSec: 30, createdAt: '', updatedAt: '',
+    group: 'AtuThin', color: 'local',
   },
   {
+    ...mockProfileBase,
     id: 2, name: 'easyzay-prod', driver: 'sqlite', path: '/data/easyzay.db',
-    host: '', port: 0, database: '', username: '', group: '', color: 'prod',
-    readOnly: true, connectTimeoutSec: 5, queryTimeoutSec: 30, createdAt: '', updatedAt: '',
+    group: 'EasyZay', color: 'prod', readOnly: true,
+  },
+  {
+    ...mockProfileBase,
+    id: 3, name: 'easyzay-staging', driver: 'mysql',
+    host: 'db-staging.easyzay.com', port: 3306, database: 'easyzay',
+    username: 'easyzay_app', tlsMode: 'preferred',
+    secretRef: 'mock-secret-3', hasPassword: true,
+    group: 'EasyZay', color: 'staging',
+  },
+  {
+    ...mockProfileBase,
+    id: 4, name: 'atuthin-prod', driver: 'postgres',
+    host: 'db-prod.atuthin.com', port: 5432, database: 'atuthin',
+    username: 'atuthin_ro', schema: 'public', tlsMode: 'required',
+    tlsCaPath: '/etc/ssl/certs/ca-certificates.crt',
+    secretRef: 'mock-secret-4', hasPassword: true,
+    group: 'AtuThin', color: 'prod', readOnly: true,
   },
 ];
 let mockHistory: HistoryEntry[] = [];
 let mockSessionProfile: Profile | null = null;
+let mockUIState: UIState = { profileId: 0, table: '', tab: 'grid' };
+
+const mockVersions: Record<string, string> = {
+  sqlite: '3.50.0',
+  mysql: '8.4.0',
+  postgres: '16.4',
+};
 
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
   },
   async SaveProfile(p) {
-    const saved = { ...p, id: p.id || Math.max(0, ...mockProfiles.map((x) => x.id)) + 1 };
+    // Strip transient secrets like the real backend: the password goes to
+    // the keyring, only hasPassword/secretRef stay on the profile.
+    const { password, draftToken, ...rest } = p;
+    const id = p.id || Math.max(0, ...mockProfiles.map((x) => x.id)) + 1;
+    const hasPassword = p.hasPassword || Boolean(password) || Boolean(draftToken);
+    const saved: Profile = {
+      ...rest,
+      id,
+      hasPassword,
+      secretRef: hasPassword ? p.secretRef || `mock-secret-${id}` : '',
+      readOnly: p.color === 'prod' ? true : p.readOnly,
+    };
     mockProfiles = [...mockProfiles.filter((x) => x.id !== saved.id), saved];
     return saved;
   },
@@ -246,9 +333,12 @@ const mockApi: Api = {
     mockProfiles = mockProfiles.filter((x) => x.id !== id);
   },
   async TestConnection(p) {
+    const version = mockVersions[p.driver] ?? '0.0.0';
     return {
-      ok: true, serverVersion: '3.50.0 (mock)', database: p.path,
-      readOnly: p.readOnly, durationMs: 4, message: 'sqlite 3.50.0 (mock) · 4 ms',
+      ok: true, serverVersion: `${version} (mock)`,
+      database: p.driver === 'sqlite' ? p.path : p.database,
+      readOnly: p.readOnly, durationMs: 4,
+      message: `${p.driver} ${version} (mock) · 4 ms`,
     };
   },
   async ConnectProfile(id) {
@@ -257,7 +347,8 @@ const mockApi: Api = {
     mockSessionProfile = profile;
     return {
       id: 'mock-session', profileId: profile.id, profileName: profile.name,
-      driver: 'sqlite', readOnly: profile.readOnly, serverVersion: '3.50.0 (mock)',
+      driver: profile.driver, readOnly: profile.readOnly,
+      serverVersion: `${mockVersions[profile.driver] ?? '0.0.0'} (mock)`,
     };
   },
   async Disconnect() {
@@ -336,6 +427,64 @@ const mockApi: Api = {
   },
   async ListHistory(limit) {
     return mockHistory.slice(0, limit);
+  },
+  async ParseConnectionURL(rawURL) {
+    let url: URL;
+    try {
+      url = new URL(rawURL.trim());
+    } catch {
+      throw new Error('invalid_url: That does not look like a connection URL');
+    }
+    const scheme = url.protocol.replace(/:$/, '').toLowerCase();
+    const driver = scheme === 'mysql' || scheme === 'mariadb'
+      ? 'mysql'
+      : scheme === 'postgres' || scheme === 'postgresql'
+        ? 'postgres'
+        : '';
+    if (!driver) {
+      throw new Error(`unsupported_scheme: Only mysql:// and postgres:// URLs are supported (got ${scheme}://)`);
+    }
+    const host = url.hostname;
+    if (!host) throw new Error('invalid_url: Connection URL has no host');
+    const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+    const passwordSet = Boolean(url.password);
+    const sslMode = (url.searchParams.get('sslmode') ?? url.searchParams.get('ssl-mode') ?? '').toLowerCase();
+    const tlsMode: TlsMode = sslMode === 'disable' || sslMode === 'disabled'
+      ? 'disable'
+      : sslMode.startsWith('require') || sslMode.startsWith('verify')
+        ? 'required'
+        : 'preferred';
+    const isProd = /(^|[.-])prod(uction)?([.-]|$)/i.test(host);
+    const isStaging = /(^|[.-])(staging|stage|dev)([.-]|$)/i.test(host);
+    const profile: Profile = {
+      ...mockProfileBase,
+      id: 0,
+      name: database ? `${database}-${isProd ? 'prod' : isStaging ? 'staging' : 'local'}` : host,
+      driver,
+      host,
+      port: url.port ? Number(url.port) : driver === 'mysql' ? 3306 : 5432,
+      database,
+      username: decodeURIComponent(url.username),
+      schema: driver === 'postgres'
+        ? url.searchParams.get('schema') ?? url.searchParams.get('search_path') ?? 'public'
+        : '',
+      tlsMode,
+      color: isProd ? 'prod' : isStaging ? 'staging' : 'local',
+      readOnly: isProd,
+    };
+    return { profile, passwordSet, draftToken: passwordSet ? 'mock-token' : '' };
+  },
+  async PickSQLiteFile() {
+    return '/home/user/sample.db';
+  },
+  async GetUIState() {
+    return { ...mockUIState };
+  },
+  async SetUIState(state) {
+    mockUIState = { ...state };
+  },
+  async SecretStoreInfo() {
+    return { backend: 'keyring' };
   },
 };
 

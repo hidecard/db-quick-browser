@@ -20,11 +20,13 @@
 
 ## Phase 2 — MySQL + PostgreSQL
 
-- [ ] MySQL dialect (`go-sql-driver/mysql`, TLS, session read-only)
-- [ ] PostgreSQL dialect (`pgx` stdlib, `default_transaction_read_only`)
-- [ ] Passwords in OS keyring (`zalando/go-keyring`), never in app.db
-- [ ] Connection URL paste (`postgres://…` / `mysql://…`)
-- [ ] File picker + drag & drop `.db` files; recent connections / session restore
+- [x] MySQL dialect (`go-sql-driver/mysql`, TLS modes + custom CA, per-connection session read-only via connector wrapper)
+- [x] PostgreSQL dialect (`pgx` stdlib, `default_transaction_read_only`, schema support, ILIKE search)
+- [x] Passwords in OS keyring (`zalando/go-keyring`), never in app.db; AES-GCM encrypted-file fallback + UI warning when no keyring
+- [x] Connection URL paste (`postgres://…` / `mysql://…`, draft-token password handling, prod hostname → read-only suggestion)
+- [x] File picker + drag & drop `.db` files; recent connections / session restore (remote never auto-connects)
+- [x] Live-server integration tests pass: PostgreSQL 16.16 + MariaDB 10.11 (introspection, grid, runner, layer-3 read-only refusal)
+- [ ] Oracle MySQL (not MariaDB) + TLS-enabled server check; real OS keyring / file picker / drag-drop on a desktop machine
 
 ## Phase 3 — Safe editing
 

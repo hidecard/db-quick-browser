@@ -27,10 +27,10 @@ func NewError(code, message, detail string, retryable bool) *AppError {
 	return &AppError{Code: code, Message: message, Detail: detail, Retryable: retryable}
 }
 
-// Profile is a saved connection profile. Phase 1 is SQLite-only, but the
-// host/port/database/username fields are already present so MySQL and
-// PostgreSQL profiles (Phase 2) need no schema migration. Passwords are
-// never stored here; Phase 2 keeps them in the OS keyring.
+// Profile is a saved connection profile. Passwords are never persisted
+// here (or in app.db): they live in the OS keyring / encrypted fallback,
+// referenced by SecretRef. Password and DraftToken are transient input
+// only — they are never stored and never returned by ListProfiles.
 type Profile struct {
 	ID                int64  `json:"id"`
 	Name              string `json:"name"`
@@ -45,8 +45,43 @@ type Profile struct {
 	ReadOnly          bool   `json:"readOnly"`
 	ConnectTimeoutSec int    `json:"connectTimeoutSec"`
 	QueryTimeoutSec   int    `json:"queryTimeoutSec"`
+	Schema            string `json:"schema"`    // PostgreSQL schema (default public)
+	TLSMode           string `json:"tlsMode"`   // disable | preferred | required
+	TLSCAPath         string `json:"tlsCaPath"` // optional CA bundle for required TLS
+	SecretRef         string `json:"secretRef"` // keyring reference, never the password
+	HasPassword       bool   `json:"hasPassword"`
+	Password          string `json:"password,omitempty"`   // transient input only
+	DraftToken        string `json:"draftToken,omitempty"` // transient input only
+	LastUsedAt        string `json:"lastUsedAt"`
 	CreatedAt         string `json:"createdAt"`
 	UpdatedAt         string `json:"updatedAt"`
+}
+
+// ProfileDraft is the result of parsing a connection URL: the filled-in
+// profile (without the password) plus whether a password was present and
+// a short-lived token the backend uses to retrieve that password on
+// TestConnection/SaveProfile. The password itself never crosses back to
+// the frontend.
+type ProfileDraft struct {
+	Profile     Profile `json:"profile"`
+	PasswordSet bool    `json:"passwordSet"`
+	DraftToken  string  `json:"draftToken"`
+}
+
+// UIState is the last-open profile/table/tab, restored on startup.
+// Auto-connect policy (SQLite only) is a frontend decision.
+type UIState struct {
+	ProfileID int64  `json:"profileId"`
+	Table     string `json:"table"`
+	Tab       string `json:"tab"`
+}
+
+// SecretStoreInfo reports which secret backend is active so the UI can
+// warn when passwords fall back to the encrypted file instead of the OS
+// keyring.
+type SecretStoreInfo struct {
+	Backend string `json:"backend"` // keyring | encrypted-file
+	Warning string `json:"warning,omitempty"`
 }
 
 // SessionInfo describes one live connection session.
@@ -108,7 +143,7 @@ type TableDetail struct {
 // stay distinct, DECIMAL keeps its precision as a string, and BLOB/long
 // text is truncated to a preview so a huge value never crosses the bridge.
 type Cell struct {
-	Kind    string `json:"kind"` // null|int|float|decimal|bool|text|json|bytes|date
+	Kind    string `json:"kind"` // null|int|float|decimal|bool|text|json|bytes|date|uuid
 	Value   string `json:"value"`
 	Preview string `json:"preview,omitempty"`
 	Size    int    `json:"size,omitempty"`

@@ -5,8 +5,11 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,7 +19,10 @@ import (
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/query"
 	"dbquickbrowser/internal/schema"
+	"dbquickbrowser/internal/secrets"
 	"dbquickbrowser/internal/storage"
+
+	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 type session struct {
@@ -27,13 +33,23 @@ type session struct {
 	schema  *schema.Service
 }
 
+// draftEntry is a password parsed from a connection URL, held in memory
+// only until the profile is saved (or the token expires). It never
+// crosses back to the frontend.
+type draftEntry struct {
+	password string
+	expires  time.Time
+}
+
 // App is the Wails-bound application object.
 type App struct {
-	ctx   context.Context
-	store *storage.Store
+	ctx     context.Context
+	store   *storage.Store
+	secrets *secrets.Store
 
 	mu       sync.Mutex
 	sessions map[string]*session
+	drafts   map[string]draftEntry
 	counter  atomic.Int64
 }
 
@@ -41,22 +57,35 @@ type App struct {
 // A storage failure is deferred: bound methods report it as an AppError
 // instead of crashing before the window opens.
 func New() *App {
-	a := &App{sessions: map[string]*session{}}
+	a := &App{sessions: map[string]*session{}, drafts: map[string]draftEntry{}}
 	if path, err := storage.DefaultPath(); err == nil {
 		if store, err := storage.Open(path); err == nil {
 			a.store = store
+			a.secrets = secrets.New(filepath.Dir(path))
 		}
 	}
 	return a
 }
 
-// NewWithStore is for tests.
+// NewWithStore is for tests. The secret store uses the app.db directory
+// for its encrypted fallback, same as production.
 func NewWithStore(store *storage.Store) *App {
-	return &App{store: store, sessions: map[string]*session{}}
+	a := &App{store: store, sessions: map[string]*session{}, drafts: map[string]draftEntry{}}
+	if store != nil {
+		a.secrets = secrets.New(filepath.Dir(store.Path()))
+	}
+	return a
 }
 
 // Startup is called by Wails when the window is ready.
-func (a *App) Startup(ctx context.Context) { a.ctx = ctx }
+func (a *App) Startup(ctx context.Context) {
+	a.ctx = ctx
+	// Drag & drop: hand dropped file paths to the frontend, which
+	// decides (SQLite file -> open/create profile).
+	runtime.OnFileDrop(ctx, func(x, y int, paths []string) {
+		runtime.EventsEmit(ctx, "file-drop", paths)
+	})
+}
 
 // Shutdown closes sessions and storage.
 func (a *App) Shutdown(context.Context) {
@@ -90,13 +119,21 @@ func (a *App) getSession(sessionID string) (*session, error) {
 	return s, nil
 }
 
-func dialectFor(driver string) (drivers.Dialect, error) {
-	switch driver {
+func dialectFor(p model.Profile) (drivers.Dialect, error) {
+	switch strings.ToLower(p.Driver) {
 	case "", "sqlite":
 		return drivers.SQLite{}, nil
+	case "mysql":
+		return drivers.MySQL{}, nil
+	case "postgres", "postgresql":
+		schemaName := p.Schema
+		if schemaName == "" {
+			schemaName = "public"
+		}
+		return drivers.Postgres{Schema: schemaName}, nil
 	default:
 		return nil, model.NewError("unsupported_driver",
-			"Driver not supported yet: "+driver+" (MySQL/PostgreSQL arrive in Phase 2)", "", false)
+			"Unsupported driver: "+p.Driver, "", false)
 	}
 }
 
@@ -110,7 +147,37 @@ func mapError(err error) error {
 		return ae
 	}
 	msg := err.Error()
+	lower := strings.ToLower(msg)
 	switch {
+	case strings.Contains(lower, "access denied"),
+		strings.Contains(lower, "password authentication failed"),
+		strings.Contains(lower, "authentication failed"),
+		strings.Contains(lower, "no password supplied"):
+		return model.NewError("auth_failed",
+			"Login failed — check the username and password", msg, false)
+	case strings.Contains(lower, "i/o timeout"),
+		strings.Contains(lower, "deadline exceeded"),
+		strings.Contains(lower, "timeout expired"),
+		strings.Contains(lower, "context deadline"):
+		return model.NewError("connect_timeout",
+			"Connection timed out — check the host, port and network/VPN", msg, true)
+	case strings.Contains(lower, "connection refused"),
+		strings.Contains(lower, "no such host"),
+		strings.Contains(lower, "dial tcp"),
+		strings.Contains(lower, "connection reset"):
+		return model.NewError("connect_failed",
+			"Could not connect — check the host and port, and that the server is running", msg, true)
+	case strings.Contains(lower, "unknown database"),
+		strings.Contains(lower, "does not exist") && strings.Contains(lower, "database"):
+		return model.NewError("unknown_database",
+			"That database does not exist on the server — check the database name", msg, false)
+	case strings.Contains(lower, "x509"),
+		strings.Contains(lower, "tls:"),
+		strings.Contains(lower, "certificate"),
+		strings.Contains(lower, "ssl is not enabled"),
+		strings.Contains(lower, "server does not support ssl"):
+		return model.NewError("tls_failed",
+			"TLS connection failed — check the TLS mode and CA file", msg, false)
 	case strings.Contains(msg, "no such file"), strings.Contains(msg, "unable to open database file"):
 		return model.NewError("db_not_found",
 			"Database file not found — check the path", msg, true)
@@ -136,7 +203,73 @@ func (a *App) ListProfiles() ([]model.Profile, error) {
 		return nil, err
 	}
 	profiles, err := store.ListProfiles()
-	return profiles, mapError(err)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	for i := range profiles {
+		profiles[i].Password, profiles[i].DraftToken = "", ""
+		profiles[i].HasPassword = profiles[i].SecretRef != ""
+	}
+	return profiles, nil
+}
+
+// resolveDraftPassword peeks (consume=false) or consumes a draft token.
+func (a *App) resolveDraftPassword(token string, consume bool) (string, bool) {
+	if token == "" {
+		return "", false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.drafts == nil {
+		a.drafts = map[string]draftEntry{}
+	}
+	entry, ok := a.drafts[token]
+	if !ok {
+		return "", false
+	}
+	if time.Now().After(entry.expires) {
+		delete(a.drafts, token)
+		return "", false
+	}
+	if consume {
+		delete(a.drafts, token)
+	}
+	return entry.password, true
+}
+
+// storedSecret returns the saved password for a profile, "" if none.
+func (a *App) storedSecret(p model.Profile) string {
+	if a.secrets == nil || p.SecretRef == "" {
+		return ""
+	}
+	pw, err := a.secrets.Get(p.SecretRef)
+	if err != nil {
+		return ""
+	}
+	return pw
+}
+
+// passwordFor resolves the password to connect with, in order: explicit
+// transient password, draft token (peeked), stored secret (by ref, or by
+// looking up the saved profile when ID is set).
+func (a *App) passwordFor(p model.Profile) string {
+	if p.Password != "" {
+		return p.Password
+	}
+	if pw, ok := a.resolveDraftPassword(p.DraftToken, false); ok {
+		return pw
+	}
+	if pw := a.storedSecret(p); pw != "" {
+		return pw
+	}
+	if p.ID != 0 {
+		if store, err := a.requireStore(); err == nil {
+			if saved, err := store.GetProfile(p.ID); err == nil {
+				return a.storedSecret(saved)
+			}
+		}
+	}
+	return ""
 }
 
 func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
@@ -144,11 +277,56 @@ func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
 	if err != nil {
 		return p, err
 	}
-	if _, err := dialectFor(p.Driver); err != nil {
+	if _, err := dialectFor(p); err != nil {
 		return p, err
 	}
+	// Password input: explicit field wins, else consume the draft token.
+	password := p.Password
+	if password == "" && p.DraftToken != "" {
+		if pw, ok := a.resolveDraftPassword(p.DraftToken, true); ok {
+			password = pw
+		}
+	}
+	// Preserve the existing secret ref on update when the form did not
+	// send one back.
+	if p.SecretRef == "" && p.ID != 0 {
+		if saved, err := store.GetProfile(p.ID); err == nil {
+			p.SecretRef = saved.SecretRef
+		}
+	}
+	if password != "" {
+		if a.secrets == nil {
+			return p, model.NewError("storage_unavailable",
+				"Secret storage could not be opened", "", true)
+		}
+		if p.SecretRef == "" {
+			ref, err := newSecretRef()
+			if err != nil {
+				return p, mapError(err)
+			}
+			p.SecretRef = ref
+		}
+		if err := a.secrets.Set(p.SecretRef, password); err != nil {
+			return p, model.NewError("secret_store_failed",
+				"Could not store the password securely", err.Error(), true)
+		}
+	}
+	p.Password, p.DraftToken = "", ""
 	saved, err := store.SaveProfile(p)
-	return saved, mapError(err)
+	if err != nil {
+		return saved, mapError(err)
+	}
+	saved.Password, saved.DraftToken = "", ""
+	saved.HasPassword = saved.SecretRef != ""
+	return saved, nil
+}
+
+func newSecretRef() (string, error) {
+	buf := make([]byte, 16)
+	if _, err := rand.Read(buf); err != nil {
+		return "", err
+	}
+	return "profile-" + hex.EncodeToString(buf), nil
 }
 
 func (a *App) DeleteProfile(id int64) error {
@@ -156,18 +334,25 @@ func (a *App) DeleteProfile(id int64) error {
 	if err != nil {
 		return err
 	}
-	return mapError(store.DeleteProfile(id))
+	profile, getErr := store.GetProfile(id)
+	if err := store.DeleteProfile(id); err != nil {
+		return mapError(err)
+	}
+	if getErr == nil && a.secrets != nil && profile.SecretRef != "" {
+		_ = a.secrets.Delete(profile.SecretRef)
+	}
+	return nil
 }
 
 // TestConnection opens a throwaway connection, pings it, and reports the
 // server version and read-only state.
 func (a *App) TestConnection(p model.Profile) (model.TestResult, error) {
-	dialect, err := dialectFor(p.Driver)
+	dialect, err := dialectFor(p)
 	if err != nil {
 		return model.TestResult{}, err
 	}
 	start := time.Now()
-	db, err := dialect.Open(p, "")
+	db, err := dialect.Open(p, a.passwordFor(p))
 	if err != nil {
 		return model.TestResult{}, mapError(err)
 	}
@@ -185,11 +370,99 @@ func (a *App) TestConnection(p model.Profile) (model.TestResult, error) {
 	if err != nil {
 		return model.TestResult{}, mapError(err)
 	}
+	database := p.Database
+	if database == "" {
+		database = p.Path
+	}
 	return model.TestResult{
-		OK: true, ServerVersion: version, Database: p.Path,
+		OK: true, ServerVersion: version, Database: database,
 		ReadOnly: p.ReadOnly, DurationMs: time.Since(start).Milliseconds(),
 		Message: fmt.Sprintf("%s %s · %d ms", dialect.Name(), version, time.Since(start).Milliseconds()),
 	}, nil
+}
+
+// ParseConnectionURL parses a pasted connection URL into a profile draft.
+// The password (if any) stays in backend memory behind a 10-minute draft
+// token; it is never returned to the frontend or logged.
+func (a *App) ParseConnectionURL(rawURL string) (model.ProfileDraft, error) {
+	profile, password, err := drivers.ParseConnectionURL(rawURL)
+	if err != nil {
+		return model.ProfileDraft{}, mapError(err)
+	}
+	draft := model.ProfileDraft{Profile: profile, PasswordSet: password != ""}
+	if password != "" {
+		token, err := newSecretRef()
+		if err != nil {
+			return model.ProfileDraft{}, mapError(err)
+		}
+		a.mu.Lock()
+		if a.drafts == nil {
+			a.drafts = map[string]draftEntry{}
+		}
+		// Opportunistic cleanup of expired drafts.
+		now := time.Now()
+		for k, entry := range a.drafts {
+			if now.After(entry.expires) {
+				delete(a.drafts, k)
+			}
+		}
+		a.drafts[token] = draftEntry{password: password, expires: now.Add(10 * time.Minute)}
+		a.mu.Unlock()
+		draft.DraftToken = token
+		draft.Profile.DraftToken = token
+		draft.Profile.HasPassword = true
+	}
+	draft.Profile.Password = ""
+	return draft, nil
+}
+
+// PickSQLiteFile opens the native file picker for a SQLite database.
+// Returns "" when the user cancels.
+func (a *App) PickSQLiteFile() (string, error) {
+	if a.ctx == nil {
+		return "", model.NewError("unavailable",
+			"File picker is only available in the desktop window", "", true)
+	}
+	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
+		Title: "Open SQLite database",
+		Filters: []runtime.FileFilter{
+			{DisplayName: "SQLite databases (*.db;*.sqlite;*.sqlite3)", Pattern: "*.db;*.sqlite;*.sqlite3"},
+			{DisplayName: "All files (*.*)", Pattern: "*.*"},
+		},
+	})
+	if err != nil {
+		return "", mapError(err)
+	}
+	return path, nil // "" on cancel
+}
+
+// GetUIState returns the last-open profile/table/tab for restore.
+func (a *App) GetUIState() (model.UIState, error) {
+	store, err := a.requireStore()
+	if err != nil {
+		return model.UIState{}, err
+	}
+	state, err := store.GetUIState()
+	return state, mapError(err)
+}
+
+// SetUIState persists the last-open profile/table/tab.
+func (a *App) SetUIState(state model.UIState) error {
+	store, err := a.requireStore()
+	if err != nil {
+		return err
+	}
+	return mapError(store.SetUIState(state))
+}
+
+// SecretStoreInfo reports whether passwords live in the OS keyring or the
+// encrypted-file fallback (with a warning for the UI).
+func (a *App) SecretStoreInfo() (model.SecretStoreInfo, error) {
+	if a.secrets == nil {
+		return model.SecretStoreInfo{}, model.NewError("storage_unavailable",
+			"Secret storage could not be opened", "", true)
+	}
+	return a.secrets.Info(), nil
 }
 
 // --- Sessions ---
@@ -203,11 +476,11 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 	if err != nil {
 		return model.SessionInfo{}, mapError(err)
 	}
-	dialect, err := dialectFor(profile.Driver)
+	dialect, err := dialectFor(profile)
 	if err != nil {
 		return model.SessionInfo{}, err
 	}
-	db, err := dialect.Open(profile, "")
+	db, err := dialect.Open(profile, a.storedSecret(profile))
 	if err != nil {
 		return model.SessionInfo{}, mapError(err)
 	}
@@ -222,19 +495,23 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 		return model.SessionInfo{}, mapError(err)
 	}
 	if profile.ReadOnly {
-		// Layer 3 (session level) on top of the mode=ro file open.
+		// Layer 3 (session level): SQLite mode=ro / MySQL session
+		// read-only connector / PG startup param already applied in
+		// Open; ApplyReadOnly is belt-and-braces on this connection.
 		if err := dialect.ApplyReadOnly(ctx, db); err != nil {
 			db.Close()
 			return model.SessionInfo{}, mapError(err)
 		}
 	}
 	version, _ := dialect.ServerVersion(ctx, db)
+	_ = store.TouchProfile(profile.ID)
 	id := fmt.Sprintf("session-%d", a.counter.Add(1))
 	info := model.SessionInfo{
 		ID: id, ProfileID: profile.ID, ProfileName: profile.Name,
 		Driver: dialect.Name(), ReadOnly: profile.ReadOnly, ServerVersion: version,
 	}
 	a.mu.Lock()
+	profile.Password, profile.DraftToken = "", ""
 	a.sessions[id] = &session{
 		info: info, profile: profile, db: db, dialect: dialect,
 		schema: schema.New(dialect, db),

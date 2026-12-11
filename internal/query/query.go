@@ -6,6 +6,7 @@ package query
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -16,6 +17,8 @@ import (
 
 	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/model"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ResultCap is the maximum rows a SQL-runner SELECT returns before the
@@ -96,7 +99,7 @@ func BuildPageQuery(d drivers.Dialect, detail model.TableDetail, req model.PageR
 		pattern := "%" + escapeLike(term) + "%"
 		for _, c := range detail.Columns {
 			if isTextType(c.Type) {
-				likes = append(likes, d.QuoteIdent(c.Name)+" LIKE "+ph()+" ESCAPE '\\'")
+				likes = append(likes, d.SearchExpr(c, ph()))
 				args = append(args, pattern)
 			}
 		}
@@ -149,7 +152,9 @@ func escapeLike(s string) string {
 func isTextType(t string) bool {
 	t = strings.ToUpper(t)
 	return t == "" || strings.Contains(t, "CHAR") || strings.Contains(t, "TEXT") ||
-		strings.Contains(t, "CLOB") || strings.Contains(t, "JSON")
+		strings.Contains(t, "CLOB") || strings.Contains(t, "JSON") ||
+		strings.Contains(t, "CITEXT") || strings.Contains(t, "UUID") ||
+		strings.Contains(t, "ENUM") || strings.Contains(t, "SET(")
 }
 
 // FetchPage executes a structured grid request.
@@ -301,15 +306,55 @@ func scanRows(rows *sql.Rows, colMeta []model.ColumnInfo, limit int) ([][]model.
 }
 
 // ToCell converts a driver value into a typed Cell. NULL and empty string
-// stay distinct; blobs never cross the bridge in full.
+// stay distinct; blobs never cross the bridge in full. declaredType (when
+// known from introspection) disambiguates values whose Go type is lossy:
+// MySQL returns DECIMAL/JSON/text as []byte, PostgreSQL returns uuid as
+// [16]byte and numeric via driver.Valuer (pgtype.Numeric).
 func ToCell(v any, declaredType string) model.Cell {
+	// PostgreSQL types that arrive as pgtype values (SQL runner has no
+	// declared-type metadata, so detect them by Go type).
+	switch val := v.(type) {
+	case pgtype.Numeric:
+		if !val.Valid {
+			return model.Cell{Kind: "null"}
+		}
+		if unwrapped, err := val.Value(); err == nil {
+			if str, ok := unwrapped.(string); ok {
+				return model.Cell{Kind: "decimal", Value: str}
+			}
+		}
+	case pgtype.UUID:
+		if !val.Valid {
+			return model.Cell{Kind: "null"}
+		}
+		return model.Cell{Kind: "uuid", Value: formatUUID(val.Bytes)}
+	}
+	// Unwrap driver.Valuer before the type switch. Guard against a
+	// Valuer returning itself to avoid an infinite loop.
+	if valuer, ok := v.(driver.Valuer); ok {
+		if unwrapped, err := valuer.Value(); err == nil && unwrapped != nil {
+			if _, stillValuer := unwrapped.(driver.Valuer); !stillValuer {
+				return ToCell(unwrapped, declaredType)
+			}
+		} else if err == nil && unwrapped == nil {
+			return model.Cell{Kind: "null"}
+		}
+	}
 	switch val := v.(type) {
 	case nil:
 		return model.Cell{Kind: "null"}
 	case int64:
 		return model.Cell{Kind: "int", Value: strconv.FormatInt(val, 10)}
+	case int32:
+		return model.Cell{Kind: "int", Value: strconv.FormatInt(int64(val), 10)}
 	case float64:
 		s := strconv.FormatFloat(val, 'f', -1, 64)
+		if isDecimalType(declaredType) {
+			return model.Cell{Kind: "decimal", Value: s}
+		}
+		return model.Cell{Kind: "float", Value: s}
+	case float32:
+		s := strconv.FormatFloat(float64(val), 'f', -1, 32)
 		if isDecimalType(declaredType) {
 			return model.Cell{Kind: "decimal", Value: s}
 		}
@@ -318,8 +363,26 @@ func ToCell(v any, declaredType string) model.Cell {
 		return model.Cell{Kind: "bool", Value: strconv.FormatBool(val)}
 	case time.Time:
 		return model.Cell{Kind: "date", Value: val.Format(time.RFC3339)}
+	case [16]byte:
+		// PostgreSQL uuid.
+		return model.Cell{Kind: "uuid", Value: formatUUID(val)}
 	case []byte:
-		if utf8.Valid(val) && isTextType(declaredType) {
+		switch {
+		case isUUIDType(declaredType) && len(val) == 16:
+			var b [16]byte
+			copy(b[:], val)
+			return model.Cell{Kind: "uuid", Value: formatUUID(b)}
+		case isDecimalType(declaredType) && utf8.Valid(val):
+			// MySQL DECIMAL arrives as []byte; keep exact string form.
+			return model.Cell{Kind: "decimal", Value: string(val)}
+		case isBitType(declaredType):
+			// MySQL BIT(n) arrives as big-endian bytes.
+			var n uint64
+			for _, b := range val {
+				n = n<<8 | uint64(b)
+			}
+			return model.Cell{Kind: "int", Value: strconv.FormatUint(n, 10)}
+		case utf8.Valid(val) && isTextType(declaredType):
 			return textCell(string(val))
 		}
 		preview := val
@@ -331,10 +394,29 @@ func ToCell(v any, declaredType string) model.Cell {
 			Preview: "0x" + hex.EncodeToString(preview),
 		}
 	case string:
+		switch {
+		case isDecimalType(declaredType):
+			return model.Cell{Kind: "decimal", Value: val}
+		case isUUIDType(declaredType):
+			return model.Cell{Kind: "uuid", Value: val}
+		case isBoolType(declaredType):
+			if b, err := strconv.ParseBool(val); err == nil {
+				return model.Cell{Kind: "bool", Value: strconv.FormatBool(b)}
+			}
+			// PostgreSQL boolean text form via some paths is t/f.
+			if val == "t" || val == "f" {
+				return model.Cell{Kind: "bool", Value: strconv.FormatBool(val == "t")}
+			}
+			return textCell(val)
+		}
 		return textCell(val)
 	default:
 		return textCell(fmt.Sprintf("%v", val))
 	}
+}
+
+func formatUUID(b [16]byte) string {
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 func textCell(s string) model.Cell {
@@ -353,4 +435,18 @@ func textCell(s string) model.Cell {
 func isDecimalType(t string) bool {
 	t = strings.ToUpper(t)
 	return strings.Contains(t, "DECIMAL") || strings.Contains(t, "NUMERIC")
+}
+
+func isUUIDType(t string) bool {
+	return strings.Contains(strings.ToUpper(t), "UUID")
+}
+
+func isBitType(t string) bool {
+	t = strings.ToUpper(strings.TrimSpace(t))
+	return t == "BIT" || strings.HasPrefix(t, "BIT(")
+}
+
+func isBoolType(t string) bool {
+	t = strings.ToUpper(t)
+	return strings.Contains(t, "BOOL")
 }

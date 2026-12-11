@@ -1,7 +1,5 @@
 // Package drivers hides every per-database difference behind the Dialect
 // interface. Layers above this package never branch on the driver name.
-// Phase 1 ships the SQLite implementation; MySQL/PostgreSQL arrive in
-// Phase 2 behind the same interface.
 package drivers
 
 import (
@@ -48,6 +46,10 @@ type Dialect interface {
 	ApplyReadOnly(ctx context.Context, db *sql.DB) error
 	Classify(sql string) StmtKind
 	ServerVersion(ctx context.Context, db *sql.DB) (string, error)
+	// SearchExpr builds one quick-search predicate for a text column,
+	// e.g. `"name" LIKE $1 ESCAPE '\'` (PostgreSQL ILIKE, MySQL doubled
+	// backslash). placeholder is the already-numbered bind placeholder.
+	SearchExpr(c model.ColumnInfo, placeholder string) string
 }
 
 // Classify determines the statement kind from its first keyword, skipping
@@ -81,12 +83,18 @@ func Classify(sqlText string) StmtKind {
 		word = s[:i]
 	}
 	switch strings.ToUpper(word) {
-	case "SELECT", "PRAGMA", "EXPLAIN", "VALUES":
+	case "SELECT", "PRAGMA", "EXPLAIN", "VALUES",
+		"SHOW", "DESCRIBE", "DESC", "TABLE":
+		// SELECT ... INTO creates/writes a table or file (MySQL/PG) —
+		// that is a mutation, not a plain read.
+		if strings.EqualFold(word, "SELECT") && containsWord(stripStringLiterals(s), "INTO") {
+			return KindDDL
+		}
 		return KindSelect
 	case "WITH":
 		// A CTE can wrap a mutation (WITH ... DELETE). Scan the tail for
 		// mutation keywords at word boundaries; otherwise treat as select.
-		upper := " " + strings.ToUpper(s) + " "
+		upper := " " + strings.ToUpper(stripStringLiterals(s)) + " "
 		for _, kw := range []string{" INSERT ", " UPDATE ", " DELETE "} {
 			if strings.Contains(upper, kw) {
 				switch strings.TrimSpace(kw) {
@@ -99,6 +107,9 @@ func Classify(sqlText string) StmtKind {
 				}
 			}
 		}
+		if containsWord(stripStringLiterals(s), "INTO") {
+			return KindDDL
+		}
 		return KindSelect
 	case "INSERT", "REPLACE":
 		return KindInsert
@@ -106,9 +117,67 @@ func Classify(sqlText string) StmtKind {
 		return KindUpdate
 	case "DELETE":
 		return KindDelete
-	case "CREATE", "DROP", "ALTER", "TRUNCATE", "VACUUM", "REINDEX", "ANALYZE":
+	case "CREATE", "DROP", "ALTER", "TRUNCATE", "VACUUM", "REINDEX", "ANALYZE",
+		"GRANT", "REVOKE", "COMMENT", "REFRESH":
 		return KindDDL
+	case "SET", "USE", "CALL", "LOCK", "COPY", "BEGIN", "COMMIT":
+		// Session/transaction control and bulk copy: not plain reads, so
+		// read-only sessions reject them (KindOther is not KindSelect).
+		return KindOther
 	default:
 		return KindOther
 	}
+}
+
+// containsWord reports whether kw appears in s as a whole word
+// (case-insensitive), ignoring occurrences inside the first word itself
+// is not a concern for the keywords this is used with.
+func containsWord(s, kw string) bool {
+	upper := strings.ToUpper(s)
+	for i := 0; ; {
+		j := strings.Index(upper[i:], kw)
+		if j < 0 {
+			return false
+		}
+		start := i + j
+		end := start + len(kw)
+		beforeOK := start == 0 || !isWordByte(upper[start-1])
+		afterOK := end == len(upper) || !isWordByte(upper[end])
+		if beforeOK && afterOK {
+			return true
+		}
+		i = start + 1
+	}
+}
+
+func isWordByte(b byte) bool {
+	return b == '_' || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+}
+
+// stripStringLiterals blanks single-quoted literals so keyword scans do
+// not trip on words inside strings (SELECT ... WHERE name='into').
+func stripStringLiterals(s string) string {
+	var b strings.Builder
+	inString := false
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if inString {
+			if c == '\'' {
+				if i+1 < len(s) && s[i+1] == '\'' {
+					i++ // escaped quote ''
+					continue
+				}
+				inString = false
+			}
+			b.WriteByte(' ')
+			continue
+		}
+		if c == '\'' {
+			inString = true
+			b.WriteByte(' ')
+			continue
+		}
+		b.WriteByte(c)
+	}
+	return b.String()
 }

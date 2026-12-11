@@ -10,8 +10,8 @@ MySQL and PostgreSQL — built with **Go + Wails v2** and a
 **React + TypeScript** UI. Made for daily quick use: open a database,
 browse tables, run a query, get out. Not a DBeaver clone.
 
-> **Status: Phase 1 (SQLite vertical slice) is done.** MySQL and
-> PostgreSQL land in Phase 2 behind the same `Dialect` interface.
+> **Status: Phase 1 (SQLite) + Phase 2 (MySQL + PostgreSQL) are done.**
+> Safe editing lands in Phase 3.
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -19,13 +19,19 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 ## Features
 
-### ✅ Phase 1 — done (SQLite)
+### ✅ Phase 1 + 2 — done (SQLite, MySQL, PostgreSQL)
 
-- **Connection profiles** — create/edit/delete SQLite profiles, stored
-  in the app's own `app.db` (`<config dir>/db-quick-browser/app.db`,
-  override with `DBQB_DATA_DIR`). Test Connection reports the SQLite
-  version, duration and read-only state. Environment colour labels
-  (LOCAL green / PROD·RO red) so you always know where you are.
+- **Connection profiles** — SQLite files (native file picker, or drag &
+  drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
+  database/user, PG schema, TLS disable/preferred/required + custom CA).
+  **Connection URL paste**: `postgres://…` / `mysql://…` auto-fills the
+  form; the password is extracted server-side behind a one-time draft
+  token and never sent back to the UI. A `prod` hostname suggests
+  read-only + red label automatically. Profiles live in the app's own
+  `app.db`; recent connections sort first and the last session
+  (profile/table/tab) is restored on startup — remote databases never
+  auto-connect, local SQLite does. Test Connection reports server
+  version, duration and read-only state.
 - **Schema explorer** — tables/views list with row estimates (via
   `dbstat` when available, never an exact `COUNT(*)` while listing),
   lazy column / index / foreign-key metadata with a per-session cache.
@@ -47,7 +53,6 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 | Phase | What's coming |
 |---|---|
-| **2 — MySQL + PostgreSQL** | Both dialects (TLS, session-level read-only), passwords in the OS keyring (never in `app.db`), **connection URL paste** (`postgres://…` / `mysql://…` → profile auto-filled), file picker + drag & drop `.db`, recent connections / session restore |
 | **3 — Safe editing** | Inline cell edit with pending changes + SQL preview + transaction, insert/delete/duplicate row (PK-less tables stay read-only), filter builder UI, FK quick jump + referenced-by, row detail drawer (copy as JSON/INSERT), destructive-statement confirmations |
 | **4 — Daily-driver polish** | Ctrl+K command palette, multi-tab SQL scratchpad + restore, saved queries, CodeMirror 6 editor + schema autocomplete, query cancellation, streaming CSV/JSON/SQL export, **code generation** (Laravel Model / Go struct / TypeScript type from a table), **column stats** popover, **backup/dump** (no restore — deliberate), **query result chart**, settings + keyboard shortcuts |
 | **v1.5** | SSH tunnel, CSV import, read-only ERD view, schema compare |
@@ -59,14 +64,17 @@ database cannot be modified even if one layer has a bug:
 
 1. **UI** — red banner, mutation buttons disabled.
 2. **Backend** — the query service rejects non-SELECT statements.
-3. **Database session** — SQLite files are opened with `mode=ro` +
-   `PRAGMA query_only=ON` (Phase 2 adds
-   `default_transaction_read_only=on` for PostgreSQL and
-   `SET SESSION TRANSACTION READ ONLY` for MySQL).
+3. **Database session** — SQLite files open with `mode=ro` +
+   `PRAGMA query_only=ON`; PostgreSQL sessions start with
+   `default_transaction_read_only=on`; every pooled MySQL connection
+   runs `SET SESSION TRANSACTION READ ONLY` before it can be used.
 
-Passwords (Phase 2) will live in the OS keyring — Windows Credential
-Manager / macOS Keychain / Linux Secret Service — never in plaintext
-files. There is no cloud account and no telemetry; everything is local.
+Passwords live in the OS keyring — Windows Credential Manager / macOS
+Keychain / Linux Secret Service — never in `app.db` or plaintext. If no
+keyring is available (some Linux setups), the app falls back to an
+AES-256-GCM encrypted file with a `0600` key file and shows a warning
+in the Connections tab; that fallback is weaker than an OS keyring.
+There is no cloud account and no telemetry; everything is local.
 
 ## Download
 
@@ -139,7 +147,9 @@ cd frontend && npm ci && npm run dev
 
 ```bash
 go vet ./...
-go test ./...                       # Go unit/integration tests
+go test ./...                       # Go unit tests
+DBQB_LIVE_PG=1 DBQB_LIVE_MYSQL=1 go test ./internal/drivers/ -run Live -v
+                                    # live-server tests (throwaway dbqb_test DB)
 cd frontend && npm ci && npm run build   # tsc --noEmit && vite build
 ```
 
@@ -155,7 +165,8 @@ Frontend (React + TypeScript)
    │  Wails JS bindings (typed DTOs only)
    ▼
 internal/app        Wails bound methods, session registry, error mapping
-   ├── internal/drivers   Dialect interface + SQLite (MySQL/PG in Phase 2)
+   ├── internal/drivers   Dialect interface + SQLite/MySQL/PostgreSQL
+   ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
    ├── internal/storage   app.db: profiles, history, saved queries, settings
@@ -179,11 +190,17 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 
 - `go vet ./...` — clean
-- `go test ./...` — 12 tests pass (dialect quoting/classify,
-  introspection, `mode=ro` + `query_only` write rejection,
-  query-builder golden SQL, identifier-injection rejection,
-  pagination/sort/filter/search, typed cells, read-only runner
-  rejection, 10k result cap, profile CRUD + history)
+- `go test ./...` — 33 unit tests pass (12 Phase 1 + 21 Phase 2: MySQL/PG DSN
+  + TLS mapping, URL parsing, per-dialect quoting/placeholder/search
+  goldens, app.db v1→v2 migration, secret-store fallback, draft-token
+  flow, typed cells incl. UUID/JSONB/NUMERIC)
+- **Live servers**: integration tests (env-gated, in
+  `internal/drivers/live_test.go`) pass against local **PostgreSQL
+  16.16** and **MariaDB 10.11** (MySQL-compatible; Oracle MySQL not yet
+  exercised) — connect, introspection (tables/columns/PK/FK/indexes),
+  grid search/sort, SQL runner, and layer-3 read-only refusal
+  (`cannot execute UPDATE in a read-only transaction` /
+  `Error 1792 … READ ONLY transaction`)
 - `npm run build` — TypeScript clean, Vite production build succeeds
 - `go build` — the full app (including embedded frontend) links into a
   Linux binary; the `.deb` packaging script is exercised locally
@@ -193,10 +210,12 @@ Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 display in the build VM), the Wails JS bridge at runtime
 (`window.go.app.App` calls are typed against the Go method set and the
 frontend falls back to a mock in a browser, but they have not run in a
-live shell), and Windows/macOS packaged builds — those are produced by
-CI and need a first real-machine check (WebView2 on Windows,
-Gatekeeper on macOS). First `wails dev` run on a real machine is the
-check for all of these.
+live shell), the native file picker / drag-&-drop, a real OS keyring
+(the build VM has no Secret Service, so the encrypted-file fallback is
+what ran there), TLS handshakes against a TLS-enabled server, and
+Windows/macOS packaged builds — those are produced by CI and need a
+first real-machine check (WebView2 on Windows, Gatekeeper on macOS).
+First `wails dev` run on a real machine is the check for all of these.
 
 ## License
 
