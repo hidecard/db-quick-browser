@@ -10,9 +10,10 @@ MySQL and PostgreSQL — built with **Go + Wails v2** and a
 **React + TypeScript** UI. Made for daily quick use: open a database,
 browse tables, run a query, get out. Not a DBeaver clone.
 
-> **Status: Phases 1–4 + v1.5 are done** (SQLite/MySQL/PostgreSQL,
-> safe editing, daily-driver polish, SSH tunnel, CSV import, ERD,
-> schema compare).
+> **Status: Phases 1–4 + v1.5 + Phase 6 extras are done**
+> (SQLite/MySQL/PostgreSQL, safe editing, daily-driver polish, SSH
+> tunnel, CSV import, ERD, schema compare, EXPLAIN plans, JSON editor,
+> fake-data generator, BYOK AI SQL assistant).
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -20,7 +21,7 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 ## Features
 
-### ✅ Phases 1–4 + v1.5 — done (SQLite, MySQL, PostgreSQL)
+### ✅ Phases 1–4 + v1.5 + Phase 6 — done (SQLite, MySQL, PostgreSQL)
 
 - **Connection profiles** — SQLite files (native file picker, or drag &
   drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
@@ -116,6 +117,34 @@ browse tables, run a query, get out. Not a DBeaver clone.
   pan/zoom, search highlight, click a table to open its grid).
 - **Schema compare** — diff two connections (tables/columns/indexes/
   FKs) with a migration-SQL **preview only** — it is never auto-applied.
+- **EXPLAIN plan view** — 🔍 Explain in the SQL runner renders the
+  plan as a tree with relative cost bars, row estimates, actual times
+  (ANALYZE) and amber highlights on sequential/full table scans, plus
+  a raw-output toggle. Per dialect: SQLite `EXPLAIN QUERY PLAN`,
+  MySQL `EXPLAIN FORMAT=JSON` (tabular fallback), PostgreSQL
+  `EXPLAIN (FORMAT JSON)`. The **Analyze toggle actually executes**
+  the query, so it is SELECT-only; plain EXPLAIN never executes.
+- **JSON column editor** — JSON/JSONB cells open a tree editor
+  (expand/collapse, type badges, edit leaves, add/remove keys and
+  array items) with a raw mode (format/minify, validation error +
+  position) and a changed-paths diff summary. Applying goes through
+  the same pending-changes → SQL-preview → transaction path as every
+  other edit; nothing is written directly.
+- **Fake data generator** — 🎲 Generate test rows for a table
+  (1–100,000, seeded for reproducibility): per-column generators
+  inferred from name/type (Myanmar names/cities, `09…` phones, email,
+  money, dates, UUID, enum from existing values…), FK columns sample
+  real parent keys, PK/auto-increment columns are skipped, preview
+  first 10 rows, then one transaction with progress + cancel.
+  Read-only profiles are rejected.
+- **AI SQL assistant (BYOK, opt-in)** — ✨ Ask AI turns a question
+  into one SQL statement + explanation via any OpenAI-compatible
+  endpoint (OpenAI, or a local Ollama/LM Studio base URL). The API
+  key lives only in the OS keyring/secret store. **Privacy: only
+  schema metadata (table/column names + types) and your question are
+  sent — never row data.** Generated SQL is shown in a preview card
+  and is never auto-run; Run goes through the same
+  destructive-statement guard as hand-written SQL.
 - **Accessibility** — focus-visible outlines, modal focus trap, grid
   arrow-key navigation, aria labels, reduced-motion support, toasts.
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs against
@@ -280,7 +309,7 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 
 - `go vet ./...` — clean
-- `go test ./...` — all packages pass, 146 test runs incl. subtests (v1.5 adds in-process SSH server tests, CSV import, ERD/compare; Phase 4 added: dialect-safe
+- `go test ./...` — all packages pass, 169 test runs incl. subtests (Phase 6 adds EXPLAIN parsing, JSON validation, fake-data determinism/FK sampling, AI mock-provider privacy assertions) (v1.5 adds in-process SSH server tests, CSV import, ERD/compare; Phase 4 added: dialect-safe
   statement splitting, deterministic query/export cancellation, 10k-row
   streaming export in 3 formats + formula escaping + SQL round-trip,
   codegen goldens, column stats, SQLite backup round-trip incl.

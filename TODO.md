@@ -57,3 +57,11 @@
 - [x] Schema compare (diff + migration SQL preview only)
 - [x] Quality pass (a11y focus trap/aria/grid keyboard nav, toasts, sidebar cap, theme tokens fixed)
 - [ ] v1.5 UX in the real Wails window; SSH against a real remote host; CSV import live on PG/MySQL (servers down during v1.5 verification)
+
+## Phase 6 — Extra features (candidate list remainder)
+
+- [x] EXPLAIN plan view (SQLite QUERY PLAN tree, MySQL FORMAT=JSON + tabular fallback, PG FORMAT JSON; ANALYZE SELECT-only; seq/full-scan warnings, cost bars, raw toggle)
+- [x] JSON column editor (tree edit + raw format/minify/validate + diff summary; applies via pending-changes/SQL-preview/transaction)
+- [x] Fake data generator (seeded, Myanmar names/cities, FK parent sampling, enum from existing values, preview, progress/cancel, read-only rejected, cap 100k)
+- [x] AI SQL assistant BYOK (OpenAI-compatible incl. local Ollama/LM Studio; key in keyring only; schema metadata + question sent, never row data; preview card, never auto-run, destructive guard on Run)
+- [ ] Phase 6 UX in the real Wails window (explain trees per dialect, fake progress events, AI provider round-trip); live PG/MySQL EXPLAIN (servers down during verification; env-gated live tests written); fake insert live on PG/MySQL

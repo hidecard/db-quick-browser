@@ -205,3 +205,11 @@ db-quick-browser/
 - SQLite file ကို တခြား app က lock ထားရင် error message ရှင်းရှင်းပြရန် (`database is locked`)။
 - ကြီးတဲ့ result ကို frontend ကို ပို့ရင် Wails bridge နှေးတယ် — page size cap + long value truncate က မဖြစ်မနေ။
 - MySQL `ONLY_FULL_GROUP_BY`, PG schema search_path စတဲ့ dialect ကွဲပြားချက်တွေကို Dialect interface ထဲမှာပဲ ဖြေရှင်းရန်။
+
+## Phase 6 note (2026-12-12)
+Candidate-list remainder implemented: EXPLAIN plan view (per-dialect,
+ANALYZE SELECT-only), JSON column tree editor (applies via pending
+changes), seeded fake-data generator (FK sampling, Myanmar lists),
+BYOK AI SQL assistant (OpenAI-compatible incl. local endpoints; key in
+secret store only; schema metadata + question sent, never row data;
+generated SQL previewed, never auto-run).
