@@ -11,7 +11,7 @@
     "comments": "Local database quick-browser for SQLite, MySQL and PostgreSQL.",
     "companyName": "Smith",
     "productName": "DB Quick-Browser",
-    "productVersion": "0.2.0"
+    "productVersion": "0.3.0"
   },
   "name": "db-quick-browser",
   "outputfilename": "db-quick-browser"
