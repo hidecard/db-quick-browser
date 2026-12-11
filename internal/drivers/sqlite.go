@@ -209,3 +209,90 @@ func (SQLite) ServerVersion(ctx context.Context, db *sql.DB) (string, error) {
 	err := db.QueryRowContext(ctx, `SELECT sqlite_version()`).Scan(&v)
 	return v, err
 }
+
+// ListIncomingForeignKeys scans every table's pragma_foreign_key_list for
+// references to table (SQLite has no reverse-FK catalog). Callers cache
+// the result in the schema service. A NULL "to" column means the FK
+// references the parent primary key implicitly; it is resolved to the PK
+// column at the same position so callers always get a concrete ToColumn.
+func (d SQLite) ListIncomingForeignKeys(ctx context.Context, db *sql.DB, table string) ([]model.IncomingFK, error) {
+	// Resolve implicit PK references against the target's PK columns.
+	targetCols, err := d.ListColumns(ctx, db, table)
+	if err != nil {
+		return nil, err
+	}
+	var pkCols []model.ColumnInfo
+	for _, c := range targetCols {
+		if c.PK {
+			pkCols = append(pkCols, c)
+		}
+	}
+	// PKPosition order (stable for the common single-column PK).
+	for i := 1; i < len(pkCols); i++ {
+		for j := i; j > 0 && pkCols[j].PKPosition < pkCols[j-1].PKPosition; j-- {
+			pkCols[j], pkCols[j-1] = pkCols[j-1], pkCols[j]
+		}
+	}
+
+	rows, err := db.QueryContext(ctx, `
+		SELECT name FROM sqlite_master
+		WHERE type = 'table' AND name NOT LIKE 'sqlite\_%' ESCAPE '\'
+		ORDER BY name`)
+	if err != nil {
+		return nil, err
+	}
+	var children []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		children = append(children, name)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+
+	incoming := []model.IncomingFK{}
+	for _, child := range children {
+		fkRows, err := db.QueryContext(ctx, `
+			SELECT seq, "table", "from", "to", on_update, on_delete
+			FROM pragma_foreign_key_list(?) ORDER BY id, seq`, child)
+		if err != nil {
+			return nil, err
+		}
+		for fkRows.Next() {
+			var seq int
+			var toTable, fromCol, onUpdate, onDelete string
+			var toCol sql.NullString
+			if err := fkRows.Scan(&seq, &toTable, &fromCol, &toCol, &onUpdate, &onDelete); err != nil {
+				fkRows.Close()
+				return nil, err
+			}
+			if toTable != table {
+				continue
+			}
+			to := toCol.String
+			if !toCol.Valid || to == "" {
+				if seq < len(pkCols) {
+					to = pkCols[seq].Name
+				} else {
+					continue // cannot name the referenced column
+				}
+			}
+			incoming = append(incoming, model.IncomingFK{
+				FromTable: child, FromColumn: fromCol, ToColumn: to,
+				OnUpdate: onUpdate, OnDelete: onDelete,
+			})
+		}
+		if err := fkRows.Err(); err != nil {
+			fkRows.Close()
+			return nil, err
+		}
+		fkRows.Close()
+	}
+	return incoming, nil
+}

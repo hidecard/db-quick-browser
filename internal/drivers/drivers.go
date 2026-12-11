@@ -43,6 +43,9 @@ type Dialect interface {
 	ListColumns(ctx context.Context, db *sql.DB, table string) ([]model.ColumnInfo, error)
 	ListIndexes(ctx context.Context, db *sql.DB, table string) ([]model.IndexInfo, error)
 	ListForeignKeys(ctx context.Context, db *sql.DB, table string) ([]model.FKInfo, error)
+	// ListIncomingForeignKeys returns FKs in other tables that reference
+	// table ("referenced by" / reverse FK jump).
+	ListIncomingForeignKeys(ctx context.Context, db *sql.DB, table string) ([]model.IncomingFK, error)
 	ApplyReadOnly(ctx context.Context, db *sql.DB) error
 	Classify(sql string) StmtKind
 	ServerVersion(ctx context.Context, db *sql.DB) (string, error)

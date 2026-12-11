@@ -1,10 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   api, errorMessage, isWails,
-  type Cell, type HistoryEntry, type Page, type Profile,
-  type QueryResult, type SecretStoreInfo, type SessionInfo,
-  type TableDetail, type TableInfo, type UIState,
+  type AuditEntry, type Cell, type CellValue, type ChangePreview,
+  type ChangeSet, type ClassifyResult, type ColumnInfo, type Filter,
+  type HistoryEntry, type KeyValue, type Page, type Profile,
+  type QueryResult, type ReferencedBy, type SecretStoreInfo,
+  type SessionInfo, type TableDetail, type TableInfo, type UIState,
 } from './lib/api';
+import {
+  AuditList, ChangeBar, ClassifyModal, FilterBuilder, InlineCellEditor,
+  InsertDrawer, LongTextDrawer, PreviewModal, ReferencedByModal,
+  RowDetailDrawer, cellValueOf, editorKind, filterLabel, keyOf, keySig,
+  pendingId, valuesEqual, type PendingEntry,
+} from './components/editing';
+
+interface NavEntry {
+  table: string;
+  filters: Filter[];
+  search: string;
+  page: number;
+  sortColumn: string;
+  sortDesc: boolean;
+}
+
+type PreviewSource = 'pending' | 'delete' | 'insert';
 
 type Tab = 'grid' | 'sql' | 'conn';
 
@@ -103,6 +122,63 @@ export default function App() {
 
   const readOnly = session?.readOnly ?? false;
 
+  // --- Phase 3 safe-editing state ---
+  const [filters, setFilters] = useState<Filter[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
+  const [pending, setPending] = useState<Record<string, PendingEntry>>({});
+  const undoRef = useRef<{ id: string; prev: PendingEntry | null }[]>([]);
+  const [selected, setSelected] = useState<Record<string, KeyValue[]>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [longEdit, setLongEdit] = useState<{
+    column: ColumnInfo; key: KeyValue[]; original: CellValue; initial: CellValue;
+  } | null>(null);
+  const [navStack, setNavStack] = useState<NavEntry[]>([]);
+  const [insertState, setInsertState] = useState<{
+    initial: Record<string, CellValue> | null; duplicate: boolean;
+  } | null>(null);
+  const [rowDetail, setRowDetail] = useState<{
+    columns: ColumnInfo[]; row: Cell[]; loading: boolean; error: string;
+  } | null>(null);
+  const [refBy, setRefBy] = useState<{
+    table: string; row: Cell[]; loading: boolean;
+    items: ReferencedBy[]; error: string;
+  } | null>(null);
+  const [previewState, setPreviewState] = useState<{
+    cs: ChangeSet; preview: ChangePreview; source: PreviewSource; error: string;
+  } | null>(null);
+  const [applyBusy, setApplyBusy] = useState(false);
+  const [classifyState, setClassifyState] = useState<{
+    classify: ClassifyResult; sql: string;
+  } | null>(null);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [auditLoading, setAuditLoading] = useState(false);
+
+  const pendingCount = Object.keys(pending).length;
+  const selectedCount = Object.keys(selected).length;
+  const canEdit = !readOnly && Boolean(detail?.editable);
+  const editBlockReason = readOnly
+    ? 'Read-only connection — editing is disabled'
+    : detail && !detail.editable
+      ? detail.editReason ?? 'This table is not editable'
+      : '';
+
+  const clearEditingState = useCallback(() => {
+    setPending({});
+    undoRef.current = [];
+    setSelected({});
+    setEditingId(null);
+    setLongEdit(null);
+  }, []);
+
+  /** True when it is safe to leave the current table/profile. */
+  const guardPending = useCallback((): boolean => {
+    const n = Object.keys(pending).length;
+    if (n === 0) return true;
+    return window.confirm(
+      `You have ${n} pending change(s) that have not been applied. Discard them and switch?`,
+    );
+  }, [pending]);
+
   const persistUI = useCallback((partial: Partial<UIState>) => {
     uiRef.current = { ...uiRef.current, ...partial };
     if (!restoredRef.current) return;
@@ -141,11 +217,11 @@ export default function App() {
   const loadPage = useCallback(
     async (
       sess: SessionInfo, table: string, p: number, size: number,
-      term: string, sort: string, desc: boolean,
+      term: string, sort: string, desc: boolean, flts: Filter[] = [],
     ) => {
       const data = await api.FetchPage(sess.id, {
         table, page: p, pageSize: size, sortColumn: sort, sortDesc: desc,
-        search: term, filters: [],
+        search: term, filters: flts,
       });
       setPage(data);
       setPageNum(p);
@@ -154,21 +230,36 @@ export default function App() {
   );
 
   const openTable = useCallback(
-    async (sess: SessionInfo, table: string) => {
+    async (
+      sess: SessionInfo, table: string,
+      opts?: {
+        filters?: Filter[]; search?: string; page?: number;
+        sortColumn?: string; sortDesc?: boolean;
+      },
+    ) => {
       setError('');
       const d = await api.DescribeTable(sess.id, table);
+      // Switching tables drops pending edits / selection (callers confirm
+      // with the user first via guardPending when there are pending edits).
+      clearEditingState();
       setDetail(d);
-      setSearch('');
-      setSortColumn('');
-      setSortDesc(false);
-      await loadPage(sess, table, 1, pageSize, '', '', false);
+      const flts = opts?.filters ?? [];
+      const term = opts?.search ?? '';
+      const sort = opts?.sortColumn ?? '';
+      const desc = opts?.sortDesc ?? false;
+      setFilters(flts);
+      setSearch(term);
+      setSortColumn(sort);
+      setSortDesc(desc);
+      await loadPage(sess, table, opts?.page ?? 1, pageSize, term, sort, desc, flts);
       persistUI({ table });
     },
-    [loadPage, pageSize, persistUI],
+    [loadPage, pageSize, persistUI, clearEditingState],
   );
 
   const connect = useCallback(
     async (profile: Profile, opts?: { table?: string; tab?: Tab }): Promise<boolean> => {
+      if (!guardPending()) return false;
       setBusy(true);
       setError('');
       setNotice('');
@@ -177,6 +268,7 @@ export default function App() {
         if (session) await api.Disconnect(session.id);
         const sess = await api.ConnectProfile(profile.id);
         setSession(sess);
+        setNavStack([]);
         const list = await api.ListTables(sess.id);
         setTables(list);
         setNotice(
@@ -206,7 +298,7 @@ export default function App() {
         setBusy(false);
       }
     },
-    [session, openTable, persistUI, refreshProfiles],
+    [session, openTable, persistUI, refreshProfiles, guardPending],
   );
 
   // Initial load + session restore. SQLite auto-reconnects and reopens the
@@ -297,7 +389,7 @@ export default function App() {
     window.clearTimeout(searchTimer.current);
     searchTimer.current = window.setTimeout(() => {
       if (session && detail) {
-        void loadPage(session, detail.table.name, 1, pageSize, term, sortColumn, sortDesc)
+        void loadPage(session, detail.table.name, 1, pageSize, term, sortColumn, sortDesc, filters)
           .catch((e) => setError(errorMessage(e)));
       }
     }, 300);
@@ -308,19 +400,16 @@ export default function App() {
     const desc = sortColumn === column ? !sortDesc : false;
     setSortColumn(column);
     setSortDesc(desc);
-    void loadPage(session, detail.table.name, 1, pageSize, search, column, desc)
+    void loadPage(session, detail.table.name, 1, pageSize, search, column, desc, filters)
       .catch((e) => setError(errorMessage(e)));
   };
 
-  const runQuery = async () => {
-    if (!session) {
-      setError('အရင် connection တစ်ခု ချိတ်ပါ (Connections tab)');
-      return;
-    }
+  const executeQuery = async (sqlText: string) => {
+    if (!session) return;
     setBusy(true);
     setError('');
     try {
-      setResult(await api.RunQuery(session.id, sql));
+      setResult(await api.RunQuery(session.id, sqlText));
       // DDL may have changed the schema; refresh the table list.
       setTables(await api.ListTables(session.id));
     } catch (e) {
@@ -330,6 +419,240 @@ export default function App() {
       setBusy(false);
       void refreshHistory();
     }
+  };
+
+  const runQuery = async () => {
+    if (!session) {
+      setError('အရင် connection တစ်ခု ချိတ်ပါ (Connections tab)');
+      return;
+    }
+    let classify: ClassifyResult;
+    try {
+      classify = await api.ClassifyQuery(session.id, sql);
+    } catch (e) {
+      // Safety guard could not classify — do not run blind.
+      setError(`Could not classify statement, not running it: ${errorMessage(e)}`);
+      return;
+    }
+    // Read-only sessions skip the confirm modal: the backend rejects the
+    // mutation and its error is the message the user should see.
+    if (classify.needsConfirm && !readOnly) {
+      setClassifyState({ classify, sql });
+      return;
+    }
+    await executeQuery(sql);
+  };
+
+  // --- Phase 3: pending edits, preview/apply, navigation ---
+
+  const refreshAudit = useCallback(async () => {
+    setAuditLoading(true);
+    try {
+      setAudit(await api.ListAudit(50));
+    } catch {
+      // audit viewer is best-effort
+    } finally {
+      setAuditLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === 'conn') void refreshAudit();
+  }, [tab, refreshAudit]);
+
+  const commitPending = (column: ColumnInfo, key: KeyValue[], original: CellValue, value: CellValue) => {
+    if (!detail) return;
+    const id = pendingId(detail.table.name, key, column.name);
+    const prev = pending[id] ?? null;
+    undoRef.current.push({ id, prev });
+    setPending((cur) => {
+      const next = { ...cur };
+      if (valuesEqual(value, original)) {
+        delete next[id];
+      } else {
+        next[id] = {
+          id, table: detail.table.name,
+          change: { column: column.name, key, value }, original,
+        };
+      }
+      return next;
+    });
+    setEditingId(null);
+    setLongEdit(null);
+  };
+
+  const undoPending = useCallback(() => {
+    const last = undoRef.current.pop();
+    if (!last) return;
+    setPending((cur) => {
+      const next = { ...cur };
+      if (last.prev) next[last.id] = last.prev;
+      else delete next[last.id];
+      return next;
+    });
+  }, []);
+
+  // Ctrl+Z undoes pending (not yet applied) changes; Esc closes overlays.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inField = Boolean(target?.closest('input, textarea, select, [contenteditable]'));
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !inField) {
+        e.preventDefault();
+        undoPending();
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (classifyState) setClassifyState(null);
+        else if (previewState && !applyBusy) setPreviewState(null);
+        else if (refBy) setRefBy(null);
+        else if (rowDetail) setRowDetail(null);
+        else if (longEdit) setLongEdit(null);
+        else if (insertState) setInsertState(null);
+        else if (editingId) setEditingId(null);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undoPending, classifyState, previewState, applyBusy, refBy, rowDetail, longEdit, insertState, editingId]);
+
+  const startEdit = (row: Cell[], cell: Cell, column: ColumnInfo) => {
+    if (!detail || !canEdit || column.pk || cell.kind === 'bytes') return;
+    const key = keyOf(detail, row);
+    const id = pendingId(detail.table.name, key, column.name);
+    const original = cellValueOf(cell);
+    const initial = pending[id]?.change.value ?? original;
+    const kind = editorKind(column, { kind: cell.kind, value: initial.value });
+    if (kind === 'long') {
+      setLongEdit({ column, key, original, initial });
+    } else {
+      setEditingId(id);
+    }
+  };
+
+  const openPreview = async (cs: ChangeSet, source: PreviewSource) => {
+    if (!session) return;
+    setApplyBusy(true);
+    setError('');
+    try {
+      const preview = await api.PreviewChanges(session.id, cs);
+      setPreviewState({ cs, preview, source, error: '' });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setApplyBusy(false);
+    }
+  };
+
+  const confirmApply = async () => {
+    if (!session || !detail || !previewState) return;
+    setApplyBusy(true);
+    try {
+      const result = await api.ApplyChanges(session.id, previewState.cs);
+      const source = previewState.source;
+      setPreviewState(null);
+      if (source === 'pending') {
+        setPending({});
+        undoRef.current = [];
+      } else if (source === 'delete') {
+        setSelected({});
+      } else {
+        setInsertState(null);
+      }
+      setNotice(
+        `✓ Applied to ${detail.table.name}: ${result.affected} row(s) affected · ` +
+        `${result.statements} statement(s) · ${result.durationMs} ms`,
+      );
+      // Stay on the page, unless a delete emptied a later page.
+      const emptiedPage = source === 'delete' && page !== null
+        && previewState.cs.deletes.length >= page.rows.length && pageNum > 1;
+      await loadPage(
+        session, detail.table.name, emptiedPage ? pageNum - 1 : pageNum,
+        pageSize, search, sortColumn, sortDesc, filters,
+      );
+      setTables(await api.ListTables(session.id));
+      void refreshAudit();
+    } catch (e) {
+      // Keep pending changes / selection / form so the user can fix & retry.
+      setPreviewState((cur) => (cur ? { ...cur, error: errorMessage(e) } : cur));
+    } finally {
+      setApplyBusy(false);
+    }
+  };
+
+  const applyFilters = (next: Filter[]) => {
+    setFilters(next);
+    if (session && detail) {
+      void loadPage(session, detail.table.name, 1, pageSize, search, sortColumn, sortDesc, next)
+        .catch((e) => setError(errorMessage(e)));
+    }
+  };
+
+  /** FK / referenced-by navigation; returns false if the user kept pending edits. */
+  const navigateTo = (table: string, flts: Filter[]): boolean => {
+    if (!session || !detail) return false;
+    if (!guardPending()) return false;
+    setNavStack((stack) => [...stack, {
+      table: detail.table.name, filters, search,
+      page: pageNum, sortColumn, sortDesc,
+    }]);
+    setShowFilters(false);
+    changeTab('grid');
+    void openTable(session, table, { filters: flts })
+      .catch((e) => setError(errorMessage(e)));
+    return true;
+  };
+
+  const goBack = () => {
+    if (!session || navStack.length === 0) return;
+    if (!guardPending()) return;
+    const prev = navStack[navStack.length - 1];
+    setNavStack((stack) => stack.slice(0, -1));
+    void openTable(session, prev.table, {
+      filters: prev.filters, search: prev.search, page: prev.page,
+      sortColumn: prev.sortColumn, sortDesc: prev.sortDesc,
+    }).catch((e) => setError(errorMessage(e)));
+  };
+
+  const openRowDetail = (row: Cell[]) => {
+    if (!session || !detail) return;
+    setRowDetail({ columns: detail.columns, row, loading: detail.keyColumns.length > 0, error: '' });
+    if (detail.keyColumns.length === 0) return;
+    void api.FetchRowDetail(session.id, detail.table.name, keyOf(detail, row))
+      .then((d) => setRowDetail({ columns: d.columns, row: d.row, loading: false, error: '' }))
+      .catch((e) => setRowDetail((cur) => (cur
+        ? { ...cur, loading: false, error: `Full row fetch failed, showing page values: ${errorMessage(e)}` }
+        : cur)));
+  };
+
+  const openReferencedBy = (row: Cell[]) => {
+    if (!session || !detail || detail.keyColumns.length === 0) return;
+    const table = detail.table.name;
+    setRefBy({ table, row, loading: true, items: [], error: '' });
+    void api.ReferencedBy(session.id, table, keyOf(detail, row))
+      .then((items) => setRefBy((cur) => (cur ? { ...cur, loading: false, items } : cur)))
+      .catch((e) => setRefBy((cur) => (cur
+        ? { ...cur, loading: false, error: errorMessage(e) }
+        : cur)));
+  };
+
+  const pickReferencedBy = (item: ReferencedBy) => {
+    if (!detail || !refBy) return;
+    const idx = detail.columns.findIndex((c) => c.name === item.toColumn);
+    const cell = idx >= 0 ? refBy.row[idx] : undefined;
+    const flt: Filter = !cell || cell.kind === 'null'
+      ? { column: item.fromColumn, operator: 'isnull', value: '' }
+      : { column: item.fromColumn, operator: 'eq', value: cell.value };
+    if (navigateTo(item.fromTable, [flt])) setRefBy(null);
+  };
+
+  const openDuplicate = (row: Cell[]) => {
+    if (!detail) return;
+    const initial: Record<string, CellValue> = {};
+    detail.columns.forEach((col, i) => {
+      if (!col.pk && row[i]) initial[col.name] = cellValueOf(row[i]);
+    });
+    setInsertState({ initial, duplicate: true });
   };
 
   // --- Connection form ---
@@ -543,7 +866,12 @@ export default function App() {
             <div
               key={t.name}
               className={detail?.table.name === t.name ? 'tbl on' : 'tbl'}
-              onClick={() => session && void openTable(session, t.name).catch((e) => setError(errorMessage(e)))}
+              onClick={() => {
+                if (session && guardPending()) {
+                  setNavStack([]);
+                  void openTable(session, t.name).catch((e) => setError(errorMessage(e)));
+                }
+              }}
             >
               {t.name}
               <span>{t.type === 'view' ? 'view' : t.rowEstimate >= 0 ? t.rowEstimate.toLocaleString() : '—'}</span>
@@ -569,7 +897,21 @@ export default function App() {
               ) : (
                 <>
                   <div className="toolbar">
+                    {navStack.length > 0 && (
+                      <button className="btn" onClick={goBack} title={`Back to ${navStack[navStack.length - 1].table}`}>
+                        ‹ Back
+                      </button>
+                    )}
                     <span className="name">{detail.table.name}</span>
+                    {detail.editable && !readOnly ? (
+                      <span className="badge" title="Double-click a cell to edit; changes stay pending until you Apply">
+                        editable · key: {detail.keyColumns.join(', ')}
+                      </span>
+                    ) : !detail.editable ? (
+                      <span className="badge notedit" title={detail.editReason}>
+                        🔒 {detail.editReason ?? 'not editable'}
+                      </span>
+                    ) : null}
                     <span className="meta">
                       {session ? `${driverLabel(session.driver)} ${session.serverVersion} · ` : ''}
                       page {page.page} · {page.rows.length} rows
@@ -579,15 +921,89 @@ export default function App() {
                       className="search" placeholder="🔍 Quick search…"
                       value={search} onChange={(e) => onSearch(e.target.value)}
                     />
-                    <button className="btn" disabled={readOnly} title={readOnly ? 'Read-only connection' : 'Phase 3 မှာ ပါမယ်'}>
+                    <button
+                      className={showFilters ? 'btn primary' : 'btn'}
+                      onClick={() => setShowFilters((v) => !v)}
+                    >
+                      ⚙ Filters{filters.length > 0 ? ` (${filters.length})` : ''}
+                    </button>
+                    <button
+                      className="btn danger"
+                      disabled={applyBusy || !canEdit || selectedCount === 0}
+                      title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to delete them' : 'Delete selected rows'}
+                      onClick={() => void openPreview(
+                        {
+                          table: detail.table.name, updates: [], inserts: [],
+                          deletes: Object.values(selected).map((key) => ({ key })),
+                        },
+                        'delete',
+                      )}
+                      >
+                      🗑 Delete selected ({selectedCount})
+                    </button>
+                    <button
+                      className="btn" disabled={!canEdit}
+                      title={canEdit ? 'Insert a new row' : editBlockReason}
+                      onClick={() => setInsertState({ initial: null, duplicate: false })}
+                    >
                       ＋ Row
                     </button>
                     <button className="btn" disabled title="Phase 4 မှာ ပါမယ်">⬇ Export</button>
                   </div>
+
+                  {filters.length > 0 && (
+                    <div className="chips">
+                      {filters.map((f, i) => (
+                        <span className="chip" key={i}>
+                          {filterLabel(f)}
+                          <button
+                            title="Remove filter"
+                            onClick={() => applyFilters(filters.filter((_, j) => j !== i))}
+                          >
+                            ✕
+                          </button>
+                        </span>
+                      ))}
+                      <button className="btn small" onClick={() => applyFilters([])}>Clear all</button>
+                    </div>
+                  )}
+
+                  {showFilters && (
+                    <FilterBuilder
+                      columns={detail.columns}
+                      applied={filters}
+                      onApply={applyFilters}
+                      onClose={() => setShowFilters(false)}
+                    />
+                  )}
+
                   <div className="gridwrap">
                     <table>
                       <thead>
                         <tr>
+                          {canEdit && (
+                            <th className="check-col" title="Select all rows on this page">
+                              <input
+                                type="checkbox"
+                                checked={page.rows.length > 0 && page.rows.every(
+                                  (row) => selected[keySig(keyOf(detail, row))],
+                                )}
+                                onChange={(e) => {
+                                  if (!e.target.checked) {
+                                    setSelected({});
+                                    return;
+                                  }
+                                  const next: Record<string, KeyValue[]> = {};
+                                  for (const row of page.rows) {
+                                    const key = keyOf(detail, row);
+                                    next[keySig(key)] = key;
+                                  }
+                                  setSelected(next);
+                                }}
+                              />
+                            </th>
+                          )}
+                          <th className="row-actions" title="Row actions"> </th>
                           {page.columns.map((c) => (
                             <th key={c.name} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — sort လုပ်ရန် နှိပ်ပါ`}>
                               {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
@@ -597,37 +1013,165 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody>
-                        {page.rows.map((row, i) => (
-                          <tr key={i}>
-                            {row.map((cell, j) => (
-                              <td key={j} className={page.columns[j]?.pk ? 'pk' : ''}>
-                                <CellView cell={cell} isFK={fkColumns.has(page.columns[j]?.name ?? '')} />
+                        {page.rows.map((row, i) => {
+                          const rowKey = keyOf(detail, row);
+                          const sig = keySig(rowKey);
+                          return (
+                            <tr key={sig || i}>
+                              {canEdit && (
+                                <td className="check-col">
+                                  <input
+                                    type="checkbox"
+                                    checked={Boolean(selected[sig])}
+                                    onChange={(e) => setSelected((cur) => {
+                                      const next = { ...cur };
+                                      if (e.target.checked) next[sig] = rowKey;
+                                      else delete next[sig];
+                                      return next;
+                                    })}
+                                  />
+                                </td>
+                              )}
+                              <td className="row-actions">
+                                <button className="btn" title="Row detail" onClick={() => openRowDetail(row)}>👁</button>
+                                <button
+                                  className="btn" disabled={!canEdit}
+                                  title={canEdit ? 'Duplicate row' : editBlockReason}
+                                  onClick={() => openDuplicate(row)}
+                                >
+                                  ⧉
+                                </button>
+                                <button
+                                  className="btn" disabled={detail.keyColumns.length === 0}
+                                  title={detail.keyColumns.length === 0
+                                    ? 'No key columns — referenced-by lookup unavailable'
+                                    : 'Referenced by…'}
+                                  onClick={() => openReferencedBy(row)}
+                                >
+                                  🔗
+                                </button>
                               </td>
-                            ))}
-                          </tr>
-                        ))}
+                              {row.map((cell, j) => {
+                                const col = page.columns[j];
+                                const id = pendingId(detail.table.name, rowKey, col.name);
+                                const pend = pending[id];
+                                const display: Cell = pend
+                                  ? {
+                                      kind: pend.change.value.isNull ? 'null' : cell.kind === 'null' ? 'text' : cell.kind,
+                                      value: pend.change.value.value,
+                                    }
+                                  : cell;
+                                const fk = detail.foreignKeys.find((f) => f.fromColumn === col.name);
+                                const cellTitle = pend
+                                  ? `Pending change: ${pend.original.isNull ? 'NULL' : pend.original.value} → ${pend.change.value.isNull ? 'NULL' : pend.change.value.value} (double-click to edit again, Ctrl+Z to undo)`
+                                  : !canEdit
+                                    ? editBlockReason
+                                    : col.pk
+                                      ? 'Primary key — cannot be edited inline'
+                                      : cell.kind === 'bytes'
+                                        ? 'BLOB cell — cannot be edited inline'
+                                        : 'Double-click to edit';
+                                return (
+                                  <td
+                                    key={j}
+                                    className={[
+                                      col.pk ? 'pk' : '',
+                                      pend ? 'pending' : '',
+                                      canEdit && !col.pk && cell.kind !== 'bytes' ? 'editable-cell' : '',
+                                    ].join(' ').trim()}
+                                    title={cellTitle}
+                                    onDoubleClick={() => startEdit(row, cell, col)}
+                                  >
+                                    {editingId === id ? (
+                                      <InlineCellEditor
+                                        column={col}
+                                        kind={editorKind(col, cell)}
+                                        initial={pend?.change.value ?? cellValueOf(cell)}
+                                        onCommit={(v) => commitPending(col, rowKey, cellValueOf(cell), v)}
+                                        onCancel={() => setEditingId(null)}
+                                      />
+                                    ) : (
+                                      <>
+                                        <span className={fk ? 'fk' : undefined}>
+                                          <CellView cell={display} isFK={false} />
+                                        </span>
+                                        {fk && display.kind !== 'null' && (
+                                          <button
+                                            className="fk-jump"
+                                            title={`Open ${fk.toTable} where ${fk.toColumn} = ${display.value}`}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              navigateTo(fk.toTable, [{
+                                                column: fk.toColumn, operator: 'eq', value: display.value,
+                                              }]);
+                                            }}
+                                          >
+                                            ↗
+                                          </button>
+                                        )}
+                                      </>
+                                    )}
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          );
+                        })}
                         {page.rows.length === 0 && (
-                          <tr><td colSpan={page.columns.length} className="hint">Row မရှိဘူး</td></tr>
+                          <tr>
+                            <td colSpan={page.columns.length + (canEdit ? 2 : 1)} className="hint">
+                              Row မရှိဘူး{filters.length > 0 || search ? ' (filter/search ကြောင့် ဖြစ်နိုင်တယ်)' : ''}
+                            </td>
+                          </tr>
                         )}
                       </tbody>
                     </table>
                   </div>
+
+                  {pendingCount > 0 && (
+                    <ChangeBar
+                      count={pendingCount}
+                      busy={applyBusy}
+                      onPreview={() => void openPreview(
+                        {
+                          table: detail.table.name,
+                          updates: Object.values(pending).map((e) => e.change),
+                          inserts: [], deletes: [],
+                        },
+                        'pending',
+                      )}
+                      onDiscard={() => {
+                        setPending({});
+                        undoRef.current = [];
+                        setEditingId(null);
+                      }}
+                      onApply={() => void openPreview(
+                        {
+                          table: detail.table.name,
+                          updates: Object.values(pending).map((e) => e.change),
+                          inserts: [], deletes: [],
+                        },
+                        'pending',
+                      )}
+                    />
+                  )}
+
                   <div className="foot">
                     <button
                       className="btn" disabled={pageNum <= 1}
-                      onClick={() => session && void loadPage(session, detail.table.name, pageNum - 1, pageSize, search, sortColumn, sortDesc)}
+                      onClick={() => session && void loadPage(session, detail.table.name, pageNum - 1, pageSize, search, sortColumn, sortDesc, filters)}
                     >‹ Prev</button>
                     <span>Page {pageNum}</span>
                     <button
                       className="btn" disabled={!page.hasMore}
-                      onClick={() => session && void loadPage(session, detail.table.name, pageNum + 1, pageSize, search, sortColumn, sortDesc)}
+                      onClick={() => session && void loadPage(session, detail.table.name, pageNum + 1, pageSize, search, sortColumn, sortDesc, filters)}
                     >Next ›</button>
                     <select
                       className="pagesize" value={pageSize}
                       onChange={(e) => {
                         const size = Number(e.target.value);
                         setPageSize(size);
-                        if (session) void loadPage(session, detail.table.name, 1, size, search, sortColumn, sortDesc);
+                        if (session) void loadPage(session, detail.table.name, 1, size, search, sortColumn, sortDesc, filters);
                       }}
                     >
                       <option value={100}>100 / page</option>
@@ -896,10 +1440,84 @@ export default function App() {
                   <span className="pill prod">PROD · RO</span> အနီ — ဘယ် DB ထဲရောက်နေလဲ တစ်ချက်ကြည့်ရုံနဲ့ သိအောင်။
                 </p>
               </div>
+
+              <AuditList entries={audit} loading={auditLoading} onRefresh={() => void refreshAudit()} />
             </section>
           )}
         </main>
       </div>
+
+      {longEdit && (
+        <LongTextDrawer
+          column={longEdit.column}
+          initial={longEdit.initial}
+          onSave={(v) => commitPending(longEdit.column, longEdit.key, longEdit.original, v)}
+          onCancel={() => setLongEdit(null)}
+        />
+      )}
+      {insertState && detail && (
+        <InsertDrawer
+          detail={detail}
+          initial={insertState.initial}
+          duplicate={insertState.duplicate}
+          busy={applyBusy}
+          onSubmit={(values) => void openPreview(
+            { table: detail.table.name, updates: [], inserts: [{ values }], deletes: [] },
+            'insert',
+          )}
+          onCancel={() => setInsertState(null)}
+        />
+      )}
+      {rowDetail && detail && (
+        <RowDetailDrawer
+          table={detail.table.name}
+          columns={rowDetail.columns}
+          row={rowDetail.row}
+          loading={rowDetail.loading}
+          error={rowDetail.error}
+          onCopyInsert={() => {
+            if (!session) return Promise.reject(new Error('not connected'));
+            const values: KeyValue[] = rowDetail.columns.map((col, i) => ({
+              column: col.name,
+              value: rowDetail.row[i] ? cellValueOf(rowDetail.row[i]) : { isNull: true, value: '' },
+            }));
+            return api.InsertSQLForRow(session.id, detail.table.name, values);
+          }}
+          onClose={() => setRowDetail(null)}
+        />
+      )}
+      {refBy && (
+        <ReferencedByModal
+          table={refBy.table}
+          loading={refBy.loading}
+          items={refBy.items}
+          error={refBy.error}
+          onPick={pickReferencedBy}
+          onClose={() => setRefBy(null)}
+        />
+      )}
+      {previewState && (
+        <PreviewModal
+          preview={previewState.preview}
+          cs={previewState.cs}
+          busy={applyBusy}
+          error={previewState.error}
+          onConfirm={() => void confirmApply()}
+          onCancel={() => setPreviewState(null)}
+        />
+      )}
+      {classifyState && (
+        <ClassifyModal
+          classify={classifyState.classify}
+          sql={classifyState.sql}
+          onConfirm={() => {
+            const sqlText = classifyState.sql;
+            setClassifyState(null);
+            void executeQuery(sqlText);
+          }}
+          onCancel={() => setClassifyState(null)}
+        />
+      )}
     </div>
   );
 }

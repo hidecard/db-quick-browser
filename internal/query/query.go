@@ -76,7 +76,21 @@ func BuildPageQuery(d drivers.Dialect, detail model.TableDetail, req model.PageR
 			where = append(where, col+" IS NULL")
 		case "notnull":
 			where = append(where, col+" IS NOT NULL")
+		case "between":
+			if strings.TrimSpace(f.Value) == "" || strings.TrimSpace(f.Value2) == "" {
+				return "", nil, model.NewError("invalid_filter",
+					"BETWEEN needs both a lower and an upper bound", "", false)
+			}
+			lo := ph()
+			args = append(args, f.Value)
+			hi := ph()
+			args = append(args, f.Value2)
+			where = append(where, col+" BETWEEN "+lo+" AND "+hi)
 		case "in":
+			if strings.TrimSpace(f.Value) == "" {
+				return "", nil, model.NewError("invalid_filter",
+					"IN needs at least one value", "", false)
+			}
 			parts := strings.Split(f.Value, ",")
 			placeholders := make([]string, 0, len(parts))
 			for _, p := range parts {

@@ -362,3 +362,43 @@ func (Postgres) ServerVersion(ctx context.Context, db *sql.DB) (string, error) {
 	}
 	return strings.TrimSpace(v), nil
 }
+
+// ListIncomingForeignKeys returns FKs referencing table. Both the child
+// and parent tables are restricted to the profile schema: IncomingFK
+// carries bare table names, and the referenced-by count query resolves
+// them through the session search_path, so a cross-schema child could
+// not be counted safely.
+func (d Postgres) ListIncomingForeignKeys(ctx context.Context, db *sql.DB, table string) ([]model.IncomingFK, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT tc.relname, fa.attname, ra.attname,
+			con.confupdtype, con.confdeltype
+		FROM pg_constraint con
+		JOIN pg_class tc ON tc.oid = con.conrelid
+		JOIN pg_namespace tn ON tn.oid = tc.relnamespace
+		JOIN pg_class rc ON rc.oid = con.confrelid
+		JOIN pg_namespace rn ON rn.oid = rc.relnamespace
+		CROSS JOIN LATERAL unnest(con.conkey, con.confkey)
+			WITH ORDINALITY AS k(from_attnum, to_attnum, ord)
+		JOIN pg_attribute fa ON fa.attrelid = tc.oid AND fa.attnum = k.from_attnum
+		JOIN pg_attribute ra ON ra.attrelid = rc.oid AND ra.attnum = k.to_attnum
+		WHERE con.contype = 'f' AND tn.nspname = $1 AND rn.nspname = $1
+			AND rc.relname = $2
+		ORDER BY tc.relname, con.conname, k.ord`, d.schema(), table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	incoming := []model.IncomingFK{}
+	for rows.Next() {
+		var fk model.IncomingFK
+		var onUpdate, onDelete any
+		if err := rows.Scan(&fk.FromTable, &fk.FromColumn, &fk.ToColumn,
+			&onUpdate, &onDelete); err != nil {
+			return nil, err
+		}
+		fk.OnUpdate = fkAction(onUpdate)
+		fk.OnDelete = fkAction(onDelete)
+		incoming = append(incoming, fk)
+	}
+	return incoming, rows.Err()
+}

@@ -10,8 +10,8 @@ MySQL and PostgreSQL — built with **Go + Wails v2** and a
 **React + TypeScript** UI. Made for daily quick use: open a database,
 browse tables, run a query, get out. Not a DBeaver clone.
 
-> **Status: Phase 1 (SQLite) + Phase 2 (MySQL + PostgreSQL) are done.**
-> Safe editing lands in Phase 3.
+> **Status: Phase 1 (SQLite) + Phase 2 (MySQL + PostgreSQL) +
+> Phase 3 (safe editing) are done.** Daily-driver polish is Phase 4.
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -19,7 +19,7 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 ## Features
 
-### ✅ Phase 1 + 2 — done (SQLite, MySQL, PostgreSQL)
+### ✅ Phase 1 + 2 + 3 — done (SQLite, MySQL, PostgreSQL)
 
 - **Connection profiles** — SQLite files (native file picker, or drag &
   drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
@@ -46,6 +46,33 @@ browse tables, run a query, get out. Not a DBeaver clone.
   10,000-row result cap with a truncated flag, per-profile query
   timeout, and history recorded for successes and failures
   (click a history row to reload it).
+- **Safe editing (Phase 3)** — double-click a cell to edit it (typed
+  editors, NULL toggle, long text/JSON in a drawer); edits collect as
+  **pending changes** (amber cells, `Ctrl+Z` undoes pending edits) and
+  nothing touches the database until you review the **generated SQL
+  preview** (bound parameters, password-like values masked) and confirm.
+  Insert (form drawer from column metadata), duplicate and delete
+  selected rows go through the same preview. The backend re-derives the
+  plan from structured changes — it never executes SQL text from the UI —
+  and applies it in **one transaction**, verifying every statement
+  affected exactly the expected rows or rolling everything back.
+  Tables without a primary key (or a NOT-NULL unique key) and views stay
+  read-only in the grid, with the reason shown. Every applied change is
+  written to a local **audit log** (Connections tab).
+- **Filter builder** — column + operator (`=`, `!=`, `>`, `LIKE`,
+  `IS NULL`, `IN`, `BETWEEN`, …) rows combined with AND, as structured
+  filters with bound parameters (never raw WHERE text).
+- **FK navigation** — foreign-key cells jump to the parent row;
+  "Referenced by" lists child tables with live counts and jumps to the
+  filtered children. A back stack returns you to where you were.
+- **Row detail drawer** — key-value view with JSON pretty-printing,
+  copy value / copy row as JSON / copy as INSERT (dialect-correct
+  literal escaping).
+- **Destructive-statement guard** — the SQL runner classifies before
+  running: `UPDATE`/`DELETE` without a top-level `WHERE` gets a red
+  warning confirmation; `DROP`/`TRUNCATE`/`ALTER` requires typing the
+  table name. (This is a UI gate against accidents; read-only profiles
+  are still enforced in the backend and at the DB session.)
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs against
   in-memory sample data, so the design can be previewed in a browser.
 
@@ -53,7 +80,6 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 | Phase | What's coming |
 |---|---|
-| **3 — Safe editing** | Inline cell edit with pending changes + SQL preview + transaction, insert/delete/duplicate row (PK-less tables stay read-only), filter builder UI, FK quick jump + referenced-by, row detail drawer (copy as JSON/INSERT), destructive-statement confirmations |
 | **4 — Daily-driver polish** | Ctrl+K command palette, multi-tab SQL scratchpad + restore, saved queries, CodeMirror 6 editor + schema autocomplete, query cancellation, streaming CSV/JSON/SQL export, **code generation** (Laravel Model / Go struct / TypeScript type from a table), **column stats** popover, **backup/dump** (no restore — deliberate), **query result chart**, settings + keyboard shortcuts |
 | **v1.5** | SSH tunnel, CSV import, read-only ERD view, schema compare |
 
@@ -148,7 +174,7 @@ cd frontend && npm ci && npm run dev
 ```bash
 go vet ./...
 go test ./...                       # Go unit tests
-DBQB_LIVE_PG=1 DBQB_LIVE_MYSQL=1 go test ./internal/drivers/ -run Live -v
+DBQB_LIVE_PG=1 DBQB_LIVE_MYSQL=1 go test ./internal/... -run Live -v
                                     # live-server tests (throwaway dbqb_test DB)
 cd frontend && npm ci && npm run build   # tsc --noEmit && vite build
 ```
@@ -169,7 +195,8 @@ internal/app        Wails bound methods, session registry, error mapping
    ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
-   ├── internal/storage   app.db: profiles, history, saved queries, settings
+   ├── internal/mutate    Structured changes -> preview/apply (transaction)
+   ├── internal/storage   app.db: profiles, history, audit log, settings
    └── internal/model     DTOs + AppError (the binding contract)
 ```
 
@@ -190,17 +217,17 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 
 - `go vet ./...` — clean
-- `go test ./...` — 33 unit tests pass (12 Phase 1 + 21 Phase 2: MySQL/PG DSN
-  + TLS mapping, URL parsing, per-dialect quoting/placeholder/search
-  goldens, app.db v1→v2 migration, secret-store fallback, draft-token
-  flow, typed cells incl. UUID/JSONB/NUMERIC)
-- **Live servers**: integration tests (env-gated, in
-  `internal/drivers/live_test.go`) pass against local **PostgreSQL
-  16.16** and **MariaDB 10.11** (MySQL-compatible; Oracle MySQL not yet
-  exercised) — connect, introspection (tables/columns/PK/FK/indexes),
-  grid search/sort, SQL runner, and layer-3 read-only refusal
-  (`cannot execute UPDATE in a read-only transaction` /
-  `Error 1792 … READ ONLY transaction`)
+- `go test ./...` — 51 unit tests pass (33 Phase 1+2 + 18 Phase 3:
+  mutation plan goldens per dialect, masked previews, PK-less/read-only
+  rejection, affected-row mismatch rollback, copy-as-INSERT escaping,
+  statement analysis incl. WHERE-in-string/subquery, incoming FKs,
+  BETWEEN filters, audit log + app.db v2→v3 migration)
+- **Live servers**: integration tests (env-gated) pass against local
+  **PostgreSQL 16.16** and **MariaDB 10.11** (MySQL-compatible; Oracle
+  MySQL not yet exercised) — connect, introspection, grid, SQL runner,
+  layer-3 read-only refusal, and Phase 3 mutations (insert + grouped
+  update incl. no-op update + delete in one transaction, mismatch
+  rollback, read-only rejection, incoming FKs)
 - `npm run build` — TypeScript clean, Vite production build succeeds
 - `go build` — the full app (including embedded frontend) links into a
   Linux binary; the `.deb` packaging script is exercised locally

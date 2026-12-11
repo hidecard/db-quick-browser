@@ -97,6 +97,11 @@ export interface TableDetail {
   columns: ColumnInfo[];
   indexes: IndexInfo[];
   foreignKeys: FKInfo[];
+  // Phase 3 safe editing: editable only when a PK / unique key identifies
+  // each row exactly (keyColumns); otherwise editReason explains why not.
+  editable: boolean;
+  editReason?: string;
+  keyColumns: string[];
 }
 
 export interface Cell {
@@ -108,8 +113,95 @@ export interface Cell {
 
 export interface Filter {
   column: string;
+  // eq | ne | gt | gte | lt | lte | like | isnull | notnull | in | between
   operator: string;
   value: string;
+  value2?: string; // BETWEEN upper bound
+}
+
+// --- Phase 3 safe-editing contract ---
+
+export interface CellValue {
+  isNull: boolean;
+  value: string;
+}
+
+export interface KeyValue {
+  column: string;
+  value: CellValue;
+}
+
+export interface CellChange {
+  column: string;
+  key: KeyValue[];
+  value: CellValue;
+}
+
+export interface InsertRow {
+  values: KeyValue[];
+}
+
+export interface DeleteRow {
+  key: KeyValue[];
+}
+
+export interface ChangeSet {
+  table: string;
+  updates: CellChange[];
+  inserts: InsertRow[];
+  deletes: DeleteRow[];
+}
+
+export interface PreviewStatement {
+  kind: string; // update | insert | delete
+  sql: string;
+  params: string[]; // password-like values arrive masked from the backend
+  table: string;
+}
+
+export interface ChangePreview {
+  statements: PreviewStatement[];
+  totalExpected: number;
+  warnings: string[];
+}
+
+export interface ApplyResult {
+  affected: number;
+  statements: number;
+  durationMs: number;
+}
+
+export interface ClassifyResult {
+  kind: string;
+  hasWhere: boolean;
+  targetTable: string;
+  needsConfirm: string; // '' | 'where' | 'type-name'
+  message: string;
+}
+
+export interface ReferencedBy {
+  fromTable: string;
+  fromColumn: string;
+  toColumn: string;
+  count: number;
+}
+
+export interface RowDetail {
+  table: string;
+  columns: ColumnInfo[];
+  row: Cell[];
+  insertSql: string;
+}
+
+export interface AuditEntry {
+  id: number;
+  profileId: number;
+  profileName: string;
+  table: string;
+  kind: string;
+  affected: number;
+  sqlPreview: string;
+  createdAt: string;
 }
 
 export interface PageRequest {
@@ -178,6 +270,13 @@ export interface Api {
   ListHistory(limit: number): Promise<HistoryEntry[]>;
   ParseConnectionURL(rawURL: string): Promise<ProfileDraft>;
   PickSQLiteFile(): Promise<string>;
+  PreviewChanges(sessionId: string, cs: ChangeSet): Promise<ChangePreview>;
+  ApplyChanges(sessionId: string, cs: ChangeSet): Promise<ApplyResult>;
+  ClassifyQuery(sessionId: string, sql: string): Promise<ClassifyResult>;
+  FetchRowDetail(sessionId: string, table: string, key: KeyValue[]): Promise<RowDetail>;
+  InsertSQLForRow(sessionId: string, table: string, values: KeyValue[]): Promise<string>;
+  ReferencedBy(sessionId: string, table: string, key: KeyValue[]): Promise<ReferencedBy[]>;
+  ListAudit(limit: number): Promise<AuditEntry[]>;
   GetUIState(): Promise<UIState>;
   SetUIState(state: UIState): Promise<void>;
   SecretStoreInfo(): Promise<SecretStoreInfo>;
@@ -205,7 +304,16 @@ export const isWails = (): boolean => Boolean(window.go?.app?.App);
 const cell = (value: string, kind = 'text'): Cell => ({ kind, value });
 const nullCell: Cell = { kind: 'null', value: '' };
 
-const mockTables: Record<string, { columns: ColumnInfo[]; rows: Cell[][] }> = {
+interface MockTable {
+  columns: ColumnInfo[];
+  rows: Cell[][];
+  type?: string; // 'table' (default) | 'view'
+  editable?: boolean;
+  editReason?: string;
+  keyColumns?: string[];
+}
+
+const mockTables: Record<string, MockTable> = {
   users: {
     columns: [
       { name: 'id', type: 'INTEGER', notNull: false, hasDefault: false, pk: true },
@@ -213,12 +321,24 @@ const mockTables: Record<string, { columns: ColumnInfo[]; rows: Cell[][] }> = {
       { name: 'phone', type: 'TEXT', notNull: false, hasDefault: false, pk: false },
       { name: 'city', type: 'TEXT', notNull: false, hasDefault: false, pk: false },
       { name: 'status', type: 'TEXT', notNull: false, hasDefault: true, defaultValue: "'active'", pk: false },
+      { name: 'is_active', type: 'BOOLEAN', notNull: false, hasDefault: true, defaultValue: 'true', pk: false },
+      { name: 'created_at', type: 'DATE', notNull: false, hasDefault: false, pk: false },
+      { name: 'bio', type: 'TEXT', notNull: false, hasDefault: false, pk: false },
+      { name: 'metadata', type: 'JSON', notNull: false, hasDefault: false, pk: false },
     ],
     rows: [
-      [cell('1', 'int'), cell('Arkar Yan'), cell('09-777-123456'), cell('Yangon'), cell('active')],
-      [cell('2', 'int'), cell('Thiri Nanda'), cell('09-420-987654'), cell('Mandalay'), cell('active')],
-      [cell('3', 'int'), cell('Ko Zaw'), nullCell, cell('Naypyidaw'), cell('pending')],
-      [cell('4', 'int'), cell('May Thu'), cell(''), cell('Yangon'), cell('active')],
+      [cell('1', 'int'), cell('Arkar Yan'), cell('09-777-123456'), cell('Yangon'), cell('active'),
+        cell('true', 'bool'), cell('2024-01-15', 'date'),
+        cell('Builds AtuThin (atuthin.com) and Easy Zay. ' +
+          'Works on Laravel / Inertia, Flutter, React and Go tools, mostly for Myanmar learners and small shops. ' +
+          'Prefers shipping small verified batches to main, checking the live site on a phone, and keeping production read-only.'),
+        cell('{"role":"admin","locale":"my","beta":true}', 'json')],
+      [cell('2', 'int'), cell('Thiri Nanda'), cell('09-420-987654'), cell('Mandalay'), cell('active'),
+        cell('true', 'bool'), cell('2024-03-02', 'date'), cell('Teacher'), cell('{"role":"teacher"}', 'json')],
+      [cell('3', 'int'), cell('Ko Zaw'), nullCell, cell('Naypyidaw'), cell('pending'),
+        cell('false', 'bool'), cell('2025-06-20', 'date'), nullCell, nullCell],
+      [cell('4', 'int'), cell('May Thu'), cell(''), cell('Yangon'), cell('active'),
+        cell('true', 'bool'), cell('2025-11-08', 'date'), cell(''), cell('{}', 'json')],
     ],
   },
   orders: {
@@ -227,11 +347,12 @@ const mockTables: Record<string, { columns: ColumnInfo[]; rows: Cell[][] }> = {
       { name: 'user_id', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
       { name: 'total', type: 'INTEGER', notNull: true, hasDefault: false, pk: false },
       { name: 'status', type: 'TEXT', notNull: false, hasDefault: true, defaultValue: "'pending'", pk: false },
+      { name: 'created_at', type: 'TIMESTAMP', notNull: false, hasDefault: false, pk: false },
     ],
     rows: [
-      [cell('10241', 'int'), cell('1', 'int'), cell('45000', 'int'), cell('completed')],
-      [cell('10242', 'int'), cell('2', 'int'), cell('128500', 'int'), cell('pending')],
-      [cell('10243', 'int'), cell('1', 'int'), cell('12000', 'int'), cell('completed')],
+      [cell('10241', 'int'), cell('1', 'int'), cell('45000', 'int'), cell('completed'), cell('2026-12-11 09:30:00', 'date')],
+      [cell('10242', 'int'), cell('2', 'int'), cell('128500', 'int'), cell('pending'), cell('2026-12-11 10:05:00', 'date')],
+      [cell('10243', 'int'), cell('1', 'int'), cell('12000', 'int'), cell('completed'), cell('2026-12-10 18:42:00', 'date')],
     ],
   },
   products: {
@@ -260,6 +381,29 @@ const mockTables: Record<string, { columns: ColumnInfo[]; rows: Cell[][] }> = {
       [cell('3', 'int'), cell('Korean Foundations'), cell('82', 'int'), cell('Language')],
     ],
   },
+  // PK-less view: demos the not-editable state (no key identifies a row).
+  daily_sales: {
+    type: 'view',
+    editable: false,
+    editReason: 'View with no primary key — rows cannot be edited safely',
+    keyColumns: [],
+    columns: [
+      { name: 'day', type: 'DATE', notNull: false, hasDefault: false, pk: false },
+      { name: 'orders', type: 'INTEGER', notNull: false, hasDefault: false, pk: false },
+      { name: 'revenue', type: 'INTEGER', notNull: false, hasDefault: false, pk: false },
+    ],
+    rows: [
+      [cell('2026-12-11', 'date'), cell('1284', 'int'), cell('18420000', 'int')],
+      [cell('2026-12-10', 'date'), cell('1102', 'int'), cell('15930500', 'int')],
+    ],
+  },
+};
+
+// Mock foreign keys: table -> FKs declared on it.
+const mockForeignKeys: Record<string, FKInfo[]> = {
+  orders: [
+    { id: 0, fromColumn: 'user_id', toTable: 'users', toColumn: 'id', onUpdate: 'NO ACTION', onDelete: 'NO ACTION' },
+  ],
 };
 
 const mockProfileBase = {
@@ -309,6 +453,214 @@ const mockVersions: Record<string, string> = {
   postgres: '16.4',
 };
 
+
+// --- Mock Phase 3 helpers ---
+
+let mockAudit: AuditEntry[] = [{
+  id: 1, profileId: 1, profileName: 'atuthin-local', table: 'users',
+  kind: 'update', affected: 1,
+  sqlPreview: 'UPDATE "users" SET "status" = ? WHERE "id" = ?',
+  createdAt: new Date(Date.now() - 3600_000).toISOString(),
+}];
+let mockAuditSeq = 1;
+
+const quoteIdent = (name: string): string => '"' + name.replace(/"/g, '""') + '"';
+const sensitiveColumn = (name: string): boolean =>
+  /password|passwd|secret|token|api[_-]?key|private/i.test(name);
+const maskParam = (column: string, v: CellValue): string =>
+  v.isNull ? 'NULL' : sensitiveColumn(column) ? '••••••' : v.value;
+
+function mockKeyColumns(table: string): string[] {
+  const t = mockTables[table];
+  if (!t) return [];
+  return t.keyColumns ?? t.columns.filter((c) => c.pk).map((c) => c.name);
+}
+
+function mockEditable(table: string): { editable: boolean; editReason?: string } {
+  const t = mockTables[table];
+  if (!t) return { editable: false, editReason: 'Unknown table' };
+  if (t.editable !== undefined) return { editable: t.editable, editReason: t.editReason };
+  const keys = mockKeyColumns(table);
+  return keys.length > 0
+    ? { editable: true }
+    : { editable: false, editReason: 'No primary key — rows cannot be edited safely' };
+}
+
+function cellFromValue(column: ColumnInfo | undefined, v: CellValue): Cell {
+  if (v.isNull) return { kind: 'null', value: '' };
+  const type = (column?.type ?? '').toUpperCase();
+  let kind = 'text';
+  if (/BOOL/.test(type)) kind = 'bool';
+  else if (/INT/.test(type)) kind = 'int';
+  else if (/REAL|FLOAT|DOUBLE|DECIMAL|NUMERIC/.test(type)) kind = 'float';
+  else if (/JSON/.test(type)) kind = 'json';
+  else if (/DATE|TIME/.test(type)) kind = 'date';
+  return { kind, value: v.value };
+}
+
+function findMockRow(table: string, key: KeyValue[]): number {
+  const t = mockTables[table];
+  if (!t) return -1;
+  return t.rows.findIndex((row) =>
+    key.every((kv) => {
+      const idx = t.columns.findIndex((c) => c.name === kv.column);
+      if (idx < 0) return false;
+      const c = row[idx];
+      return kv.value.isNull ? c.kind === 'null' : c.kind !== 'null' && c.value === kv.value.value;
+    }),
+  );
+}
+
+function buildMockPreview(cs: ChangeSet): ChangePreview {
+  const statements: PreviewStatement[] = [];
+  const warnings: string[] = [];
+  for (const u of cs.updates) {
+    const where = u.key.map((k) => `${quoteIdent(k.column)} = ?`).join(' AND ');
+    statements.push({
+      kind: 'update', table: cs.table,
+      sql: `UPDATE ${quoteIdent(cs.table)} SET ${quoteIdent(u.column)} = ? WHERE ${where}`,
+      params: [maskParam(u.column, u.value), ...u.key.map((k) => maskParam(k.column, k.value))],
+    });
+  }
+  for (const ins of cs.inserts) {
+    const cols = ins.values.map((v) => quoteIdent(v.column)).join(', ');
+    const marks = ins.values.map(() => '?').join(', ');
+    statements.push({
+      kind: 'insert', table: cs.table,
+      sql: `INSERT INTO ${quoteIdent(cs.table)} (${cols}) VALUES (${marks})`,
+      params: ins.values.map((v) => maskParam(v.column, v.value)),
+    });
+  }
+  for (const del of cs.deletes) {
+    const where = del.key.map((k) => `${quoteIdent(k.column)} = ?`).join(' AND ');
+    statements.push({
+      kind: 'delete', table: cs.table,
+      sql: `DELETE FROM ${quoteIdent(cs.table)} WHERE ${where}`,
+      params: del.key.map((k) => maskParam(k.column, k.value)),
+    });
+  }
+  if (cs.deletes.length > 0) {
+    warnings.push(`⚠ ${cs.deletes.length} row(s) will be permanently deleted from ${cs.table}.`);
+  }
+  return {
+    statements,
+    totalExpected: cs.updates.length + cs.inserts.length + cs.deletes.length,
+    warnings,
+  };
+}
+
+function mockInsertSQL(table: string, values: KeyValue[]): string {
+  const t = mockTables[table];
+  const literal = (kv: KeyValue): string => {
+    if (kv.value.isNull) return 'NULL';
+    const col = t?.columns.find((c) => c.name === kv.column);
+    const type = (col?.type ?? '').toUpperCase();
+    if (/INT|REAL|FLOAT|DOUBLE|DECIMAL|NUMERIC/.test(type) && /^-?\d+(\.\d+)?$/.test(kv.value.value)) {
+      return kv.value.value;
+    }
+    if (/BOOL/.test(type) && /^(true|false)$/i.test(kv.value.value)) {
+      return kv.value.value.toLowerCase();
+    }
+    return "'" + kv.value.value.replace(/'/g, "''") + "'";
+  };
+  const cols = values.map((v) => quoteIdent(v.column)).join(', ');
+  return `INSERT INTO ${quoteIdent(table)} (${cols}) VALUES (${values.map(literal).join(', ')});`;
+}
+
+// Heuristic classifier mirroring the backend safety rules.
+function mockClassify(sql: string): ClassifyResult {
+  const stripped = sql
+    .replace(/--[^\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/'(?:[^']|'')*'/g, "''")
+    .trim()
+    .replace(/;+\s*$/, '');
+  const first = (stripped.split(/\s+/)[0] ?? '').toLowerCase();
+  const hasWhere = /\bwhere\b/i.test(stripped);
+  const ident = String.raw`["'` + '`' + String.raw`]?([A-Za-z_][\w.]*)["'` + '`' + String.raw`]?`;
+  const grab = (re: RegExp): string => {
+    const m = stripped.match(re);
+    return m ? m[1].split('.').pop() ?? '' : '';
+  };
+  let kind = first || 'other';
+  let targetTable = '';
+  let needsConfirm = '';
+  let message = '';
+  if (first === 'update') {
+    targetTable = grab(new RegExp(String.raw`^update\s+(?:ignore\s+)?` + ident, 'i'));
+    if (!hasWhere) {
+      needsConfirm = 'where';
+      message = `UPDATE on ${targetTable || 'table'} has no WHERE clause — every row will be changed.`;
+    }
+  } else if (first === 'delete') {
+    targetTable = grab(new RegExp(String.raw`^delete\s+(?:from\s+)?` + ident, 'i'));
+    if (!hasWhere) {
+      needsConfirm = 'where';
+      message = `DELETE on ${targetTable || 'table'} has no WHERE clause — every row will be deleted.`;
+    }
+  } else if (first === 'insert' || first === 'replace') {
+    targetTable = grab(new RegExp(String.raw`^(?:insert|replace)\s+(?:ignore\s+)?into\s+` + ident, 'i'));
+  } else if (first === 'drop' || first === 'truncate' || first === 'alter') {
+    kind = 'ddl';
+    targetTable =
+      grab(new RegExp(String.raw`^drop\s+table\s+(?:if\s+exists\s+)?` + ident, 'i')) ||
+      grab(new RegExp(String.raw`^truncate\s+(?:table\s+)?` + ident, 'i')) ||
+      grab(new RegExp(String.raw`^alter\s+table\s+` + ident, 'i'));
+    needsConfirm = 'type-name';
+    message = `${first.toUpperCase()} is destructive and cannot be undone. Type the table name to confirm.`;
+  } else if (first === 'create') {
+    kind = 'ddl';
+  } else if (['select', 'with', 'pragma', 'explain', 'show', 'describe'].includes(first)) {
+    kind = 'select';
+  }
+  return { kind, hasWhere, targetTable, needsConfirm, message };
+}
+
+function compareValues(a: string, b: string): number {
+  const na = Number(a);
+  const nb = Number(b);
+  if (a.trim() !== '' && b.trim() !== '' && !Number.isNaN(na) && !Number.isNaN(nb)) {
+    return na - nb;
+  }
+  return a.localeCompare(b);
+}
+
+function mockFilterMatch(cellValue: Cell, f: Filter): boolean {
+  const isNull = cellValue.kind === 'null';
+  switch (f.operator) {
+    case 'isnull': return isNull;
+    case 'notnull': return !isNull;
+    case 'eq': return !isNull && compareValues(cellValue.value, f.value) === 0;
+    case 'ne': return isNull || compareValues(cellValue.value, f.value) !== 0;
+    case 'gt': return !isNull && compareValues(cellValue.value, f.value) > 0;
+    case 'gte': return !isNull && compareValues(cellValue.value, f.value) >= 0;
+    case 'lt': return !isNull && compareValues(cellValue.value, f.value) < 0;
+    case 'lte': return !isNull && compareValues(cellValue.value, f.value) <= 0;
+    case 'like': {
+      if (isNull) return false;
+      if (f.value.includes('%') || f.value.includes('_')) {
+        const pattern = f.value
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          .replace(/%/g, '.*')
+          .replace(/_/g, '.');
+        return new RegExp('^' + pattern + '$', 'i').test(cellValue.value);
+      }
+      return cellValue.value.toLowerCase().includes(f.value.toLowerCase());
+    }
+    case 'in': {
+      if (isNull) return false;
+      return f.value.split(',').map((x) => x.trim()).filter(Boolean)
+        .some((v) => compareValues(cellValue.value, v) === 0);
+    }
+    case 'between':
+      return !isNull &&
+        compareValues(cellValue.value, f.value) >= 0 &&
+        compareValues(cellValue.value, f.value2 ?? '') <= 0;
+    default:
+      return true;
+  }
+}
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -356,25 +708,32 @@ const mockApi: Api = {
   },
   async ListTables() {
     return Object.keys(mockTables).map((name) => ({
-      name, type: 'table', rowEstimate: mockTables[name].rows.length,
+      name, type: mockTables[name].type ?? 'table',
+      rowEstimate: mockTables[name].rows.length,
     }));
   },
   async DescribeTable(_sessionId, table) {
     const t = mockTables[table];
     if (!t) throw new Error('unknown_table: Table not found: ' + table);
+    const { editable, editReason } = mockEditable(table);
     return {
-      table: { name: table, type: 'table', rowEstimate: t.rows.length },
+      table: { name: table, type: t.type ?? 'table', rowEstimate: t.rows.length },
       columns: t.columns,
       indexes: [],
-      foreignKeys: table === 'orders'
-        ? [{ id: 0, fromColumn: 'user_id', toTable: 'users', toColumn: 'id', onUpdate: 'NO ACTION', onDelete: 'NO ACTION' }]
-        : [],
+      foreignKeys: mockForeignKeys[table] ?? [],
+      editable,
+      editReason,
+      keyColumns: mockKeyColumns(table),
     };
   },
   async FetchPage(_sessionId, req) {
     const t = mockTables[req.table];
     if (!t) throw new Error('unknown_table: Table not found: ' + req.table);
     let rows = [...t.rows];
+    for (const f of req.filters ?? []) {
+      const idx = t.columns.findIndex((c) => c.name === f.column);
+      if (idx >= 0) rows = rows.filter((r) => mockFilterMatch(r[idx], f));
+    }
     if (req.search) {
       const term = req.search.toLowerCase();
       rows = rows.filter((r) => r.some((c) => c.value.toLowerCase().includes(term)));
@@ -476,6 +835,111 @@ const mockApi: Api = {
   },
   async PickSQLiteFile() {
     return '/home/user/sample.db';
+  },
+  async PreviewChanges(_sessionId, cs) {
+    if (!mockTables[cs.table]) throw new Error('unknown_table: Table not found: ' + cs.table);
+    return buildMockPreview(cs);
+  },
+  async ApplyChanges(_sessionId, cs) {
+    if (mockSessionProfile?.readOnly) {
+      throw new Error('read_only: This connection is read-only — changes cannot be applied');
+    }
+    const t = mockTables[cs.table];
+    if (!t) throw new Error('unknown_table: Table not found: ' + cs.table);
+    if (!mockEditable(cs.table).editable) {
+      throw new Error('not_editable: ' + (mockEditable(cs.table).editReason ?? 'Table is not editable'));
+    }
+    const started = Date.now();
+    const preview = buildMockPreview(cs);
+    let affected = 0;
+    const byKind: Record<string, number> = {};
+    for (const u of cs.updates) {
+      const rowIdx = findMockRow(cs.table, u.key);
+      const colIdx = t.columns.findIndex((c) => c.name === u.column);
+      if (rowIdx < 0 || colIdx < 0) {
+        throw new Error(`row_not_found: No row in ${cs.table} matches the key for ${u.column} — it may have changed; refresh and retry`);
+      }
+      t.rows[rowIdx][colIdx] = cellFromValue(t.columns[colIdx], u.value);
+      affected += 1;
+      byKind.update = (byKind.update ?? 0) + 1;
+    }
+    for (const ins of cs.inserts) {
+      const row = t.columns.map((col) => {
+        const kv = ins.values.find((v) => v.column === col.name);
+        if (kv) return cellFromValue(col, kv.value);
+        if (col.pk) {
+          const max = Math.max(0, ...t.rows.map((r) => Number(r[t.columns.indexOf(col)].value) || 0));
+          return cell(String(max + 1), 'int');
+        }
+        if (col.hasDefault && col.defaultValue) {
+          return cellFromValue(col, { isNull: false, value: col.defaultValue.replace(/^'(.*)'$/, '$1') });
+        }
+        return { kind: 'null', value: '' };
+      });
+      t.rows.push(row);
+      affected += 1;
+      byKind.insert = (byKind.insert ?? 0) + 1;
+    }
+    for (const del of cs.deletes) {
+      const rowIdx = findMockRow(cs.table, del.key);
+      if (rowIdx < 0) {
+        throw new Error(`row_not_found: No row in ${cs.table} matches a delete key — refresh and retry`);
+      }
+      t.rows.splice(rowIdx, 1);
+      affected += 1;
+      byKind.delete = (byKind.delete ?? 0) + 1;
+    }
+    for (const [kind, count] of Object.entries(byKind)) {
+      mockAuditSeq += 1;
+      mockAudit = [{
+        id: mockAuditSeq,
+        profileId: mockSessionProfile?.id ?? 0,
+        profileName: mockSessionProfile?.name ?? '(mock)',
+        table: cs.table, kind, affected: count,
+        sqlPreview: preview.statements.filter((st) => st.kind === kind).map((st) => st.sql).join('\n'),
+        createdAt: new Date().toISOString(),
+      }, ...mockAudit];
+    }
+    return { affected, statements: preview.statements.length, durationMs: Math.max(1, Date.now() - started) };
+  },
+  async ClassifyQuery(_sessionId, sql) {
+    return mockClassify(sql);
+  },
+  async FetchRowDetail(_sessionId, table, key) {
+    const t = mockTables[table];
+    if (!t) throw new Error('unknown_table: Table not found: ' + table);
+    const idx = findMockRow(table, key);
+    if (idx < 0) throw new Error('row_not_found: Row not found in ' + table);
+    const row = t.rows[idx];
+    const values = t.columns.map((col, i) => ({
+      column: col.name,
+      value: { isNull: row[i].kind === 'null', value: row[i].value },
+    }));
+    return { table, columns: t.columns, row, insertSql: mockInsertSQL(table, values) };
+  },
+  async InsertSQLForRow(_sessionId, table, values) {
+    if (!mockTables[table]) throw new Error('unknown_table: Table not found: ' + table);
+    return mockInsertSQL(table, values);
+  },
+  async ReferencedBy(_sessionId, table, key) {
+    const out: ReferencedBy[] = [];
+    for (const [fromTable, fks] of Object.entries(mockForeignKeys)) {
+      for (const fk of fks) {
+        if (fk.toTable !== table) continue;
+        const keyValue = key.find((k) => k.column === fk.toColumn)?.value;
+        if (!keyValue || keyValue.isNull) continue;
+        const child = mockTables[fromTable];
+        const idx = child.columns.findIndex((c) => c.name === fk.fromColumn);
+        const count = child.rows.filter(
+          (r) => r[idx].kind !== 'null' && r[idx].value === keyValue.value,
+        ).length;
+        out.push({ fromTable, fromColumn: fk.fromColumn, toColumn: fk.toColumn, count });
+      }
+    }
+    return out;
+  },
+  async ListAudit(limit) {
+    return mockAudit.slice(0, limit);
   },
   async GetUIState() {
     return { ...mockUIState };

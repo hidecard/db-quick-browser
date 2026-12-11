@@ -30,11 +30,14 @@
 
 ## Phase 3 — Safe editing
 
-- [ ] Inline cell edit with pending changes + SQL preview + transaction
-- [ ] Insert / delete / duplicate row (PK-less tables stay read-only)
-- [ ] Filter builder UI; FK quick jump + referenced-by
-- [ ] Row detail drawer (JSON/key-value, copy as JSON/INSERT)
-- [ ] Destructive-statement confirmations (WHERE-less UPDATE/DELETE, DROP typing)
+- [x] Inline cell edit with pending changes + SQL preview + transaction (affected-row verification, rollback on mismatch; Ctrl+Z undoes pending)
+- [x] Insert / delete / duplicate row (PK-less tables stay read-only, reason shown; unique-key fallback)
+- [x] Filter builder UI (incl. IN/BETWEEN/IS NULL); FK quick jump + referenced-by with counts + back stack
+- [x] Row detail drawer (JSON/key-value, copy value/JSON/INSERT with dialect escaping)
+- [x] Destructive-statement confirmations (WHERE-less UPDATE/DELETE red warning, DROP/TRUNCATE/ALTER type-the-table-name)
+- [x] Audit log in app.db (migration v3) + viewer in Connections tab
+- [x] Live mutation tests pass on PostgreSQL 16.16 + MariaDB 10.11 (incl. no-op update via ClientFoundRows, mismatch rollback, read-only rejection)
+- [ ] Editing UX in the real Wails window (inline editors, drawers, modals) — needs a desktop machine
 
 ## Phase 4 — Daily-driver polish
 

@@ -18,7 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 2
+const schemaVersion = 3
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -110,6 +110,18 @@ func (s *Store) migrate() error {
 		`CREATE TABLE IF NOT EXISTS settings (
 			key TEXT PRIMARY KEY,
 			value TEXT NOT NULL
+		)`,
+		// v3: local audit log of applied grid edits (Phase 3). sql_preview
+		// holds masked preview statements, never raw secret values.
+		`CREATE TABLE IF NOT EXISTS audit_log (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			profile_name TEXT NOT NULL DEFAULT '',
+			table_name TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			affected INTEGER NOT NULL DEFAULT 0,
+			sql_preview TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
 		)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
@@ -394,4 +406,42 @@ func (s *Store) SetSetting(key, value string) error {
 		`INSERT INTO settings(key, value) VALUES(?,?)
 		 ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
 	return err
+}
+
+// --- Audit log (applied grid edits) ---
+
+// AddAudit records one successfully applied ChangeSet.
+func (s *Store) AddAudit(e model.AuditEntry) error {
+	_, err := s.db.Exec(`
+		INSERT INTO audit_log(profile_id, profile_name, table_name, kind,
+			affected, sql_preview, created_at)
+		VALUES(?,?,?,?,?,?,?)`,
+		e.ProfileID, e.ProfileName, e.Table, e.Kind, e.Affected,
+		e.SQLPreview, now())
+	return err
+}
+
+// ListAudit returns the newest audit entries first.
+func (s *Store) ListAudit(limit int) ([]model.AuditEntry, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	rows, err := s.db.Query(`
+		SELECT id, profile_id, profile_name, table_name, kind, affected,
+			sql_preview, created_at
+		FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	entries := []model.AuditEntry{}
+	for rows.Next() {
+		var e model.AuditEntry
+		if err := rows.Scan(&e.ID, &e.ProfileID, &e.ProfileName, &e.Table,
+			&e.Kind, &e.Affected, &e.SQLPreview, &e.CreatedAt); err != nil {
+			return nil, err
+		}
+		entries = append(entries, e)
+	}
+	return entries, rows.Err()
 }

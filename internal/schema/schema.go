@@ -17,13 +17,14 @@ type Service struct {
 	dialect drivers.Dialect
 	db      *sql.DB
 
-	mu      sync.Mutex
-	tables  []model.TableInfo
-	details map[string]model.TableDetail
+	mu       sync.Mutex
+	tables   []model.TableInfo
+	details  map[string]model.TableDetail
+	incoming map[string][]model.IncomingFK
 }
 
 func New(dialect drivers.Dialect, db *sql.DB) *Service {
-	return &Service{dialect: dialect, db: db, details: map[string]model.TableDetail{}}
+	return &Service{dialect: dialect, db: db, details: map[string]model.TableDetail{}, incoming: map[string][]model.IncomingFK{}}
 }
 
 // Tables returns the cached table/view list, loading it on first call.
@@ -83,6 +84,7 @@ func (s *Service) Describe(ctx context.Context, table string) (model.TableDetail
 	detail := model.TableDetail{
 		Table: *info, Columns: cols, Indexes: indexes, ForeignKeys: fks,
 	}
+	detail.ComputeEditable()
 	s.details[table] = detail
 	return detail, nil
 }
@@ -93,4 +95,26 @@ func (s *Service) Invalidate() {
 	defer s.mu.Unlock()
 	s.tables = nil
 	s.details = map[string]model.TableDetail{}
+	s.incoming = map[string][]model.IncomingFK{}
+}
+
+// IncomingFKs returns foreign keys in other tables pointing at table
+// ("referenced by"), cached until Invalidate. SQLite has no reverse-FK
+// catalog query, so its dialect scans every table's FK list — caching
+// keeps that off the per-row path.
+func (s *Service) IncomingFKs(ctx context.Context, table string) ([]model.IncomingFK, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if fks, ok := s.incoming[table]; ok {
+		return fks, nil
+	}
+	fks, err := s.dialect.ListIncomingForeignKeys(ctx, s.db, table)
+	if err != nil {
+		return nil, err
+	}
+	if fks == nil {
+		fks = []model.IncomingFK{}
+	}
+	s.incoming[table] = fks
+	return fks, nil
 }

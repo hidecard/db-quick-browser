@@ -53,6 +53,14 @@ func BuildMySQLConfig(p model.Profile, secret string) (*mysql.Config, error) {
 	cfg.DBName = p.Database
 	cfg.ParseTime = true
 	cfg.AllowNativePasswords = true
+	// Matched-rows semantics: RowsAffected counts rows matched by the
+	// WHERE clause, not rows whose values actually changed, so a no-op
+	// UPDATE (setting a cell to its current value) still counts 1.
+	// Phase 3 safe editing verifies affected == expected per statement
+	// and rolls back on mismatch; without this, no-op edits would look
+	// like missing rows on MySQL/MariaDB (SQLite/PostgreSQL already
+	// report matched rows).
+	cfg.ClientFoundRows = true
 	cfg.Timeout = connectTimeout
 	cfg.ReadTimeout = queryTimeout
 	cfg.WriteTimeout = queryTimeout
@@ -338,4 +346,31 @@ func (MySQL) ServerVersion(ctx context.Context, db *sql.DB) (string, error) {
 	var v string
 	err := db.QueryRowContext(ctx, "SELECT VERSION()").Scan(&v)
 	return v, err
+}
+
+// ListIncomingForeignKeys returns FKs in other tables referencing table.
+func (MySQL) ListIncomingForeignKeys(ctx context.Context, db *sql.DB, table string) ([]model.IncomingFK, error) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT k.TABLE_NAME, k.COLUMN_NAME, k.REFERENCED_COLUMN_NAME,
+			r.UPDATE_RULE, r.DELETE_RULE
+		FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE k
+		JOIN INFORMATION_SCHEMA.REFERENTIAL_CONSTRAINTS r
+			ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA
+			AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME
+		WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_NAME = ?
+		ORDER BY k.TABLE_NAME, k.CONSTRAINT_NAME, k.ORDINAL_POSITION`, table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	incoming := []model.IncomingFK{}
+	for rows.Next() {
+		var fk model.IncomingFK
+		if err := rows.Scan(&fk.FromTable, &fk.FromColumn, &fk.ToColumn,
+			&fk.OnUpdate, &fk.OnDelete); err != nil {
+			return nil, err
+		}
+		incoming = append(incoming, fk)
+	}
+	return incoming, rows.Err()
 }

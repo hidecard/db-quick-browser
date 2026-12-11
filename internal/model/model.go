@@ -3,7 +3,10 @@
 // here so the binding contract stays stable across drivers.
 package model
 
-import "fmt"
+import (
+	"fmt"
+	"sort"
+)
 
 // AppError is the single error shape returned to the frontend:
 // {code, message, detail, retryable}. Raw Go/driver errors are mapped into
@@ -132,11 +135,17 @@ type FKInfo struct {
 }
 
 // TableDetail is the full metadata for one table (lazy-loaded on open).
+// Editable/KeyColumns are computed by schema.Describe (see ComputeEditable):
+// a table is editable only when a primary key or a usable unique key
+// identifies exactly one row.
 type TableDetail struct {
 	Table       TableInfo    `json:"table"`
 	Columns     []ColumnInfo `json:"columns"`
 	Indexes     []IndexInfo  `json:"indexes"`
 	ForeignKeys []FKInfo     `json:"foreignKeys"`
+	Editable    bool         `json:"editable"`
+	EditReason  string       `json:"editReason,omitempty"`
+	KeyColumns  []string     `json:"keyColumns"`
 }
 
 // Cell is a typed value transported to the frontend. NULL and empty string
@@ -150,10 +159,12 @@ type Cell struct {
 }
 
 // Filter is one structured grid filter. Raw WHERE text is never accepted.
+// Value2 is the upper bound for the "between" operator.
 type Filter struct {
 	Column   string `json:"column"`
-	Operator string `json:"operator"` // eq|ne|gt|gte|lt|lte|like|isnull|notnull|in
+	Operator string `json:"operator"` // eq|ne|gt|gte|lt|lte|like|isnull|notnull|in|between
 	Value    string `json:"value"`
+	Value2   string `json:"value2"`
 }
 
 // PageRequest is a structured grid request.
@@ -221,4 +232,181 @@ type TestResult struct {
 	ReadOnly      bool   `json:"readOnly"`
 	DurationMs    int64  `json:"durationMs"`
 	Message       string `json:"message"`
+}
+
+// --- Phase 3: safe editing ---
+
+// CellValue is one editable value from the frontend. IsNull distinguishes
+// SQL NULL from the empty string; Value is the text form, converted to a
+// typed bind parameter by internal/mutate using the column type.
+type CellValue struct {
+	IsNull bool   `json:"isNull"`
+	Value  string `json:"value"`
+}
+
+// KeyValue names one column value: a key column identifying a row, or one
+// column of an inserted row.
+type KeyValue struct {
+	Column string    `json:"column"`
+	Value  CellValue `json:"value"`
+}
+
+// CellChange is one pending cell edit. Key identifies the row (exactly the
+// table's key columns); changes sharing a key are grouped into one UPDATE.
+type CellChange struct {
+	Column string     `json:"column"`
+	Key    []KeyValue `json:"key"`
+	Value  CellValue  `json:"value"`
+}
+
+// InsertRow is one row to insert; only the provided columns are set, the
+// rest take their database defaults.
+type InsertRow struct {
+	Values []KeyValue `json:"values"`
+}
+
+// DeleteRow identifies one row to delete by its key columns.
+type DeleteRow struct {
+	Key []KeyValue `json:"key"`
+}
+
+// ChangeSet is one batch of pending edits for a single table, previewed
+// and then applied in one transaction.
+type ChangeSet struct {
+	Table   string       `json:"table"`
+	Updates []CellChange `json:"updates"`
+	Inserts []InsertRow  `json:"inserts"`
+	Deletes []DeleteRow  `json:"deletes"`
+}
+
+// PreviewStatement is one planned statement with bind placeholders; Params
+// are display strings (password-like columns masked, NULL shown as NULL),
+// never the values actually bound.
+type PreviewStatement struct {
+	Kind   string   `json:"kind"` // update | insert | delete
+	SQL    string   `json:"sql"`
+	Params []string `json:"params"`
+	Table  string   `json:"table"`
+}
+
+// ChangePreview is the dry-run of a ChangeSet shown before confirming.
+type ChangePreview struct {
+	Statements    []PreviewStatement `json:"statements"`
+	TotalExpected int64              `json:"totalExpected"`
+	Warnings      []string           `json:"warnings"`
+}
+
+// ApplyResult reports a committed ChangeSet.
+type ApplyResult struct {
+	Affected   int64 `json:"affected"`
+	Statements int   `json:"statements"`
+	DurationMs int64 `json:"durationMs"`
+}
+
+// ClassifyResult is the safety-guard analysis of one SQL-runner statement.
+// NeedsConfirm is "" (run freely), "where" (UPDATE/DELETE without a
+// top-level WHERE) or "type-name" (DROP/TRUNCATE/ALTER: the user must
+// type TargetTable, or a generic confirmation when it is empty).
+type ClassifyResult struct {
+	Kind         string `json:"kind"` // select|insert|update|delete|ddl|other
+	HasWhere     bool   `json:"hasWhere"`
+	TargetTable  string `json:"targetTable"`
+	NeedsConfirm string `json:"needsConfirm"` // "" | "where" | "type-name"
+	Message      string `json:"message"`
+}
+
+// IncomingFK is one foreign key in another table pointing at this table
+// (the reverse of FKInfo).
+type IncomingFK struct {
+	FromTable  string `json:"fromTable"`
+	FromColumn string `json:"fromColumn"`
+	ToColumn   string `json:"toColumn"`
+	OnUpdate   string `json:"onUpdate"`
+	OnDelete   string `json:"onDelete"`
+}
+
+// ReferencedBy counts child rows referencing one parent row.
+type ReferencedBy struct {
+	FromTable  string `json:"fromTable"`
+	FromColumn string `json:"fromColumn"`
+	ToColumn   string `json:"toColumn"`
+	Count      int64  `json:"count"`
+}
+
+// RowDetail is one full row for the detail drawer, plus a ready-to-copy
+// INSERT statement reproducing it.
+type RowDetail struct {
+	Table     string       `json:"table"`
+	Columns   []ColumnInfo `json:"columns"`
+	Row       []Cell       `json:"row"`
+	InsertSQL string       `json:"insertSql"`
+}
+
+// AuditEntry is one applied ChangeSet in the local audit log. SQLPreview
+// holds the preview statements with masked params, never raw secrets.
+type AuditEntry struct {
+	ID          int64  `json:"id"`
+	ProfileID   int64  `json:"profileId"`
+	ProfileName string `json:"profileName"`
+	Table       string `json:"table"`
+	Kind        string `json:"kind"` // update | insert | delete | mixed
+	Affected    int64  `json:"affected"`
+	SQLPreview  string `json:"sqlPreview"`
+	CreatedAt   string `json:"createdAt"`
+}
+
+// ComputeEditable fills Editable/EditReason/KeyColumns from the columns
+// and indexes. The key is the primary key (in PKPosition order); failing
+// that, the first unique index whose columns all exist and are NOT NULL
+// (a unique index over nullable columns cannot identify a row: NULLs are
+// distinct). Views and key-less tables are not editable. Idempotent.
+func (d *TableDetail) ComputeEditable() {
+	d.Editable = false
+	d.EditReason = ""
+	d.KeyColumns = []string{}
+	if d.Table.Type == "view" {
+		d.EditReason = "Views are read-only — edit the underlying table instead"
+		return
+	}
+	var pk []ColumnInfo
+	for _, c := range d.Columns {
+		if c.PK {
+			pk = append(pk, c)
+		}
+	}
+	if len(pk) > 0 {
+		sort.SliceStable(pk, func(i, j int) bool {
+			return pk[i].PKPosition < pk[j].PKPosition
+		})
+		for _, c := range pk {
+			d.KeyColumns = append(d.KeyColumns, c.Name)
+		}
+		d.Editable = true
+		return
+	}
+	byName := map[string]ColumnInfo{}
+	for _, c := range d.Columns {
+		byName[c.Name] = c
+	}
+	for _, ix := range d.Indexes {
+		if !ix.Unique || len(ix.Columns) == 0 {
+			continue
+		}
+		usable := true
+		seen := map[string]bool{}
+		for _, name := range ix.Columns {
+			col, ok := byName[name]
+			if !ok || !col.NotNull || seen[name] {
+				usable = false
+				break
+			}
+			seen[name] = true
+		}
+		if usable {
+			d.KeyColumns = append(d.KeyColumns, ix.Columns...)
+			d.Editable = true
+			return
+		}
+	}
+	d.EditReason = "No primary key or unique key — rows cannot be identified safely, so this table is read-only"
 }

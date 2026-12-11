@@ -84,7 +84,7 @@ func TestMigrationFromV1(t *testing.T) {
 		t.Fatalf("legacy profile after migration = %+v", legacy)
 	}
 
-	// schema_version bumped to 2.
+	// schema_version bumped to current (3 since Phase 3 audit log).
 	if got := store.GetSetting("missing", ""); got != "" {
 		t.Fatalf("unexpected setting %q", got)
 	}
@@ -93,8 +93,8 @@ func TestMigrationFromV1(t *testing.T) {
 		`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != "2" {
-		t.Fatalf("schema_version = %q, want 2", version)
+	if version != "3" {
+		t.Fatalf("schema_version = %q, want 3", version)
 	}
 
 	// New remote profile round-trips v2 fields + defaults.
