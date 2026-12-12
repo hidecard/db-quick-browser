@@ -37,8 +37,8 @@ type Settings struct {
 	ConfirmBeforeDelete bool     `json:"confirmBeforeDelete"`
 	GridFontSize        int      `json:"gridFontSize"`
 	CheckForUpdates     bool     `json:"checkForUpdates"`
-	PinnedTables        []string            `json:"pinnedTables"`
-	RecentTables        []string            `json:"recentTables"`
+	PinnedTables        []string `json:"pinnedTables"`
+	RecentTables        []string `json:"recentTables"`
 	// Phase 8 power tools.
 	VimMode       bool                `json:"vimMode"`
 	PinnedColumns map[string][]string `json:"pinnedColumns"` // "profileId:table" -> columns
