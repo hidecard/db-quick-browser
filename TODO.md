@@ -307,7 +307,13 @@ Smith decides releases.
 - [x] Docs EN+MY (README + user guide), CHANGELOG Unreleased,
       ui-preview snapshot/workspace sample; English UI, SVG icons,
       responsive/theme tokens
-- [ ] CI green evidence on the pushed Group C head (security +
-      matrix + builds); real Wails window check of snapshots/
-      workspace on a desktop machine; SonarCloud owner check if
-      the external check still fails
+- [x] CI green evidence on f9236bf: Build run 49012163171
+      (Test, live primary, all 12 live-matrix jobs, 3-OS builds;
+      badge passing), Security run 49012163256 completed 3m23s
+      with only Node-20 deprecation warnings — govulncheck,
+      staticcheck, gosec, npm audit and gitleaks all pass (the
+      pre-existing govulncheck/staticcheck failures are fixed);
+      CodeQL badge passing
+- [ ] Real Wails window check of snapshots/workspace on a desktop
+      machine; SonarCloud owner check if the external check still
+      fails (no repo config; see SECURITY.md)
