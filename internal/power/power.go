@@ -109,6 +109,127 @@ func DiffRows(cols, keyCols []string, source, target [][]model.Cell, maxRows int
 	return res
 }
 
+// DiffQueryResults diffs two query results (possibly from
+// different connections/dialects) by key column(s), reusing
+// DiffRows over the common columns (source order, case-insensitive
+// match). Added = in source only, Removed = in target only,
+// Changed = same key with different values (old=target,
+// new=source). Key columns must exist on both sides, be non-NULL
+// and unique per side — duplicates are an error, never silently
+// collapsed. Row payloads cap at maxRows; counts are exact for
+// the scanned input.
+func DiffQueryResults(sourceCols, targetCols, keyCols []string,
+	source, target [][]model.Cell, maxRows int) (model.QueryDiffResult, error) {
+	if len(keyCols) == 0 {
+		return model.QueryDiffResult{}, model.NewError("invalid_diff",
+			"Choose at least one key column to diff by", "", false)
+	}
+	seenKey := map[string]bool{}
+	for _, k := range keyCols {
+		lower := strings.ToLower(strings.TrimSpace(k))
+		if lower == "" {
+			return model.QueryDiffResult{}, model.NewError("invalid_diff",
+				"Key column names must not be empty", "", false)
+		}
+		if seenKey[lower] {
+			return model.QueryDiffResult{}, model.NewError("invalid_diff",
+				"Key column "+k+" is listed twice", "", false)
+		}
+		seenKey[lower] = true
+	}
+	indexOf := func(cols []string, name string) int {
+		for i, c := range cols {
+			if strings.EqualFold(c, name) {
+				return i
+			}
+		}
+		return -1
+	}
+	for _, k := range keyCols {
+		if indexOf(sourceCols, k) < 0 {
+			return model.QueryDiffResult{}, model.NewError("invalid_diff",
+				"Key column "+k+" is not in the source query result", "", false)
+		}
+		if indexOf(targetCols, k) < 0 {
+			return model.QueryDiffResult{}, model.NewError("invalid_diff",
+				"Key column "+k+" is not in the target query result", "", false)
+		}
+	}
+	// Common columns in source order (first occurrence wins when a
+	// result repeats a column name).
+	var cols []string
+	seenCol := map[string]bool{}
+	for _, c := range sourceCols {
+		lower := strings.ToLower(c)
+		if seenCol[lower] || indexOf(targetCols, c) < 0 {
+			continue
+		}
+		seenCol[lower] = true
+		cols = append(cols, c)
+	}
+	project := func(sideCols []string, rows [][]model.Cell) [][]model.Cell {
+		idx := make([]int, len(cols))
+		for i, c := range cols {
+			idx[i] = indexOf(sideCols, c)
+		}
+		out := make([][]model.Cell, len(rows))
+		for r, row := range rows {
+			nr := make([]model.Cell, len(cols))
+			for i, j := range idx {
+				if j >= 0 && j < len(row) {
+					nr[i] = row[j]
+				} else {
+					nr[i] = model.Cell{Kind: "null"}
+				}
+			}
+			out[r] = nr
+		}
+		return out
+	}
+	srcRows := project(sourceCols, source)
+	tgtRows := project(targetCols, target)
+	keyIdx := make([]int, len(keyCols))
+	for i, k := range keyCols {
+		keyIdx[i] = indexOf(cols, k)
+	}
+	for _, side := range []struct {
+		name string
+		rows [][]model.Cell
+	}{{"source", srcRows}, {"target", tgtRows}} {
+		seen := map[string]bool{}
+		for _, row := range side.rows {
+			for _, idx := range keyIdx {
+				if row[idx].Kind == "null" {
+					return model.QueryDiffResult{}, model.NewError("invalid_diff",
+						"Key column "+cols[idx]+" has NULL values in the "+side.name+
+							" result — NULL keys cannot identify rows; filter them out or pick another key",
+						"", false)
+				}
+			}
+			k := rowKey(row, keyIdx)
+			if seen[k] {
+				return model.QueryDiffResult{}, model.NewError("invalid_diff",
+					"Key columns ("+strings.Join(keyCols, ", ")+") are not unique in the "+
+						side.name+" result — add key columns or aggregate so each key appears once",
+					"", false)
+			}
+			seen[k] = true
+		}
+	}
+	if maxRows <= 0 {
+		maxRows = 5000
+	}
+	res := DiffRows(cols, keyCols, srcRows, tgtRows, maxRows)
+	return model.QueryDiffResult{
+		Columns: cols, KeyColumns: keyCols,
+		SourceColumns: sourceCols, TargetColumns: targetCols,
+		Added: res.Added, Removed: res.Removed, Changed: res.Changed,
+		Unchanged:     res.Unchanged,
+		SourceScanned: res.SourceScanned, TargetScanned: res.TargetScanned,
+		Rows: res.Rows,
+	}, nil
+}
+
 // SyncStatements builds INSERT/UPDATE/DELETE statements that make the
 // target match the source, from a diff result. Values are literals via
 // mutate.Literal (dialect-escaped); execution happens only through the

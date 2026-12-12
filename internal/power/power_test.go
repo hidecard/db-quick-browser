@@ -110,3 +110,70 @@ func TestAnalyticsAndERD(t *testing.T) {
 		t.Fatalf("svg %+v", svg)
 	}
 }
+
+func TestDiffQueryResults(t *testing.T) {
+	cell := func(kind, v string) model.Cell { return model.Cell{Kind: kind, Value: v} }
+	srcCols := []string{"id", "name", "extra"}
+	tgtCols := []string{"name", "id"} // different order, no extra
+	source := [][]model.Cell{
+		{cell("int", "1"), cell("text", "Aye"), cell("text", "x")},
+		{cell("int", "2"), cell("text", "Bo"), cell("text", "y")},
+		{cell("int", "3"), cell("text", "New"), cell("text", "z")},
+	}
+	target := [][]model.Cell{
+		{cell("text", "Aye"), cell("int", "1")},
+		{cell("text", "Bo Changed"), cell("int", "2")},
+		{cell("text", "Old"), cell("int", "4")},
+	}
+	res, err := DiffQueryResults(srcCols, tgtCols, []string{"id"}, source, target, 5000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Added != 1 || res.Removed != 1 || res.Changed != 1 || res.Unchanged != 1 {
+		t.Fatalf("counts = %+v", res)
+	}
+	if len(res.Columns) != 2 || res.Columns[0] != "id" || res.Columns[1] != "name" {
+		t.Fatalf("columns = %v", res.Columns)
+	}
+	if len(res.Rows) != 3 {
+		t.Fatalf("rows = %+v", res.Rows)
+	}
+	for _, row := range res.Rows {
+		if row.Kind == "changed" {
+			if len(row.Changes) != 1 || row.Changes[0].Column != "name" ||
+				row.Changes[0].Old.Value != "Bo Changed" ||
+				row.Changes[0].New.Value != "Bo" {
+				t.Fatalf("changed row = %+v", row)
+			}
+		}
+	}
+
+	// Errors: no key, missing key, duplicate key, NULL key.
+	if _, err := DiffQueryResults(srcCols, tgtCols, nil, source, target, 0); err == nil {
+		t.Fatal("empty key accepted")
+	}
+	if _, err := DiffQueryResults(srcCols, tgtCols, []string{"nope"}, source, target, 0); err == nil {
+		t.Fatal("missing key accepted")
+	}
+	dup := [][]model.Cell{
+		{cell("int", "1"), cell("text", "a"), cell("text", "x")},
+		{cell("int", "1"), cell("text", "b"), cell("text", "y")},
+	}
+	if _, err := DiffQueryResults(srcCols, tgtCols, []string{"id"}, dup, target, 0); err == nil ||
+		!strings.Contains(err.Error(), "not unique") {
+		t.Fatalf("duplicate key err = %v", err)
+	}
+	nullKey := [][]model.Cell{{cell("null", ""), cell("text", "a"), cell("text", "x")}}
+	if _, err := DiffQueryResults(srcCols, tgtCols, []string{"id"}, nullKey, target, 0); err == nil ||
+		!strings.Contains(err.Error(), "NULL") {
+		t.Fatalf("null key err = %v", err)
+	}
+	// Composite key works.
+	res, err = DiffQueryResults(
+		[]string{"a", "b", "v"}, []string{"a", "b", "v"}, []string{"a", "b"},
+		[][]model.Cell{{cell("int", "1"), cell("int", "1"), cell("text", "x")}},
+		[][]model.Cell{{cell("int", "1"), cell("int", "2"), cell("text", "x")}}, 0)
+	if err != nil || res.Added != 1 || res.Removed != 1 {
+		t.Fatalf("composite = %+v err=%v", res, err)
+	}
+}
