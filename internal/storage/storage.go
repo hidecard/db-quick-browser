@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 6
+const schemaVersion = 7
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -233,6 +233,7 @@ func (s *Store) migrate() error {
 			ssh_key_path TEXT NOT NULL DEFAULT '',
 			ssh_host_key_policy TEXT NOT NULL DEFAULT '',
 			ssh_secret_ref TEXT NOT NULL DEFAULT '',
+			ssh_key_passphrase_ref TEXT NOT NULL DEFAULT '',
 			last_used_at TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
@@ -360,6 +361,10 @@ func (s *Store) migrate() error {
 		"ssh_key_path":        "TEXT NOT NULL DEFAULT ''",
 		"ssh_host_key_policy": "TEXT NOT NULL DEFAULT ''",
 		"ssh_secret_ref":      "TEXT NOT NULL DEFAULT ''",
+		// v7: passphrase-protected SSH keys (v0.8.0). Only the
+		// secret reference lives here; the passphrase itself is
+		// in the secrets store, like the passwords.
+		"ssh_key_passphrase_ref": "TEXT NOT NULL DEFAULT ''",
 	} {
 		if profileColsNow[col] {
 			continue
@@ -409,7 +414,7 @@ const profileCols = `id, name, driver, path, host, port, database_name, username
 	group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
 	schema_name, tls_mode, tls_ca_path, secret_ref,
 	ssh_enabled, ssh_host, ssh_port, ssh_user, ssh_key_path, ssh_host_key_policy,
-	ssh_secret_ref, last_used_at, created_at, updated_at`
+	ssh_secret_ref, ssh_key_passphrase_ref, last_used_at, created_at, updated_at`
 
 func scanProfile(rows interface{ Scan(...any) error }) (model.Profile, error) {
 	var p model.Profile
@@ -419,14 +424,17 @@ func scanProfile(rows interface{ Scan(...any) error }) (model.Profile, error) {
 		&p.ConnectTimeoutSec, &p.QueryTimeoutSec,
 		&p.Schema, &p.TLSMode, &p.TLSCAPath, &p.SecretRef,
 		&sshEnabled, &p.SSHHost, &p.SSHPort, &p.SSHUser, &p.SSHKeyPath,
-		&p.SSHHostKeyPolicy, &p.SSHSecretRef, &p.LastUsedAt,
+		&p.SSHHostKeyPolicy, &p.SSHSecretRef, &p.SSHKeyPassphraseRef, &p.LastUsedAt,
 		&p.CreatedAt, &p.UpdatedAt)
 	p.ReadOnly = readOnly != 0
 	p.SSHEnabled = sshEnabled != 0
 	p.HasPassword = p.SecretRef != ""
 	p.SSHHasPassword = p.SSHSecretRef != ""
-	// Password/DraftToken/SSHPassword are transient, never persisted.
-	p.Password, p.DraftToken, p.SSHPassword = "", "", ""
+	p.SSHHasKeyPassphrase = p.SSHKeyPassphraseRef != ""
+	// Password/DraftToken/SSHPassword/SSHKeyPassphrase are transient,
+	// never persisted.
+	p.Password, p.DraftToken, p.SSHPassword, p.SSHKeyPassphrase = "", "", "", ""
+	p.SSHClearKeyPassphrase = false
 	return p, err
 }
 
@@ -511,7 +519,8 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 		p.SSHHostKeyPolicy = "accept-new"
 	}
 	// Transient fields are never persisted.
-	p.Password, p.DraftToken, p.SSHPassword, p.TLSServerName = "", "", "", ""
+	p.Password, p.DraftToken, p.SSHPassword, p.SSHKeyPassphrase, p.TLSServerName = "", "", "", "", ""
+	p.SSHClearKeyPassphrase = false
 	ts := now()
 	if p.ID == 0 {
 		res, err := s.db.Exec(`
@@ -519,13 +528,13 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 				group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
 				schema_name, tls_mode, tls_ca_path, secret_ref,
 				ssh_enabled, ssh_host, ssh_port, ssh_user, ssh_key_path,
-				ssh_host_key_policy, ssh_secret_ref, last_used_at, created_at, updated_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				ssh_host_key_policy, ssh_secret_ref, ssh_key_passphrase_ref, last_used_at, created_at, updated_at)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
 			p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
 			p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef,
 			boolToInt(p.SSHEnabled), p.SSHHost, p.SSHPort, p.SSHUser, p.SSHKeyPath,
-			p.SSHHostKeyPolicy, p.SSHSecretRef, p.LastUsedAt, ts, ts)
+			p.SSHHostKeyPolicy, p.SSHSecretRef, p.SSHKeyPassphraseRef, p.LastUsedAt, ts, ts)
 		if err != nil {
 			return p, err
 		}
@@ -533,6 +542,7 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 		p.CreatedAt, p.UpdatedAt = ts, ts
 		p.HasPassword = p.SecretRef != ""
 		p.SSHHasPassword = p.SSHSecretRef != ""
+		p.SSHHasKeyPassphrase = p.SSHKeyPassphraseRef != ""
 		return p, nil
 	}
 	_, err := s.db.Exec(`
@@ -540,14 +550,14 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 			username=?, group_name=?, color=?, read_only=?, connect_timeout_sec=?,
 			query_timeout_sec=?, schema_name=?, tls_mode=?, tls_ca_path=?, secret_ref=?,
 			ssh_enabled=?, ssh_host=?, ssh_port=?, ssh_user=?, ssh_key_path=?,
-			ssh_host_key_policy=?, ssh_secret_ref=?,
+			ssh_host_key_policy=?, ssh_secret_ref=?, ssh_key_passphrase_ref=?,
 			last_used_at=CASE WHEN ? = '' THEN last_used_at ELSE ? END,
 			updated_at=? WHERE id=?`,
 		p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
 		p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
 		p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef,
 		boolToInt(p.SSHEnabled), p.SSHHost, p.SSHPort, p.SSHUser, p.SSHKeyPath,
-		p.SSHHostKeyPolicy, p.SSHSecretRef, p.LastUsedAt, p.LastUsedAt, ts, p.ID)
+		p.SSHHostKeyPolicy, p.SSHSecretRef, p.SSHKeyPassphraseRef, p.LastUsedAt, p.LastUsedAt, ts, p.ID)
 	if err != nil {
 		return p, err
 	}

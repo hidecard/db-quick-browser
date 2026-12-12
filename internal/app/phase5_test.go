@@ -245,3 +245,99 @@ func TestAppERDAndCompare(t *testing.T) {
 		t.Fatal("ERD with missing session accepted")
 	}
 }
+
+func TestSaveProfileSSHKeyPassphraseSecret(t *testing.T) {
+	a := testApp(t)
+	const passphrase = "key-passphrase-9f27-distinctive"
+	saved, err := a.SaveProfile(model.Profile{
+		Name: "prod-pg-key", Driver: "postgres", Host: "db.internal", Port: 5432,
+		Database: "shop", Username: "app",
+		SSHEnabled: true, SSHHost: "bastion.example.com", SSHUser: "smith",
+		SSHKeyPath: "/home/smith/.ssh/id_ed25519", SSHKeyPassphrase: passphrase,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved.SSHKeyPassphrase != "" || !saved.SSHHasKeyPassphrase ||
+		saved.SSHKeyPassphraseRef == "" {
+		t.Fatalf("saved passphrase state = %+v", saved)
+	}
+	if !strings.HasSuffix(saved.SSHKeyPassphraseRef, ":ssh-key-passphrase") {
+		t.Fatalf("passphrase ref = %q", saved.SSHKeyPassphraseRef)
+	}
+	if pw := a.storedSSHKeyPassphrase(saved); pw != passphrase {
+		t.Fatalf("storedSSHKeyPassphrase mismatch")
+	}
+	if pw := a.sshKeyPassphraseFor(model.Profile{ID: saved.ID}); pw != passphrase {
+		t.Fatalf("sshKeyPassphraseFor by ID mismatch")
+	}
+
+	// The passphrase must not be in app.db (or its WAL) in plaintext.
+	for _, suffix := range []string{"", "-wal"} {
+		raw, err := os.ReadFile(a.store.Path() + suffix)
+		if err != nil {
+			continue
+		}
+		if strings.Contains(string(raw), passphrase) {
+			t.Fatalf("passphrase leaked into app.db%s", suffix)
+		}
+	}
+
+	// List never returns it; update without resending preserves it.
+	profiles, err := a.ListProfiles()
+	if err != nil || len(profiles) != 1 {
+		t.Fatalf("profiles = %+v err=%v", profiles, err)
+	}
+	listed := profiles[0]
+	if listed.SSHKeyPassphrase != "" || !listed.SSHHasKeyPassphrase {
+		t.Fatalf("listed = %+v", listed)
+	}
+	listed.Name = "prod-pg-key-renamed"
+	updated, err := a.SaveProfile(listed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pw := a.storedSSHKeyPassphrase(updated); pw != passphrase {
+		t.Fatal("passphrase lost on update")
+	}
+
+	// Clear via SaveProfile flag deletes secret + reference.
+	updated.SSHClearKeyPassphrase = true
+	cleared, err := a.SaveProfile(updated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared.SSHHasKeyPassphrase || cleared.SSHKeyPassphraseRef != "" {
+		t.Fatalf("cleared = %+v", cleared)
+	}
+	if pw := a.storedSSHKeyPassphrase(saved); pw != "" {
+		t.Fatal("passphrase survived clear")
+	}
+
+	// Re-save, then clear via the explicit binding.
+	cleared.SSHKeyPassphrase = passphrase
+	resaved, err := a.SaveProfile(cleared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !resaved.SSHHasKeyPassphrase {
+		t.Fatalf("resaved = %+v", resaved)
+	}
+	viaBinding, err := a.ClearSSHKeyPassphrase(resaved.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if viaBinding.SSHHasKeyPassphrase || a.storedSSHKeyPassphrase(resaved) != "" {
+		t.Fatalf("binding clear failed: %+v", viaBinding)
+	}
+	// Clearing again is a no-op success.
+	if _, err := a.ClearSSHKeyPassphrase(resaved.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// InspectSSHKey binding reports a missing file without error.
+	info, err := a.InspectSSHKey(filepath.Join(t.TempDir(), "missing-key"))
+	if err != nil || info.Exists || info.Valid {
+		t.Fatalf("InspectSSHKey = %+v err=%v", info, err)
+	}
+}

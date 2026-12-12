@@ -15,9 +15,10 @@ import (
 )
 
 // ValidateSSH checks SSH fields when the tunnel is enabled.
-// sshPassword is the resolved secret (transient or stored) so the
-// "key or password required" rule sees stored passwords too.
-func ValidateSSH(p model.Profile, sshPassword string) error {
+// sshPassword/keyPassphrase are the resolved secrets (transient or
+// stored) so the "key or password required" rule sees stored
+// secrets too.
+func ValidateSSH(p model.Profile, sshPassword, keyPassphrase string) error {
 	if !p.SSHEnabled {
 		return nil
 	}
@@ -30,7 +31,7 @@ func ValidateSSH(p model.Profile, sshPassword string) error {
 		return model.NewError("invalid_ssh",
 			"SSH tunnel is not available for Redis/MongoDB profiles yet", "", false)
 	}
-	cfg := sshtunnel.ConfigFromProfile(p, sshPassword)
+	cfg := sshtunnel.ConfigFromProfile(p, sshPassword, keyPassphrase)
 	return cfg.Validate()
 }
 
@@ -47,16 +48,16 @@ func ValidateSSH(p model.Profile, sshPassword string) error {
 // / verify-ca do not check the hostname, so they work unchanged.
 // MySQL "preferred" does not verify either (driver behaviour).
 func Open(p model.Profile, dialect drivers.Dialect,
-	dbPassword, sshPassword string) (*sql.DB, *sshtunnel.Tunnel, error) {
+	dbPassword, sshPassword, keyPassphrase string) (*sql.DB, *sshtunnel.Tunnel, error) {
 
 	if !p.SSHEnabled {
 		db, err := dialect.Open(p, dbPassword)
 		return db, nil, err
 	}
-	if err := ValidateSSH(p, sshPassword); err != nil {
+	if err := ValidateSSH(p, sshPassword, keyPassphrase); err != nil {
 		return nil, nil, err
 	}
-	cfg := sshtunnel.ConfigFromProfile(p, sshPassword)
+	cfg := sshtunnel.ConfigFromProfile(p, sshPassword, keyPassphrase)
 	tunnel, err := sshtunnel.Dial(cfg)
 	if err != nil {
 		return nil, nil, err
@@ -68,6 +69,7 @@ func Open(p model.Profile, dialect drivers.Dialect,
 	effective.Host = "127.0.0.1"
 	effective.Port = tunnel.LocalPort()
 	effective.SSHPassword = ""
+	effective.SSHKeyPassphrase = ""
 	db, err := dialect.Open(effective, dbPassword)
 	if err != nil {
 		tunnel.Close()

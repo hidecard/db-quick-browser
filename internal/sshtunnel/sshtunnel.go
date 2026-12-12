@@ -12,10 +12,13 @@
 //     known_hosts on first use (trust on first use, like OpenSSH
 //     StrictHostKeyChecking=accept-new); a changed key is rejected.
 //
-// Authentication is by unencrypted private-key file and/or password
-// (password also answers keyboard-interactive prompts).
-// Passphrase-protected key files are not supported yet and produce a
-// clear error instead of a hang or a cryptic parse failure.
+// Authentication is by private-key file and/or password (password
+// also answers keyboard-interactive prompts). Passphrase-protected
+// key files are supported: the passphrase arrives via
+// Config.KeyPassphrase (resolved by the caller from the secrets
+// store — it is never persisted or logged here) and decrypts the
+// key with ssh.ParsePrivateKeyWithPassphrase. A missing or wrong
+// passphrase is a clear, named error.
 package sshtunnel
 
 import (
@@ -50,6 +53,7 @@ type Config struct {
 	Port           int // SSH port, default 22
 	User           string
 	KeyPath        string // optional private-key file (~ expanded)
+	KeyPassphrase  string // optional passphrase for an encrypted KeyPath; never logged or persisted here
 	Password       string // optional; never logged or persisted here
 	HostKeyPolicy  string // strict | accept-new (default accept-new)
 	KnownHostsPath string // default ~/.ssh/known_hosts
@@ -101,15 +105,19 @@ func (c Config) Validate() error {
 	case c.KeyPath == "" && c.Password == "":
 		return model.NewError("invalid_ssh",
 			"SSH needs a key file or a password — set one of them", "", false)
+	case c.KeyPassphrase != "" && c.KeyPath == "":
+		return model.NewError("invalid_ssh",
+			"SSH key passphrase is set but no key file is chosen — set the key file or clear the passphrase", "", false)
 	}
 	return nil
 }
 
-// ConfigFromProfile builds a tunnel config from a profile. sshPassword
-// is the resolved secret (transient input or secrets store); the
-// database endpoint defaults match the drivers (mysql 3306, postgres
-// 5432, sqlserver 1433, host 127.0.0.1 as seen from the SSH server).
-func ConfigFromProfile(p model.Profile, sshPassword string) Config {
+// ConfigFromProfile builds a tunnel config from a profile.
+// sshPassword and keyPassphrase are the resolved secrets (transient
+// input or secrets store); the database endpoint defaults match the
+// drivers (mysql 3306, postgres 5432, sqlserver 1433, host
+// 127.0.0.1 as seen from the SSH server).
+func ConfigFromProfile(p model.Profile, sshPassword, keyPassphrase string) Config {
 	remotePort := p.Port
 	if remotePort <= 0 {
 		switch {
@@ -128,7 +136,7 @@ func ConfigFromProfile(p model.Profile, sshPassword string) Config {
 	timeout := time.Duration(p.ConnectTimeoutSec) * time.Second
 	return Config{
 		Host: p.SSHHost, Port: p.SSHPort, User: p.SSHUser,
-		KeyPath: p.SSHKeyPath, Password: sshPassword,
+		KeyPath: p.SSHKeyPath, KeyPassphrase: keyPassphrase, Password: sshPassword,
 		HostKeyPolicy: p.SSHHostKeyPolicy, Timeout: timeout,
 		RemoteHost: remoteHost, RemotePort: remotePort,
 	}
@@ -328,12 +336,12 @@ func (t *Tunnel) keepalive() {
 	}
 }
 
-// authMethods builds key (first) and password auth. A
-// passphrase-protected key is a clear, named error.
+// authMethods builds key (first) and password auth. An encrypted
+// key without (or with a wrong) passphrase is a clear, named error.
 func authMethods(cfg Config) ([]ssh.AuthMethod, error) {
 	var methods []ssh.AuthMethod
 	if cfg.KeyPath != "" {
-		signer, err := loadKey(cfg.KeyPath)
+		signer, err := loadKey(cfg.KeyPath, cfg.KeyPassphrase)
 		if err != nil {
 			return nil, err
 		}
@@ -356,7 +364,11 @@ func authMethods(cfg Config) ([]ssh.AuthMethod, error) {
 	return methods, nil
 }
 
-func loadKey(path string) (ssh.Signer, error) {
+// loadKey reads and parses a private-key file. An encrypted key
+// needs passphrase: missing -> ssh_key_passphrase, wrong ->
+// ssh_key_passphrase_wrong. The passphrase itself never appears in
+// an error message or detail.
+func loadKey(path, passphrase string) (ssh.Signer, error) {
 	expanded := expandHome(path)
 	pem, err := os.ReadFile(expanded)
 	if err != nil {
@@ -364,17 +376,64 @@ func loadKey(path string) (ssh.Signer, error) {
 			"Could not read the SSH key file — check the path", err.Error(), false)
 	}
 	signer, err := ssh.ParsePrivateKey(pem)
-	if err != nil {
-		var passphraseErr *ssh.PassphraseMissingError
-		if errors.As(err, &passphraseErr) {
-			return nil, model.NewError("ssh_key_passphrase",
-				"The SSH key file is passphrase-protected, which is not supported yet — use an unencrypted key or SSH password auth",
-				expanded, false)
-		}
+	if err == nil {
+		return signer, nil // unencrypted (a stray passphrase is ignored)
+	}
+	var passphraseErr *ssh.PassphraseMissingError
+	if !errors.As(err, &passphraseErr) {
 		return nil, model.NewError("ssh_key_invalid",
 			"The SSH key file is not a valid private key", err.Error(), false)
 	}
+	if passphrase == "" {
+		return nil, model.NewError("ssh_key_passphrase",
+			"The SSH key file is passphrase-protected — enter its passphrase in the profile (it is stored in the OS keyring / encrypted secret store, never in app.db)",
+			expanded, false)
+	}
+	signer, err = ssh.ParsePrivateKeyWithPassphrase(pem, []byte(passphrase))
+	if err != nil {
+		return nil, model.NewError("ssh_key_passphrase_wrong",
+			"The SSH key passphrase is incorrect — check it and try again",
+			expanded, false)
+	}
 	return signer, nil
+}
+
+// InspectKey reports whether a key file exists, parses, and is
+// passphrase-protected, without returning any key material. It
+// backs the profile form's "show passphrase field" decision.
+func InspectKey(path string) model.SSHKeyInfo {
+	info := model.SSHKeyInfo{Path: strings.TrimSpace(path)}
+	if info.Path == "" {
+		info.Message = "No SSH key file chosen"
+		return info
+	}
+	expanded := expandHome(info.Path)
+	pem, err := os.ReadFile(expanded)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			info.Message = "SSH key file not found — check the path"
+		} else {
+			info.Exists = true
+			info.Message = "Could not read the SSH key file — check the path and permissions"
+		}
+		return info
+	}
+	info.Exists = true
+	if _, err := ssh.ParsePrivateKey(pem); err == nil {
+		info.Valid = true
+		info.Message = "Unencrypted private key"
+		return info
+	} else {
+		var passphraseErr *ssh.PassphraseMissingError
+		if errors.As(err, &passphraseErr) {
+			info.Valid = true
+			info.Encrypted = true
+			info.Message = "Passphrase-protected private key — a passphrase is required"
+			return info
+		}
+	}
+	info.Message = "Not a valid private key file"
+	return info
 }
 
 func expandHome(path string) string {

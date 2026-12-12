@@ -309,7 +309,8 @@ func TestTunnelValidationAndKeyErrors(t *testing.T) {
 		_ = i
 	}
 
-	// Passphrase-protected key: clear named error, not a parse dump.
+	// Passphrase-protected key without a passphrase: clear named
+	// error, not a parse dump.
 	priv, _ := makeKey(t)
 	block, err := ssh.MarshalPrivateKeyWithPassphrase(priv, "", []byte("secret"))
 	if err != nil {
@@ -334,7 +335,7 @@ func TestConfigFromProfileDefaults(t *testing.T) {
 	cfg := ConfigFromProfile(model.Profile{
 		Driver: "mysql", SSHHost: "bastion", SSHUser: "smith",
 		ConnectTimeoutSec: 9,
-	}, "pw")
+	}, "pw", "key-pass")
 	if cfg.Port != 0 && cfg.Port != 22 {
 		t.Fatalf("ssh port = %d", cfg.Port)
 	}
@@ -343,7 +344,7 @@ func TestConfigFromProfileDefaults(t *testing.T) {
 		cfg.HostKeyPolicy != PolicyAcceptNew || cfg.Timeout != 9*time.Second {
 		t.Fatalf("cfg = %+v", cfg)
 	}
-	pg := ConfigFromProfile(model.Profile{Driver: "postgres", Host: "db.internal"}, "")
+	pg := ConfigFromProfile(model.Profile{Driver: "postgres", Host: "db.internal"}, "", "")
 	if pg.RemoteHost != "db.internal" || pg.RemotePort != 5432 {
 		t.Fatalf("pg cfg = %+v", pg)
 	}
@@ -360,5 +361,73 @@ func assertAppErrorCode(t *testing.T, err error, code string) {
 	}
 	if appErr.Code != code {
 		t.Fatalf("error code = %s (%v), want %s", appErr.Code, err, code)
+	}
+}
+
+func writeEncryptedKeyFile(t *testing.T, priv ed25519.PrivateKey, passphrase string) string {
+	t.Helper()
+	block, err := ssh.MarshalPrivateKeyWithPassphrase(priv, "", []byte(passphrase))
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "id_ed25519_enc")
+	if err := os.WriteFile(path, pem.EncodeToMemory(block), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestTunnelEncryptedKeyAuth(t *testing.T) {
+	clientPriv, clientSigner := makeKey(t)
+	sshd := startSSHD(t, clientSigner.PublicKey())
+	remoteHost, remotePort := startEcho(t)
+
+	cfg := sshd.config(t, remoteHost, remotePort)
+	cfg.KeyPath = writeEncryptedKeyFile(t, clientPriv, "correct horse")
+	cfg.KeyPassphrase = "correct horse"
+
+	tunnel, err := Dial(cfg)
+	if err != nil {
+		t.Fatalf("encrypted-key dial: %v", err)
+	}
+	echoThrough(t, tunnel, "enc-ok")
+	tunnel.Close()
+
+	// Wrong passphrase: named error, passphrase never echoed.
+	cfg.KeyPassphrase = "wrong horse"
+	_, err = Dial(cfg)
+	assertAppErrorCode(t, err, "ssh_key_passphrase_wrong")
+	if strings.Contains(err.Error(), "wrong horse") {
+		t.Fatalf("error leaked passphrase: %v", err)
+	}
+
+	// Missing passphrase: named error asking for one.
+	cfg.KeyPassphrase = ""
+	_, err = Dial(cfg)
+	assertAppErrorCode(t, err, "ssh_key_passphrase")
+}
+
+func TestInspectKey(t *testing.T) {
+	priv, _ := makeKey(t)
+	plain := writeKeyFile(t, priv)
+	if info := InspectKey(plain); !info.Exists || !info.Valid || info.Encrypted {
+		t.Fatalf("plain key info = %+v", info)
+	}
+	enc := writeEncryptedKeyFile(t, priv, "pw")
+	if info := InspectKey(enc); !info.Exists || !info.Valid || !info.Encrypted {
+		t.Fatalf("encrypted key info = %+v", info)
+	}
+	if info := InspectKey(filepath.Join(t.TempDir(), "missing")); info.Exists || info.Valid {
+		t.Fatalf("missing key info = %+v", info)
+	}
+	garbage := filepath.Join(t.TempDir(), "garbage")
+	if err := os.WriteFile(garbage, []byte("not a key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if info := InspectKey(garbage); !info.Exists || info.Valid || info.Encrypted {
+		t.Fatalf("garbage key info = %+v", info)
+	}
+	if info := InspectKey(""); info.Exists || info.Valid {
+		t.Fatalf("empty path info = %+v", info)
 	}
 }

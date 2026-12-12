@@ -218,9 +218,11 @@ func (a *App) ListProfiles() ([]model.Profile, error) {
 	}
 	for i := range profiles {
 		profiles[i].Password, profiles[i].DraftToken = "", ""
-		profiles[i].SSHPassword = ""
+		profiles[i].SSHPassword, profiles[i].SSHKeyPassphrase = "", ""
+		profiles[i].SSHClearKeyPassphrase = false
 		profiles[i].HasPassword = profiles[i].SecretRef != ""
 		profiles[i].SSHHasPassword = profiles[i].SSHSecretRef != ""
+		profiles[i].SSHHasKeyPassphrase = profiles[i].SSHKeyPassphraseRef != ""
 	}
 	return profiles, nil
 }
@@ -302,14 +304,17 @@ func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
 		}
 	}
 	// Preserve the existing secret refs on update when the form did
-	// not send them back (the SSH ref is never sent to the frontend).
-	if p.ID != 0 && (p.SecretRef == "" || p.SSHSecretRef == "") {
+	// not send them back (the SSH refs are never sent to the frontend).
+	if p.ID != 0 && (p.SecretRef == "" || p.SSHSecretRef == "" || p.SSHKeyPassphraseRef == "") {
 		if saved, err := store.GetProfile(p.ID); err == nil {
 			if p.SecretRef == "" {
 				p.SecretRef = saved.SecretRef
 			}
 			if p.SSHSecretRef == "" {
 				p.SSHSecretRef = saved.SSHSecretRef
+			}
+			if p.SSHKeyPassphraseRef == "" {
+				p.SSHKeyPassphraseRef = saved.SSHKeyPassphraseRef
 			}
 		}
 	}
@@ -319,7 +324,11 @@ func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
 	if sshPassword == "" {
 		sshPassword = a.storedSSHSecret(p)
 	}
-	if err := validateSSHProfile(p, sshPassword); err != nil {
+	keyPassphrase := p.SSHKeyPassphrase
+	if keyPassphrase == "" && !p.SSHClearKeyPassphrase {
+		keyPassphrase = a.storedSSHKeyPassphrase(p)
+	}
+	if err := validateSSHProfile(p, sshPassword, keyPassphrase); err != nil {
 		return p, err
 	}
 	if password != "" {
@@ -356,14 +365,42 @@ func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
 				"Could not store the SSH password securely", err.Error(), true)
 		}
 	}
-	p.Password, p.DraftToken, p.SSHPassword = "", "", ""
+	// Key passphrase: a new value is stored in the secrets store
+	// (never app.db); SSHClearKeyPassphrase with no new value
+	// deletes the stored one. A new value wins over clear.
+	if p.SSHKeyPassphrase != "" {
+		if a.secrets == nil {
+			return p, model.NewError("storage_unavailable",
+				"Secret storage could not be opened", "", true)
+		}
+		if p.SSHKeyPassphraseRef == "" {
+			ref, err := newSecretRef()
+			if err != nil {
+				return p, mapError(err)
+			}
+			p.SSHKeyPassphraseRef = ref + ":ssh-key-passphrase"
+		}
+		if err := a.secrets.Set(p.SSHKeyPassphraseRef, p.SSHKeyPassphrase); err != nil {
+			return p, model.NewError("secret_store_failed",
+				"Could not store the SSH key passphrase securely", err.Error(), true)
+		}
+	} else if p.SSHClearKeyPassphrase {
+		if p.SSHKeyPassphraseRef != "" && a.secrets != nil {
+			_ = a.secrets.Delete(p.SSHKeyPassphraseRef)
+		}
+		p.SSHKeyPassphraseRef = ""
+	}
+	p.Password, p.DraftToken, p.SSHPassword, p.SSHKeyPassphrase = "", "", "", ""
+	p.SSHClearKeyPassphrase = false
 	saved, err := store.SaveProfile(p)
 	if err != nil {
 		return saved, mapError(err)
 	}
-	saved.Password, saved.DraftToken, saved.SSHPassword = "", "", ""
+	saved.Password, saved.DraftToken, saved.SSHPassword, saved.SSHKeyPassphrase = "", "", "", ""
+	saved.SSHClearKeyPassphrase = false
 	saved.HasPassword = saved.SecretRef != ""
 	saved.SSHHasPassword = saved.SSHSecretRef != ""
+	saved.SSHHasKeyPassphrase = saved.SSHKeyPassphraseRef != ""
 	return saved, nil
 }
 
@@ -391,6 +428,9 @@ func (a *App) DeleteProfile(id int64) error {
 		if profile.SSHSecretRef != "" {
 			_ = a.secrets.Delete(profile.SSHSecretRef)
 		}
+		if profile.SSHKeyPassphraseRef != "" {
+			_ = a.secrets.Delete(profile.SSHKeyPassphraseRef)
+		}
 	}
 	return nil
 }
@@ -406,7 +446,7 @@ func (a *App) TestConnection(p model.Profile) (model.TestResult, error) {
 		return model.TestResult{}, err
 	}
 	start := time.Now()
-	db, tunnel, err := a.openProfile(p, dialect, a.passwordFor(p), a.sshPasswordFor(p))
+	db, tunnel, err := a.openProfile(p, dialect, a.passwordFor(p), a.sshPasswordFor(p), a.sshKeyPassphraseFor(p))
 	if err != nil {
 		return model.TestResult{}, mapError(err)
 	}
@@ -538,7 +578,8 @@ func (a *App) establishSession(profile model.Profile) (*session, error) {
 		return nil, err
 	}
 	db, tunnel, err := a.openProfile(profile, dialect,
-		a.storedSecret(profile), a.storedSSHSecret(profile))
+		a.storedSecret(profile), a.storedSSHSecret(profile),
+		a.storedSSHKeyPassphrase(profile))
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -568,7 +609,7 @@ func (a *App) establishSession(profile model.Profile) (*session, error) {
 		}
 	}
 	version, _ := dialect.ServerVersion(ctx, db)
-	profile.Password, profile.DraftToken, profile.SSHPassword = "", "", ""
+	profile.Password, profile.DraftToken, profile.SSHPassword, profile.SSHKeyPassphrase = "", "", "", ""
 	return &session{
 		info: model.SessionInfo{
 			ProfileID: profile.ID, ProfileName: profile.Name,

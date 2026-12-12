@@ -68,6 +68,17 @@ type Profile struct {
 	SSHPassword      string `json:"sshPassword,omitempty"` // transient input only
 	SSHHasPassword   bool   `json:"sshHasPassword"`
 	SSHSecretRef     string `json:"-"` // keyring reference, never sent to the frontend
+	// v0.8.0 passphrase-protected SSH keys. SSHKeyPassphrase is
+	// transient input only; the stored passphrase lives in the
+	// secrets store under SSHKeyPassphraseRef, exactly like the
+	// passwords above. SSHClearKeyPassphrase (transient) asks
+	// SaveProfile to delete the stored passphrase; an explicit
+	// ClearSSHKeyPassphrase binding does the same for a saved
+	// profile. ListProfiles never returns the passphrase.
+	SSHKeyPassphrase      string `json:"sshKeyPassphrase,omitempty"` // transient input only
+	SSHHasKeyPassphrase   bool   `json:"sshHasKeyPassphrase"`
+	SSHKeyPassphraseRef   string `json:"-"`                               // keyring reference, never sent to the frontend
+	SSHClearKeyPassphrase bool   `json:"sshClearKeyPassphrase,omitempty"` // transient input only
 	// TLSServerName is a transient connect-time override (never persisted
 	// or sent to the frontend): when an SSH tunnel rewrites Host to
 	// 127.0.0.1, TLS certificate verification must still use the

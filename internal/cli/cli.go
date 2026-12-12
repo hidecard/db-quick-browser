@@ -344,7 +344,8 @@ func (e *env) connectSQL(p model.Profile) (*conn, error) {
 		return nil, err
 	}
 	db, tunnel, err := connect.Open(p, dialect,
-		e.secretFor(p.SecretRef), e.secretFor(p.SSHSecretRef))
+		e.secretFor(p.SecretRef), e.secretFor(p.SSHSecretRef),
+		e.secretFor(p.SSHKeyPassphraseRef))
 	if err != nil {
 		return nil, err
 	}
