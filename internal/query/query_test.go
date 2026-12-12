@@ -224,3 +224,25 @@ func TestRunQueryMutationAndCap(t *testing.T) {
 		t.Fatalf("cap: truncated=%v rows=%d", res.Truncated, res.RowsReturned)
 	}
 }
+
+func TestBuildFilteredQueryHasNoPaging(t *testing.T) {
+	_, d, detail := fixture(t)
+	sqlText, args, err := BuildFilteredQuery(d, detail, model.PageRequest{
+		Table: "users", Page: 3, PageSize: 2, Search: "arkar",
+		Filters: []model.Filter{{Column: "name", Operator: "like", Value: "%a%"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(sqlText, "LIMIT") || strings.Contains(sqlText, "OFFSET") {
+		t.Fatalf("filtered query must stream unpaged: %s", sqlText)
+	}
+	if !strings.Contains(sqlText, "ORDER BY") {
+		t.Fatalf("filtered query keeps grid sort: %s", sqlText)
+	}
+	// Filter arg + one LIKE pattern per text column (name, phone, meta);
+	// no limit/offset args.
+	if len(args) != 4 {
+		t.Fatalf("args = %v", args)
+	}
+}

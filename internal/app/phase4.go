@@ -543,37 +543,25 @@ func (a *App) prepareExportSource(ctx context.Context, s *session, req model.Exp
 				},
 			}, nil
 		}
-		// Filtered: every matching row, streamed in 1000-row chunks
-		// (offset paging over the stable grid sort) so memory stays
-		// bounded regardless of driver buffering.
+		// Filtered: every matching row in one streaming query (no
+		// LIMIT/OFFSET). The previous 1000-row offset-paged chunks
+		// re-walked the table from the start for every chunk —
+		// O(n^2/1000) row visits, ~5.5s for 200k SQLite rows.
+		// Rows still stream one by one through scanRawRows, so
+		// memory stays bounded; ctx cancellation aborts the query.
 		return &exportSource{
 			columns: detail.Columns, sqlTable: table,
 			iterate: func(emit func(raw []any) error) error {
-				const chunk = 1000
-				for page := 1; ; page++ {
-					if err := ctx.Err(); err != nil {
-						return err
-					}
-					chunkReq := pageReq
-					chunkReq.Page = page
-					chunkReq.PageSize = chunk
-					sqlText, args, err := query.BuildPageQuery(s.dialect, detail, chunkReq)
-					if err != nil {
-						return err
-					}
-					rows, err := s.db.QueryContext(ctx, sqlText, args...)
-					if err != nil {
-						return err
-					}
-					n, err := scanRawRowsCount(rows, chunk, emit)
-					rows.Close()
-					if err != nil {
-						return err
-					}
-					if n < chunk {
-						return nil
-					}
+				sqlText, args, err := query.BuildFilteredQuery(s.dialect, detail, pageReq)
+				if err != nil {
+					return err
 				}
+				rows, err := s.db.QueryContext(ctx, sqlText, args...)
+				if err != nil {
+					return err
+				}
+				defer rows.Close()
+				return scanRawRows(rows, -1, emit)
 			},
 		}, nil
 	default: // query

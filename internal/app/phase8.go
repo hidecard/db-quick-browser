@@ -69,7 +69,22 @@ func commonColumns(a, b model.TableDetail) []string {
 }
 
 // projectRows reorders/filters rows to the common column list.
+// When the common list is exactly the table's columns in order
+// (the usual same-schema diff) rows pass through uncopied —
+// copying 200k rows per side was pure allocation churn.
 func projectRows(detail model.TableDetail, rows [][]model.Cell, cols []string) [][]model.Cell {
+	if len(cols) == len(detail.Columns) {
+		same := true
+		for i, c := range detail.Columns {
+			if !strings.EqualFold(c.Name, cols[i]) {
+				same = false
+				break
+			}
+		}
+		if same {
+			return rows
+		}
+	}
 	idx := map[string]int{}
 	for i, c := range detail.Columns {
 		idx[strings.ToLower(c.Name)] = i

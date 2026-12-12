@@ -45,11 +45,15 @@ const InsertBatchSize = 100
 
 // Stream is one in-progress export file. Not safe for concurrent use.
 type Stream struct {
-	format  string
-	dialect drivers.Dialect
-	table   string
-	columns []model.ColumnInfo
-	keys    []string // JSON object keys (deduplicated column names)
+	format   string
+	dialect  drivers.Dialect
+	table    string
+	columns  []model.ColumnInfo
+	keys     []string // JSON object keys (deduplicated column names)
+	jsonKeys [][]byte // keys pre-marshaled for the JSON/NDJSON writers
+	record   []string // reusable CSV record buffer
+	values   []any    // reusable XLSX row buffer
+	literals []string // reusable SQL literal buffer
 
 	counting *countingWriter
 	buf      *bufio.Writer
@@ -100,6 +104,13 @@ func New(w io.Writer, format string, d drivers.Dialect, table string, columns []
 		counting: cw, buf: bufio.NewWriterSize(cw, 64*1024),
 	}
 	s.keys = dedupeKeys(columns)
+	s.jsonKeys = make([][]byte, len(s.keys))
+	for i, k := range s.keys {
+		s.jsonKeys[i], _ = json.Marshal(k)
+	}
+	s.record = make([]string, len(columns))
+	s.values = make([]any, len(columns))
+	s.literals = make([]string, len(columns))
 	if format == "csv" {
 		s.csvw = csv.NewWriter(s.buf)
 	}
@@ -253,11 +264,10 @@ func (s *Stream) WriteRow(raw []any) error {
 	}
 	switch s.format {
 	case "csv":
-		record := make([]string, len(s.columns))
 		for i, col := range s.columns {
-			record[i] = csvCell(s.dialect, col, valueAt(raw, i))
+			s.record[i] = csvCell(s.dialect, col, valueAt(raw, i))
 		}
-		if err := s.csvw.Write(record); err != nil {
+		if err := s.csvw.Write(s.record); err != nil {
 			return err
 		}
 	case "json", "ndjson":
@@ -275,20 +285,18 @@ func (s *Stream) WriteRow(raw []any) error {
 			}
 		}
 	case "xlsx":
-		values := make([]any, len(s.columns))
 		for i, col := range s.columns {
-			values[i] = s.xlsxValue(col, valueAt(raw, i))
+			s.values[i] = s.xlsxValue(col, valueAt(raw, i))
 		}
 		cellRef := "A" + strconv.FormatInt(s.rows+2, 10)
-		if err := s.xlsxSW.SetRow(cellRef, values); err != nil {
+		if err := s.xlsxSW.SetRow(cellRef, s.values); err != nil {
 			return err
 		}
 	case "sql":
-		literals := make([]string, len(s.columns))
 		for i, col := range s.columns {
-			literals[i] = Literal(s.dialect, col, valueAt(raw, i))
+			s.literals[i] = Literal(s.dialect, col, valueAt(raw, i))
 		}
-		s.batch = append(s.batch, "("+strings.Join(literals, ", ")+")")
+		s.batch = append(s.batch, "("+strings.Join(s.literals, ", ")+")")
 		if len(s.batch) >= InsertBatchSize {
 			if err := s.flushBatch(); err != nil {
 				return err
@@ -316,8 +324,7 @@ func (s *Stream) writeJSONObject(raw []any) error {
 				return err
 			}
 		}
-		key, _ := json.Marshal(s.keys[i])
-		if _, err := s.buf.Write(key); err != nil {
+		if _, err := s.buf.Write(s.jsonKeys[i]); err != nil {
 			return err
 		}
 		if _, err := s.buf.WriteString(": "); err != nil {

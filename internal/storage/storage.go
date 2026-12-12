@@ -48,7 +48,7 @@ func Open(path string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
 	if err != nil {
 		return nil, err
 	}
@@ -164,6 +164,11 @@ func (s *Store) migrate() error {
 			label TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL
 		)`,
+		// Indexes for the filtered lookups (schedule runs per
+		// schedule, bookmarks per profile). IF NOT EXISTS keeps
+		// re-running migrate on an existing app.db harmless.
+		`CREATE INDEX IF NOT EXISTS idx_schedule_runs_schedule ON schedule_runs(schedule_id, id DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_row_bookmarks_profile ON row_bookmarks(profile_id, id DESC)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
 	}

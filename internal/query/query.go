@@ -36,6 +36,19 @@ var filterOps = map[string]string{
 // detail is the whitelist: sort/filter/search columns not present in the
 // table are rejected. Exported for golden tests.
 func BuildPageQuery(d drivers.Dialect, detail model.TableDetail, req model.PageRequest) (string, []any, error) {
+	return buildGridQuery(d, detail, req, true)
+}
+
+// BuildFilteredQuery is BuildPageQuery without LIMIT/OFFSET: every row
+// matching the filters/search, in grid sort order. Streaming exports
+// use it so a 200k-row export is one scan instead of 200 offset-paged
+// chunk queries that re-walk the table from the start each time
+// (O(n^2/chunk) row visits).
+func BuildFilteredQuery(d drivers.Dialect, detail model.TableDetail, req model.PageRequest) (string, []any, error) {
+	return buildGridQuery(d, detail, req, false)
+}
+
+func buildGridQuery(d drivers.Dialect, detail model.TableDetail, req model.PageRequest, paged bool) (string, []any, error) {
 	if len(detail.Columns) == 0 {
 		return "", nil, model.NewError("unknown_table", "Table has no columns: "+req.Table, "", false)
 	}
@@ -150,6 +163,9 @@ func BuildPageQuery(d drivers.Dialect, detail model.TableDetail, req model.PageR
 		sb.WriteString(" ORDER BY " + strings.Join(order, ", "))
 	}
 
+	if !paged {
+		return sb.String(), args, nil
+	}
 	// Fetch one extra row to compute hasMore without an exact COUNT.
 	// SQL Server has no LIMIT: OFFSET/FETCH via the pager interface
 	// (placeholder numbering makes argument order in the text moot).
@@ -165,11 +181,13 @@ func BuildPageQuery(d drivers.Dialect, detail model.TableDetail, req model.PageR
 	return sb.String(), args, nil
 }
 
+// [ and ] are LIKE wildcards in T-SQL; escaping them is a literal
+// [ / ] under ESCAPE '\' on every other dialect too. Package-level:
+// building a Replacer per search allocates a trie every call.
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`, `]`, `\]`)
+
 func escapeLike(s string) string {
-	// [ and ] are LIKE wildcards in T-SQL; escaping them is a
-	// literal [ / ] under ESCAPE '\' on every other dialect too.
-	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`, `]`, `\]`)
-	return r.Replace(s)
+	return likeEscaper.Replace(s)
 }
 
 func isTextType(t string) bool {
@@ -316,14 +334,15 @@ func scanRows(rows *sql.Rows, colMeta []model.ColumnInfo, limit int) ([][]model.
 		return nil, err
 	}
 	var out [][]model.Cell
+	// Scan buffers are reused across rows; only the Cell row escapes.
+	raw := make([]any, len(cols))
+	ptrs := make([]any, len(cols))
+	for i := range raw {
+		ptrs[i] = &raw[i]
+	}
 	for rows.Next() {
 		if len(out) >= limit {
 			break
-		}
-		raw := make([]any, len(cols))
-		ptrs := make([]any, len(cols))
-		for i := range raw {
-			ptrs[i] = &raw[i]
 		}
 		if err := rows.Scan(ptrs...); err != nil {
 			return nil, err

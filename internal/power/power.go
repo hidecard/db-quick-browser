@@ -20,14 +20,29 @@ import (
 
 // ---------- Data diff ----------
 
-func cellKey(c model.Cell) string { return c.Kind + "\x00" + c.Value }
-
+// rowKey builds the map key for a row's key columns in one
+// allocation (the old parts-slice + Join + per-cell concat made
+// ~4 allocations per row, three times per diffed row).
 func rowKey(row []model.Cell, keyIdx []int) string {
-	parts := make([]string, len(keyIdx))
-	for i, idx := range keyIdx {
-		parts[i] = cellKey(row[idx])
+	if len(keyIdx) == 1 {
+		c := row[keyIdx[0]]
+		return c.Kind + "\x00" + c.Value
 	}
-	return strings.Join(parts, "\x01")
+	size := 0
+	for _, idx := range keyIdx {
+		size += len(row[idx].Kind) + len(row[idx].Value) + 2
+	}
+	var b strings.Builder
+	b.Grow(size)
+	for i, idx := range keyIdx {
+		if i > 0 {
+			b.WriteByte('\x01')
+		}
+		b.WriteString(row[idx].Kind)
+		b.WriteByte('\x00')
+		b.WriteString(row[idx].Value)
+	}
+	return b.String()
 }
 
 func keyValues(row []model.Cell, cols []string, keyIdx []int) []model.KeyValue {
@@ -53,11 +68,11 @@ func DiffRows(cols, keyCols []string, source, target [][]model.Cell, maxRows int
 	}
 	res := model.DataDiffResult{Columns: cols, KeyColumns: keyCols, Rows: []model.DiffRow{},
 		SourceScanned: len(source), TargetScanned: len(target)}
-	tgt := map[string][]model.Cell{}
+	tgt := make(map[string][]model.Cell, len(target))
 	for _, r := range target {
 		tgt[rowKey(r, keyIdx)] = r
 	}
-	seen := map[string]bool{}
+	seen := make(map[string]bool, len(source))
 	add := func(dr model.DiffRow) {
 		if len(res.Rows) < maxRows {
 			res.Rows = append(res.Rows, dr)
@@ -74,7 +89,7 @@ func DiffRows(cols, keyCols []string, source, target [][]model.Cell, maxRows int
 		}
 		var changes []model.DiffColumnChange
 		for i, c := range cols {
-			if cellKey(r[i]) != cellKey(tr[i]) {
+			if r[i].Kind != tr[i].Kind || r[i].Value != tr[i].Value {
 				changes = append(changes, model.DiffColumnChange{Column: c, Old: tr[i], New: r[i]})
 			}
 		}

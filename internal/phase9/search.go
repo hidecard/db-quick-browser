@@ -30,8 +30,10 @@ func isTextColumn(c model.ColumnInfo) bool {
 		strings.Contains(t, "ENUM") || strings.Contains(t, "SET(")
 }
 
+var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`, `]`, `\]`)
+
 func escapeLike(s string) string {
-	return strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(s)
+	return likeEscaper.Replace(s)
 }
 
 func truncateRunes(s string, n int) string {
@@ -124,15 +126,10 @@ func GlobalSearch(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			res.Truncated = true
 		}
 		group := model.GlobalSearchTable{Table: table.Name, Hits: []model.GlobalSearchHit{}}
-		for _, col := range textCols {
-			if len(group.Hits) >= limitPerTable || res.TotalHits >= maxSearchTotal {
-				group.Truncated = true
-				res.Truncated = true
-				break
-			}
-			res.ColumnsScanned++
-			hits, truncated, err := searchColumn(ctx, db, d, detail, col, pattern,
-				min(limitPerTable-len(group.Hits), maxSearchTotal-res.TotalHits))
+		if len(textCols) > 0 {
+			res.ColumnsScanned += len(textCols)
+			limit := min(limitPerTable, maxSearchTotal-res.TotalHits)
+			hits, truncated, err := searchTable(ctx, db, d, detail, textCols, pattern, limit)
 			if err != nil {
 				return res, err
 			}
@@ -151,30 +148,55 @@ func GlobalSearch(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	return res, nil
 }
 
-func searchColumn(ctx context.Context, db *sql.DB, d drivers.Dialect,
-	detail model.TableDetail, col model.ColumnInfo, pattern string, limit int,
+// searchTable scans one table once, however many text columns it
+// has. The previous implementation ran one full-table LIKE query
+// per text column (5 scans for a 5-text-column table). Column
+// attribution stays exact — the database itself evaluates each
+// column's predicate in a CASE flag — so dialect collation/ILIKE
+// semantics are unchanged. Hits are returned in row order (then
+// column order within a row) and capped at limit hits; truncated
+// reports whether more matching rows/hits existed beyond the cap.
+func searchTable(ctx context.Context, db *sql.DB, d drivers.Dialect,
+	detail model.TableDetail, textCols []model.ColumnInfo, pattern string, limit int,
 ) ([]model.GlobalSearchHit, bool, error) {
-	selectCols := make([]string, 0, len(detail.KeyColumns)+1)
+	var args []any
+	ph := func() string {
+		args = append(args, pattern)
+		return d.Placeholder(len(args))
+	}
+	selectCols := make([]string, 0, len(detail.KeyColumns)+2*len(textCols))
 	for _, k := range detail.KeyColumns {
 		selectCols = append(selectCols, d.QuoteIdent(k))
 	}
-	selectCols = append(selectCols, d.QuoteIdent(col.Name))
-	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s%s",
+	for _, col := range textCols {
+		selectCols = append(selectCols, d.QuoteIdent(col.Name))
+	}
+	for _, col := range textCols {
+		selectCols = append(selectCols,
+			"CASE WHEN "+d.SearchExpr(col, ph())+" THEN 1 ELSE 0 END")
+	}
+	predicates := make([]string, len(textCols))
+	for i, col := range textCols {
+		predicates[i] = d.SearchExpr(col, ph())
+	}
+	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE (%s)%s",
 		strings.Join(selectCols, ", "), d.QuoteIdent(detail.Table.Name),
-		d.SearchExpr(col, d.Placeholder(1)), drivers.LimitSuffix(d, limit+1, false))
-	rows, err := db.QueryContext(ctx, sqlText, pattern)
+		strings.Join(predicates, " OR "), drivers.LimitSuffix(d, limit+1, false))
+	rows, err := db.QueryContext(ctx, sqlText, args...)
 	if err != nil {
 		return nil, false, err
 	}
 	defer rows.Close()
+	nKeys := len(detail.KeyColumns)
+	nCols := nKeys + 2*len(textCols)
+	vals := make([]any, nCols)
+	ptrs := make([]any, nCols)
+	for i := range vals {
+		ptrs[i] = &vals[i]
+	}
 	var hits []model.GlobalSearchHit
 	truncated := false
 	for rows.Next() {
-		vals := make([]any, len(selectCols))
-		ptrs := make([]any, len(selectCols))
-		for i := range vals {
-			ptrs[i] = &vals[i]
-		}
 		if err := rows.Scan(ptrs...); err != nil {
 			return nil, false, err
 		}
@@ -182,13 +204,42 @@ func searchColumn(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			truncated = true
 			break
 		}
-		value, _ := cellText(vals[len(vals)-1])
-		hits = append(hits, model.GlobalSearchHit{
-			Table:  detail.Table.Name,
-			Column: col.Name,
-			RowKey: keyValuesFrom(detail.KeyColumns, vals[:len(detail.KeyColumns)]),
-			Value:  truncateRunes(value, 200),
-		})
+		for i, col := range textCols {
+			if !flagTrue(vals[nKeys+len(textCols)+i]) {
+				continue
+			}
+			if len(hits) >= limit {
+				truncated = true
+				break
+			}
+			value, _ := cellText(vals[nKeys+i])
+			hits = append(hits, model.GlobalSearchHit{
+				Table:  detail.Table.Name,
+				Column: col.Name,
+				RowKey: keyValuesFrom(detail.KeyColumns, vals[:nKeys]),
+				Value:  truncateRunes(value, 200),
+			})
+		}
 	}
 	return hits, truncated, rows.Err()
+}
+
+// flagTrue reads a CASE WHEN ... THEN 1 ELSE 0 END value across
+// drivers (int64 on SQLite/MySQL/Postgres, bool or []byte elsewhere).
+func flagTrue(v any) bool {
+	switch x := v.(type) {
+	case bool:
+		return x
+	case int64:
+		return x != 0
+	case int32:
+		return x != 0
+	case float64:
+		return x != 0
+	case []byte:
+		return string(x) == "1" || strings.EqualFold(string(x), "true")
+	case string:
+		return x == "1" || strings.EqualFold(x, "true")
+	}
+	return false
 }
