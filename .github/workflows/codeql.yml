@@ -12,6 +12,18 @@ on:
 permissions:
   contents: read
 
+# Go toolchain for CI: latest patch of the supported 1.26 line.
+# go.mod says `go 1.26.0` (minimum; `go mod tidy` keeps the patch
+# because dependencies require it), and setup-go with
+# go-version-file installs that exact patch — whose stdlib has
+# reachable vulnerabilities fixed in later patches
+# (GO-2026-7049/7051/7052, fixed in 1.26.12), so govulncheck
+# correctly failed and shipped binaries carried them. Pinning the
+# minor here gets the newest patched 1.26.x; bump this together
+# with the go directive in go.mod.
+env:
+  GO_VERSION: "1.26"
+
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
@@ -29,7 +41,8 @@ jobs:
       - uses: actions/setup-go@v5
         if: matrix.language == 'go'
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
           cache: true
 
       - uses: actions/setup-node@v4
@@ -49,8 +62,14 @@ jobs:
           languages: ${{ matrix.language }}
           queries: security-extended
 
-      # Go: autobuild compiles the module (frontend/dist is committed
-      # build output the embed needs; the JS job analyses sources).
+      # frontend/dist is gitignored build output, but main.go embeds
+      # it; a placeholder lets autobuild compile the root package on a
+      # clean checkout (the JS job analyses the real sources).
+      - name: Placeholder frontend/dist for go:embed
+        if: matrix.language == 'go'
+        run: mkdir -p frontend/dist && touch frontend/dist/.gitkeep
+
+      # Go: autobuild compiles the module.
       - uses: github/codeql-action/autobuild@v3
         if: matrix.language == 'go'
 

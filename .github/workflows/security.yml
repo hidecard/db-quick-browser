@@ -18,7 +18,17 @@ concurrency:
 # Tool versions are pinned; Dependabot (github-actions ecosystem)
 # does not bump `go run pkg@version`, so review these pins when
 # Dependabot opens Go dependency PRs.
+# Go toolchain for CI: latest patch of the supported 1.26 line.
+# go.mod says `go 1.26.0` (minimum; `go mod tidy` keeps the patch
+# because dependencies require it), and setup-go with
+# go-version-file installs that exact patch — whose stdlib has
+# reachable vulnerabilities fixed in later patches
+# (GO-2026-7049/7051/7052, fixed in 1.26.12), so govulncheck
+# correctly failed and shipped binaries carried them. Pinning the
+# minor here gets the newest patched 1.26.x; bump this together
+# with the go directive in go.mod.
 env:
+  GO_VERSION: "1.26"
   GOVULNCHECK_VERSION: v1.11.0
   STATICCHECK_VERSION: v0.8.2
   GOSEC_VERSION: v2.30.0
@@ -32,10 +42,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
           cache: true
       # Reachability-aware: fails only on vulnerabilities in code
       # paths this module actually calls.
+      # frontend/dist is build output (gitignored, not committed), but
+      # main.go embeds it (go:embed all:frontend/dist), so any tool that
+      # type-checks ./... fails on a clean checkout with "pattern
+      # all:frontend/dist: no matching files found" (staticcheck did).
+      # A placeholder file satisfies the embed without weakening the
+      # scan: the root package is still fully analysed.
+      - name: Placeholder frontend/dist for go:embed
+        run: mkdir -p frontend/dist && touch frontend/dist/.gitkeep
       - name: govulncheck
         run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
 
@@ -63,8 +82,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
           cache: true
+      # frontend/dist is build output (gitignored, not committed), but
+      # main.go embeds it (go:embed all:frontend/dist), so any tool that
+      # type-checks ./... fails on a clean checkout with "pattern
+      # all:frontend/dist: no matching files found" (staticcheck did).
+      # A placeholder file satisfies the embed without weakening the
+      # scan: the root package is still fully analysed.
+      - name: Placeholder frontend/dist for go:embed
+        run: mkdir -p frontend/dist && touch frontend/dist/.gitkeep
       - name: staticcheck
         run: go run "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}" ./...
 
@@ -75,7 +103,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
           cache: true
       # Documented exclusions (see SECURITY.md): G104 unhandled
       # Close/defer errors; G201/G202 SQL string building — this is
@@ -85,6 +114,14 @@ jobs:
       # tests); G304 file paths are user-chosen local files, which
       # is the product's purpose. Everything else must be clean;
       # per-site #nosec comments carry their own justification.
+      # frontend/dist is build output (gitignored, not committed), but
+      # main.go embeds it (go:embed all:frontend/dist), so any tool that
+      # type-checks ./... fails on a clean checkout with "pattern
+      # all:frontend/dist: no matching files found" (staticcheck did).
+      # A placeholder file satisfies the embed without weakening the
+      # scan: the root package is still fully analysed.
+      - name: Placeholder frontend/dist for go:embed
+        run: mkdir -p frontend/dist && touch frontend/dist/.gitkeep
       - name: gosec
         run: go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -quiet -exclude=G104,G201,G202,G304 ./...
 
@@ -97,7 +134,8 @@ jobs:
           fetch-depth: 0 # full history: a secret deleted in HEAD still leaked
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go.mod
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
           cache: true
       # Pinned gitleaks CLI (MIT) rather than gitleaks-action
       # (licence key required for organisations). No allowlist:
