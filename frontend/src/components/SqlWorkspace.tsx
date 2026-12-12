@@ -21,11 +21,22 @@ const AIPanel = lazy(() => import('./phase6').then((m) => ({ default: m.AIPanel 
 const ExplainPanel = lazy(() => import('./phase6').then((m) => ({ default: m.ExplainPanel })));
 const SuggestionCard = lazy(() => import('./phase7').then((m) => ({ default: m.SuggestionCard })));
 const QueryDiffView = lazy(() => import('./v080').then((m) => ({ default: m.QueryDiffView })));
+const WorkspacePanel = lazy(() => import('./groupc').then((m) => ({ default: m.WorkspacePanel })));
 
 const DEFAULT_SQL =
   "-- Orders per day\nSELECT date(created_at) AS day, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;";
 
 let tabSeq = 0;
+let runSeq = 0;
+/** One execution's results, kept as its own result tab (newest last,
+ *  capped per query tab) so runs can be compared without re-running. */
+interface ResultRun {
+  id: string;
+  label: string;
+  at: string;
+  statements: StatementResult[];
+}
+const MAX_RESULT_RUNS = 10;
 const newTab = (profileId: number, sql = ''): QueryTab => ({
   id: `tab-${Date.now()}-${++tabSeq}`,
   title: `Query ${tabSeq}`,
@@ -121,7 +132,8 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
   const { session, profiles, tables, columnsByTable, savedQueries, dark, vimMode } = props;
   const [tabs, setTabs] = useState<QueryTab[]>([]);
   const [activeId, setActiveId] = useState('');
-  const [results, setResults] = useState<Record<string, StatementResult[]>>({});
+  const [runs, setRuns] = useState<Record<string, ResultRun[]>>({});
+  const [activeRun, setActiveRun] = useState<Record<string, string>>({});
   const [runningId, setRunningId] = useState('');
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [historyQuery, setHistoryQuery] = useState('');
@@ -216,7 +228,12 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         curActive === id ? next[Math.min(idx, next.length - 1)].id : curActive);
       return next;
     });
-    setResults((cur) => {
+    setRuns((cur) => {
+      const next = { ...cur };
+      delete next[id];
+      return next;
+    });
+    setActiveRun((cur) => {
       const next = { ...cur };
       delete next[id];
       return next;
@@ -277,6 +294,20 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     };
   }, [addTab, closeTab, saveCurrent, insertSql, activeId]);
 
+  const appendRun = useCallback((tabId: string, statements: StatementResult[]) => {
+    const run: ResultRun = {
+      id: `run-${Date.now()}-${++runSeq}`,
+      label: `Run ${runSeq}`,
+      at: new Date().toLocaleTimeString(),
+      statements,
+    };
+    setRuns((cur) => ({
+      ...cur,
+      [tabId]: [...(cur[tabId] ?? []), run].slice(-MAX_RESULT_RUNS),
+    }));
+    setActiveRun((cur) => ({ ...cur, [tabId]: run.id }));
+  }, []);
+
   const execute = useCallback(async (sess: SessionInfo, tab: QueryTab, sqlText: string) => {
     setRunningId(tab.id);
     propsRef.current.onError('');
@@ -299,19 +330,16 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           }
         }
       }
-      setResults((cur) => ({ ...cur, [tab.id]: normalized }));
+      appendRun(tab.id, normalized);
       propsRef.current.onSchemaChanged(sess);
     } catch (e) {
       if (isConnectionLost(e)) propsRef.current.onConnLost?.(errorMessage(e));
-      setResults((cur) => ({
-        ...cur,
-        [tab.id]: [{ index: 0, sql: sqlText, result: null, error: errorMessage(e) }],
-      }));
+      appendRun(tab.id, [{ index: 0, sql: sqlText, result: null, error: errorMessage(e) }]);
     } finally {
       setRunningId('');
       void refreshHistory(historyQuery);
     }
-  }, [refreshHistory, historyQuery]);
+  }, [refreshHistory, historyQuery, appendRun]);
 
   /** Live session for the active tab, reconnecting to its profile if needed. */
   const ensureSessionForTab = useCallback(async (tab: QueryTab): Promise<SessionInfo | null> => {
@@ -449,7 +477,9 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
 
   if (!active) return <p className="hint">Loading query tabs…</p>;
 
-  const tabResults = results[active.id] ?? [];
+  const tabRuns = runs[active.id] ?? [];
+  const activeRunId = activeRun[active.id] ?? tabRuns[tabRuns.length - 1]?.id ?? '';
+  const tabResults = tabRuns.find((r) => r.id === activeRunId)?.statements ?? [];
   const failedAt = tabResults.findIndex((r) => r.error);
   const filteredSaved = savedQueries.filter((q) =>
     !savedSearch.trim()
@@ -597,6 +627,47 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         Ctrl+Enter run · Ctrl+S save · Ctrl+T new tab · Ctrl+Shift+F search all tables · tabs auto-restore
       </p>
 
+      {tabRuns.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <div className="result-tabs" role="tablist" aria-label="Result tabs">
+            <span className="meta">Results:</span>
+            {tabRuns.map((r) => {
+              const rows = r.statements.reduce((n, st) => n + (st.result?.rowsReturned ?? 0), 0);
+              const ms = r.statements.reduce((n, st) => n + (st.result?.durationMs ?? 0), 0);
+              const failed = r.statements.some((st) => st.error);
+              return (
+                <span key={r.id} className={r.id === activeRunId ? 'result-tab on' : 'result-tab'}>
+                  <button type="button" role="tab" aria-selected={r.id === activeRunId}
+                    title={`${r.at} · ${r.statements.length} statement(s) · ${rows} rows · ${ms} ms${failed ? ' · failed' : ''}`}
+                    onClick={() => setActiveRun((cur) => ({ ...cur, [active.id]: r.id }))}>
+                    {failed ? <Icon name="x" size={11} className="danger" /> : null}
+                    {r.label} <span className="meta">{r.at} · {ms} ms</span>
+                  </button>
+                  <button type="button" aria-label={`Close ${r.label}`}
+                    onClick={() => {
+                      setRuns((cur) => ({
+                        ...cur,
+                        [active.id]: (cur[active.id] ?? []).filter((x) => x.id !== r.id),
+                      }));
+                      setActiveRun((cur) => {
+                        if (cur[active.id] !== r.id) return cur;
+                        const rest = tabRuns.filter((x) => x.id !== r.id);
+                        return { ...cur, [active.id]: rest[rest.length - 1]?.id ?? '' };
+                      });
+                    }}>
+                    <Icon name="x" size={11} />
+                  </button>
+                </span>
+              );
+            })}
+            {tabRuns.length > 1 && (
+              <button className="btn small" onClick={() => {
+                setRuns((cur) => ({ ...cur, [active.id]: tabRuns.slice(-1) }));
+              }}>Keep latest only</button>
+            )}
+          </div>
+        </div>
+      )}
       {tabResults.length > 0 && (
         <div style={{ marginTop: 12 }}>
           {failedAt >= 0 && tabResults.length > 1 && (
@@ -645,6 +716,21 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           )}
         </div>
       )}
+
+      <Suspense fallback={<p className="hint" role="status">Loading query workspace…</p>}>
+        <WorkspacePanel
+          profileId={active.profileId || session?.profileId || 0}
+          currentSql={active.sql}
+          onInsert={insertSql}
+          onRun={(sql) => void run(sql)}
+          getSessionId={async () => {
+            const sess = await ensureSessionForTab(active);
+            return sess?.id ?? null;
+          }}
+          onError={props.onError}
+          onNotice={props.onNotice}
+        />
+      </Suspense>
 
       <div className="sql-panels">
         <div className="card">

@@ -226,7 +226,7 @@ func TestMigrateV3ToV4(t *testing.T) {
 		`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != "8" {
-		t.Fatalf("schema_version = %q, want 8", version)
+	if version != "9" {
+		t.Fatalf("schema_version = %q, want 9", version)
 	}
 }

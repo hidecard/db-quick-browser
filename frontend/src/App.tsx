@@ -17,6 +17,7 @@ import { EXPLORE_SECTIONS } from './components/exploreSections';
 // initial bundle (grid + SQL runner) lean.
 const ErdView = lazy(() => import('./components/v15').then((m) => ({ default: m.ErdView })));
 const CompareView = lazy(() => import('./components/v15').then((m) => ({ default: m.CompareView })));
+const SnapshotView = lazy(() => import('./components/groupc').then((m) => ({ default: m.SnapshotView })));
 const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ default: m.CsvImportModal })));
 const ExploreView = lazy(() => import('./components/phase9'));
 import { Palette } from './components/Palette';
@@ -2080,6 +2081,7 @@ export default function App() {
             <div style={{ display: tab === 'compare' ? 'block' : 'none' }}>
               <Suspense fallback={<p className="hint" role="status">Loading compare…</p>}>
                 <CompareView profiles={profiles} session={session} onError={setError} />
+                <SnapshotView profiles={profiles} session={session} onError={setError} onNotice={setNotice} />
               </Suspense>
             </div>
           )}

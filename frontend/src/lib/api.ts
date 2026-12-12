@@ -375,6 +375,17 @@ export interface ScheduleRun { id:number; scheduleId:number; startedAt:string; s
 export interface HistoryAnalytics { totalRuns:number; totalErrors:number; mostRun:{sql:string;runs:number;avgMs:number;maxMs:number;lastRunAt:string;profileId:number}[]; slowest:{sql:string;runs:number;avgMs:number;maxMs:number;lastRunAt:string;profileId:number}[]; perDay:{day:string;runs:number}[]; perProfile:{profileId:number;runs:number;avgMs:number;errors:number}[] }
 export interface RowBookmark { id:number; profileId:number; table:string; key:KeyValue[]; label:string; createdAt:string }
 
+// --- Group C: schema snapshots + advanced query workspace ---
+export interface SchemaSnapshotMeta { id:number; profileId:number; profileName:string; name:string; driver:string; database:string; hash:string; tableCount:number; columnCount:number; createdAt:string; importedFrom?:string }
+export interface SchemaSnapshot { meta:SchemaSnapshotMeta; tables:TableDetail[] }
+export interface QueryParameter { name:string; type:string; defaultValue:string; label?:string }
+export interface QueryPreset { id:number; name:string; sql:string; profileId:number; tags:string[]; parameters:QueryParameter[]; bookmarked:boolean; template:boolean; createdAt:string; updatedAt:string }
+export interface RenderPresetRequest { sql:string; parameters:QueryParameter[]; values:Record<string,string> }
+export interface RenderedQuery { sql:string; parameters:QueryParameter[] }
+export interface PlanLine { depth:number; label:string; detail:string; cost:number; rows:number; warning:boolean; status:string }
+export interface PlanComparison { a:ExplainResult; b:ExplainResult; linesA:PlanLine[]; linesB:PlanLine[]; totalCostA:number; totalCostB:number; summary:string }
+export interface ExecutionTimeline { entries:HistoryEntry[]; totalRuns:number; errors:number; avgMs:number; maxMs:number; p95Ms:number }
+
 // --- Phase 9: Explore (search/quality/docs/notebook/format/geo/vector/
 // git sync/Redis/Mongo/data files/perf/grants) ---
 
@@ -524,6 +535,25 @@ export interface Api {
   ListBookmarks(profileId:number):Promise<RowBookmark[]>;
   AddBookmark(b:RowBookmark):Promise<RowBookmark>;
   DeleteBookmark(id:number):Promise<void>;
+  // Group C
+  CaptureSchemaSnapshot(sessionId:string,name:string):Promise<SchemaSnapshotMeta>;
+  ListSchemaSnapshots(profileId:number):Promise<SchemaSnapshotMeta[]>;
+  GetSchemaSnapshot(id:number):Promise<SchemaSnapshot>;
+  DeleteSchemaSnapshot(id:number):Promise<void>;
+  RenameSchemaSnapshot(id:number,name:string):Promise<void>;
+  DiffSchemaSnapshots(sourceId:number,targetId:number):Promise<SchemaCompareResult>;
+  SnapshotMigration(req:{sourceId:number;targetId:number;format:string;name:string}):Promise<MigrationResult>;
+  ExportSchemaSnapshot(id:number):Promise<string>;
+  ImportSchemaSnapshotJSON(text:string,profileId:number):Promise<SchemaSnapshotMeta>;
+  PickSnapshotFile():Promise<string>;
+  ImportSchemaSnapshotFile(path:string,profileId:number):Promise<SchemaSnapshotMeta>;
+  ListQueryPresets():Promise<QueryPreset[]>;
+  SaveQueryPreset(preset:QueryPreset):Promise<QueryPreset>;
+  DeleteQueryPreset(id:number):Promise<void>;
+  DetectQueryParameters(sql:string):Promise<QueryParameter[]>;
+  RenderQueryPreset(req:RenderPresetRequest):Promise<RenderedQuery>;
+  CompareQueryPlans(sessionId:string,sqlA:string,sqlB:string):Promise<PlanComparison>;
+  ExecutionTimeline(profileId:number,limit:number):Promise<ExecutionTimeline>;
   // Phase 9 Explore
   GlobalSearch(req:GlobalSearchRequest):Promise<GlobalSearchResult>;
   RunQualityChecks(sessionId:string,table:string):Promise<QualityReport>;
@@ -1223,6 +1253,35 @@ function mockExplain(sql: string, analyze: boolean): ExplainResult {
 }
 
 let mockSchedules: ExportSchedule[] = [{ id:1, name:'Nightly users export', profileId:1, table:'users', query:'', format:'csv', folder:'/mock/exports', frequency:'daily', timeOfDay:'02:00', weekday:1, enabled:true, lastRunAt:'2026-12-12T02:00:00Z', lastStatus:'ok', nextRunAt:'2026-12-13T02:00:00Z', createdAt:'2026-12-01T00:00:00Z' }];
+// --- Group C mock state (sample data for browser preview) ---
+const mockSnapshotTables = (withPhone:boolean): TableDetail[] => [
+  { table:{name:'users',type:'table',rowEstimate:44}, editable:true, keyColumns:['id'],
+    columns:[{name:'id',type:'INTEGER',notNull:true,hasDefault:false,pk:true,pkPosition:1},
+      {name:'name',type:'TEXT',notNull:true,hasDefault:false,pk:false},
+      {name:'city',type:'TEXT',notNull:false,hasDefault:false,pk:false},
+      ...(withPhone?[{name:'phone',type:'TEXT',notNull:false,hasDefault:false,pk:false}]:[])],
+    indexes:[], foreignKeys:[] },
+  { table:{name:'orders',type:'table',rowEstimate:128}, editable:true, keyColumns:['id'],
+    columns:[{name:'id',type:'INTEGER',notNull:true,hasDefault:false,pk:true,pkPosition:1},
+      {name:'user_id',type:'INTEGER',notNull:true,hasDefault:false,pk:false},
+      {name:'total',type:'REAL',notNull:false,hasDefault:false,pk:false}],
+    indexes:[{name:'idx_orders_user',unique:false,columns:['user_id']}],
+    foreignKeys:[{id:0,fromColumn:'user_id',toTable:'users',toColumn:'id',onUpdate:'NO ACTION',onDelete:'CASCADE'}] },
+];
+let mockSnapshots: SchemaSnapshot[] = [
+  { meta:{id:2,profileId:1,profileName:'Sample shop',name:'after phone column',driver:'sqlite',database:'shop.db',hash:'b7c2e91a4f0d8c3b6a5e2d1f0987654321fedcba9876543210abcdef01234567',tableCount:2,columnCount:7,createdAt:'2026-12-12T14:30:00Z'}, tables:mockSnapshotTables(true) },
+  { meta:{id:1,profileId:1,profileName:'Sample shop',name:'baseline',driver:'sqlite',database:'shop.db',hash:'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',tableCount:2,columnCount:6,createdAt:'2026-12-11T09:00:00Z'}, tables:mockSnapshotTables(false) },
+];
+let mockPresets: QueryPreset[] = [
+  { id:1, name:'Orders by city', sql:'SELECT city, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders JOIN users ON users.id = orders.user_id\nWHERE city = :city AND total > :min_total\nGROUP BY city ORDER BY revenue DESC;', profileId:1, tags:['sales','daily'], parameters:[{name:'city',type:'text',defaultValue:'Yangon'},{name:'min_total',type:'number',defaultValue:'10000'}], bookmarked:true, template:false, createdAt:'2026-12-12T09:00:00Z', updatedAt:'2026-12-12T09:00:00Z' },
+  { id:2, name:'Top customers template', sql:'SELECT name, COUNT(*) AS orders\nFROM users JOIN orders ON orders.user_id = users.id\nGROUP BY name ORDER BY orders DESC LIMIT :limit;', profileId:0, tags:['template','sales'], parameters:[{name:'limit',type:'number',defaultValue:'10'}], bookmarked:false, template:true, createdAt:'2026-12-12T09:05:00Z', updatedAt:'2026-12-12T09:05:00Z' },
+];
+const mockDetectParams = (sql:string): QueryParameter[] => {
+  const names:string[] = [];
+  const stripped = sql.replace(/'[^']*'/g,"''").replace(/--[^\n]*/g,'');
+  for (const m of stripped.matchAll(/:([A-Za-z_][A-Za-z0-9_]*)/g)) if (!names.includes(m[1])) names.push(m[1]);
+  return names.map((name)=>({name,type:'text',defaultValue:''}));
+};
 let mockBookmarks: RowBookmark[] = [{ id:1, profileId:1, table:'users', key:[{column:'id',value:{isNull:false,value:'1'}}], label:'First user', createdAt:'2026-12-12T00:00:00Z' }];
 // Phase 9 mock state: Redis keys + Mongo documents (sample data).
 interface MockRedisValue { type:string; ttl:number; value:string; entries?:RedisEntry[] }
@@ -2284,6 +2343,124 @@ const mockApi: Api = {
   async ListBookmarks() { return mockBookmarks; },
   async AddBookmark(b) { const saved={...b,id:Date.now(),createdAt:new Date().toISOString()}; mockBookmarks.unshift(saved); return saved; },
   async DeleteBookmark(id) { mockBookmarks = mockBookmarks.filter(x=>x.id!==id); },
+  // --- Group C mocks (sample data) ---
+  async CaptureSchemaSnapshot(_sessionId, name) {
+    const tables = mockSnapshotTables(true);
+    const meta: SchemaSnapshotMeta = { id:Date.now(), profileId:1, profileName:'Sample shop',
+      name:name || new Date().toISOString().slice(0,16).replace('T',' ')+' snapshot',
+      driver:'sqlite', database:'shop.db',
+      hash:mockSnapshots[0]?.meta.hash ?? 'b7c2e91a', tableCount:tables.length,
+      columnCount:tables.reduce((n,t)=>n+t.columns.length,0), createdAt:new Date().toISOString() };
+    mockSnapshots.unshift({ meta, tables });
+    return meta;
+  },
+  async ListSchemaSnapshots(profileId) {
+    return mockSnapshots.filter(x=>!profileId || x.meta.profileId===profileId).map(x=>x.meta);
+  },
+  async GetSchemaSnapshot(id) {
+    const found = mockSnapshots.find(x=>x.meta.id===id);
+    if (!found) throw new Error('snapshot_not_found: Schema snapshot not found');
+    return found;
+  },
+  async DeleteSchemaSnapshot(id) { mockSnapshots = mockSnapshots.filter(x=>x.meta.id!==id); },
+  async RenameSchemaSnapshot(id, name) {
+    const found = mockSnapshots.find(x=>x.meta.id===id); if (found) found.meta.name = name;
+  },
+  async DiffSchemaSnapshots(sourceId, targetId) {
+    const src = mockSnapshots.find(x=>x.meta.id===sourceId);
+    const tgt = mockSnapshots.find(x=>x.meta.id===targetId);
+    const changed = src && tgt && src.meta.hash !== tgt.meta.hash;
+    return { sourceTables:src?.tables.length ?? 0, targetTables:tgt?.tables.length ?? 0,
+      tablesAdded:[], tablesRemoved:[],
+      tablesChanged: changed ? [{ name:'users',
+        columnsAdded:[{name:'phone',type:'TEXT',notNull:false,hasDefault:false,pk:false}],
+        columnsRemoved:[], columnsChanged:[], indexesAdded:[], indexesRemoved:[],
+        foreignKeysAdded:[], foreignKeysRemoved:[] }] : [],
+      migrationSql: changed
+        ? '-- Schema compare migration PREVIEW (mock sample)\nALTER TABLE "users" ADD COLUMN "phone" TEXT;\n'
+        : '-- No differences: the schemas match. (mock sample)\n' };
+  },
+  async SnapshotMigration(req) {
+    const diff = await this.DiffSchemaSnapshots(req.sourceId, req.targetId);
+    const name = (req.name || 'snapshot_migration').replace(/[^a-z0-9]+/gi,'_').toLowerCase();
+    return { notes:['Generated from schema snapshots (mock sample). Preview only.'],
+      files:[{ filename:name+'.sql', content:diff.migrationSql }] };
+  },
+  async ExportSchemaSnapshot(id) {
+    const found = mockSnapshots.find(x=>x.meta.id===id);
+    return JSON.stringify({ format:'dbqb-schema-snapshot', version:1,
+      exportedAt:new Date().toISOString(), snapshot:found }, null, 2);
+  },
+  async ImportSchemaSnapshotJSON(text, profileId) {
+    const parsed = JSON.parse(text) as {format?:string;snapshot?:SchemaSnapshot};
+    if (parsed.format !== 'dbqb-schema-snapshot' || !parsed.snapshot) {
+      throw new Error('invalid_snapshot_file: That file is not a DB Quick-Browser schema snapshot JSON');
+    }
+    const snap = parsed.snapshot;
+    snap.meta = { ...snap.meta, id:Date.now(), profileId:profileId || 0, importedFrom:'imported' };
+    mockSnapshots.unshift(snap);
+    return snap.meta;
+  },
+  async PickSnapshotFile() { return '/mock/schema-snapshot.json'; },
+  async ImportSchemaSnapshotFile(_path, profileId) {
+    const text = await this.ExportSchemaSnapshot(mockSnapshots[mockSnapshots.length-1].meta.id);
+    return this.ImportSchemaSnapshotJSON(text, profileId);
+  },
+  async ListQueryPresets() {
+    return [...mockPresets].sort((a,b)=>Number(b.bookmarked)-Number(a.bookmarked));
+  },
+  async SaveQueryPreset(preset) {
+    const detected = mockDetectParams(preset.sql).map((d)=>{
+      const declared = preset.parameters.find(x=>x.name===d.name);
+      return declared ?? d;
+    });
+    const saved: QueryPreset = { ...preset, id:preset.id || Date.now(), parameters:detected,
+      tags:[...new Set(preset.tags.map(t=>t.trim().toLowerCase()).filter(Boolean))].sort(),
+      createdAt:preset.createdAt || new Date().toISOString(), updatedAt:new Date().toISOString() };
+    const i = mockPresets.findIndex(x=>x.id===saved.id);
+    if (i>=0) mockPresets[i]=saved; else mockPresets.unshift(saved);
+    return saved;
+  },
+  async DeleteQueryPreset(id) { mockPresets = mockPresets.filter(x=>x.id!==id); },
+  async DetectQueryParameters(sql) { return mockDetectParams(sql); },
+  async RenderQueryPreset(req) {
+    let out = req.sql;
+    const params = mockDetectParams(req.sql).map((d)=>req.parameters.find(x=>x.name===d.name) ?? d);
+    for (const p of params) {
+      const raw = req.values[p.name] ?? p.defaultValue;
+      if (raw === undefined || raw === '') throw new Error('invalid_parameters: parameter :'+p.name+' needs a value');
+      const lit = p.type==='number' ? String(Number(raw))
+        : p.type==='bool' ? (['true','1','yes'].includes(raw.toLowerCase()) ? 'TRUE' : 'FALSE')
+        : "'"+raw.replace(/\\/g,'\\\\').replace(/'/g,"''")+"'";
+      out = out.split(':'+p.name).join(lit);
+    }
+    return { sql:out, parameters:params };
+  },
+  async CompareQueryPlans(_sessionId, sqlA, sqlB) {
+    const mk = (sql:string, label:string, cost:number, rows:number, warning:boolean): ExplainResult => ({
+      dialect:'sqlite', analyze:false, sql, durationMs:2, warnings:warning?['Full table scan (mock sample)']:[],
+      raw:label+' (mock sample plan)',
+      root:{ id:'0', label, nodeType:label.split(' ')[0], table:'orders', detail:'', cost, rows, actualMs:0, warning, children:[] } });
+    const a = mk(sqlA, 'SCAN orders', 100, 5000, true);
+    const b = mk(sqlB, 'SEARCH orders USING INDEX idx_orders_city', 8, 50, false);
+    const line = (r:ExplainResult, status:string): PlanLine => ({ depth:0, label:r.root!.label,
+      detail:'', cost:r.root!.cost, rows:r.root!.rows, warning:r.root!.warning, status });
+    return { a, b, linesA:[line(a,'only-a')], linesB:[line(b,'only-b')],
+      totalCostA:100, totalCostB:8,
+      summary:'1 node(s) only in A, 1 only in B, 0 changed (cost/rows/detail). Root cost A 100.00 to B 8.00 (-92.0%). (mock sample)' };
+  },
+  async ExecutionTimeline(_profileId, _limit) {
+    const now = Date.now();
+    const entries: HistoryEntry[] = [42,18,120,25,64,31,210,15].map((ms,i)=>({
+      id:i+1, profileId:1, sql:'SELECT * FROM orders WHERE city = \'Yangon\' LIMIT 50',
+      kind:'select', durationMs:ms, rowsReturned:50, rowsAffected:0,
+      success:i!==6, error:i===6?'mock sample error':'',
+      createdAt:new Date(now-(8-i)*3600000).toISOString() }));
+    const durations = entries.map(e=>e.durationMs).sort((x,y)=>x-y);
+    return { entries, totalRuns:entries.length, errors:1,
+      avgMs:Math.round(durations.reduce((n,d)=>n+d,0)/durations.length),
+      maxMs:durations[durations.length-1], p95Ms:durations[durations.length-1] };
+  },
   // --- Phase 9 Explore mocks (sample data) ---
   async GlobalSearch(req) {
     const term = req.term.trim();
