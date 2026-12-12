@@ -10,6 +10,22 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
+## [Unreleased]
+
+### Security
+
+- Hardening batch (Group A): dependency upgrades from
+  `govulncheck` findings, CodeQL/Dependabot/secret-scan/
+  staticcheck/gosec CI, release SBOM + `SHA256SUMS`, and
+  security regression tests (identifier quoting, classification
+  and multi-statement bypasses, secret redaction, read-only
+  attempts, reconnect-never-retries-writes). The single-statement
+  runner now rejects multi-statement batches, and the classifier
+  no longer treats PRAGMA writers, `EXPLAIN ANALYZE` mutations,
+  CTE-wrapped MERGE or nested-comment-hidden mutations as SELECT.
+- Docs: real-machine checklist and SELECT-only account guidance
+  (EN + MY), especially for SQL Server.
+
 ## [0.8.0] - 2026-12-12
 
 ### Added
@@ -168,7 +184,7 @@ tags; nothing is listed that did not ship in that range.
 
 - SSH tunnel for MySQL/PostgreSQL (key/password auth,
   `known_hosts` strict/accept-new verification). Passphrase-protected
-  keys were not supported in this release (added in Unreleased above).
+  keys were not supported in this release (added in 0.8.0 above).
 - CSV import wizard (preview, mapping, create/existing table,
   skip/abort, progress).
 - Read-only ERD view (SVG FK graph, pan/zoom, search).

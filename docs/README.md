@@ -8,6 +8,7 @@
 | [README (မြန်မာ)](../README.my.md) | မြန်မာ (Myanmar) |
 | [CHANGELOG](../CHANGELOG.md) | English (release history) |
 | [Packaging](PACKAGING.md) | English (package-manager manifests + owner steps) |
+| [Real-machine checklist](REAL_MACHINE_CHECKLIST.md) | English + Myanmar summary (manual release verification) |
 | [SPEC](../SPEC.md) | English (design spec) |
 | [TODO](../TODO.md) | English (roadmap/checklist) |
 

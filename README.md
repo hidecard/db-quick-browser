@@ -431,7 +431,11 @@ database cannot be modified even if one layer has a bug:
    runs `SET SESSION TRANSACTION READ ONLY` before it can be used.
    SQL Server has no session read-only switch, so layer 3 there is
    best-effort only (`ApplicationIntent=ReadOnly` for Availability
-   Groups) and layers 1–2 carry the guarantee. Redis/MongoDB
+   Groups) and layers 1–2 carry the guarantee — for a hard
+   guarantee there (and as defence-in-depth everywhere), connect
+   with a **SELECT-only account**; see the
+   [user guide](docs/USER_GUIDE.md#18-safety-read-only-means-read-only)
+   for per-database examples. Redis/MongoDB
    mutations need an explicit confirm and are rejected outright on
    read-only profiles.
 

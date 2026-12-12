@@ -750,6 +750,46 @@ Other safety rules:
   (`app.db.corrupt-<timestamp>`, never deleted) and the newest
   healthy backup restored, with the UI reporting what happened.
 
+### Use a SELECT-only account for production (especially SQL Server)
+
+The three layers above protect you from the app's own bugs. A
+database account that *cannot* write protects you from everything
+else too — a compromised laptop, another tool, a pasted statement
+in the wrong window. For production, connect with a dedicated
+read-only account **and** tick Read-only on the profile. This
+matters most on **SQL Server**, where layer 3 is best-effort only:
+there, a SELECT-only login is the hard guarantee.
+
+Examples (adapt names; run as an admin, once):
+
+```sql
+-- PostgreSQL
+CREATE ROLE dbqb_ro LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE shop TO dbqb_ro;
+GRANT USAGE ON SCHEMA public TO dbqb_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO dbqb_ro;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT ON TABLES TO dbqb_ro;
+
+-- MySQL / MariaDB
+CREATE USER 'dbqb_ro'@'%' IDENTIFIED BY '…';
+GRANT SELECT, SHOW VIEW ON shop.* TO 'dbqb_ro'@'%';
+
+-- SQL Server (login + database user, SELECT only)
+CREATE LOGIN dbqb_ro WITH PASSWORD = '…';
+USE shop;
+CREATE USER dbqb_ro FOR LOGIN dbqb_ro;
+ALTER ROLE db_datareader ADD MEMBER dbqb_ro;
+-- db_datareader is SELECT-only; do NOT add db_datawriter/ddladmin.
+```
+
+SQLite has no accounts: keep the file (and its directory)
+read-only at the filesystem level for a hard guarantee, e.g.
+`chmod 444 shop.db` on Linux/macOS. Redis: use an ACL user with
+only read commands (`+@read`); MongoDB: the built-in `read` role.
+Rotate these passwords like any other credential, and keep a
+separate writable account only for the moments you truly need it.
+
 Good habits:
 
 - Mark every production profile **Read-only** + red label + Prod

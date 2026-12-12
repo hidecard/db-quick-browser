@@ -141,7 +141,7 @@
 - [x] ui-preview.html Explore tab (search, quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding, decluttered toolbar; sample data labeled, 1280/768/390 toggle kept)
 - [x] SPEC.md Phase 9 addendum (brief; original spec untouched)
 - [x] Full verification: `gofmt -l` clean, `go vet ./...` clean, `go test ./...` 228 tests / 26 packages pass, `npm run build` clean (initial JS 828.8 kB, gzip 266.0 kB; Explore chunk 53.0 kB lazy), `dbqb version`/`help` smoke, preview 390px overflow spot-check
-- [ ] Release v0.7.0 (version bump + `v0.7.0` tag) — Smith decides; not tagged in Phase 9
+- [x] Release v0.7.0 (tagged + released after Phase 9; superseded by v0.7.1/v0.7.2/v0.8.0)
 - [ ] Phase 9 UX in the real Wails window on a desktop machine (all tabs incl. Explore, onboarding, More menu, settings search)
 
 ## Roadmap — deferred / unverified (Phase 9 close-out)
@@ -169,17 +169,66 @@
 - [x] docs/README.md index; docs/images/ screenshots from ui-preview (sample data, headless Chromium)
 - [x] Internal link/anchor check script run over README + guides (EN/MY)
 
-## Phase 10 — v0.8.0 (in preparation, not tagged/released)
+## Phase 10 — v0.8.0 (released)
 
 - [x] Passphrase-protected SSH keys (backend + form field; passphrase in OS keyring/encrypted fallback only, never returned to UI, Clear passphrase; unencrypted keys show no field)
 - [x] Inline FK hover preview (grid + row drawer parent-row popover, cached single-row fetch, Esc closes)
 - [x] Visual Query Builder tab (canvas, FK-suggested joins, WHERE/GROUP BY/HAVING/ORDER BY/LIMIT, live generated SQL, run read-only / open in SQL Runner / copy / save)
 - [x] Query-result diff (source vs target SELECT by key columns, added/removed/changed, CSV/JSON export; Power/Explore/SQL Runner entry points; read-only, no sync)
 - [x] `dbqb` Redis/MongoDB read-only CLI (`redis get|scan|export`, `mongo find|export` with `--limit`/`--pattern`/`--filter`; no mutation verbs)
-- [x] CHANGELOG.md (Keep-a-Changelog, v0.1.0–v0.7.2 from git tags/history + Unreleased v0.8.0), linked from README EN/MY
+- [x] CHANGELOG.md (Keep-a-Changelog, v0.1.0–v0.8.0 from git tags/history), linked from README EN/MY
 - [x] Demo GIFs (SQL preview → confirm, anonymize) from ui-preview sample data, embedded in README + user guide EN/MY
 - [x] Packaging drafts (`packaging/`: Homebrew cask + dbqb formula, Scoop, Winget set, AUR PKGBUILD, Flatpak draft) + `scripts/update-packaging.sh` (version/sha256 placeholders, --dry-run) + docs/PACKAGING.md owner steps
 - [x] Docs EN/MY updated for v0.8.0 (passphrase SSH, FK preview, builder, query diff, Redis/Mongo CLI; stale "passphrase unsupported" claims removed); internal link check run
-- [ ] Release v0.8.0 (version bump + `v0.8.0` tag + release assets) — Smith decides; not tagged in Phase 10
+- [x] Release v0.8.0 (version bump + `v0.8.0` tag + release assets, released 2026-12-12)
 - [ ] Owner-only distribution steps (homebrew-tap repo, Scoop bucket, winget PR, AUR account, Flathub, SignPath application, Apple Developer ID + notarization) — see docs/PACKAGING.md; nothing submitted
 - [ ] Phase 10 UX in the real Wails window; passphrase key against a real SSH host; builder/diff/FK preview on live PG/MySQL
+
+## Phase 11+ — hardening roadmap (after v0.8.0)
+
+Acceptance criteria for the hardening batch. A group is done only
+when its criteria are met and verified (tests/CI evidence recorded
+here), not when the code merely exists. No group tags or releases;
+Smith decides releases.
+
+### Group A — docs consistency, security audit + CI (this batch)
+
+- [x] Docs agree v0.8.0 is released (TODO/README EN+MY/CHANGELOG/
+      guides); no stale "not tagged" lines remain
+- [x] `docs/REAL_MACHINE_CHECKLIST.md` (EN + MY summary): Windows
+      installer/portable, Ubuntu .deb, macOS .dmg, keyring per OS,
+      native dialogs, drag-drop, JS↔Go bridge, progress, shortcuts,
+      Vim, ERD PNG, restart/session — checkboxes with expected
+      results + report template
+- [x] `govulncheck` + `npm audit` run; feasible dependency upgrades
+      applied; remaining findings documented with reachability
+      (npm audit is 403-blocked in the build VM, so CI runs it)
+- [x] CI: CodeQL (Go + JS/TS), Dependabot (gomod/npm/actions),
+      pinned secret scan, staticcheck + gosec (clean or documented
+      exclusions), govulncheck + npm audit jobs
+- [x] Release workflow attaches SBOM + `SHA256SUMS` without
+      changing existing asset names
+- [x] Security regression tests: identifier quoting/injection per
+      dialect, multi-statement + classification bypasses, secret
+      redaction (logs/errors/preview), read-only bypass attempts
+      (incl. SQL Server honesty), reconnect never retries writes,
+      SSH passphrase never plaintext (existing, kept)
+- [x] SELECT-only account guidance EN+MY, especially SQL Server
+- [ ] CI green on the pushed commits (CodeQL/security/build);
+      real-machine checklist run by Smith on actual desktops
+- Scan evidence (2026-12-13, local): govulncheck 13 reachable
+  (x/net GO-2026-7051; excelize x12) → upgraded x/net v0.65.0,
+  excelize v2.11.1 (+x/crypto/text/sys/sync) → 0 vulnerabilities;
+  gitleaks v8.30.1 history + working tree: no leaks; staticcheck
+  clean after fixes; gosec 120 → clean with documented exclusions
+  (SECURITY.md); npm audit 403-blocked in VM (CI runs it),
+  npm outdated: only dev majors behind (vite 6, plugin-react 4,
+  typescript 5.9) — Dependabot will propose
+
+### Later groups (not started; criteria to refine when scheduled)
+
+- [ ] Matrix/monitoring/snapshot/workspace groups — each needs its
+      own acceptance criteria written here before work starts,
+      the same verify-before-shipping evidence (gofmt/vet/test/
+      frontend build), and explicit Smith approval before any
+      release/tag

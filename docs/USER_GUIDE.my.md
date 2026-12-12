@@ -502,6 +502,48 @@ Read-only profile တစ်ခုကို **layer ၃ ခု**မှာ lock �
 - Connection ပြတ်သွားပြီးရင် write တွေကို အလိုအလျောက် ဘယ်တော့မှ ပြန် retry မလုပ်ပါဘူး ([§2](#2-first-run) ကို ကြည့်ပါ)။
 - App ရဲ့ ကိုယ်ပိုင် `app.db` ကို ဖွင့်တဲ့အခါ integrity-check လုပ်ပြီး rotating backup တွေ (`app.db.bak1…3`) ထားပါတယ်။ Corrupt ဖြစ်တဲ့ file ကို နာမည်ပြောင်းပြီး ထိန်းသိမ်းထားပါတယ် (`app.db.corrupt-<timestamp>`၊ ဘယ်တော့မှ မဖျက်ပါဘူး)၊ အသစ်ဆုံး ကျန်းမာတဲ့ backup ကို restore လုပ်ပြီး ဘာဖြစ်သွားလဲဆိုတာ UI က report လုပ်ပါမယ်။
 
+### Production အတွက် SELECT-only account သုံးပါ (အထူးသဖြင့် SQL Server)
+
+အထက်က layer သုံးခုက app ကိုယ်တိုင်ရဲ့ bug တွေကနေ ကာကွယ်ပေးပါတယ်။
+Write လုံးဝမလုပ်နိုင်တဲ့ database account ကတော့ ကျန်တာအားလုံး —
+laptop အခိုးခံရတာ၊ တခြား tool၊ မှားတဲ့ window မှာ paste လုပ်မိတာ —
+ကနေပါ ကာကွယ်ပေးပါတယ်။ Production အတွက် သီးခြား read-only
+account နဲ့ ချိတ်ပြီး profile မှာလည်း Read-only ကို အမှတ်ခြစ်ပါ။
+ဒါက layer 3 က best-effort သက်သက်ဖြစ်တဲ့ **SQL Server** မှာ
+အရေးအကြီးဆုံးပါ — အဲဒီမှာ SELECT-only login ကသာ မာကျောတဲ့
+အာမခံချက် ဖြစ်ပါတယ်။
+
+ဥပမာများ (နာမည်တွေ ပြင်ပါ၊ admin အဖြစ် တစ်ကြိမ်သာ run ပါ) —
+
+```sql
+-- PostgreSQL
+CREATE ROLE dbqb_ro LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE shop TO dbqb_ro;
+GRANT USAGE ON SCHEMA public TO dbqb_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO dbqb_ro;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT ON TABLES TO dbqb_ro;
+
+-- MySQL / MariaDB
+CREATE USER 'dbqb_ro'@'%' IDENTIFIED BY '…';
+GRANT SELECT, SHOW VIEW ON shop.* TO 'dbqb_ro'@'%';
+
+-- SQL Server (login + database user, SELECT သက်သက်)
+CREATE LOGIN dbqb_ro WITH PASSWORD = '…';
+USE shop;
+CREATE USER dbqb_ro FOR LOGIN dbqb_ro;
+ALTER ROLE db_datareader ADD MEMBER dbqb_ro;
+-- db_datareader က SELECT သက်သက်ပါ၊ db_datawriter/ddladmin မထည့်ပါနဲ့။
+```
+
+SQLite မှာ account မရှိပါ — မာကျောတဲ့ အာမခံချက်လိုရင် file (နဲ့
+directory) ကို filesystem level မှာ read-only ထားပါ၊ ဥပမာ
+Linux/macOS မှာ `chmod 444 shop.db`။ Redis ဆိုရင် read command
+သက်သက်ရတဲ့ ACL user (`+@read`)၊ MongoDB ဆိုရင် built-in `read`
+role သုံးပါ။ ဒီ password တွေကို တခြား credential တွေလိုပဲ
+rotate လုပ်ပြီး writable account ကို တကယ်လိုတဲ့အချိန်အတွက်သာ
+သီးခြား ထားပါ။
+
 အလေ့အကျင့်ကောင်းများ —
 
 - Production profile တိုင်းကို **Read-only** + အနီရောင် label + Prod group အဖြစ် မှတ်ထားပါ။ တကယ် လိုအပ်မှသာ သီးခြား writable profile တစ်ခု သုံးပြီး ပြီးရင် ဖျက်ပစ်ပါ ဒါမှမဟုတ် disable လုပ်ထားပါ။

@@ -499,7 +499,11 @@ Read-only profile တစ်ခုကို **layer သုံးခု**နဲ့
    ကို run ပါတယ်။ SQL Server မှာ session read-only switch မရှိတာမို့
    အဲဒီမှာ layer 3 က best-effort သက်သက်ပါ (Availability Group များ
    အတွက် `ApplicationIntent=ReadOnly`) နဲ့ layer 1–2 က အာမခံချက်ကို
-   ထမ်းထားပါတယ်။ Redis/MongoDB mutation တွေက explicit confirm
+   ထမ်းထားပါတယ် — အဲဒီမှာ မာကျောတဲ့ အာမခံချက်လိုရင် (နေရာတိုင်းမှာ
+   defence-in-depth အဖြစ်လည်း) **SELECT-only account** နဲ့ ချိတ်ပါ၊
+   database အလိုက် ဥပမာတွေကို
+   [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md#18-safety-read-only-means-read-only)
+   မှာ ကြည့်ပါ။ Redis/MongoDB mutation တွေက explicit confirm
    လိုအပ်ပြီး read-only profile တွေမှာ လုံးဝ ငြင်းပါတယ်။
 
 Mutation တွေက နေရာတိုင်းမှာ စည်းမျဉ်းတစ်ခုတည်း လိုက်နာပါတယ်:
