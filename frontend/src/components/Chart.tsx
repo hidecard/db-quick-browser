@@ -23,9 +23,9 @@ const W = 720;
 const H = 320;
 const PAD = { l: 64, r: 16, t: 16, b: 44 };
 
-export function ResultChart({ columns, rows }: { columns: string[]; rows: Cell[][] }) {
+export function ResultChart({ columns, rows, initialKind = 'bar' }: { columns: string[]; rows: Cell[][]; initialKind?: 'bar' | 'line' }) {
   const numeric = useMemo(() => numericColumns(columns, rows), [columns, rows]);
-  const [kind, setKind] = useState<'bar' | 'line'>('bar');
+  const [kind, setKind] = useState<'bar' | 'line'>(initialKind);
   const [xIdx, setXIdx] = useState(0);
   const [yIdx, setYIdx] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);

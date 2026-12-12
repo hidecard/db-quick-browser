@@ -366,6 +366,48 @@ export interface ScheduleRun { id:number; scheduleId:number; startedAt:string; s
 export interface HistoryAnalytics { totalRuns:number; totalErrors:number; mostRun:{sql:string;runs:number;avgMs:number;maxMs:number;lastRunAt:string;profileId:number}[]; slowest:{sql:string;runs:number;avgMs:number;maxMs:number;lastRunAt:string;profileId:number}[]; perDay:{day:string;runs:number}[]; perProfile:{profileId:number;runs:number;avgMs:number;errors:number}[] }
 export interface RowBookmark { id:number; profileId:number; table:string; key:KeyValue[]; label:string; createdAt:string }
 
+// --- Phase 9: Explore (search/quality/docs/notebook/format/geo/vector/
+// git sync/Redis/Mongo/data files/perf/grants) ---
+
+export interface GlobalSearchRequest { sessionId:string; term:string; limitPerTable:number; jobId:string }
+export interface GlobalSearchHit { table:string; column:string; rowKey:KeyValue[]; value:string }
+export interface GlobalSearchTable { table:string; hits:GlobalSearchHit[]; truncated:boolean }
+export interface GlobalSearchResult { term:string; tables:GlobalSearchTable[]; totalHits:number; tablesScanned:number; tablesSkipped:number; columnsScanned:number; truncated:boolean; note:string; durationMs:number }
+export interface QualityColumn { column:string; type:string; notNull:boolean; nullCount:number; nullPct:number; emptyCount:number; invalidCount:number; patternKind:string; sampledCount:number; flags:string[] }
+export interface QualityOrphan { fromColumn:string; toTable:string; toColumn:string; orphans:number; checked:number }
+export interface QualityReport { table:string; rowCount:number; columns:QualityColumn[]; orphans:QualityOrphan[]; duplicateGroups:number; duplicateRows:number; method:string; durationMs:number }
+export interface SchemaDoc { format:string; filename:string; content:string; tableCount:number }
+export interface NotebookCell { id:string; kind:string; source:string; chartType?:string }
+export interface Notebook { version:number; title:string; cells:NotebookCell[] }
+export interface NotebookCellResult { cellId:string; columns:string[]; rows:Cell[][]; error?:string }
+export interface LintWarning { rule:string; message:string; severity:string; position:number }
+export interface FormatLintResult { formatted:string; warnings:LintWarning[] }
+export interface GeoPoint { x:number; y:number }
+export interface GeoGeometry { type:string; rings:GeoPoint[][]; parts:number }
+export interface GeoRow { rowKey:KeyValue[]; geometry:GeoGeometry; raw:string }
+export interface GeoBBox { minX:number; minY:number; maxX:number; maxY:number }
+export interface GeoPreview { table:string; column:string; rows:GeoRow[]; bbox?:GeoBBox; scanned:number; skipped:number; method:string }
+export interface VectorSimilarityRequest { sessionId:string; table:string; column:string; queryVector:string; referenceKey:KeyValue[]; metric:string; limit:number }
+export interface VectorMatch { rowKey:KeyValue[]; distance:number; preview:string }
+export interface VectorSimilarityResult { table:string; column:string; metric:string; dimensions:number; matches:VectorMatch[]; rowsScanned:number; skipped:number; truncated:boolean; method:string; durationMs:number }
+export interface GitSyncStatus { dir:string; isRepo:boolean; branch:string; remote:string; dirty:boolean; changedFiles:string[]; ahead:number; behind:number; sqlFiles:number; detail:string }
+export interface GitSyncResult { ok:boolean; message:string; files:string[]; count:number }
+export interface RedisKeyInfo { key:string; type:string; ttlSeconds:number }
+export interface RedisScanResult { keys:RedisKeyInfo[]; nextCursor:number; pattern:string; database:number }
+export interface RedisEntry { field:string; value:string; score:number }
+export interface RedisKeyDetail { key:string; type:string; exists:boolean; ttlSeconds:number; value:string; entries:RedisEntry[]; size:number; truncated:boolean; note:string }
+export interface RedisMutationResult { ok:boolean; key:string; affected:number; message:string }
+export interface MongoCollectionInfo { name:string; type:string; estimatedDocs:number }
+export interface MongoFindResult { collection:string; documents:string[]; count:number; limit:number; truncated:boolean }
+export interface MongoMutationResult { ok:boolean; collection:string; affected:number; insertedId:string; message:string }
+export interface DataFileColumn { name:string; type:string }
+export interface DataFileResult { profileId:number; profile:Profile; sourcePath:string; tempDbPath:string; table:string; rowCount:number; columns:DataFileColumn[]; format:string; truncated:boolean; note:string }
+export interface PerfTableSize { table:string; rows:number; sizeBytes:number }
+export interface PerfSlowQuery { sql:string; calls:number; avgMs:number; totalMs:number; source:string }
+export interface PerfStats { driver:string; serverVersion:string; database:string; databaseSizeBytes:number; tableSizes:PerfTableSize[]; activeConnections:number; uptimeSec:number; cacheHitRatio:number; slowQueries:PerfSlowQuery[]; notes:string[]; durationMs:number }
+export interface UserGrants { name:string; host:string; roles:string[]; grants:string[] }
+export interface UsersGrantsResult { supported:boolean; driver:string; note:string; users:UserGrants[] }
+
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
   SaveProfile(p: Profile): Promise<Profile>;
@@ -450,6 +492,37 @@ export interface Api {
   ListBookmarks(profileId:number):Promise<RowBookmark[]>;
   AddBookmark(b:RowBookmark):Promise<RowBookmark>;
   DeleteBookmark(id:number):Promise<void>;
+  // Phase 9 Explore
+  GlobalSearch(req:GlobalSearchRequest):Promise<GlobalSearchResult>;
+  RunQualityChecks(sessionId:string,table:string):Promise<QualityReport>;
+  ExportQualityReport(report:QualityReport,format:string):Promise<string>;
+  GenerateSchemaDoc(sessionId:string,format:string):Promise<SchemaDoc>;
+  SaveNotebookFile(path:string,nb:Notebook):Promise<string>;
+  LoadNotebookFile(path:string):Promise<Notebook>;
+  ExportNotebookHTML(nb:Notebook,results:NotebookCellResult[]):Promise<string>;
+  FormatAndLint(sql:string):Promise<FormatLintResult>;
+  GetGeoPreview(sessionId:string,table:string,column:string,limit:number):Promise<GeoPreview>;
+  VectorSimilarity(req:VectorSimilarityRequest):Promise<VectorSimilarityResult>;
+  GitSyncStatus(dir:string):Promise<GitSyncStatus>;
+  GitSyncInit(dir:string,remote:string):Promise<GitSyncResult>;
+  GitSyncPull(dir:string):Promise<GitSyncResult>;
+  GitSyncPush(dir:string,message:string):Promise<GitSyncResult>;
+  ExportSavedQueriesToDir(dir:string):Promise<GitSyncResult>;
+  ImportSavedQueriesFromDir(dir:string):Promise<GitSyncResult>;
+  RedisScan(profileId:number,pattern:string,cursor:number,count:number):Promise<RedisScanResult>;
+  RedisGetKey(profileId:number,key:string):Promise<RedisKeyDetail>;
+  RedisSetString(profileId:number,key:string,value:string,confirm:boolean):Promise<RedisMutationResult>;
+  RedisDeleteKey(profileId:number,key:string,confirm:boolean):Promise<RedisMutationResult>;
+  RedisSetTTL(profileId:number,key:string,ttlSeconds:number,confirm:boolean):Promise<RedisMutationResult>;
+  MongoListCollections(profileId:number):Promise<MongoCollectionInfo[]>;
+  MongoFind(profileId:number,collection:string,filterJSON:string,limit:number):Promise<MongoFindResult>;
+  MongoInsertDocument(profileId:number,collection:string,docJSON:string,confirm:boolean):Promise<MongoMutationResult>;
+  MongoUpdateDocument(profileId:number,collection:string,idJSON:string,docJSON:string,confirm:boolean):Promise<MongoMutationResult>;
+  MongoDeleteDocument(profileId:number,collection:string,idJSON:string,confirm:boolean):Promise<MongoMutationResult>;
+  PickDataFile():Promise<string>;
+  OpenDataFile(path:string):Promise<DataFileResult>;
+  GetPerfStats(sessionId:string):Promise<PerfStats>;
+  ListUsersGrants(sessionId:string):Promise<UsersGrantsResult>;
 }
 
 declare global {
@@ -655,6 +728,27 @@ let mockProfiles: Profile[] = [
     secretRef: 'mock-secret-4', hasPassword: true,
     group: 'AtuThin', color: 'prod', readOnly: true,
   },
+  {
+    ...mockProfileBase,
+    id: 5, name: 'easyzay-sqlserver', driver: 'sqlserver',
+    host: 'sql.easyzay.com', port: 1433, database: 'easyzay',
+    username: 'easyzay_app', schema: 'dbo', tlsMode: 'preferred',
+    secretRef: 'mock-secret-5', hasPassword: true,
+    group: 'EasyZay', color: 'staging',
+  },
+  {
+    ...mockProfileBase,
+    id: 6, name: 'cache-redis', driver: 'redis',
+    host: '127.0.0.1', port: 6379, database: '0',
+    group: 'Local', color: 'local',
+  },
+  {
+    ...mockProfileBase,
+    id: 7, name: 'atuthin-mongo', driver: 'mongodb',
+    host: '127.0.0.1', port: 27017, database: 'atuthin',
+    username: 'atuthin_app', secretRef: 'mock-secret-7', hasPassword: true,
+    group: 'AtuThin', color: 'staging',
+  },
 ];
 let mockHistory: HistoryEntry[] = [];
 let mockSessionProfile: Profile | null = null;
@@ -664,6 +758,9 @@ const mockVersions: Record<string, string> = {
   sqlite: '3.50.0',
   mysql: '8.4.0',
   postgres: '16.4',
+  sqlserver: '16.0.1000.6',
+  redis: '7.4.1',
+  mongodb: '8.0.4',
 };
 
 
@@ -1089,6 +1186,42 @@ function mockExplain(sql: string, analyze: boolean): ExplainResult {
 
 let mockSchedules: ExportSchedule[] = [{ id:1, name:'Nightly users export', profileId:1, table:'users', query:'', format:'csv', folder:'/mock/exports', frequency:'daily', timeOfDay:'02:00', weekday:1, enabled:true, lastRunAt:'2026-12-12T02:00:00Z', lastStatus:'ok', nextRunAt:'2026-12-13T02:00:00Z', createdAt:'2026-12-01T00:00:00Z' }];
 let mockBookmarks: RowBookmark[] = [{ id:1, profileId:1, table:'users', key:[{column:'id',value:{isNull:false,value:'1'}}], label:'First user', createdAt:'2026-12-12T00:00:00Z' }];
+// Phase 9 mock state: Redis keys + Mongo documents (sample data).
+interface MockRedisValue { type:string; ttl:number; value:string; entries?:RedisEntry[] }
+const mockRedis: Record<string, MockRedisValue> = {
+  'session:arkar': { type:'string', ttl:3421, value:'{"user":"Arkar Yan","city":"Yangon"}' },
+  'cache:home:banner': { type:'string', ttl:-1, value:'<h1>AtuThin</h1>' },
+  'counter:orders:today': { type:'string', ttl:86400, value:'1284' },
+  'user:1:profile': { type:'hash', ttl:-1, value:'', entries:[
+    { field:'name', value:'Arkar Yan', score:0 }, { field:'city', value:'Yangon', score:0 },
+    { field:'phone', value:'09-777-123456', score:0 } ] },
+  'queue:emails': { type:'list', ttl:-1, value:'', entries:[
+    { field:'', value:'welcome:user-42', score:0 }, { field:'', value:'receipt:order-1284', score:0 } ] },
+  'tags:popular': { type:'set', ttl:-1, value:'', entries:[
+    { field:'', value:'ged', score:0 }, { field:'', value:'korean', score:0 }, { field:'', value:'python', score:0 } ] },
+  'leaderboard:weekly': { type:'zset', ttl:604800, value:'', entries:[
+    { field:'thiri', value:'thiri', score:980 }, { field:'arkar', value:'arkar', score:870 } ] },
+};
+const mockMongo: Record<string, Record<string, unknown>[]> = {
+  users: [
+    { _id:{ $oid:'65f1a2b3c4d5e6f708192a3b' }, name:'Arkar Yan', city:'Yangon', courses:12 },
+    { _id:{ $oid:'65f1a2b3c4d5e6f708192a3c' }, name:'Thiri May', city:'Mandalay', courses:7 },
+    { _id:{ $oid:'65f1a2b3c4d5e6f708192a3d' }, name:'Nilar Win', city:'Bago', courses:3 },
+  ],
+  orders: [
+    { _id:{ $oid:'65f1a2b3c4d5e6f708192a40' }, user:'Arkar Yan', total:184200, status:'paid' },
+    { _id:{ $oid:'65f1a2b3c4d5e6f708192a41' }, user:'Thiri May', total:92000, status:'pending' },
+  ],
+  events: [
+    { _id:{ $oid:'65f1a2b3c4d5e6f708192a50' }, kind:'login', city:'Yangon' },
+  ],
+};
+function mockGuardNoSQL(profileId:number, confirm:boolean, what:string): void {
+  const profile = mockProfiles.find((x) => x.id === profileId);
+  if (profile?.readOnly) throw new Error('read_only: This profile is read-only — ' + what + ' is disabled');
+  if (!confirm) throw new Error('confirmation_required: Confirm before ' + what);
+}
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -1125,6 +1258,9 @@ const mockApi: Api = {
   async ConnectProfile(id) {
     const profile = mockProfiles.find((x) => x.id === id);
     if (!profile) throw new Error('profile_not_found: Profile not found');
+    if (profile.driver === 'redis' || profile.driver === 'mongodb') {
+      throw new Error('unsupported_driver: ' + profile.driver + ' profiles have no SQL session — open them in the Explore tab');
+    }
     mockSessionProfile = profile;
     return {
       id: `mock-session-${profile.id}`, profileId: profile.id, profileName: profile.name,
@@ -1834,6 +1970,286 @@ const mockApi: Api = {
   async ListBookmarks() { return mockBookmarks; },
   async AddBookmark(b) { const saved={...b,id:Date.now(),createdAt:new Date().toISOString()}; mockBookmarks.unshift(saved); return saved; },
   async DeleteBookmark(id) { mockBookmarks = mockBookmarks.filter(x=>x.id!==id); },
+  // --- Phase 9 Explore mocks (sample data) ---
+  async GlobalSearch(req) {
+    const term = req.term.trim();
+    const tables: GlobalSearchTable[] = [];
+    let total = 0; let cols = 0;
+    for (const [name, t] of Object.entries(mockTables)) {
+      const hits: GlobalSearchHit[] = [];
+      t.columns.forEach((c, ci) => {
+        if (!/TEXT|VARCHAR|CHAR|JSON/i.test(c.type)) return;
+        cols += 1;
+        for (const row of t.rows) {
+          const v = row[ci]?.value ?? '';
+          if (term && v.toLowerCase().includes(term.toLowerCase())) {
+            const pkIdx = t.columns.findIndex((x) => x.pk);
+            hits.push({ table: name, column: c.name, value: v.slice(0, 200),
+              rowKey: pkIdx >= 0 ? [{ column: t.columns[pkIdx].name, value: { isNull: false, value: row[pkIdx]?.value ?? '' } }] : [] });
+            if (hits.length >= (req.limitPerTable || 20)) break;
+          }
+        }
+      });
+      if (hits.length) { tables.push({ table: name, hits, truncated: false }); total += hits.length; }
+    }
+    return { term, tables, totalHits: total, tablesScanned: Object.keys(mockTables).length,
+      tablesSkipped: 0, columnsScanned: cols, truncated: false,
+      note: 'Views are skipped. Caps: 200 tables, 50 text columns per table, 500 hits total. (mock sample data)',
+      durationMs: 6 };
+  },
+  async RunQualityChecks(_sessionId, table) {
+    const t = mockTables[table];
+    if (!t) throw new Error('unknown_table: Table not found: ' + table);
+    const columns: QualityColumn[] = t.columns.map((c, ci) => {
+      const nullCount = t.rows.filter((r) => r[ci]?.kind === 'null').length;
+      const emptyCount = /TEXT|VARCHAR|CHAR/i.test(c.type)
+        ? t.rows.filter((r) => r[ci]?.value === '').length : 0;
+      const kind = /email/i.test(c.name) ? 'email' : /phone/i.test(c.name) ? 'phone' : '';
+      const sampled = kind ? t.rows.filter((r) => r[ci]?.kind !== 'null') : [];
+      const invalid = kind === 'email'
+        ? sampled.filter((r) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r[ci]?.value ?? '')).length
+        : kind === 'phone'
+          ? sampled.filter((r) => !/^[+0-9][0-9\s-]{6,}$/.test(r[ci]?.value ?? '')).length : -1;
+      const nullPct = t.rows.length ? Math.round((nullCount / t.rows.length) * 1000) / 10 : 0;
+      const flags: string[] = [];
+      if (nullPct > 50) flags.push('high-null');
+      if (t.rows.length && nullCount === t.rows.length) flags.push('all-null');
+      if (emptyCount > 0) flags.push('empty-strings');
+      return { column: c.name, type: c.type, notNull: c.notNull, nullCount, nullPct,
+        emptyCount, invalidCount: invalid, patternKind: kind, sampledCount: sampled.length, flags };
+    });
+    const orphans: QualityOrphan[] = (mockForeignKeys[table] ?? []).map((fk) => ({
+      fromColumn: fk.fromColumn, toTable: fk.toTable, toColumn: fk.toColumn,
+      orphans: table === 'orders' ? 2 : 0, checked: t.rows.length,
+    }));
+    return { table, rowCount: t.rows.length, columns, orphans,
+      duplicateGroups: table === 'users' ? 1 : 0, duplicateRows: table === 'users' ? 1 : 0,
+      method: 'Counts are exact aggregate queries; email/phone patterns checked on a capped sample; duplicates group on all non-key columns; orphans are anti-joins per foreign key. (mock sample data)',
+      durationMs: 9 };
+  },
+  async ExportQualityReport(report, format) {
+    if (format === 'csv') {
+      const lines = ['column,type,null_count,null_pct,empty_count,invalid_count,pattern,flags'];
+      for (const c of report.columns) {
+        lines.push([c.column, c.type, c.nullCount, c.nullPct, c.emptyCount, c.invalidCount, c.patternKind, c.flags.join('|')].join(','));
+      }
+      return lines.join('\n') + '\n';
+    }
+    return JSON.stringify(report, null, 2);
+  },
+  async GenerateSchemaDoc(_sessionId, format) {
+    const names = Object.keys(mockTables);
+    if (format === 'html') {
+      const body = names.map((n) => `<h2>${n}</h2><ul>${mockTables[n].columns.map((c) => `<li><code>${c.name}</code> ${c.type}${c.pk ? ' (PK)' : ''}</li>`).join('')}</ul>`).join('\n');
+      return { format, filename: 'schema-docs.html', tableCount: names.length,
+        content: `<!doctype html><html><head><meta charset="utf-8"><title>Schema documentation (mock)</title></head><body><h1>Schema documentation</h1>${body}</body></html>` };
+    }
+    const body = names.map((n) => `## ${n}\n\n| Column | Type | PK |\n| --- | --- | --- |\n${mockTables[n].columns.map((c) => `| ${c.name} | ${c.type} | ${c.pk ? 'yes' : ''} |`).join('\n')}`).join('\n\n');
+    return { format: 'md', filename: 'schema-docs.md', tableCount: names.length,
+      content: `# Schema documentation (mock sample data)\n\n${body}\n` };
+  },
+  async SaveNotebookFile(path, _nb) { return path || '/mock/notebook.dbqnb'; },
+  async LoadNotebookFile(path) {
+    return { version: 1, title: 'Loaded notebook (mock)', cells: [
+      { id: 'c1', kind: 'markdown', source: `# Loaded from ${path || 'file'}\nSample notebook returned by the browser mock.` },
+      { id: 'c2', kind: 'sql', source: 'SELECT city, COUNT(*) AS users FROM users GROUP BY city;' },
+      { id: 'c3', kind: 'chart', source: 'SELECT city, COUNT(*) AS users FROM users GROUP BY city;', chartType: 'bar' },
+    ] };
+  },
+  async ExportNotebookHTML(nb, results) {
+    const cells = nb.cells.map((c) => {
+      const r = results.find((x) => x.cellId === c.id);
+      const out = r?.error ? `<p>Error: ${r.error}</p>`
+        : r && r.columns.length ? `<table border="1"><tr>${r.columns.map((h) => `<th>${h}</th>`).join('')}</tr>${r.rows.map((row) => `<tr>${row.map((v) => `<td>${v.kind === 'null' ? 'NULL' : v.value}</td>`).join('')}</tr>`).join('')}</table>` : '';
+      return `<section><pre>${c.source}</pre>${out}</section>`;
+    }).join('\n');
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${nb.title}</title></head><body><h1>${nb.title}</h1>${cells}</body></html>`;
+  },
+  async FormatAndLint(sql) {
+    const warnings: LintWarning[] = [];
+    if (/\bselect\s+\*/i.test(sql)) warnings.push({ rule: 'select-star', severity: 'warning', position: sql.toLowerCase().indexOf('select'), message: 'SELECT * reads every column — name the columns you need.' });
+    if (/\b(delete|update)\b/i.test(sql) && !/\bwhere\b/i.test(sql)) warnings.push({ rule: 'missing-where', severity: 'error', position: -1, message: 'DELETE/UPDATE without WHERE affects every row.' });
+    if (/\bdrop\s+table\b/i.test(sql)) warnings.push({ rule: 'drop-table', severity: 'error', position: -1, message: 'DROP TABLE permanently removes the table and its data.' });
+    if (!/\blimit\b/i.test(sql) && /^\s*select\b/i.test(sql)) warnings.push({ rule: 'no-limit', severity: 'info', position: -1, message: 'No LIMIT — a large table will return every row.' });
+    const formatted = sql.trim()
+      .replace(/\s+/g, ' ')
+      .replace(/\b(select|from|where|group by|order by|having|limit|join|left join|inner join|union all|union)\b/gi, (m) => '\n' + m.toUpperCase())
+      .replace(/^\n/, '')
+      .replace(/,\s*/g, ', ');
+    return { formatted, warnings };
+  },
+  async GetGeoPreview(_sessionId, table, column, _limit) {
+    const pt = (x: number, y: number): GeoPoint => ({ x, y });
+    const rows: GeoRow[] = [
+      { rowKey: [{ column: 'id', value: { isNull: false, value: '1' } }], raw: 'POINT(96.17 16.84)',
+        geometry: { type: 'Point', parts: 1, rings: [[pt(96.17, 16.84)]] } },
+      { rowKey: [{ column: 'id', value: { isNull: false, value: '2' } }], raw: 'POINT(96.12 16.78)',
+        geometry: { type: 'Point', parts: 1, rings: [[pt(96.12, 16.78)]] } },
+      { rowKey: [{ column: 'id', value: { isNull: false, value: '3' } }], raw: 'LINESTRING(96.10 16.75, 96.17 16.84, 96.22 16.90)',
+        geometry: { type: 'LineString', parts: 1, rings: [[pt(96.10, 16.75), pt(96.17, 16.84), pt(96.22, 16.90)]] } },
+      { rowKey: [{ column: 'id', value: { isNull: false, value: '4' } }], raw: 'POLYGON((96.08 16.72, 96.26 16.72, 96.26 16.94, 96.08 16.94, 96.08 16.72))',
+        geometry: { type: 'Polygon', parts: 1, rings: [[pt(96.08, 16.72), pt(96.26, 16.72), pt(96.26, 16.94), pt(96.08, 16.94), pt(96.08, 16.72)]] } },
+    ];
+    return { table, column, rows, bbox: { minX: 96.08, minY: 16.72, maxX: 96.26, maxY: 16.94 },
+      scanned: 5, skipped: 1,
+      method: 'WKT/GeoJSON text parsed in Go; PostGIS geometry read as text. Offline SVG map — no tiles. (mock sample data: Yangon area)' };
+  },
+  async VectorSimilarity(req) {
+    const matches: VectorMatch[] = [1, 2, 3, 4, 5].map((i) => ({
+      rowKey: [{ column: 'id', value: { isNull: false, value: String(i) } }],
+      distance: Math.round((req.metric === 'l2' ? 0.12 * i : 0.03 * i) * 1000) / 1000,
+      preview: `[0.${i}1, -0.0${i}, 0.42, …]`,
+    }));
+    return { table: req.table, column: req.column, metric: req.metric || 'cosine', dimensions: 384,
+      matches: matches.slice(0, req.limit || 20), rowsScanned: 128, skipped: 2, truncated: false,
+      method: 'Distances computed in Go over up to 5,000 scanned rows; lower distance = closer. (mock sample data)',
+      durationMs: 7 };
+  },
+  async GitSyncStatus(dir) {
+    return { dir, isRepo: Boolean(dir), branch: 'main', remote: 'git@github.com:hidecard/saved-queries.git',
+      dirty: true, changedFiles: ['users-by-city.sql'], ahead: 1, behind: 0, sqlFiles: 12,
+      detail: dir ? 'Mock status — sample data.' : 'Choose a folder first.' };
+  },
+  async GitSyncInit(dir, remote) {
+    return { ok: true, count: 0, files: [], message: `Initialized git repo in ${dir}${remote ? ' with remote ' + remote : ''} (mock)` };
+  },
+  async GitSyncPull(dir) {
+    return { ok: true, count: 2, files: ['orders-daily.sql', 'users-by-city.sql'], message: `Pulled latest saved queries into ${dir} — fast-forward only, never forced (mock)` };
+  },
+  async GitSyncPush(dir, message) {
+    return { ok: true, count: 1, files: ['users-by-city.sql'], message: `Committed "${message || 'Update saved queries'}" and pushed from ${dir} (mock)` };
+  },
+  async ExportSavedQueriesToDir(dir) {
+    return { ok: true, count: 3, files: ['users-by-city.sql', 'orders-daily.sql', 'revenue.sql'], message: `Exported 3 saved queries to ${dir} (mock)` };
+  },
+  async ImportSavedQueriesFromDir(dir) {
+    return { ok: true, count: 2, files: ['orders-daily.sql', 'revenue.sql'], message: `Imported 2 saved queries from ${dir} (mock)` };
+  },
+  async RedisScan(_profileId, pattern, cursor, _count) {
+    const all = Object.entries(mockRedis).map(([key, v]) => ({ key, type: v.type, ttlSeconds: v.ttl }));
+    const rx = new RegExp('^' + (pattern || '*').replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+    const matched = all.filter((k) => rx.test(k.key));
+    const start = Number(cursor) || 0;
+    const page = matched.slice(start, start + 4);
+    const next = start + 4 < matched.length ? start + 4 : 0;
+    return { keys: page, nextCursor: next, pattern: pattern || '*', database: 0 };
+  },
+  async RedisGetKey(_profileId, key) {
+    const v = mockRedis[key];
+    if (!v) return { key, type: 'none', exists: false, ttlSeconds: -2, value: '', entries: [], size: -1, truncated: false, note: 'Key does not exist (mock).' };
+    return { key, type: v.type, exists: true, ttlSeconds: v.ttl,
+      value: v.type === 'string' ? v.value : '', entries: v.entries ?? [],
+      size: v.type === 'string' ? v.value.length : (v.entries?.length ?? 0),
+      truncated: false, note: 'Mock sample data.' };
+  },
+  async RedisSetString(profileId, key, value, confirm) {
+    mockGuardNoSQL(profileId, confirm, 'setting a Redis key');
+    mockRedis[key] = { type: 'string', ttl: mockRedis[key]?.ttl ?? -1, value };
+    return { ok: true, key, affected: 1, message: `Set ${key} (mock)` };
+  },
+  async RedisDeleteKey(profileId, key, confirm) {
+    mockGuardNoSQL(profileId, confirm, 'deleting a Redis key');
+    const existed = key in mockRedis;
+    delete mockRedis[key];
+    return { ok: true, key, affected: existed ? 1 : 0, message: existed ? `Deleted ${key} (mock)` : `${key} did not exist (mock)` };
+  },
+  async RedisSetTTL(profileId, key, ttlSeconds, confirm) {
+    mockGuardNoSQL(profileId, confirm, 'changing a Redis TTL');
+    if (mockRedis[key]) mockRedis[key].ttl = ttlSeconds;
+    return { ok: true, key, affected: mockRedis[key] ? 1 : 0, message: `TTL of ${key} set to ${ttlSeconds}s (mock)` };
+  },
+  async MongoListCollections(_profileId) {
+    return Object.entries(mockMongo).map(([name, docs]) => ({
+      name, type: 'collection', estimatedDocs: docs.length,
+    }));
+  },
+  async MongoFind(_profileId, collection, filterJSON, limit) {
+    const docs = mockMongo[collection] ?? [];
+    let filter: Record<string, unknown> = {};
+    try { filter = JSON.parse(filterJSON || '{}') as Record<string, unknown>; }
+    catch { throw new Error('invalid_filter: Filter is not valid JSON — fix the filter and try again'); }
+    const matched = docs.filter((d) => Object.entries(filter).every(([k, v]) => {
+      const got = (d as Record<string, unknown>)[k];
+      return JSON.stringify(got) === JSON.stringify(v);
+    }));
+    const lim = Math.min(200, Math.max(1, limit || 50));
+    return { collection, documents: matched.slice(0, lim).map((d) => JSON.stringify(d)),
+      count: matched.length, limit: lim, truncated: matched.length > lim };
+  },
+  async MongoInsertDocument(profileId, collection, docJSON, confirm) {
+    mockGuardNoSQL(profileId, confirm, 'inserting a MongoDB document');
+    let doc: Record<string, unknown>;
+    try { doc = JSON.parse(docJSON) as Record<string, unknown>; }
+    catch { throw new Error('invalid_document: Document is not valid JSON — fix it and try again'); }
+    if (!doc._id) doc._id = { $oid: 'mock' + Date.now().toString(16) };
+    (mockMongo[collection] ??= []).push(doc);
+    return { ok: true, collection, affected: 1, insertedId: JSON.stringify(doc._id), message: `Inserted into ${collection} (mock)` };
+  },
+  async MongoUpdateDocument(profileId, collection, idJSON, docJSON, confirm) {
+    mockGuardNoSQL(profileId, confirm, 'updating a MongoDB document');
+    let doc: Record<string, unknown>;
+    try { doc = JSON.parse(docJSON) as Record<string, unknown>; }
+    catch { throw new Error('invalid_document: Document is not valid JSON — fix it and try again'); }
+    const docs = mockMongo[collection] ?? [];
+    const i = docs.findIndex((d) => JSON.stringify((d as Record<string, unknown>)._id) === idJSON);
+    if (i >= 0) docs[i] = { ...docs[i], ...doc, _id: (docs[i] as Record<string, unknown>)._id };
+    return { ok: true, collection, affected: i >= 0 ? 1 : 0, insertedId: '', message: i >= 0 ? `Updated document in ${collection} (mock)` : 'No document matched that _id (mock)' };
+  },
+  async MongoDeleteDocument(profileId, collection, idJSON, confirm) {
+    mockGuardNoSQL(profileId, confirm, 'deleting a MongoDB document');
+    const docs = mockMongo[collection] ?? [];
+    const before = docs.length;
+    mockMongo[collection] = docs.filter((d) => JSON.stringify((d as Record<string, unknown>)._id) !== idJSON);
+    const affected = before - mockMongo[collection].length;
+    return { ok: true, collection, affected, insertedId: '', message: affected ? `Deleted document from ${collection} (mock)` : 'No document matched that _id (mock)' };
+  },
+  async PickDataFile() { return '~/Downloads/sales-2026.parquet'; },
+  async OpenDataFile(path) {
+    const base = path.split(/[\\/]/).pop() ?? 'data';
+    const table = base.replace(/\.[^.]+$/, '').replace(/[^a-z0-9]+/gi, '_').toLowerCase() || 'data';
+    const format = /\.parquet|\.pq$/i.test(path) ? 'parquet' : /\.csv|\.tsv$/i.test(path) ? 'csv' : 'json';
+    const profile: Profile = { ...mockProfileBase, id: Math.max(0, ...mockProfiles.map((x) => x.id)) + 1,
+      name: 'File: ' + base, driver: 'sqlite', path: '/tmp/db-quick-browser-files/' + table + '.db',
+      group: 'Data files', color: 'local', readOnly: true };
+    mockProfiles = [...mockProfiles, profile];
+    return { profileId: profile.id, profile, sourcePath: path,
+      tempDbPath: profile.path, table: 'users', rowCount: 1284,
+      columns: [{ name: 'id', type: 'INTEGER' }, { name: 'name', type: 'TEXT' }, { name: 'city', type: 'TEXT' }],
+      format, truncated: false,
+      note: `Imported ${base} into a temporary read-only SQLite database — query it like any table; the original file is untouched. (mock sample data)` };
+  },
+  async GetPerfStats(_sessionId) {
+    const driver = mockSessionProfile?.driver ?? 'sqlite';
+    return { driver, serverVersion: `${mockVersions[driver] ?? '0.0.0'} (mock)`,
+      database: mockSessionProfile?.database || mockSessionProfile?.path || 'atuthin.db',
+      databaseSizeBytes: 48 * 1024 * 1024,
+      tableSizes: Object.entries(mockTables).map(([table, t]) => ({
+        table, rows: t.rows.length, sizeBytes: t.rows.length * 4096,
+      })).sort((a, b) => b.sizeBytes - a.sizeBytes),
+      activeConnections: driver === 'sqlite' ? -1 : 7,
+      uptimeSec: driver === 'sqlite' ? -1 : 86400 * 3 + 3600,
+      cacheHitRatio: driver === 'sqlite' ? -1 : 0.982,
+      slowQueries: [
+        { sql: 'SELECT * FROM orders JOIN users ON users.id = orders.user_id WHERE orders.total > 100000', calls: 42, avgMs: 640, totalMs: 26880, source: 'local history' },
+        { sql: 'SELECT city, COUNT(*) FROM users GROUP BY city', calls: 128, avgMs: 85, totalMs: 10880, source: 'local history' },
+      ],
+      notes: driver === 'sqlite'
+        ? ['SQLite has no server connections, uptime or cache ratio — shown as n/a.', 'Slow queries come from local history on this machine. (mock sample data)']
+        : ['Slow queries come from local history on this machine. (mock sample data)'],
+      durationMs: 11 };
+  },
+  async ListUsersGrants(_sessionId) {
+    const driver = mockSessionProfile?.driver ?? 'sqlite';
+    if (driver === 'sqlite') {
+      return { supported: false, driver, users: [],
+        note: 'SQLite has no database users or grants — file permissions control access. Connect to MySQL, PostgreSQL or SQL Server to see users here. (mock)' };
+    }
+    return { supported: true, driver, note: 'Read-only view. (mock sample data)', users: [
+      { name: 'app_user', host: '%', roles: ['readwrite'], grants: ['SELECT, INSERT, UPDATE, DELETE on app.*'] },
+      { name: 'report_ro', host: '10.0.0.%', roles: ['readonly'], grants: ['SELECT on app.*'] },
+      { name: 'admin', host: 'localhost', roles: ['db_owner'], grants: ['ALL PRIVILEGES'] },
+    ] };
+  },
 };
 
 export const api: Api = new Proxy({} as Api, {
