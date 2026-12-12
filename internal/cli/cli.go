@@ -123,6 +123,10 @@ dispatch:
 		return e.cmdQuality(rest)
 	case "ping":
 		return e.cmdPing(rest)
+	case "redis":
+		return e.cmdRedis(rest)
+	case "mongo":
+		return e.cmdMongo(rest)
 	default:
 		fmt.Fprintf(stderr, "error: unknown command %q\n\n", cmd)
 		fmt.Fprint(stderr, helpText)
@@ -336,7 +340,7 @@ func (e *env) connectSQL(p model.Profile) (*conn, error) {
 	if drivers.IsNoSQL(p.Driver) {
 		return nil, guardErr(
 			"profile %q is a %s profile — SQL commands are not supported for Redis/MongoDB; "+
-				"use `dbqb ping --profile %s` to test it and the desktop Explore tab to browse it",
+				"use `dbqb redis` / `dbqb mongo` (read-only) or `dbqb ping --profile %s`",
 			p.Name, strings.ToLower(p.Driver), p.Name)
 	}
 	dialect, err := drivers.For(p)

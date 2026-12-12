@@ -14,6 +14,8 @@ Commands:
   search                   Global text search across tables
   quality                  Data-quality report for one table
   ping                     Test a profile connection (SQL, Redis, MongoDB)
+  redis get|scan|export    Read Redis keys (read-only, JSON export)
+  mongo find|export        Read MongoDB documents (read-only, JSON/NDJSON)
   version                  Print the dbqb version
   help [command]           Show this help, or help for one command
 
@@ -40,6 +42,10 @@ Examples:
   dbqb diff --profile-a staging --profile-b prod --table users
   dbqb search --profile shop "yangon"
   dbqb quality --profile shop --table users
+  dbqb redis scan --profile cache --pattern "session:*" --limit 50
+  dbqb redis get --profile cache session:abc --format json
+  dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+  dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
 `
 
 var commandHelpText = map[string]string{
@@ -62,7 +68,7 @@ any of them runs: read-only profiles reject mutations, and
 destructive statements (DROP/TRUNCATE/ALTER, UPDATE/DELETE without
 WHERE) require --yes. Results are capped at --limit rows (default:
 the app result-cap setting); truncation is reported. Redis/MongoDB
-profiles have no SQL — use dbqb ping for those.
+profiles have no SQL — use dbqb redis / dbqb mongo for those.
 
 Examples:
   dbqb query --profile shop "SELECT COUNT(*) FROM orders"
@@ -127,6 +133,46 @@ Works for SQL drivers, Redis and MongoDB.
 
 Example:
   dbqb ping --profile prod-mysql
+`,
+	"redis": `Usage: dbqb redis get --profile <id|name> [--format table|json] <key>
+       dbqb redis scan --profile <id|name> [--pattern P] [--limit N]
+                       [--format table|json]
+       dbqb redis export --profile <id|name> [--pattern P] [--limit N]
+                         [--format json] [--out file]
+
+Read-only Redis access for a saved redis profile: there is no
+delete/set verb, so read-only profiles work and nothing mutates.
+get shows one key (string/hash/list/set/zset; value capped at
+64 KiB / 200 entries, truncation flagged). scan lists keys
+matching --pattern (default *, --limit default 100, max 10000).
+export writes matching keys with values as JSON (hash = object,
+list/set = array, zset = [{member,score}]) to --out or stdout
+(summary then goes to stderr).
+
+Examples:
+  dbqb redis get --profile cache session:abc
+  dbqb redis scan --profile cache --pattern "user:*" --format json
+  dbqb redis export --profile cache --pattern "user:*" --out users.json
+`,
+	"mongo": `Usage: dbqb mongo find --profile <id|name> --collection C
+                       [--filter '<extended JSON>'] [--limit N]
+                       [--format table|json|ndjson]
+       dbqb mongo export --profile <id|name> --collection C
+                         [--filter '<extended JSON>'] [--limit N]
+                         [--format json|ndjson] [--out file]
+
+Read-only MongoDB access for a saved mongodb profile: there is
+no insert/update/delete verb, so read-only profiles work and
+nothing mutates. --filter is extended JSON ({"$oid": "..."}
+works). find --limit defaults to 50 (max 200); export defaults
+to 1000 (max 10000) and writes a JSON array or NDJSON lines to
+--out or stdout (summary then goes to stderr). Truncation (more
+documents match than --limit) is always reported.
+
+Examples:
+  dbqb mongo find --profile logs --collection events --limit 20
+  dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --format json
+  dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
 `,
 	"version": `Usage: dbqb version
 

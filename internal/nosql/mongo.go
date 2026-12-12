@@ -22,6 +22,7 @@ import (
 
 const (
 	mongoFindMax    = 200
+	mongoExportMax  = 10000
 	mongoFindDef    = 50
 	mongoCollMax    = 1000
 	mongoDocMaxJSON = 1 << 20 // 1 MiB of JSON input per document/filter
@@ -234,11 +235,15 @@ func ParseMongoID(idJSON string) (any, error) {
 }
 
 func clampMongoLimit(limit int) int {
+	return clampMongoLimitTo(limit, mongoFindMax)
+}
+
+func clampMongoLimitTo(limit, max int) int {
 	if limit <= 0 {
 		return mongoFindDef
 	}
-	if limit > mongoFindMax {
-		return mongoFindMax
+	if limit > max {
+		return max
 	}
 	return limit
 }
@@ -269,9 +274,23 @@ func insertedIDJSON(id any) string {
 	return strings.TrimSpace(s)
 }
 
-// MongoFind runs a find with an extended-JSON filter.
+// MongoFind runs a find with an extended-JSON filter (limit
+// clamped to 200 — the interactive browser cap).
 func MongoFind(ctx context.Context, p model.Profile, secret, collection, filterJSON string,
 	limit int) (model.MongoFindResult, error) {
+	return mongoFind(ctx, p, secret, collection, filterJSON, limit, mongoFindMax)
+}
+
+// MongoExport is MongoFind with the export cap (limit clamped to
+// 10000) for the dbqb CLI export; still read-only, same filter
+// parsing and truncated/count reporting.
+func MongoExport(ctx context.Context, p model.Profile, secret, collection, filterJSON string,
+	limit int) (model.MongoFindResult, error) {
+	return mongoFind(ctx, p, secret, collection, filterJSON, limit, mongoExportMax)
+}
+
+func mongoFind(ctx context.Context, p model.Profile, secret, collection, filterJSON string,
+	limit, maxLimit int) (model.MongoFindResult, error) {
 	if err := validateCollectionName(collection); err != nil {
 		return model.MongoFindResult{}, err
 	}
@@ -279,7 +298,7 @@ func MongoFind(ctx context.Context, p model.Profile, secret, collection, filterJ
 	if err != nil {
 		return model.MongoFindResult{}, err
 	}
-	limit = clampMongoLimit(limit)
+	limit = clampMongoLimitTo(limit, maxLimit)
 	client, err := mongoConnect(ctx, p, secret)
 	if err != nil {
 		return model.MongoFindResult{}, err
