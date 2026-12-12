@@ -11,7 +11,7 @@ MySQL and PostgreSQL — built with **Go + Wails v2** and a
 use: open a database, browse tables, run a query, get out. Not a
 DBeaver clone.
 
-> **Status: v0.5.0 released; Phase 8 power tools on `main`** (data
+> **Status: v0.6.0 released — Phase 8 power tools** (data
 > diff + sync, migration generator, ERD PNG/SVG export, anonymize
 > copy, scheduled export, history analytics, column pin + row
 > bookmarks, connection groups, extra themes, Vim keybindings).
@@ -255,7 +255,7 @@ endpoints you configure, and the optional GitHub update check).
 Prebuilt binaries are produced by GitHub Actions for every push to
 `main`, and attached to a GitHub Release for every `v*` tag.
 
-- **Releases** (tagged versions, latest **v0.5.0**):
+- **Releases** (tagged versions, latest **v0.6.0**):
   https://github.com/hidecard/db-quick-browser/releases
 - **Latest build artifacts** (any push, incl. Phase 8 power tools):
   open the
@@ -315,8 +315,8 @@ wails build -platform linux/amd64 -tags webkit2_41 # Linux binary
 wails build -platform darwin/universal             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/db-quick-browser 0.5.0 dist-artifacts
-./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.5.0 dist-artifacts
+./scripts/package-deb.sh build/bin/db-quick-browser 0.6.0 dist-artifacts
+./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.6.0 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
