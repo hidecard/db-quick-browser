@@ -50,9 +50,13 @@ jobs:
       - name: Build dbqb CLI (smoke)
         run: go build -trimpath -buildvcs=false -ldflags="-s -w" -o /tmp/dbqb ./cmd/dbqb && /tmp/dbqb version
 
+  # Full live suite on the primary version of each server. The
+  # compatibility matrix below runs a core subset on every other
+  # supported version (and the primaries) in parallel.
   live-test:
-    name: Live tests (real servers)
+    name: Live tests (primary versions, full)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -129,6 +133,166 @@ jobs:
           DBQB_TEST_MSSQL_PASS: Dbqb-pass-123
           DBQB_TEST_MSSQL_DSN: "sqlserver://sa:Dbqb-pass-123@127.0.0.1:1433?database=dbqb_test&encrypt=disable"
         run: go test -p 1 ./internal/... -run Live -v -count=1
+
+  # Database compatibility matrix: one real server per job, all in
+  # parallel (fail-fast off so one version's failure never hides
+  # another's). Each job runs the core live subset for its driver —
+  # introspection/grid/runner/read-only, safe editing, EXPLAIN and
+  # the monitoring/health catalog queries (Redis/MongoDB: browser +
+  # CLI; SQL Server: dialect + app + monitoring). The full suite
+  # runs once on the primary versions in live-test above, which
+  # keeps total runtime sane. docker-compose.test.yml mirrors
+  # these images/ports under the "matrix" profile for local runs.
+  live-matrix:
+    name: Live matrix (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "PostgreSQL 14", image: "postgres:14", kind: postgres, hostPort: 55414, containerPort: 5432 }
+          - { name: "PostgreSQL 15", image: "postgres:15", kind: postgres, hostPort: 55415, containerPort: 5432 }
+          - { name: "PostgreSQL 16", image: "postgres:16", kind: postgres, hostPort: 55416, containerPort: 5432 }
+          - { name: "PostgreSQL 17", image: "postgres:17", kind: postgres, hostPort: 55417, containerPort: 5432 }
+          - { name: "MySQL 8.0", image: "mysql:8.0", kind: mysql, hostPort: 53308, containerPort: 3306 }
+          - { name: "MariaDB 10.11", image: "mariadb:10.11", kind: mysql, hostPort: 53311, containerPort: 3306 }
+          - { name: "MariaDB 11.4", image: "mariadb:11.4", kind: mysql, hostPort: 53314, containerPort: 3306 }
+          - { name: "Redis 7", image: "redis:7", kind: redis, hostPort: 56307, containerPort: 6379 }
+          - { name: "MongoDB 7", image: "mongo:7", kind: mongo, hostPort: 57007, containerPort: 27017 }
+          - { name: "MongoDB 8", image: "mongo:8", kind: mongo, hostPort: 57008, containerPort: 27017 }
+          - { name: "SQL Server 2019", image: "mcr.microsoft.com/mssql/server:2019-latest", kind: sqlserver, hostPort: 51419, containerPort: 1433 }
+          - { name: "SQL Server 2022", image: "mcr.microsoft.com/mssql/server:2022-latest", kind: sqlserver, hostPort: 51422, containerPort: 1433 }
+    env:
+      KIND: ${{ matrix.kind }}
+      IMAGE: ${{ matrix.image }}
+      HOST_PORT: ${{ matrix.hostPort }}
+      CONTAINER_PORT: ${{ matrix.containerPort }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Plain docker run (not service containers) so one job
+      # definition covers every image, including per-image env,
+      # commands and the SQL Server 2019/2022 sqlcmd differences.
+      # Credentials are throwaway CI-only values, same as
+      # docker-compose.test.yml.
+      - name: Start ${{ matrix.name }} and wait until ready
+        run: |
+          set -u
+          case "$KIND" in
+            postgres)
+              docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
+                -e POSTGRES_USER=dbqb -e POSTGRES_PASSWORD=dbqb-pass \
+                -e POSTGRES_DB=dbqb_test "$IMAGE"
+              check() { docker exec dbqb-matrix pg_isready -U dbqb -d dbqb_test >/dev/null 2>&1; }
+              ;;
+            mysql)
+              # MYSQL_* works for MySQL 8.0; MariaDB accepts the
+              # MARIADB_* names (and MYSQL_* aliases). Set both.
+              docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
+                -e MYSQL_ROOT_PASSWORD=dbqb-root-pass \
+                -e MYSQL_DATABASE=dbqb_test -e MYSQL_USER=dbqb \
+                -e MYSQL_PASSWORD=dbqb-pass \
+                -e MARIADB_ROOT_PASSWORD=dbqb-root-pass \
+                -e MARIADB_DATABASE=dbqb_test -e MARIADB_USER=dbqb \
+                -e MARIADB_PASSWORD=dbqb-pass "$IMAGE"
+              check() { docker exec dbqb-matrix sh -c \
+                'mysqladmin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1 || mariadb-admin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1'; }
+              ;;
+            redis)
+              docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
+                "$IMAGE" redis-server --requirepass dbqb-pass
+              check() { docker exec dbqb-matrix redis-cli -a dbqb-pass ping 2>/dev/null | grep -q PONG; }
+              ;;
+            mongo)
+              docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" "$IMAGE"
+              check() { docker exec dbqb-matrix mongosh --quiet \
+                --eval "db.adminCommand('ping').ok" 2>/dev/null | grep -q '^1'; }
+              ;;
+            sqlserver)
+              # SA_PASSWORD is the 2019 name, MSSQL_SA_PASSWORD the
+              # 2022 name; set both. sqlcmd lives in mssql-tools
+              # (2019) or mssql-tools18 (2022), and -C (trust cert)
+              # only exists in tools18, so try with, then without.
+              docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
+                -e ACCEPT_EULA=Y -e MSSQL_PID=Developer \
+                -e MSSQL_SA_PASSWORD='Dbqb-pass-123' \
+                -e SA_PASSWORD='Dbqb-pass-123' "$IMAGE"
+              sqlcmd_run() {
+                docker exec dbqb-matrix sh -c '
+                  SQLCMD=$(ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)
+                  "$SQLCMD" -S localhost -U sa -P "Dbqb-pass-123" -C -Q "$1" 2>/dev/null ||
+                  "$SQLCMD" -S localhost -U sa -P "Dbqb-pass-123" -Q "$1"
+                ' sh "$1"
+              }
+              check() { sqlcmd_run 'SELECT 1' >/dev/null 2>&1; }
+              ;;
+          esac
+          for i in $(seq 1 60); do
+            if check; then echo "ready after ${i} checks"; break; fi
+            if [ "$i" = 60 ]; then
+              echo "::error::${{ matrix.name }} did not become ready"
+              docker logs dbqb-matrix || true
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "$KIND" = sqlserver ]; then
+            sqlcmd_run 'CREATE DATABASE dbqb_test'
+          fi
+
+      # Core subset per version; -p 1 because live packages share
+      # one throwaway database. Env vars match the live tests.
+      - name: Core live tests (${{ matrix.name }})
+        run: |
+          set -eu
+          case "$KIND" in
+            postgres)
+              export DBQB_LIVE_PG=1 DBQB_LIVE_PG_PORT="$HOST_PORT"
+              go test -p 1 ./internal/drivers/ ./internal/mutate/ \
+                ./internal/explain/ ./internal/perfstats/ \
+                -run 'TestLive(Postgres|MutatePostgres|ExplainPostgres|PerfPostgres)$' \
+                -v -count=1
+              ;;
+            mysql)
+              export DBQB_LIVE_MYSQL=1 DBQB_LIVE_MYSQL_PORT="$HOST_PORT"
+              go test -p 1 ./internal/drivers/ ./internal/mutate/ \
+                ./internal/explain/ ./internal/perfstats/ \
+                -run 'TestLive(MySQL|MutateMySQL|ExplainMySQL|PerfMySQL)$' \
+                -v -count=1
+              ;;
+            redis)
+              export DBQB_TEST_REDIS_ADDR="127.0.0.1:$HOST_PORT" \
+                DBQB_TEST_REDIS_PASS=dbqb-pass
+              go test -p 1 ./internal/nosql/ ./internal/cli/ ./internal/app/ \
+                -run 'TestLiveRedis(CLI|App)?$' -v -count=1
+              ;;
+            mongo)
+              export DBQB_TEST_MONGO_URI="mongodb://127.0.0.1:$HOST_PORT/dbqb_test"
+              go test -p 1 ./internal/nosql/ ./internal/cli/ ./internal/app/ \
+                -run 'TestLiveMongo(CLI|App)?$' -v -count=1
+              ;;
+            sqlserver)
+              export DBQB_TEST_MSSQL_HOST=127.0.0.1 \
+                DBQB_TEST_MSSQL_PORT="$HOST_PORT" \
+                DBQB_TEST_MSSQL_USER=sa DBQB_TEST_MSSQL_PASS='Dbqb-pass-123' \
+                DBQB_TEST_MSSQL_DSN="sqlserver://sa:Dbqb-pass-123@127.0.0.1:$HOST_PORT?database=dbqb_test&encrypt=disable"
+              go test -p 1 ./internal/drivers/ ./internal/app/ \
+                ./internal/perfstats/ \
+                -run 'TestLive(SQLServer|SQLServerApp|PerfSQLServer)$' \
+                -v -count=1
+              ;;
+          esac
+
+      - name: Server logs on failure
+        if: failure()
+        run: docker logs dbqb-matrix || true
+
 
   build:
     name: Build (${{ matrix.os }})

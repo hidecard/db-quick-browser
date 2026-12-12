@@ -19,6 +19,24 @@
 #     -Q 'CREATE DATABASE dbqb_test'
 # PostGIS/pgvector tests skip unless the postgres image ships the
 # extensions (swap in postgis/postgis + pgvector, or apt packages).
+#
+# Compatibility matrix (mirrors the CI live-matrix job; same images
+# and host ports). The extra versions sit behind the "matrix"
+# profile so the default stack above is unchanged:
+#
+#   docker compose -f docker-compose.test.yml --profile matrix up -d --wait postgres14
+#   DBQB_LIVE_PG=1 DBQB_LIVE_PG_PORT=55414 \
+#     go test -p 1 ./internal/drivers/ ./internal/mutate/ \
+#       ./internal/explain/ ./internal/perfstats/ \
+#       -run 'TestLive(Postgres|MutatePostgres|ExplainPostgres|PerfPostgres)$' -v -count=1
+#
+# Matrix ports: PostgreSQL 14/15/16/17 = 55414/55415/55416/55417,
+# MySQL 8.0 = 53308, MariaDB 10.11/11.4 = 53311/53314,
+# Redis 7 = 56307, MongoDB 7/8 = 57007/57008,
+# SQL Server 2019/2022 = 51419/51422 (create dbqb_test once, as
+# above; 2019 sqlcmd is /opt/mssql-tools/bin/sqlcmd without -C).
+# Run one version at a time per driver: the live tests share the
+# dbqb_test database name and fixed table names.
 
 services:
   postgres:
@@ -73,6 +91,167 @@ services:
       ACCEPT_EULA: "Y"
       MSSQL_SA_PASSWORD: "Dbqb-pass-123"
     ports: ["51433:1433"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  postgres14:
+    image: postgres:14
+    profiles: ["matrix"]
+    environment:
+      POSTGRES_USER: dbqb
+      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_DB: dbqb_test
+    ports: ["55414:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbqb -d dbqb_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  postgres15:
+    image: postgres:15
+    profiles: ["matrix"]
+    environment:
+      POSTGRES_USER: dbqb
+      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_DB: dbqb_test
+    ports: ["55415:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbqb -d dbqb_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  postgres16:
+    image: postgres:16
+    profiles: ["matrix"]
+    environment:
+      POSTGRES_USER: dbqb
+      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_DB: dbqb_test
+    ports: ["55416:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbqb -d dbqb_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  postgres17:
+    image: postgres:17
+    profiles: ["matrix"]
+    environment:
+      POSTGRES_USER: dbqb
+      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_DB: dbqb_test
+    ports: ["55417:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbqb -d dbqb_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mysql80:
+    image: mysql:8.0
+    profiles: ["matrix"]
+    environment:
+      MYSQL_ROOT_PASSWORD: dbqb-root-pass
+      MYSQL_DATABASE: dbqb_test
+      MYSQL_USER: dbqb
+      MYSQL_PASSWORD: dbqb-pass
+    ports: ["53308:3306"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 -uroot -pdbqb-root-pass"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mariadb1011:
+    image: mariadb:10.11
+    profiles: ["matrix"]
+    environment:
+      MARIADB_ROOT_PASSWORD: dbqb-root-pass
+      MARIADB_DATABASE: dbqb_test
+      MARIADB_USER: dbqb
+      MARIADB_PASSWORD: dbqb-pass
+    ports: ["53311:3306"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mariadb114:
+    image: mariadb:11.4
+    profiles: ["matrix"]
+    environment:
+      MARIADB_ROOT_PASSWORD: dbqb-root-pass
+      MARIADB_DATABASE: dbqb_test
+      MARIADB_USER: dbqb
+      MARIADB_PASSWORD: dbqb-pass
+    ports: ["53314:3306"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis7:
+    image: redis:7
+    profiles: ["matrix"]
+    command: ["redis-server", "--requirepass", "dbqb-pass"]
+    ports: ["56307:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "dbqb-pass", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mongo7:
+    image: mongo:7
+    profiles: ["matrix"]
+    ports: ["57007:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mongo8:
+    image: mongo:8
+    profiles: ["matrix"]
+    ports: ["57008:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  sqlserver2019:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    profiles: ["matrix"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      SA_PASSWORD: "Dbqb-pass-123"
+      MSSQL_SA_PASSWORD: "Dbqb-pass-123"
+    ports: ["51419:1433"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  sqlserver2022:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    profiles: ["matrix"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "Dbqb-pass-123"
+    ports: ["51422:1433"]
     healthcheck:
       test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C -Q 'SELECT 1'"]
       interval: 10s
