@@ -9,7 +9,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -19,8 +18,6 @@ import (
 	"time"
 
 	"dbquickbrowser/internal/model"
-
-	"github.com/redis/go-redis/v9"
 )
 
 const (
@@ -46,11 +43,24 @@ func ParseRedisDB(database string) (int, error) {
 	return n, nil
 }
 
-// redisOptions builds go-redis options from a profile. TLS is
-// only enabled for TLSMode "required": go-redis has no
+// redisConnOptions is the connection config for the RESP client
+// in resp.go (which replaced go-redis — see there for why).
+type redisConnOptions struct {
+	Addr         string
+	Username     string
+	Password     string
+	DB           int
+	DialTimeout  time.Duration
+	ReadTimeout  time.Duration
+	WriteTimeout time.Duration
+	TLSConfig    *tls.Config
+}
+
+// redisOptions builds connection options from a profile. TLS is
+// only enabled for TLSMode "required": there is no
 // try-TLS-then-fall-back mode, and Redis TLS endpoints are
 // explicit, so "preferred" stays plain (documented in README).
-func redisOptions(p model.Profile, secret string) (*redis.Options, error) {
+func redisOptions(p model.Profile, secret string) (*redisConnOptions, error) {
 	host := strings.TrimSpace(p.Host)
 	if host == "" {
 		host = "127.0.0.1"
@@ -71,7 +81,7 @@ func redisOptions(p model.Profile, secret string) (*redis.Options, error) {
 	if queryTimeout <= 0 {
 		queryTimeout = 30 * time.Second
 	}
-	opts := &redis.Options{
+	opts := &redisConnOptions{
 		Addr:         net.JoinHostPort(host, strconv.Itoa(port)),
 		Username:     p.Username,
 		Password:     secret,
@@ -79,8 +89,6 @@ func redisOptions(p model.Profile, secret string) (*redis.Options, error) {
 		DialTimeout:  connectTimeout,
 		ReadTimeout:  queryTimeout,
 		WriteTimeout: queryTimeout,
-		MaxRetries:   1,
-		ClientName:   "db-quick-browser",
 	}
 	switch strings.ToLower(strings.TrimSpace(p.TLSMode)) {
 	case "", "preferred", "disable":
@@ -111,28 +119,80 @@ func redisOptions(p model.Profile, secret string) (*redis.Options, error) {
 	return opts, nil
 }
 
-func redisClient(p model.Profile, secret string) (*redis.Client, error) {
+// redisClient dials and handshakes (AUTH/SELECT). Unlike
+// go-redis there is no retry or pooling: each public call dials
+// once, runs, and closes.
+func redisClient(ctx context.Context, p model.Profile, secret string) (*respClient, error) {
 	opts, err := redisOptions(p, secret)
 	if err != nil {
 		return nil, err
 	}
-	return redis.NewClient(opts), nil
+	return dialRESP(ctx, opts)
+}
+
+// Typed command helpers over the RESP client.
+func (c *respClient) doString(ctx context.Context, args ...string) (string, error) {
+	reply, err := c.do(ctx, args...)
+	if err != nil {
+		return "", err
+	}
+	return respString(reply)
+}
+
+func (c *respClient) doInt(ctx context.Context, args ...string) (int64, error) {
+	reply, err := c.do(ctx, args...)
+	if err != nil {
+		return 0, err
+	}
+	return respInt(reply)
+}
+
+func (c *respClient) doStrings(ctx context.Context, args ...string) ([]string, error) {
+	reply, err := c.do(ctx, args...)
+	if err != nil {
+		return nil, err
+	}
+	return respStrings(reply)
+}
+
+// parseScanReply unpacks a SCAN/HSCAN/SSCAN reply:
+// [cursor, [item, ...]] with the cursor as a bulk string.
+func parseScanReply(reply any) ([]string, uint64, error) {
+	parts, err := respArray(reply)
+	if err != nil {
+		return nil, 0, err
+	}
+	if len(parts) != 2 {
+		return nil, 0, fmt.Errorf("redis: unexpected SCAN reply")
+	}
+	cursorText, err := respString(parts[0])
+	if err != nil {
+		return nil, 0, err
+	}
+	cursor, err := strconv.ParseUint(cursorText, 10, 64)
+	if err != nil {
+		return nil, 0, fmt.Errorf("redis: bad SCAN cursor %q", cursorText)
+	}
+	items, err := respStrings(parts[1])
+	return items, cursor, err
 }
 
 // RedisPing tests a Redis profile; returns the server version
 // from INFO when available.
 func RedisPing(ctx context.Context, p model.Profile, secret string) (string, error) {
-	client, err := redisClient(p, secret)
+	client, err := redisClient(ctx, p, secret)
 	if err != nil {
 		return "", err
 	}
 	defer client.Close()
-	if err := client.Ping(ctx).Err(); err != nil {
+	if _, err := client.do(ctx, "PING"); err != nil {
 		return "", err
 	}
 	version := ""
-	if info, err := client.Info(ctx, "server").Result(); err == nil {
-		version = parseRedisInfoVersion(info)
+	if reply, err := client.do(ctx, "INFO", "server"); err == nil {
+		if info, err := respString(reply); err == nil {
+			version = parseRedisInfoVersion(info)
+		}
 	}
 	if version == "" {
 		version = "Redis"
@@ -163,7 +223,7 @@ func clampScanCount(count int) int64 {
 // RedisScan returns one SCAN page with type+TTL per key.
 func RedisScan(ctx context.Context, p model.Profile, secret, pattern string,
 	cursor uint64, count int) (model.RedisScanResult, error) {
-	client, err := redisClient(p, secret)
+	client, err := redisClient(ctx, p, secret)
 	if err != nil {
 		return model.RedisScanResult{}, err
 	}
@@ -171,7 +231,12 @@ func RedisScan(ctx context.Context, p model.Profile, secret, pattern string,
 	if strings.TrimSpace(pattern) == "" {
 		pattern = "*"
 	}
-	keys, next, err := client.Scan(ctx, cursor, pattern, clampScanCount(count)).Result()
+	reply, err := client.do(ctx, "SCAN", strconv.FormatUint(cursor, 10),
+		"MATCH", pattern, "COUNT", strconv.FormatInt(clampScanCount(count), 10))
+	if err != nil {
+		return model.RedisScanResult{}, err
+	}
+	keys, next, err := parseScanReply(reply)
 	if err != nil {
 		return model.RedisScanResult{}, err
 	}
@@ -183,22 +248,23 @@ func RedisScan(ctx context.Context, p model.Profile, secret, pattern string,
 	if len(keys) == 0 {
 		return result, nil
 	}
-	pipe := client.Pipeline()
-	typeCmds := make([]*redis.StatusCmd, len(keys))
-	ttlCmds := make([]*redis.DurationCmd, len(keys))
-	for i, key := range keys {
-		typeCmds[i] = pipe.Type(ctx, key)
-		ttlCmds[i] = pipe.TTL(ctx, key)
+	cmds := make([][]string, 0, 2*len(keys))
+	for _, key := range keys {
+		cmds = append(cmds, []string{"TYPE", key}, []string{"TTL", key})
 	}
-	if _, err := pipe.Exec(ctx); err != nil && !errors.Is(err, redis.Nil) {
+	replies, err := client.pipeline(ctx, cmds)
+	if err != nil {
 		return model.RedisScanResult{}, err
 	}
 	for i, key := range keys {
-		info := model.RedisKeyInfo{Key: key, Type: typeCmds[i].Val(), TTLSeconds: -1}
+		typ, _ := respString(replies[2*i])
+		info := model.RedisKeyInfo{Key: key, Type: typ, TTLSeconds: -1}
 		if info.Type == "" {
 			info.Type = "none"
 		}
-		info.TTLSeconds = ttlSeconds(ttlCmds[i].Val(), ttlCmds[i].Err())
+		if ttl, err := respInt(replies[2*i+1]); err == nil {
+			info.TTLSeconds = ttlSeconds(time.Duration(ttl)*time.Second, nil)
+		}
 		result.Keys = append(result.Keys, info)
 	}
 	return result, nil
@@ -220,7 +286,7 @@ func RedisGetKey(ctx context.Context, p model.Profile, secret, key string) (mode
 	if key == "" {
 		return model.RedisKeyDetail{}, model.NewError("validation", "Redis key is required", "", false)
 	}
-	client, err := redisClient(p, secret)
+	client, err := redisClient(ctx, p, secret)
 	if err != nil {
 		return model.RedisKeyDetail{}, err
 	}
@@ -228,7 +294,7 @@ func RedisGetKey(ctx context.Context, p model.Profile, secret, key string) (mode
 	detail := model.RedisKeyDetail{
 		Key: key, Entries: []model.RedisEntry{}, Size: -1, TTLSeconds: -1,
 	}
-	typ, err := client.Type(ctx, key).Result()
+	typ, err := client.doString(ctx, "TYPE", key)
 	if err != nil {
 		return detail, err
 	}
@@ -239,24 +305,24 @@ func RedisGetKey(ctx context.Context, p model.Profile, secret, key string) (mode
 		return detail, nil
 	}
 	detail.Exists = true
-	if ttl, err := client.TTL(ctx, key).Result(); err == nil {
-		detail.TTLSeconds = ttlSeconds(ttl, nil)
+	if ttl, err := client.doInt(ctx, "TTL", key); err == nil {
+		detail.TTLSeconds = ttlSeconds(time.Duration(ttl)*time.Second, nil)
 	}
 	switch typ {
 	case "string":
-		size, err := client.StrLen(ctx, key).Result()
+		size, err := client.doInt(ctx, "STRLEN", key)
 		if err != nil {
 			return detail, err
 		}
 		detail.Size = size
 		end := int64(redisStringCap - 1)
-		value, err := client.GetRange(ctx, key, 0, end).Result()
+		value, err := client.doString(ctx, "GETRANGE", key, "0", strconv.FormatInt(end, 10))
 		if err != nil {
 			return detail, err
 		}
 		detail.Value, detail.Truncated = capRedisString(value, size)
 	case "hash":
-		size, _ := client.HLen(ctx, key).Result()
+		size, _ := client.doInt(ctx, "HLEN", key)
 		detail.Size = size
 		entries, truncated, err := scanHash(ctx, client, key)
 		if err != nil {
@@ -264,16 +330,16 @@ func RedisGetKey(ctx context.Context, p model.Profile, secret, key string) (mode
 		}
 		detail.Entries, detail.Truncated = entries, truncated
 	case "list":
-		size, _ := client.LLen(ctx, key).Result()
+		size, _ := client.doInt(ctx, "LLEN", key)
 		detail.Size = size
-		values, err := client.LRange(ctx, key, 0, redisEntryCap-1).Result()
+		values, err := client.doStrings(ctx, "LRANGE", key, "0", strconv.Itoa(redisEntryCap-1))
 		if err != nil {
 			return detail, err
 		}
 		detail.Entries = entriesFromValues(values)
 		detail.Truncated = size > int64(len(values))
 	case "set":
-		size, _ := client.SCard(ctx, key).Result()
+		size, _ := client.doInt(ctx, "SCARD", key)
 		detail.Size = size
 		entries, truncated, err := scanSet(ctx, client, key)
 		if err != nil {
@@ -281,9 +347,9 @@ func RedisGetKey(ctx context.Context, p model.Profile, secret, key string) (mode
 		}
 		detail.Entries, detail.Truncated = entries, truncated
 	case "zset":
-		size, _ := client.ZCard(ctx, key).Result()
+		size, _ := client.doInt(ctx, "ZCARD", key)
 		detail.Size = size
-		members, err := client.ZRangeWithScores(ctx, key, 0, redisEntryCap-1).Result()
+		members, err := client.doStrings(ctx, "ZRANGE", key, "0", strconv.Itoa(redisEntryCap-1), "WITHSCORES")
 		if err != nil {
 			return detail, err
 		}
@@ -319,12 +385,14 @@ func entriesFromValues(values []string) []model.RedisEntry {
 	return entries
 }
 
-func entriesFromZ(members []redis.Z) []model.RedisEntry {
-	entries := make([]model.RedisEntry, 0, len(members))
-	for _, m := range members {
-		member := fmt.Sprintf("%v", m.Member)
+// entriesFromZ unpacks a flat ZRANGE WITHSCORES reply
+// ([member, score, member, score, ...]).
+func entriesFromZ(flat []string) []model.RedisEntry {
+	entries := make([]model.RedisEntry, 0, len(flat)/2)
+	for i := 0; i+1 < len(flat); i += 2 {
+		score, _ := strconv.ParseFloat(flat[i+1], 64)
 		entries = append(entries, model.RedisEntry{
-			Field: member, Value: member, Score: m.Score,
+			Field: flat[i], Value: flat[i], Score: score,
 		})
 	}
 	return entries
@@ -345,11 +413,16 @@ func capEntries(entries []model.RedisEntry, fullSize int64) ([]model.RedisEntry,
 	return entries, truncated
 }
 
-func scanHash(ctx context.Context, client *redis.Client, key string) ([]model.RedisEntry, bool, error) {
+func scanHash(ctx context.Context, client *respClient, key string) ([]model.RedisEntry, bool, error) {
 	var entries []model.RedisEntry
 	var cursor uint64
 	for {
-		flat, next, err := client.HScan(ctx, key, cursor, "*", redisEntryCap).Result()
+		reply, err := client.do(ctx, "HSCAN", key, strconv.FormatUint(cursor, 10),
+			"MATCH", "*", "COUNT", strconv.Itoa(redisEntryCap))
+		if err != nil {
+			return nil, false, err
+		}
+		flat, next, err := parseScanReply(reply)
 		if err != nil {
 			return nil, false, err
 		}
@@ -361,16 +434,21 @@ func scanHash(ctx context.Context, client *redis.Client, key string) ([]model.Re
 			break
 		}
 	}
-	size, _ := client.HLen(ctx, key).Result()
+	size, _ := client.doInt(ctx, "HLEN", key)
 	capped, truncated := capEntries(entries, size)
 	return capped, truncated || cursor != 0, nil
 }
 
-func scanSet(ctx context.Context, client *redis.Client, key string) ([]model.RedisEntry, bool, error) {
+func scanSet(ctx context.Context, client *respClient, key string) ([]model.RedisEntry, bool, error) {
 	var entries []model.RedisEntry
 	var cursor uint64
 	for {
-		members, next, err := client.SScan(ctx, key, cursor, "*", redisEntryCap).Result()
+		reply, err := client.do(ctx, "SSCAN", key, strconv.FormatUint(cursor, 10),
+			"MATCH", "*", "COUNT", strconv.Itoa(redisEntryCap))
+		if err != nil {
+			return nil, false, err
+		}
+		members, next, err := parseScanReply(reply)
 		if err != nil {
 			return nil, false, err
 		}
@@ -380,7 +458,7 @@ func scanSet(ctx context.Context, client *redis.Client, key string) ([]model.Red
 			break
 		}
 	}
-	size, _ := client.SCard(ctx, key).Result()
+	size, _ := client.doInt(ctx, "SCARD", key)
 	capped, truncated := capEntries(entries, size)
 	return capped, truncated || cursor != 0, nil
 }
@@ -391,7 +469,7 @@ func RedisSetString(ctx context.Context, p model.Profile, secret, key, value str
 	if key == "" {
 		return model.RedisMutationResult{}, model.NewError("validation", "Redis key is required", "", false)
 	}
-	client, err := redisClient(p, secret)
+	client, err := redisClient(ctx, p, secret)
 	if err != nil {
 		return model.RedisMutationResult{}, err
 	}
@@ -400,9 +478,9 @@ func RedisSetString(ctx context.Context, p model.Profile, secret, key, value str
 	// syntax error, so fall back to plain SET only on that error
 	// (which clears any TTL — the message says so via Affected
 	// staying 1 either way; the frontend re-reads the key).
-	err = client.Set(ctx, key, value, redis.KeepTTL).Err()
+	_, err = client.do(ctx, "SET", key, value, "KEEPTTL")
 	if err != nil && strings.Contains(strings.ToLower(err.Error()), "syntax") {
-		err = client.Set(ctx, key, value, 0).Err()
+		_, err = client.do(ctx, "SET", key, value)
 	}
 	if err != nil {
 		return model.RedisMutationResult{}, err
@@ -418,12 +496,12 @@ func RedisDeleteKey(ctx context.Context, p model.Profile, secret, key string) (m
 	if key == "" {
 		return model.RedisMutationResult{}, model.NewError("validation", "Redis key is required", "", false)
 	}
-	client, err := redisClient(p, secret)
+	client, err := redisClient(ctx, p, secret)
 	if err != nil {
 		return model.RedisMutationResult{}, err
 	}
 	defer client.Close()
-	n, err := client.Del(ctx, key).Result()
+	n, err := client.doInt(ctx, "DEL", key)
 	if err != nil {
 		return model.RedisMutationResult{}, err
 	}
@@ -439,18 +517,19 @@ func RedisSetTTL(ctx context.Context, p model.Profile, secret, key string, ttl i
 	if key == "" {
 		return model.RedisMutationResult{}, model.NewError("validation", "Redis key is required", "", false)
 	}
-	client, err := redisClient(p, secret)
+	client, err := redisClient(ctx, p, secret)
 	if err != nil {
 		return model.RedisMutationResult{}, err
 	}
 	defer client.Close()
-	var ok bool
+	var n int64
 	var err2 error
 	if ttl <= 0 {
-		ok, err2 = client.Persist(ctx, key).Result()
+		n, err2 = client.doInt(ctx, "PERSIST", key)
 	} else {
-		ok, err2 = client.Expire(ctx, key, time.Duration(ttl)*time.Second).Result()
+		n, err2 = client.doInt(ctx, "EXPIRE", key, strconv.FormatInt(ttl, 10))
 	}
+	ok := n != 0
 	if err2 != nil {
 		return model.RedisMutationResult{}, err2
 	}
