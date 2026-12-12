@@ -365,6 +365,39 @@ To apply differences between two connections, use **Data diff +
 sync** in Power tools ([§11](#11-power-tools)), which has the
 preview-token + transaction safety path.
 
+### Advanced query workspace (unreleased)
+
+Below the editor, the **Query workspace** card has three sections:
+
+- **Presets** — save the current tab as a preset with a name, tags,
+  and optional **Bookmark** (pins to the top) / **Template** flags.
+  Search and filter by tag, bookmarked, or templates. **Insert**
+  puts the SQL in the editor; **Run** executes it. Built-in
+  templates (rows since date, count by group, search text column)
+  can be inserted or saved as your own templates.
+- **Parameterized presets** — write `:name` placeholders in the SQL
+  (for example `WHERE city = :city AND total > :min_total`). When
+  you run the preset, the app prompts for each parameter, renders
+  the values as escaped SQL literals, and lets you preview the
+  rendered SQL, insert it, or run it. Rendering is literal-safe:
+  text is quoted/escaped, numbers must parse as numbers, and the
+  rendered statement still passes the destructive-statement guard
+  and read-only checks. Prompted values are never saved. Note that
+  `:table_name`-style placeholders in templates are for identifiers
+  — replace those by hand after inserting; prompts are for values.
+- **Plan compare** — enter statement B (A defaults to the current
+  tab) and **Compare plans**. Both statements get a plain EXPLAIN
+  (nothing executes; ANALYZE is never used here) and the plan trees
+  appear side by side with nodes only in A, only in B, or changed
+  in cost/rows highlighted, plus the root-cost change.
+- **Timeline** — a duration chart of your recent executions from
+  local history (avg, p95, max; failures in red), for the current
+  profile or all profiles. Click a run to insert its SQL.
+
+Every execution also keeps its own **result tab** above the results
+(Run 1, Run 2, … with time and duration), so you can flip between
+runs without re-running. Result tabs are capped at 10 per query
+tab; close individual tabs or keep only the latest.
 
 ## 7. Import and export
 
@@ -461,6 +494,31 @@ the current theme.
 Down migrations are best-effort: where reversal is not safe (drops,
 type changes) the generator leaves honest TODO comments instead of
 guessing.
+
+### Schema snapshots (unreleased)
+
+Under schema compare, **Schema snapshots** keep a version history
+of a profile's schema:
+
+1. Connect (read-only is fine), optionally type a name such as
+   "before orders migration", and **Capture snapshot**. The schema
+   metadata (tables, columns, indexes, foreign keys — never row
+   data) is stored in app.db with the time and a SHA-256 hash of
+   the canonical schema. The newest 100 snapshots per profile are
+   kept; captures whose hash matches the previous one are marked
+   "no schema change".
+2. In the timeline, mark one snapshot **A** (desired schema) and
+   another **B** (target), then **Diff snapshots** or generate a
+   **Migration preview** (plain SQL, Laravel, Goose, or
+   golang-migrate) between them. This reuses the schema-compare
+   engine and works offline — no connection needed. As always, the
+   migration is a preview only and is never auto-applied.
+3. **Export** any snapshot as JSON to share or archive it;
+   **Import file** / **Paste JSON** brings one back (linked to the
+   profile chosen in the timeline filter, or unlinked). The hash is
+   recomputed from the imported contents, so a file whose stored
+   hash was tampered with is flagged in the timeline instead of
+   being trusted.
 
 ## 11. Power tools
 

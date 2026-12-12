@@ -252,6 +252,17 @@ SELECT နှစ်ခုရဲ့ result တွေကို (ဥပမာ stagi
 
 ကန့်သတ်ချက် — ဒါက read-only နှိုင်းယှဉ်မှုသက်သက်ပါ — ဘယ်တော့မှ မရေးပါ၊ sync မလုပ်ပါ။ Connection နှစ်ခုကြား ကွာခြားချက်တွေ apply လုပ်ဖို့ Power tool များက **Data diff + sync** ကို သုံးပါ ([§11](#11-power-tools)) — preview-token + transaction safety လမ်းကြောင်း ပါပါတယ်။
 
+### Advanced query workspace (မထုတ်ရသေး)
+
+Editor အောက်က **Query workspace** card မှာ section သုံးခု ပါပါတယ် —
+
+- **Presets** — လက်ရှိ tab ကို အမည်၊ tag တွေနဲ့ **Bookmark** (အပေါ်ဆုံးမှာ pin) / **Template** flag တွေပါတဲ့ preset အဖြစ် save လုပ်ပါ။ Tag၊ bookmarked၊ template အလိုက် search/filter လုပ်လို့ရပါတယ်။ **Insert** က SQL ကို editor ထဲ ထည့်ပြီး **Run** က execute လုပ်ပါတယ်။ Built-in template တွေ (rows since date, count by group, search text column) ကို insert လုပ်လို့ ဒါမှမဟုတ် ကိုယ်ပိုင် template အဖြစ် save လုပ်လို့ ရပါတယ်။
+- **Parameterized preset** — SQL ထဲမှာ `:name` placeholder တွေ ရေးပါ (ဥပမာ `WHERE city = :city AND total > :min_total`)။ Preset ကို run လုပ်တဲ့အခါ app က parameter တစ်ခုချင်းစီကို မေးပြီး တန်ဖိုးတွေကို escaped SQL literal အဖြစ် render လုပ်ကာ rendered SQL ကို preview ကြည့်လို့၊ insert လုပ်လို့၊ run လုပ်လို့ ရပါတယ်။ Text ကို quote/escape လုပ်ပြီး number တွေက number အဖြစ် parse ဖြစ်ရမှာဖြစ်ကာ rendered statement က destructive-statement guard နဲ့ read-only check တွေကို ဆက်ဖြတ်ရပါတယ်။ မေးထားတဲ့ တန်ဖိုးတွေကို ဘယ်တော့မှ မသိမ်းပါ။ Template တွေထဲက `:table_name` လို placeholder တွေက identifier အတွက်ဖြစ်လို့ insert လုပ်ပြီးရင် လက်နဲ့ အစားထိုးပါ — prompt တွေက တန်ဖိုးအတွက်ပါ။
+- **Plan compare** — statement B ကို ထည့်ပြီး (A က လက်ရှိ tab ကို default ယူပါတယ်) **Compare plans** လုပ်ပါ။ Statement နှစ်ခုလုံးကို plain EXPLAIN လုပ်ပြီး (ဘာမှ execute မဖြစ်; ANALYZE ကို ဒီမှာ ဘယ်တော့မှ မသုံး) plan tree တွေကို ဘေးချင်းယှဉ်ပြကာ A မှာပဲ ရှိတဲ့၊ B မှာပဲ ရှိတဲ့၊ cost/rows ပြောင်းတဲ့ node တွေကို highlight လုပ်ပြီး root-cost အပြောင်းအလဲကိုပါ ပြပါတယ်။
+- **Timeline** — local history ကနေ မကြာသေးတဲ့ execution တွေရဲ့ ကြာချိန် chart (avg, p95, max; fail တွေကို အနီရောင်) ကို လက်ရှိ profile ဒါမှမဟုတ် profile အားလုံးအတွက် ပြပါတယ်။ Run တစ်ခုကို click လုပ်ရင် SQL ကို insert လုပ်ပေးပါတယ်။
+
+Execution တိုင်းကလည်း result တွေအပေါ်မှာ ကိုယ်ပိုင် **result tab** (Run 1, Run 2, … အချိန်နဲ့ ကြာချိန်ပါ) နဲ့ ကျန်တာကြောင့် ပြန် run စရာမလိုဘဲ run တွေကြား လှန်ကြည့်လို့ရပါတယ်။ Result tab တွေကို query tab တစ်ခုမှာ ၁၀ ခု cap လုပ်ထားပြီး တစ်ခုချင်း ပိတ်လို့ ဒါမှမဟုတ် နောက်ဆုံးတစ်ခုပဲ ထားလို့ ရပါတယ်။
+
 <a id="7-import-and-export"></a>
 ## 7. Import နှင့် export
 
@@ -318,6 +329,14 @@ ERD view က foreign-key graph ကို SVG အဖြစ် ဆွဲပြပ�
 4. **Migration generator** — diff ကို plain SQL၊ **Laravel migration** (PHP up/down)၊ **Goose**၊ ဒါမှမဟုတ် **golang-migrate** up/down file တွေအဖြစ် save လုပ်ပါ။
 
 Down migration တွေက best-effort ပါ — ပြန်လှန်ဖို့ မလုံခြုံတဲ့နေရာတွေမှာ (drop တွေ၊ type အပြောင်းအလဲတွေ) generator က မှန်းဆမယ့်အစား ရိုးသားတဲ့ TODO comment တွေ ထားခဲ့ပါတယ်။
+
+### Schema snapshot များ (မထုတ်ရသေး)
+
+Schema compare အောက်က **Schema snapshots** က profile တစ်ခုရဲ့ schema version history ကို ထားပေးပါတယ် —
+
+1. ချိတ်ဆက်ပြီး (read-only လည်း ရပါတယ်) "before orders migration" လို အမည် ထည့်ချင်ထည့်ကာ **Capture snapshot** လုပ်ပါ။ Schema metadata (table, column, index, foreign key များ — row data ဘယ်တော့မှ မပါ) ကို အချိန်နဲ့ canonical schema ရဲ့ SHA-256 hash နဲ့အတူ app.db ထဲမှာ သိမ်းပါတယ်။ Profile တစ်ခုမှာ နောက်ဆုံး snapshot ၁၀၀ ခု ထားပြီး hash က အရင်တစ်ခုနဲ့ တူတဲ့ capture တွေကို "no schema change" လို့ မှတ်သားပါတယ်။
+2. Timeline ထဲမှာ snapshot တစ်ခုကို **A** (လိုချင်တဲ့ schema)၊ နောက်တစ်ခုကို **B** (target) လို့ မှတ်ပြီး **Diff snapshots** လုပ်ပါ ဒါမှမဟုတ် ကြားမှာ **Migration preview** (plain SQL, Laravel, Goose, golang-migrate) ထုတ်ပါ။ Schema-compare engine ကို ပြန်သုံးထားပြီး offline အလုပ်လုပ်ပါတယ် — connection မလိုပါ။ အမြဲလိုပဲ migration က preview သက်သက်ဖြစ်ပြီး auto-apply ဘယ်တော့မှ မလုပ်ပါ။
+3. Snapshot မည်သည့်ဟာကိုမဆို JSON အဖြစ် **Export** လုပ်ပြီး မျှဝေ/archive လုပ်လို့ရပြီး **Import file** / **Paste JSON** က ပြန်ယူလာပေးပါတယ် (timeline filter မှာ ရွေးထားတဲ့ profile နဲ့ ချိတ်ပြီး ဒါမှမဟုတ် unlinked)။ Hash ကို import လုပ်ထားတဲ့ အကြောင်းအရာကနေ ပြန်တွက်တာကြောင့် stored hash ကို ပြင်ထားတဲ့ file ကို ယုံမယ့်အစား timeline ထဲမှာ မှတ်သားပြပါတယ်။
 
 <a id="11-power-tools"></a>
 ## 11. Power tool များ

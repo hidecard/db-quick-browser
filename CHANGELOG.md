@@ -14,6 +14,26 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Schema snapshot / versioning** (Compare tab) — capture a
+  profile's schema as a named, timestamped snapshot in app.db with
+  a SHA-256 hash of the canonical schema (metadata only, never row
+  data; read-only sessions can capture; newest 100 per profile,
+  "no schema change" captures marked in the history timeline).
+  Diff any two snapshots (A = desired, B = target) with the same
+  engine as live schema compare, or generate a migration preview
+  between them (plain SQL / Laravel / Goose / golang-migrate,
+  never auto-applied) — offline. Export/import snapshots as JSON
+  (file or paste); the hash is recomputed on import.
+- **Advanced query workspace** (SQL Runner) — each run keeps its
+  own result tab (capped at 10 per query tab); presets with
+  bookmarks, tags/filtering and templates (plus built-ins);
+  parameterized presets (`:name` placeholders prompted, rendered
+  as escaped literals, previewed before running through the
+  normal guard; values never stored); plan comparison (two plain
+  EXPLAINs side by side, only-in-A/B/changed highlights, root-cost
+  delta); execution timeline chart from local history
+  (avg/p95/max).
+
 - **Database compatibility matrix (CI)** — the full live suite
   still runs on the primary versions (PostgreSQL 16, MariaDB
   10.11, Redis 7, MongoDB 8, SQL Server 2022), and a new parallel
@@ -36,6 +56,22 @@ tags; nothing is listed that did not ship in that range.
   (connection / index / data quality / slow queries / size
   growth) computed only from real measurements, with evidence and
   the exact formula shown in the UI.
+
+### Fixed
+
+- **CI govulncheck / staticcheck** (pre-existing failures on the
+  Group A/B heads; both tools were clean locally). Root causes,
+  reproduced locally: (1) setup-go with `go-version-file` installs
+  exactly go.mod's `go 1.26.0`, whose stdlib has reachable
+  vulnerabilities (GO-2026-7049/7051/7052, fixed in 1.26.12) —
+  workflows now pin the 1.26 minor with `check-latest`, so CI and
+  shipped binaries use the newest patched 1.26.x; (2)
+  `frontend/dist` is gitignored build output but `main.go` embeds
+  it, so staticcheck type-checking `./...` on a clean checkout
+  failed with "pattern all:frontend/dist: no matching files
+  found" — security/CodeQL jobs now create a placeholder
+  `dist/.gitkeep` (root package still fully analysed; scans not
+  weakened).
 
 ### Security
 

@@ -214,6 +214,20 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   points: Power, Explore, and SQL Runner (**Diff results**). It is
   a comparison only — it never writes (use data diff + sync in
   Power tools to apply changes).
+- **Advanced query workspace** (SQL Runner, unreleased) — every run
+  keeps its own **result tab** (time, duration, rows; close or keep
+  latest, capped at 10 per query tab) so runs compare without
+  re-running. **Presets** add bookmarks (pinned first), tags with
+  filtering, and templates (yours plus built-ins) on top of saved
+  queries. **Parameterized presets**: write `:name` placeholders and
+  the app prompts for values (text/number/bool/date), renders them
+  as escaped SQL literals, and shows the rendered SQL before it runs
+  through the normal classifier/read-only guard — prompted values
+  are never stored. **Plan compare** runs two plain EXPLAINs
+  (never ANALYZE) side by side with only-in-A / only-in-B / changed
+  node highlights and root-cost delta. **Execution timeline** charts
+  local history durations (avg/p95/max, errors marked); click a run
+  to insert its SQL.
 
 ### Import / export
 
@@ -266,6 +280,18 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   auto-applies. Down migrations are best-effort with TODO comments
   where reversal is not safe (drops/type changes stay comments in
   up, as in compare).
+- **Schema snapshots / versioning** (Compare tab, unreleased) —
+  capture a profile's schema as a named, timestamped snapshot in
+  app.db with a SHA-256 hash of the canonical schema (metadata
+  only, never row data; read-only sessions can capture; newest 100
+  kept per profile). The history timeline marks captures with no
+  schema change. Pick any two snapshots (A = desired, B = target)
+  to **diff** them with the same engine as live schema compare, or
+  generate a **migration preview** between them (plain SQL /
+  Laravel / Goose / golang-migrate, never auto-applied) — both work
+  offline. Snapshots **export/import as JSON** (file or paste); the
+  hash is recomputed on import, so a tampered file is noted, not
+  trusted.
 
 ### Power tools
 

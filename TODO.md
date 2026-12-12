@@ -266,13 +266,48 @@ Smith decides releases.
       head ebe920b (pre-existing CI-side failures; both tools are
       clean locally on this tree) — not introduced by Group B
 - [ ] Real Wails window check of the dashboard on a desktop
-      machine; investigate the pre-existing CI govulncheck/
-      staticcheck/SonarCloud failures (logs need GitHub auth)
+      machine
+- [x] Pre-existing CI govulncheck/staticcheck failures
+      investigated and fixed in Group C (below); SonarCloud is an
+      external GitHub App check with no config in this repo —
+      owner-side only (see SECURITY.md)
 
-### Later groups (not started; criteria to refine when scheduled)
+### Group C — schema snapshots, query workspace, CI fix (this batch)
 
-- [ ] Snapshot/workspace groups — each needs its
-      own acceptance criteria written here before work starts,
-      the same verify-before-shipping evidence (gofmt/vet/test/
-      frontend build), and explicit Smith approval before any
-      release/tag
+- [x] Schema snapshot/versioning: capture per profile into app.db
+      (schema v9) named + timestamped + SHA-256 canonical hash,
+      metadata only, read-only capture allowed, newest 100/profile;
+      history timeline with "no schema change" marks; diff two
+      snapshots reusing compare engine (`DiffDetails`); migration
+      preview reusing the generator (SQL/Laravel/Goose/
+      golang-migrate, never auto-applied, offline); export/import
+      JSON (file + paste, format/version validated, hash
+      recomputed on import, 32 MiB cap)
+- [x] Advanced query workspace: multiple result tabs per query tab
+      (cap 10, close/keep-latest); presets with bookmarks
+      (pinned first), tags + filtering, templates (own + built-in);
+      parameterized presets (`:name` detection skipping
+      strings/comments/`::` casts, prompt with typed fields,
+      escaped-literal rendering, preview before run, values never
+      stored, rendered SQL still guarded); plan comparison (two
+      plain EXPLAINs side by side, only-a/only-b/changed
+      highlights, root-cost delta, raw plans); execution timeline
+      (local history duration SVG chart, avg/p95/max, errors,
+      click-to-insert)
+- [x] CI fix: govulncheck root cause = setup-go exact Go 1.26.0
+      stdlib vulns (GO-2026-7049/7051/7052, fixed 1.26.12;
+      reproduced with GOTOOLCHAIN=go1.26.0) — workflows pin the
+      1.26 minor + check-latest (newest patched 1.26.x in CI and
+      shipped binaries); staticcheck root cause = gitignored
+      frontend/dist missing on clean checkout vs go:embed in
+      main.go (reproduced locally) — placeholder dist/.gitkeep in
+      security/CodeQL jobs, scans not weakened; SonarCloud has no
+      repo config (external GitHub App) — documented in
+      SECURITY.md, owner token/binding needed if it still fails
+- [x] Docs EN+MY (README + user guide), CHANGELOG Unreleased,
+      ui-preview snapshot/workspace sample; English UI, SVG icons,
+      responsive/theme tokens
+- [ ] CI green evidence on the pushed Group C head (security +
+      matrix + builds); real Wails window check of snapshots/
+      workspace on a desktop machine; SonarCloud owner check if
+      the external check still fails

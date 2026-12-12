@@ -246,6 +246,22 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   SQL Runner (**Diff results**)။ နှိုင်းယှဉ်မှုသက်သက်ပါ — ဘယ်တော့မှ
   မရေးပါ (ပြောင်းလဲမှု apply လုပ်ဖို့ Power tools က data diff + sync
   ကို သုံးပါ)။
+- **Advanced query workspace** (SQL Runner, မထုတ်ရသေး) — run တိုင်းက
+  ကိုယ်ပိုင် **result tab** နဲ့ ကျန်ပါတယ် (အချိန်၊ ကြာချိန်၊ row အရေအတွက်;
+  ပိတ်လို့/နောက်ဆုံးတစ်ခုပဲ ထားလို့ရပြီး query tab တစ်ခုမှာ ၁၀ ခုအထိ)
+  ဒါကြောင့် ပြန် run စရာမလိုဘဲ နှိုင်းယှဉ်လို့ရပါတယ်။ **Preset** တွေက
+  saved query တွေအပေါ်မှာ bookmark (အပေါ်ဆုံးမှာ pin), tag filter နဲ့
+  template (ကိုယ်ပိုင်ရော built-in ပါ) ထပ်ထည့်ပေးပါတယ်။
+  **Parameterized preset**: SQL ထဲမှာ `:name` ရေးထားရင် app က တန်ဖိုးတွေ
+  မေးပါတယ် (text/number/bool/date)၊ escaped SQL literal အဖြစ် render
+  လုပ်ပြီး run မလုပ်ခင် rendered SQL ကို ပြပေးပါတယ် — ပုံမှန်
+  classifier/read-only guard ကနေပဲ သွားပြီး မေးထားတဲ့ တန်ဖိုးတွေကို
+  ဘယ်တော့မှ မသိမ်းပါ။ **Plan compare** က plain EXPLAIN နှစ်ခု
+  (ANALYZE ဘယ်တော့မှ မဟုတ်) ကို ဘေးချင်းယှဉ်ပြပြီး only-in-A /
+  only-in-B / changed node တွေနဲ့ root-cost ကွာခြားချက်ကို highlight
+  လုပ်ပါတယ်။ **Execution timeline** က local history ကြာချိန်တွေကို
+  chart ပြပါတယ် (avg/p95/max, error မှတ်သား)၊ run တစ်ခုကို click
+  လုပ်ရင် SQL ကို editor ထဲ ထည့်ပေးပါတယ်။
 
 <a id="import--export"></a>
 
@@ -312,6 +328,20 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   ဖြစ်ပြီး reversal မလုံခြုံတဲ့နေရာမှာ TODO comment များ ပါပါတယ်
   (drop/type change တွေက compare မှာလိုပဲ up ထဲမှာ comment အဖြစ်
   ကျန်ပါတယ်)။
+- **Schema snapshot / versioning** (Compare tab, မထုတ်ရသေး) — profile
+  တစ်ခုရဲ့ schema ကို အမည်၊ အချိန်တံဆိပ်နဲ့ canonical schema ရဲ့
+  SHA-256 hash ပါတဲ့ snapshot အဖြစ် app.db ထဲမှာ သိမ်းပါ (metadata
+  သက်သက်ပါ၊ row data ဘယ်တော့မှ မပါ; read-only session တွေလည်း
+  capture လုပ်လို့ရပြီး profile တစ်ခုမှာ နောက်ဆုံး ၁၀၀ ခု ထားပါတယ်)။
+  History timeline က schema မပြောင်းတဲ့ capture တွေကို မှတ်သားပြပါတယ်။
+  Snapshot နှစ်ခု (A = လိုချင်တဲ့ schema, B = ပြောင်းရမယ့် target) ကို
+  ရွေးပြီး live schema compare နဲ့ engine အတူတူ **diff** လုပ်လို့၊
+  သို့မဟုတ် ကြားမှာ **migration preview** (plain SQL / Laravel /
+  Goose / golang-migrate, ဘယ်တော့မှ auto-apply မလုပ်) ထုတ်လို့
+  ရပါတယ် — နှစ်ခုလုံး offline အလုပ်လုပ်ပါတယ်။ Snapshot တွေကို
+  **JSON အဖြစ် export/import** (file သို့မဟုတ် paste) လုပ်လို့ရပြီး
+  import လုပ်တဲ့အခါ hash ကို ပြန်တွက်တာကြောင့် ပြင်ထားတဲ့ file ကို
+  မယုံဘဲ မှတ်သားပြပါတယ်။
 
 <a id="power-tools"></a>
 

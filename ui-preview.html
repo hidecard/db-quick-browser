@@ -130,6 +130,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
     <button class="tab" data-v="phase7" role="tab">Phase 7</button>
     <button class="tab" data-v="power" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg> Power</button>
     <button class="tab" data-v="explore" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg> Explore</button>
+    <button class="tab" data-v="groupc" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Snapshots + workspace</button>
     <button class="tab" data-v="empty" role="tab">Empty state</button>
   </nav>
   <div class="body">
@@ -500,6 +501,43 @@ public function down(): void {
           <tr><td>Health</td><td>68/100 — connection 100 · index 63 · data quality 100 · slow 50 · size 86</td><td>measured only, formula shown</td></tr>
           <tr><td>Size history</td><td>242.7 MB, +22% over 5 snapshots</td><td>app.db snapshots (view + schedule)</td></tr></tbody></table></div>
           <p class="meta" style="margin-top:8px">Monitoring is read-only (queries are never killed); size snapshots store sizes only. Users &amp; grants is a read-only viewer; unavailable numbers show n/a with a note, never invented.</p></div>
+      </section>
+
+<section class="view" id="v-groupc">
+        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Schema snapshots — Compare tab (sample data)</h3>
+          <p>Named, timestamped, hashed schema versions per profile (metadata only). Mark A (desired) and B (target), then diff or preview a migration — offline, never auto-applied. Export/import JSON; hash recomputed on import.</p>
+          <div class="gridwrap"><table><thead><tr><th>Snapshot</th><th>Captured</th><th>Tables</th><th>Hash</th><th>Mark</th></tr></thead><tbody>
+          <tr><td><b>after phone column</b></td><td>2026-12-12 14:30</td><td class="num">2</td><td><code>b7c2e91a4f</code></td><td><span class="badge">A desired</span></td></tr>
+          <tr><td><b>baseline</b></td><td>2026-12-11 09:00</td><td class="num">2</td><td><code>a1b2c3d4e5</code></td><td><span class="badge pend">B target</span></td></tr>
+          <tr><td>weekly check</td><td>2026-12-10 09:00</td><td class="num">2</td><td><code>a1b2c3d4e5</code></td><td><span class="meta">no schema change</span></td></tr>
+          </tbody></table></div>
+          <pre class="sql" style="margin-top:10px">-- Migration preview (B to A) — never auto-applied
+ALTER TABLE "users" ADD COLUMN "phone" TEXT;</pre>
+          <div class="toolbar" style="margin:0"><button class="btn primary">Diff snapshots</button><button class="btn">Migration preview</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export JSON</button><button class="btn">Import</button></div></div>
+
+        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg> Query workspace — SQL Runner (sample data)</h3>
+          <p>Result tabs keep every run (Run 1 · 18 ms, Run 2 · 42 ms). Presets carry bookmarks, tags and templates; <code>:name</code> parameters are prompted and rendered as escaped literals, previewed before running.</p>
+          <div class="gridwrap"><table><thead><tr><th>Preset</th><th>Tags</th><th>Parameters</th><th></th></tr></thead><tbody>
+          <tr><td><b>Orders by city</b> (bookmarked)</td><td>#sales #daily</td><td><code>:city :min_total</code></td><td><button class="btn">Run…</button></td></tr>
+          <tr><td>Top customers (template)</td><td>#template #sales</td><td><code>:limit</code></td><td><button class="btn">Insert</button></td></tr>
+          </tbody></table></div>
+          <pre class="sql" style="margin-top:10px">WHERE city = 'Yangon' AND total &gt; 10000  -- rendered, reviewed, then run</pre></div>
+
+        <div class="row2">
+          <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg> Plan compare (sample)</h3>
+            <div class="gridwrap"><table><thead><tr><th>Plan A</th><th>Plan B</th></tr></thead><tbody>
+            <tr><td>SCAN orders · cost 100.00 · only in A</td><td>SEARCH orders USING INDEX · cost 8.00 · only in B</td></tr>
+            </tbody></table></div>
+            <p class="meta" style="margin-top:8px">Two plain EXPLAINs (never ANALYZE): root cost 100 to 8 (-92%).</p></div>
+          <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-chart-bar"/></svg> Execution timeline (sample)</h3>
+            <svg viewBox="0 0 320 90" style="width:100%;max-width:520px" role="img" aria-label="Sample execution duration bar chart">
+              <rect x="10" y="55" width="26" height="30" rx="2" fill="#2dd4bf"/><rect x="48" y="70" width="26" height="15" rx="2" fill="#2dd4bf"/>
+              <rect x="86" y="25" width="26" height="60" rx="2" fill="#2dd4bf"/><rect x="124" y="62" width="26" height="23" rx="2" fill="#2dd4bf"/>
+              <rect x="162" y="45" width="26" height="40" rx="2" fill="#2dd4bf"/><rect x="200" y="10" width="26" height="75" rx="2" fill="#f87171"/>
+              <rect x="238" y="68" width="26" height="17" rx="2" fill="#2dd4bf"/><rect x="276" y="58" width="26" height="27" rx="2" fill="#2dd4bf"/>
+            </svg>
+            <p class="meta">8 runs · 1 error (red) · avg 66 ms · p95 210 ms · max 210 ms — local history only.</p></div>
+        </div>
       </section>
 
       <section class="view" id="v-empty">

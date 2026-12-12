@@ -25,7 +25,10 @@ guarantee. Per-database examples are in the
 
 ## CI security checks
 
-`.github/workflows/security.yml` runs, with pinned tool versions:
+`.github/workflows/security.yml` runs, with pinned tool versions
+(and the newest patched Go of the supported 1.26 line — pinning
+the exact `go 1.26.0` from go.mod would reintroduce fixed stdlib
+vulnerabilities):
 
 - `govulncheck` (reachability-aware Go vulnerability scan)
 - `npm audit --audit-level=high` (frontend lockfile)
@@ -44,3 +47,16 @@ CodeQL (Go + JavaScript/TypeScript) runs from
 `.github/workflows/codeql.yml`; Dependabot watches Go modules,
 npm and GitHub Actions. Releases attach an SPDX SBOM and
 `SHA256SUMS`.
+
+## SonarCloud (external check, not in this repo)
+
+There is no SonarCloud configuration in this repository (no
+`sonar-project.properties`, no workflow step, no token). The
+SonarCloud check that appears on commits comes from the SonarCloud
+GitHub App / automatic analysis configured on the GitHub/SonarCloud
+side by the repository owner. It cannot be fixed from this repo:
+if it fails, the owner needs to check the project binding and
+quality gate in SonarCloud (and that automatic analysis is not
+conflicting with a CI-based scan). The repo's own workflows
+(Build, Security, CodeQL) are the checks maintained here; they do
+not depend on SonarCloud.
