@@ -1,0 +1,80 @@
+# Throwaway database stack for the env-gated live tests.
+#
+#   docker compose -f docker-compose.test.yml up -d --wait
+#   DBQB_LIVE_PG=1 DBQB_LIVE_MYSQL=1 \
+#   DBQB_LIVE_PG_PORT=55432 DBQB_LIVE_MYSQL_PORT=53306 \
+#   DBQB_TEST_REDIS_ADDR=127.0.0.1:56379 DBQB_TEST_REDIS_PASS=dbqb-pass \
+#   DBQB_TEST_MONGO_URI=mongodb://127.0.0.1:57017/dbqb_test \
+#   DBQB_TEST_MSSQL_HOST=127.0.0.1 DBQB_TEST_MSSQL_PORT=51433 \
+#   DBQB_TEST_MSSQL_USER=sa DBQB_TEST_MSSQL_PASS='Dbqb-pass-123' \
+#   DBQB_TEST_MSSQL_DSN='sqlserver://sa:Dbqb-pass-123@127.0.0.1:51433?database=dbqb_test&encrypt=disable' \
+#     go test -p 1 ./internal/... -run Live -v -count=1
+#   docker compose -f docker-compose.test.yml down -v
+#
+# -p 1 is required: the restore round-trip restores a whole-database
+# dump, so live packages must not share a database in parallel.
+# SQL Server needs its database created once after first start:
+#   docker compose -f docker-compose.test.yml exec sqlserver \
+#     /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C \
+#     -Q 'CREATE DATABASE dbqb_test'
+# PostGIS/pgvector tests skip unless the postgres image ships the
+# extensions (swap in postgis/postgis + pgvector, or apt packages).
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: dbqb
+      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_DB: dbqb_test
+    ports: ["55432:5432"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dbqb -d dbqb_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mariadb:
+    image: mariadb:10.11
+    environment:
+      MARIADB_ROOT_PASSWORD: dbqb-root-pass
+      MARIADB_DATABASE: dbqb_test
+      MARIADB_USER: dbqb
+      MARIADB_PASSWORD: dbqb-pass
+    ports: ["53306:3306"]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--requirepass", "dbqb-pass"]
+    ports: ["56379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "dbqb-pass", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  mongo:
+    image: mongo:8
+    ports: ["57017:27017"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Dbqb-pass-123"
+    ports: ["51433:1433"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C -Q 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12

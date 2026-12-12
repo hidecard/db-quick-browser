@@ -27,7 +27,12 @@ import (
 
 func liveProfile(driver string, defaultPort int) model.Profile {
 	port := defaultPort
-	if v := os.Getenv("DBQB_LIVE_PORT"); v != "" {
+	portEnv := map[string]string{"postgres": "DBQB_LIVE_PG_PORT", "mysql": "DBQB_LIVE_MYSQL_PORT"}[driver]
+	if v := os.Getenv(portEnv); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			port = n
+		}
+	} else if v := os.Getenv("DBQB_LIVE_PORT"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			port = n
 		}
