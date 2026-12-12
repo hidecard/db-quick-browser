@@ -36,6 +36,7 @@ type Settings struct {
 	ResultCap           int      `json:"resultCap"`
 	ConfirmBeforeDelete bool     `json:"confirmBeforeDelete"`
 	GridFontSize        int      `json:"gridFontSize"`
+	CheckForUpdates     bool     `json:"checkForUpdates"`
 	PinnedTables        []string `json:"pinnedTables"`
 	RecentTables        []string `json:"recentTables"`
 }
@@ -50,6 +51,7 @@ func DefaultSettings() Settings {
 		ResultCap:           10000,
 		ConfirmBeforeDelete: true,
 		GridFontSize:        13,
+		CheckForUpdates:     true,
 		PinnedTables:        []string{},
 		RecentTables:        []string{},
 	}
@@ -112,13 +114,13 @@ type QueryTab struct {
 // ExportRequest describes one streaming export job. Scope is "page"
 // (the PageRequest page as-is), "filtered" (every row matching the
 // PageRequest search/filters/sort, streamed in chunks) or "query"
-// (req.SQL, SELECT only, streamed). Format is csv|json|sql; the SQL
+// (req.SQL, SELECT only, streamed). Format is csv|json|ndjson|sql|xlsx; the SQL
 // format inserts into Table (or Page.Table, or "query_result").
 // FilePath may be empty in the desktop window, in which case a native
 // save dialog asks for it; JobID keys progress events and CancelJob.
 type ExportRequest struct {
 	JobID    string      `json:"jobId"`
-	Format   string      `json:"format"` // csv | json | sql
+	Format   string      `json:"format"` // csv | json | ndjson | sql | xlsx
 	Scope    string      `json:"scope"`  // page | filtered | query
 	Table    string      `json:"table"`
 	Page     PageRequest `json:"page"`
