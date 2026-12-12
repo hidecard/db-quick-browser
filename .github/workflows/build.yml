@@ -276,10 +276,30 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Checkout only for the SBOM source scan; release assets come
+      # from the build artifacts below, names unchanged.
+      - uses: actions/checkout@v4
+
       - uses: actions/download-artifact@v4
         with:
           path: dist-artifacts
           merge-multiple: true
+
+      - name: Generate SBOM (Syft, SPDX JSON)
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: dist-artifacts/db-quick-browser_${{ github.ref_name }}_sbom.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: SHA256SUMS for all release assets
+        run: |
+          cd dist-artifacts
+          find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' \
+            | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
+          cat SHA256SUMS
 
       - name: List release files
         run: ls -la dist-artifacts
@@ -297,6 +317,10 @@ jobs:
             | Linux | `*_amd64.deb` (Debian/Ubuntu) or `*_linux_amd64.tar.gz` |
             | macOS | `*_macos.dmg` (universal: Apple Silicon + Intel) or `*_macos_app.zip` |
             | CLI (all) | `dbqb_*` — command-line companion (`dbqb help`); shares the desktop app's profiles |
+
+            Verify downloads against `SHA256SUMS`
+            (`sha256sum -c SHA256SUMS`); the SPDX SBOM
+            (`*_sbom.spdx.json`) lists the bundled dependencies.
 
             Builds are **unsigned**: Windows SmartScreen may warn
             ("More info" → "Run anyway") and macOS Gatekeeper requires

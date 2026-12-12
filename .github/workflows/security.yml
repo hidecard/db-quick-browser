@@ -1,0 +1,110 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "41 4 * * 1" # weekly, Monday 04:41 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+# Tool versions are pinned; Dependabot (github-actions ecosystem)
+# does not bump `go run pkg@version`, so review these pins when
+# Dependabot opens Go dependency PRs.
+env:
+  GOVULNCHECK_VERSION: v1.11.0
+  STATICCHECK_VERSION: v0.8.2
+  GOSEC_VERSION: v2.30.0
+  GITLEAKS_VERSION: v8.30.1
+
+jobs:
+  go-vuln:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Reachability-aware: fails only on vulnerabilities in code
+      # paths this module actually calls.
+      - name: govulncheck
+        run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
+
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # Lockfile-only audit; fail on high/critical. (The build VM's
+      # registry policy blocks the audit endpoint, so CI is where
+      # this actually runs.)
+      - name: npm audit (high+)
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
+  staticcheck:
+    name: staticcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: staticcheck
+        run: go run "honnef.co/go/tools/cmd/staticcheck@${STATICCHECK_VERSION}" ./...
+
+  gosec:
+    name: gosec
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Documented exclusions (see SECURITY.md): G104 unhandled
+      # Close/defer errors; G201/G202 SQL string building — this is
+      # a database tool, identifiers are whitelist-checked and
+      # dialect-quoted and values are always bound parameters
+      # (pinned by internal/query + internal/drivers security
+      # tests); G304 file paths are user-chosen local files, which
+      # is the product's purpose. Everything else must be clean;
+      # per-site #nosec comments carry their own justification.
+      - name: gosec
+        run: go run "github.com/securego/gosec/v2/cmd/gosec@${GOSEC_VERSION}" -quiet -exclude=G104,G201,G202,G304 ./...
+
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history: a secret deleted in HEAD still leaked
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Pinned gitleaks CLI (MIT) rather than gitleaks-action
+      # (licence key required for organisations). No allowlist:
+      # history + working tree scan clean (throwaway test/CI
+      # credentials do not match its rules); add a .gitleaks.toml
+      # with justification if that ever changes.
+      - name: gitleaks
+        run: |
+          go install "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}"
+          "$(go env GOPATH)/bin/gitleaks" detect --source . --redact --no-banner
