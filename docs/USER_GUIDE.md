@@ -536,10 +536,37 @@ read-only profiles.
   Git repo: status, init, pull `--ff-only`, push (**never forced**),
   import upserts by name. Dirty trees/conflicts stop with a report.
   Requires `git` on the machine.
-- **Performance dashboard** — database/table sizes, connections,
-  uptime, cache ratio, slow queries where the server exposes them;
+- **Performance, monitoring & health** — database/table sizes,
+  connections (with the server limit where exposed), uptime, cache
+  ratio, slow queries, this app's connection-pool status and a
+  best-effort deadlock counter where the server exposes them;
   15s auto-refresh toggle. Unavailable numbers show **n/a with a
-  note** — never invented.
+  note** — never invented. The dashboard is read-only: it never
+  kills queries or changes the server.
+  - **Running queries**: statements currently executing on this
+    database (other sessions included where your account may see
+    them — PostgreSQL needs no extra grant for your own database,
+    MySQL needs `PROCESS` for other sessions, SQL Server needs
+    `VIEW SERVER STATE`). A warning banner appears when a query
+    runs past the **long-query threshold** (default 30 seconds;
+    change it inline on the dashboard or in Settings → Monitoring).
+  - **Size history**: database/table size snapshots are stored in
+    app.db (sizes only, never row data; newest 200 per profile)
+    when you view the dashboard — at most one every 10 minutes —
+    and on the schedule in Settings → Monitoring (default daily)
+    for sessions that are connected while the app is open. The app
+    never auto-connects a remote profile just to take a snapshot,
+    and nothing runs while the app is closed. Database and
+    per-table growth charts are drawn from the stored snapshots.
+  - **Health score**: five categories — connection (share of the
+    server connection limit), index (tables without a primary key,
+    unused indexes where usage stats exist), data quality (orphan
+    foreign-key rows, up to 20 FKs checked), slow queries (worst
+    average plus queries currently past the threshold) and size
+    growth (across snapshots). Every category lists its evidence;
+    the exact formula is one click away on the dashboard.
+    Categories that cannot be measured on your server show n/a and
+    are excluded from the overall score — they are never guessed.
 - **Users & grants** — read-only viewer: PostgreSQL roles + grant
   summary, MySQL users + `SHOW GRANTS`, SQL Server
   principals/permissions. SQLite is honestly n/a.

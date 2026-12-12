@@ -398,10 +398,25 @@ plain-language backend message များ ပါပါတယ်:
 - **Redis / MongoDB browser များ** နဲ့ **data file များ**
   (Parquet/CSV/JSON) — scope နဲ့ ကန့်သတ်ချက်များအတွက်
   [driver table](#supported-databases--data-files) ကို ကြည့်ပါ။
-- **Performance dashboard** — server က ထုတ်ပြတဲ့နေရာမှာ database/table
-  size များ, connection များ, uptime, cache နဲ့ slow query များ;
-  မရနိုင်တဲ့ ကိန်းဂဏန်းတွေက note နဲ့အတူ n/a အဖြစ် ပြပါတယ်,
-  ဘယ်တော့မှ တီထွင်မထားပါ။
+- **Performance, monitoring & health** (Explore → Performance) —
+  database/table size များ, connection များ, uptime, cache, slow
+  query များနဲ့ **လက်ရှိပြေးနေသော query များ** ကို long-query
+  warning threshold (default 30s; Settings → Monitoring သို့မဟုတ်
+  dashboard မှာတင် ပြင်နိုင်; read-only — query ကို ဘယ်တော့မှ
+  kill မလုပ်ပါ) နဲ့ ပြပါတယ်။ ဒီ app ရဲ့ connection-pool status,
+  server connection limit (ပြပေးတဲ့နေရာမှာ) နဲ့ best-effort
+  deadlock counter (မပြနိုင်ရင် ရိုးသားစွာ n/a) ပါပါတယ်။
+  **Size history**: database/table size snapshot တွေကို app.db မှာ
+  dashboard ကြည့်ချိန် (၁၀ မိနစ်တစ်ခါအများဆုံး) နဲ့ schedule
+  (Settings → Monitoring, default နေ့စဉ်, app ဖွင့်ထားစဉ်
+  connected session များအတွက် — remote profile ကို snapshot
+  အတွက် အလိုအလျောက် connect မလုပ်ပါ) အတိုင်း သိမ်းပြီး
+  database နဲ့ table အလိုက် growth chart ပြပါတယ်။
+  **Health score**: connection / index / data quality (orphan FK
+  row များ) / slow query / size growth — တစ်ခုချင်းစီကို တကယ့်
+  တိုင်းတာမှုတွေကပဲ score ပေးပြီး evidence နဲ့ formula အတိအကျ
+  ပြထားပါတယ်; တိုင်းမရတဲ့ category က n/a ဖြစ်ပြီး overall
+  mean ထဲ မပါပါ၊ ဘယ်တော့မှ မှန်းမပြောပါ။
 - **Users & grants** — read-only viewer (PG role များ + grant summary,
   MySQL user များ + `SHOW GRANTS`, SQL Server principal/permission များ;
   SQLite က ရိုးသားစွာ n/a)။
@@ -769,8 +784,20 @@ Build environment မှာ စမ်းသပ်အတည်ပြုထား�
   အပြင် connect/introspection/grid/runner/layer-3 read-only ငြင်းဆိုမှု/
   rollback ပါတဲ့ mutation များ/dump များ။ **SQL Server** live test
   တွေက CI ရဲ့ live-test job မှာ run ပါတယ် (SQL Server 2022 service
-  container; local VM က run လို့ မရပါ)။ Oracle MySQL ကို မစမ်းရသေးပါ
-  (MariaDB က MySQL-compatible အစားထိုးပါ)။
+  container; local VM က run လို့ မရပါ)။
+- **Compatibility matrix (CI)**: full live suite ကို primary version
+  များ (PostgreSQL 16, MariaDB 10.11, Redis 7, MongoDB 8, SQL
+  Server 2022) မှာ run ပြီး parallel `live-matrix` job က core live
+  subset (introspection/grid/runner/read-only, safe editing,
+  EXPLAIN, monitoring/health catalog query များ; Redis/MongoDB
+  browser + CLI; SQL Server dialect + app) ကို PostgreSQL
+  14/15/16/17, **တကယ့် MySQL 8.0**, MariaDB 10.11/11.4, Redis 7,
+  MongoDB 7/8 နဲ့ SQL Server 2019/2022 များမှာ run ပါတယ်။
+  `docker-compose.test.yml` က matrix image/port များကို `matrix`
+  profile အောက်မှာ local run အတွက် မှန်တင်ထားပါတယ်။ Matrix
+  ရလဒ်က နောက်ဆုံး CI run ပြတာပဲ ဖြစ်ပါတယ် — CI က တကယ်
+  run ပြီးမှာသာ version တစ်ခု pass တယ်လို့ ဒီ README က
+  ဆိုပါမယ်။
 - **အရွယ်အစား** (တိုင်းတာထားပါတယ်): `dbqb` CLI stripped (`-trimpath
   -ldflags "-s -w"`) က **Linux မှာ 25.6 MB**; Windows အတွက်
   cross-compile လုပ်ထားတဲ့ GUI က **41 MB**။ UPX ကို တမင် **မသုံးပါ**:

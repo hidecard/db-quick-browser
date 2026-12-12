@@ -494,8 +494,12 @@ public function down(): void {
           <tr><td>Database size</td><td class="num">242.7 MB</td><td>catalog</td></tr>
           <tr><td>Largest table</td><td>orders · 98.1 MB</td><td>catalog</td></tr>
           <tr><td>Cache hit ratio</td><td>n/a — not exposed by SQLite</td><td>reported honestly</td></tr>
-          <tr><td>Slowest query (local history)</td><td>orders join users · 1,200 ms</td><td>history</td></tr></tbody></table></div>
-          <p class="meta" style="margin-top:8px">Users &amp; grants is a read-only viewer; unavailable numbers show n/a with a note, never invented.</p></div>
+          <tr><td>Slowest query (local history)</td><td>orders join users · 1,200 ms</td><td>history</td></tr>
+          <tr><td>Running queries</td><td>1 past the 30s threshold (warning)</td><td>pg_stat_activity / PROCESSLIST / dm_exec_requests</td></tr>
+          <tr><td>Pool / deadlocks</td><td>4 open · 1 in use · 3 idle / 2</td><td>app pool + server counter (n/a where unavailable)</td></tr>
+          <tr><td>Health</td><td>68/100 — connection 100 · index 63 · data quality 100 · slow 50 · size 86</td><td>measured only, formula shown</td></tr>
+          <tr><td>Size history</td><td>242.7 MB, +22% over 5 snapshots</td><td>app.db snapshots (view + schedule)</td></tr></tbody></table></div>
+          <p class="meta" style="margin-top:8px">Monitoring is read-only (queries are never killed); size snapshots store sizes only. Users &amp; grants is a read-only viewer; unavailable numbers show n/a with a note, never invented.</p></div>
       </section>
 
       <section class="view" id="v-empty">

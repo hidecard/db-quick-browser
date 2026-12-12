@@ -343,9 +343,24 @@ backend messages with a next step:
 - **Redis / MongoDB browsers** and **data files** (Parquet/CSV/JSON)
   — see the [drivers table](#supported-databases--data-files) for
   scope and limits.
-- **Performance dashboard** — database/table sizes, connections,
-  uptime, cache and slow queries where the server exposes them;
-  unavailable numbers show as n/a with a note, never invented.
+- **Performance, monitoring & health** (Explore → Performance) —
+  database/table sizes, connections, uptime, cache, slow queries
+  and **currently running queries** with a configurable
+  long-query warning threshold (default 30s; Settings → Monitoring
+  or inline on the dashboard; read-only — queries are never
+  killed). Shows this app's connection-pool status, the server
+  connection limit where exposed, and a best-effort deadlock
+  counter (honest n/a where the server/account cannot report one).
+  **Size history**: snapshots of database/table sizes are stored
+  in app.db when the dashboard is viewed (throttled to every
+  10 minutes) and on a schedule (Settings → Monitoring, default
+  daily, for connected sessions while the app is open — remote
+  profiles are never auto-connected), with database and per-table
+  growth charts. **Health score**: connection / index / data
+  quality (orphan FK rows) / slow queries / size growth, each
+  scored only from real measurements with the evidence and the
+  exact formula shown; unmeasurable categories are n/a and
+  excluded from the overall mean, never guessed.
 - **Users & grants** — read-only viewer (PG roles + grant summary,
   MySQL users + `SHOW GRANTS`, SQL Server principals/permissions;
   SQLite honestly n/a).
@@ -678,8 +693,19 @@ Verified in the build environment (Go 1.27.5, Node 24):
   plus connect/introspection/grid/runner/layer-3 read-only refusal/
   mutations with rollback/dumps. **SQL Server** live tests run in
   CI's live-test job (SQL Server 2022 service container; the local
-  VM cannot run it). Oracle MySQL still not exercised (MariaDB is
-  the MySQL-compatible stand-in).
+  VM cannot run it).
+- **Compatibility matrix (CI)**: the full live suite runs on the
+  primary versions (PostgreSQL 16, MariaDB 10.11, Redis 7,
+  MongoDB 8, SQL Server 2022), and a parallel `live-matrix` job
+  runs the core live subset (introspection/grid/runner/read-only,
+  safe editing, EXPLAIN, monitoring/health catalog queries;
+  Redis/MongoDB browser + CLI; SQL Server dialect + app) on
+  PostgreSQL 14/15/16/17, **real MySQL 8.0**, MariaDB 10.11/11.4,
+  Redis 7, MongoDB 7/8 and SQL Server 2019/2022.
+  `docker-compose.test.yml` mirrors the matrix images/ports under
+  the `matrix` profile for local runs. Matrix results are whatever
+  the latest CI run shows — this README does not claim a version
+  passes until CI has actually run it.
 - **Size** (measured): `dbqb` CLI stripped (`-trimpath -ldflags
   "-s -w"`) is **25.6 MB on Linux**; the GUI cross-compiled for
   Windows is **41 MB**. UPX is deliberately **not** used: it trips

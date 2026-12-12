@@ -225,9 +225,46 @@ Smith decides releases.
   npm outdated: only dev majors behind (vite 6, plugin-react 4,
   typescript 5.9) — Dependabot will propose
 
+### Group B — compatibility matrix + monitoring/health (this batch)
+
+- [x] CI `live-matrix` job: parallel, fail-fast off, one real
+      server per job — PostgreSQL 14/15/16/17, real MySQL 8.0,
+      MariaDB 10.11/11.4, Redis 7, MongoDB 7/8, SQL Server
+      2019/2022; core live subset per version (drivers/mutate/
+      explain/perfstats, NoSQL browser+CLI+app, SQL Server
+      dialect+app+perf), full suite stays on the primary versions
+      in `live-test`; per-job timeout 20m, server logs on failure
+- [x] `docker-compose.test.yml` mirrors the matrix images/ports
+      under the `matrix` profile (default stack unchanged)
+- [x] Monitoring: running queries per dialect (PG
+      pg_stat_activity, MySQL PROCESSLIST, SQL Server
+      dm_exec_requests; SQLite honest n/a) with a persisted
+      long-query threshold setting (default 30s) + warning banner;
+      app pool status (sql.DB Stats) + server connection limit
+      where exposed; deadlock counter best-effort (PG
+      pg_stat_database, MySQL Innodb_deadlocks status, SQL Server
+      performance counters) with honest n/a notes
+- [x] Size history: app.db schema v8 `size_snapshots` (newest 200
+      per profile, sizes only); recorded on dashboard view
+      (10-minute throttle) and on schedule (Settings, default
+      daily, connected sessions only while the app is open, never
+      auto-connects remote); database + per-table growth SVG
+      charts
+- [x] Health: connection/index/data-quality (orphan FK rows, cap
+      20 FKs)/slow/size-growth categories scored only from real
+      measurements, evidence per category, formula shown in UI,
+      n/a categories excluded from the overall mean
+- [x] Docs EN+MY (README + user guide), CHANGELOG Unreleased,
+      ui-preview performance sample; English UI, SVG icons,
+      responsive/theme tokens
+- [ ] CI green on the pushed commits — matrix results per version
+      are only known once GitHub Actions has run them (no Docker
+      or live servers in the build VM); real Wails window check of
+      the dashboard on a desktop machine
+
 ### Later groups (not started; criteria to refine when scheduled)
 
-- [ ] Matrix/monitoring/snapshot/workspace groups — each needs its
+- [ ] Snapshot/workspace groups — each needs its
       own acceptance criteria written here before work starts,
       the same verify-before-shipping evidence (gofmt/vet/test/
       frontend build), and explicit Smith approval before any

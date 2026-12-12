@@ -12,6 +12,31 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Added
+
+- **Database compatibility matrix (CI)** — the full live suite
+  still runs on the primary versions (PostgreSQL 16, MariaDB
+  10.11, Redis 7, MongoDB 8, SQL Server 2022), and a new parallel
+  `live-matrix` job runs the core live subset (introspection /
+  grid / runner / read-only, safe editing, EXPLAIN,
+  monitoring/health catalog queries; Redis/MongoDB browser + CLI;
+  SQL Server dialect + app) on PostgreSQL 14/15/16/17, real
+  MySQL 8.0, MariaDB 10.11/11.4, Redis 7, MongoDB 7/8 and
+  SQL Server 2019/2022. `docker-compose.test.yml` mirrors the
+  matrix under the `matrix` profile.
+- **Monitoring + health** (Explore → Performance) — currently
+  running queries with a configurable long-query warning
+  threshold (default 30s, Settings → Monitoring; read-only, never
+  kills queries), this app's connection-pool status plus the
+  server connection limit where exposed, a best-effort deadlock
+  counter (honest n/a where unavailable), database/table **size
+  history** snapshots in app.db (on dashboard view, throttled to
+  10 minutes, and scheduled for connected sessions while the app
+  is open) with growth charts, and a transparent **health score**
+  (connection / index / data quality / slow queries / size
+  growth) computed only from real measurements, with evidence and
+  the exact formula shown in the UI.
+
 ### Security
 
 - Hardening batch (Group A): dependency upgrades from
