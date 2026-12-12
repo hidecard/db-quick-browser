@@ -37,8 +37,12 @@ type Settings struct {
 	ConfirmBeforeDelete bool     `json:"confirmBeforeDelete"`
 	GridFontSize        int      `json:"gridFontSize"`
 	CheckForUpdates     bool     `json:"checkForUpdates"`
-	PinnedTables        []string `json:"pinnedTables"`
-	RecentTables        []string `json:"recentTables"`
+	PinnedTables        []string            `json:"pinnedTables"`
+	RecentTables        []string            `json:"recentTables"`
+	// Phase 8 power tools.
+	VimMode       bool                `json:"vimMode"`
+	PinnedColumns map[string][]string `json:"pinnedColumns"` // "profileId:table" -> columns
+	GroupColors   map[string]string   `json:"groupColors"`   // group name -> hex color
 }
 
 // DefaultSettings returns the settings used before anything is saved
@@ -63,7 +67,7 @@ func DefaultSettings() Settings {
 func NormalizeSettings(s Settings) Settings {
 	d := DefaultSettings()
 	switch s.Theme {
-	case "system", "dark", "light":
+	case "system", "dark", "light", "dracula", "nord", "solarized-dark", "solarized-light":
 	default:
 		s.Theme = d.Theme
 	}
@@ -99,6 +103,12 @@ func NormalizeSettings(s Settings) Settings {
 	}
 	if s.RecentTables == nil {
 		s.RecentTables = []string{}
+	}
+	if s.PinnedColumns == nil {
+		s.PinnedColumns = map[string][]string{}
+	}
+	if s.GroupColors == nil {
+		s.GroupColors = map[string]string{}
 	}
 	return s
 }

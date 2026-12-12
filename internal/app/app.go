@@ -92,6 +92,7 @@ func (a *App) Startup(ctx context.Context) {
 	a.ctx = ctx
 	// Drag & drop: hand dropped file paths to the frontend, which
 	// decides (SQLite file -> open/create profile).
+	a.startScheduler()
 	runtime.OnFileDrop(ctx, func(x, y int, paths []string) {
 		runtime.EventsEmit(ctx, "file-drop", paths)
 	})

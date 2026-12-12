@@ -18,7 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 5
+const schemaVersion = 6
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -129,6 +129,39 @@ func (s *Store) migrate() error {
 			kind TEXT NOT NULL,
 			affected INTEGER NOT NULL DEFAULT 0,
 			sql_preview TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
+		// v6: Phase 8 power tools — scheduled exports + row bookmarks.
+		`CREATE TABLE IF NOT EXISTS export_schedules (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL DEFAULT '',
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			table_name TEXT NOT NULL DEFAULT '',
+			query_text TEXT NOT NULL DEFAULT '',
+			format TEXT NOT NULL DEFAULT 'csv',
+			folder TEXT NOT NULL DEFAULT '',
+			frequency TEXT NOT NULL DEFAULT 'daily',
+			time_of_day TEXT NOT NULL DEFAULT '02:00',
+			weekday INTEGER NOT NULL DEFAULT 1,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			last_run_at TEXT NOT NULL DEFAULT '',
+			last_status TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS schedule_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			schedule_id INTEGER NOT NULL,
+			started_at TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT '',
+			detail TEXT NOT NULL DEFAULT '',
+			path TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS row_bookmarks (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			table_name TEXT NOT NULL,
+			key_json TEXT NOT NULL,
+			label TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL
 		)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
