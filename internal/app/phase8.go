@@ -582,6 +582,7 @@ func (a *App) startScheduler() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
 		for range ticker.C {
+			a.maybeScheduledSnapshots()
 			store, err := a.requireStore()
 			if err != nil {
 				continue

@@ -39,6 +39,13 @@ type Settings struct {
 	CheckForUpdates     bool     `json:"checkForUpdates"`
 	PinnedTables        []string `json:"pinnedTables"`
 	RecentTables        []string `json:"recentTables"`
+	// Monitoring (hardening Group B). LongQueryThresholdSec is the
+	// running-query warning threshold on the performance dashboard.
+	// SizeSnapshotHours is the scheduled size-snapshot interval for
+	// connected sessions while the app is open; -1 means off, 0 in a
+	// stored object means "not set yet" and normalizes to 24.
+	LongQueryThresholdSec int `json:"longQueryThresholdSec"`
+	SizeSnapshotHours     int `json:"sizeSnapshotHours"`
 	// Phase 8 power tools.
 	VimMode       bool                `json:"vimMode"`
 	PinnedColumns map[string][]string `json:"pinnedColumns"` // "profileId:table" -> columns
@@ -49,15 +56,17 @@ type Settings struct {
 // (and the fallback for any field missing from a stored object).
 func DefaultSettings() Settings {
 	return Settings{
-		Theme:               "system",
-		DefaultPageSize:     100,
-		QueryTimeoutSec:     30,
-		ResultCap:           10000,
-		ConfirmBeforeDelete: true,
-		GridFontSize:        13,
-		CheckForUpdates:     true,
-		PinnedTables:        []string{},
-		RecentTables:        []string{},
+		Theme:                 "system",
+		DefaultPageSize:       100,
+		QueryTimeoutSec:       30,
+		ResultCap:             10000,
+		ConfirmBeforeDelete:   true,
+		GridFontSize:          13,
+		CheckForUpdates:       true,
+		LongQueryThresholdSec: 30,
+		SizeSnapshotHours:     24,
+		PinnedTables:          []string{},
+		RecentTables:          []string{},
 	}
 }
 
@@ -97,6 +106,21 @@ func NormalizeSettings(s Settings) Settings {
 	}
 	if s.GridFontSize > 24 {
 		s.GridFontSize = 24
+	}
+	if s.LongQueryThresholdSec <= 0 {
+		s.LongQueryThresholdSec = d.LongQueryThresholdSec
+	}
+	if s.LongQueryThresholdSec > 86400 {
+		s.LongQueryThresholdSec = 86400
+	}
+	if s.SizeSnapshotHours == 0 {
+		s.SizeSnapshotHours = d.SizeSnapshotHours
+	}
+	if s.SizeSnapshotHours < -1 {
+		s.SizeSnapshotHours = -1
+	}
+	if s.SizeSnapshotHours > 720 {
+		s.SizeSnapshotHours = 720
 	}
 	if s.PinnedTables == nil {
 		s.PinnedTables = []string{}

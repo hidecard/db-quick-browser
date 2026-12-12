@@ -62,6 +62,11 @@ type App struct {
 	cancels    map[string]cancelEntry
 	statsMu    sync.Mutex
 	statsCache map[string]model.ColumnStats
+
+	// Monitoring size snapshots: last scheduled attempt per
+	// profile (so a failing size query is not retried every tick).
+	snapMu       sync.Mutex
+	snapAttempts map[int64]time.Time
 }
 
 // New creates the app and opens app.db in the OS config directory.

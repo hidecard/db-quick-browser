@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 7
+const schemaVersion = 8
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -312,6 +312,18 @@ func (s *Store) migrate() error {
 		// re-running migrate on an existing app.db harmless.
 		`CREATE INDEX IF NOT EXISTS idx_schedule_runs_schedule ON schedule_runs(schedule_id, id DESC)`,
 		`CREATE INDEX IF NOT EXISTS idx_row_bookmarks_profile ON row_bookmarks(profile_id, id DESC)`,
+		// v8: monitoring size snapshots (hardening Group B). Sizes
+		// only, never row data; pruned to the newest 200 per profile.
+		`CREATE TABLE IF NOT EXISTS size_snapshots (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			driver TEXT NOT NULL DEFAULT '',
+			database_name TEXT NOT NULL DEFAULT '',
+			captured_at TEXT NOT NULL,
+			database_size_bytes INTEGER NOT NULL DEFAULT -1,
+			tables_json TEXT NOT NULL DEFAULT '[]'
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_size_snapshots_profile ON size_snapshots(profile_id, id DESC)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
 	}

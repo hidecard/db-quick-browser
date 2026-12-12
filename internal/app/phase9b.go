@@ -382,24 +382,124 @@ func (a *App) OpenDataFile(path string) (model.DataFileResult, error) {
 
 // GetPerfStats returns the performance dashboard payload for a
 // live SQL session. Sections that fail become notes, not errors.
+// Viewing the dashboard also records a size snapshot in app.db,
+// throttled to one per profile per 10 minutes so auto-refresh
+// cannot flood the history.
 func (a *App) GetPerfStats(sessionID string) (model.PerfStats, error) {
 	s, err := a.getSession(sessionID)
 	if err != nil {
 		return model.PerfStats{}, err
 	}
+	return a.collectPerf(s, "view"), nil
+}
+
+// collectPerf gathers stats, attaches stored size history, records
+// a new snapshot when due (mode "view": 10-minute throttle; mode
+// "schedule": the scheduler already decided it is due), and
+// finalizes the health score with the size-growth category.
+func (a *App) collectPerf(s *session, mode string) model.PerfStats {
 	start := time.Now()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
+	settings := a.settings()
 	var historySlow []model.PerfSlowQuery
-	if store, err := a.requireStore(); err == nil {
+	store, storeErr := a.requireStore()
+	if storeErr == nil {
 		if entries, err := store.ListHistory(500); err == nil {
 			historySlow = perfstats.HistorySlow(entries)
 		}
 	}
 	stats := perfstats.Collect(ctx, s.db, s.dialect, s.profile,
-		s.info.ServerVersion, historySlow)
+		s.info.ServerVersion, historySlow,
+		perfstats.Options{LongQueryThresholdSec: settings.LongQueryThresholdSec})
+
+	switch {
+	case storeErr != nil:
+		stats.SnapshotNote = "Size history unavailable: app storage could not be opened."
+	case s.profile.ID == 0:
+		stats.SnapshotNote = "Size snapshots need a saved profile."
+	default:
+		history, err := store.ListSizeSnapshots(s.profile.ID, 90)
+		if err != nil {
+			history = []model.PerfSizePoint{}
+		}
+		lastAt, _ := store.LastSizeSnapshotAt(s.profile.ID)
+		due := mode == "schedule" || lastAt.IsZero() ||
+			time.Since(lastAt) >= 10*time.Minute
+		switch {
+		case stats.DatabaseSizeBytes < 0:
+			stats.SnapshotNote = "No size snapshot recorded: this server did not report a database size."
+		case !due:
+			stats.SnapshotNote = "Size history from app.db; a new snapshot is recorded at most every 10 minutes while viewing (scheduled snapshots run for connected sessions while the app is open)."
+		default:
+			point := model.PerfSizePoint{
+				CapturedAt:        time.Now().UTC().Format(time.RFC3339),
+				DatabaseSizeBytes: stats.DatabaseSizeBytes,
+				Tables:            stats.TableSizes,
+			}
+			if err := store.AddSizeSnapshot(s.profile.ID, stats.Driver,
+				stats.Database, point); err == nil {
+				history = append(history, point)
+				if len(history) > 90 {
+					history = history[len(history)-90:]
+				}
+				stats.SnapshotNote = "Size snapshot recorded (" + mode +
+					"); history keeps the newest 200 points per profile in app.db (sizes only, never row data)."
+			} else {
+				stats.SnapshotNote = "Size snapshot could not be stored: " + err.Error()
+			}
+		}
+		stats.SizeHistory = history
+	}
+	if stats.SizeHistory == nil {
+		stats.SizeHistory = []model.PerfSizePoint{}
+	}
+	perfstats.FinalizeHealth(&stats)
 	stats.DurationMs = time.Since(start).Milliseconds()
-	return stats, nil
+	return stats
+}
+
+// maybeScheduledSnapshots records due size snapshots for connected
+// sessions. Called from the scheduler ticker; honest scope: only
+// sessions already connected while the app is open — the app never
+// auto-connects a remote profile just to take a snapshot.
+func (a *App) maybeScheduledSnapshots() {
+	settings := a.settings()
+	if settings.SizeSnapshotHours <= 0 {
+		return // scheduled snapshots off (-1)
+	}
+	store, err := a.requireStore()
+	if err != nil {
+		return
+	}
+	a.mu.Lock()
+	sessions := make([]*session, 0, len(a.sessions))
+	for _, s := range a.sessions {
+		sessions = append(sessions, s)
+	}
+	a.mu.Unlock()
+	interval := time.Duration(settings.SizeSnapshotHours) * time.Hour
+	for _, s := range sessions {
+		if s.profile.ID == 0 {
+			continue
+		}
+		lastAt, _ := store.LastSizeSnapshotAt(s.profile.ID)
+		if !lastAt.IsZero() && time.Since(lastAt) < interval {
+			continue
+		}
+		a.snapMu.Lock()
+		if a.snapAttempts == nil {
+			a.snapAttempts = map[int64]time.Time{}
+		}
+		attempted := a.snapAttempts[s.profile.ID]
+		if time.Since(attempted) < time.Hour && !attempted.IsZero() {
+			a.snapMu.Unlock()
+			continue
+		}
+		a.snapAttempts[s.profile.ID] = time.Now()
+		a.snapMu.Unlock()
+		a.collectPerf(s, "schedule")
+	}
 }
 
 // ListUsersGrants returns database users/roles and grant

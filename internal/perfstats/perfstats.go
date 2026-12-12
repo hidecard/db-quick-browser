@@ -20,7 +20,7 @@ import (
 // the server has no statement statistics (or they are unreadable).
 func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	profile model.Profile, serverVersion string,
-	historySlow []model.PerfSlowQuery) model.PerfStats {
+	historySlow []model.PerfSlowQuery, opts Options) model.PerfStats {
 
 	stats := model.PerfStats{
 		Driver: d.Name(), ServerVersion: serverVersion,
@@ -28,6 +28,9 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		TableSizes: []model.PerfTableSize{}, ActiveConnections: -1,
 		UptimeSec: -1, CacheHitRatio: -1,
 		SlowQueries: []model.PerfSlowQuery{}, Notes: []string{},
+		LongRunning:           []model.PerfLongQuery{},
+		LongQueryThresholdSec: opts.threshold(),
+		SizeHistory:           []model.PerfSizePoint{},
 	}
 	if stats.Database == "" {
 		stats.Database = profile.Path
@@ -204,6 +207,7 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	if len(stats.TableSizes) == 0 && d.Name() != "sqlite" {
 		note("Table sizes unavailable or the database has no tables")
 	}
+	collectMonitoring(ctx, db, d, profile, &stats, note)
 	return stats
 }
 
@@ -276,10 +280,18 @@ func truncateSQL(text string) string {
 }
 
 func mysqlStatus(ctx context.Context, db *sql.DB, name string) (int64, bool) {
-	// name is always one of our own constants above, never user
-	// input; SHOW ... LIKE with a bound parameter is not
-	// preparable on all MySQL versions.
-	query := "SHOW GLOBAL STATUS LIKE '" + name + "'"
+	return mysqlShow(ctx, db, "GLOBAL STATUS", name)
+}
+
+func mysqlVariable(ctx context.Context, db *sql.DB, name string) (int64, bool) {
+	return mysqlShow(ctx, db, "GLOBAL VARIABLES", name)
+}
+
+func mysqlShow(ctx context.Context, db *sql.DB, kind, name string) (int64, bool) {
+	// kind/name are always our own constants, never user input;
+	// SHOW ... LIKE with a bound parameter is not preparable on
+	// all MySQL versions.
+	query := "SHOW " + kind + " LIKE '" + name + "'"
 	var varName string
 	var value sql.NullInt64
 	err := db.QueryRowContext(ctx, query).Scan(&varName, &value)

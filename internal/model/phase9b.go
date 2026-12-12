@@ -155,6 +155,74 @@ type PerfSlowQuery struct {
 	Source  string  `json:"source"`
 }
 
+// PerfLongQuery is one currently-running statement on the server
+// (other sessions included where the account may see them; this
+// app's own monitoring query is excluded). DurationSec is how long
+// it has been running; the UI warns at LongQueryThresholdSec.
+type PerfLongQuery struct {
+	ID          string  `json:"id"`
+	User        string  `json:"user"`
+	Database    string  `json:"database"`
+	State       string  `json:"state"`
+	SQL         string  `json:"sql"`
+	DurationSec float64 `json:"durationSec"`
+	WaitEvent   string  `json:"waitEvent"`
+}
+
+// PerfPoolStatus is this app's own sql.DB connection pool to the
+// server (always measurable) plus the server's configured maximum
+// connections (-1 when the server does not expose it / unlimited).
+type PerfPoolStatus struct {
+	Open           int    `json:"open"`
+	InUse          int    `json:"inUse"`
+	Idle           int    `json:"idle"`
+	WaitCount      int64  `json:"waitCount"`
+	WaitDurationMs int64  `json:"waitDurationMs"`
+	MaxOpen        int    `json:"maxOpen"` // 0 = no app-side cap set
+	ServerMaxConns int64  `json:"serverMaxConns"`
+	Note           string `json:"note"`
+}
+
+// PerfDeadlocks is the best-effort cumulative deadlock counter.
+// Available=false (Count=-1) with an honest Note when the server
+// does not expose one to this account — never guessed.
+type PerfDeadlocks struct {
+	Available bool   `json:"available"`
+	Count     int64  `json:"count"`
+	Source    string `json:"source"`
+	Note      string `json:"note"`
+}
+
+// PerfSizePoint is one stored size snapshot (app.db): database
+// size plus the top-20 table sizes at capture time. History is
+// recorded when the dashboard is viewed (throttled) and on the
+// configured schedule for connected sessions while the app is open.
+type PerfSizePoint struct {
+	CapturedAt        string          `json:"capturedAt"` // RFC3339 UTC
+	DatabaseSizeBytes int64           `json:"databaseSizeBytes"`
+	Tables            []PerfTableSize `json:"tables"`
+}
+
+// PerfHealthCategory is one measured health category. Score is
+// 0..100, or -1 with Status "na" when nothing real could be
+// measured; Evidence lists the exact measurements behind it.
+type PerfHealthCategory struct {
+	ID       string   `json:"id"` // connection|index|dataQuality|slow|size
+	Label    string   `json:"label"`
+	Status   string   `json:"status"` // ok|warn|bad|na
+	Score    int      `json:"score"`
+	Evidence []string `json:"evidence"`
+}
+
+// PerfHealth is the transparent health summary: Score is the mean
+// of the measured category scores (-1 when none could be
+// measured) and Formula states exactly how each score is derived.
+type PerfHealth struct {
+	Score      int                  `json:"score"`
+	Formula    string               `json:"formula"`
+	Categories []PerfHealthCategory `json:"categories"`
+}
+
 // PerfStats is the performance dashboard payload. Every numeric
 // field uses -1 for "not available on this server/driver" and
 // Notes explains each gap honestly; a failing section never fails
@@ -171,6 +239,14 @@ type PerfStats struct {
 	SlowQueries       []PerfSlowQuery `json:"slowQueries"`
 	Notes             []string        `json:"notes"`
 	DurationMs        int64           `json:"durationMs"`
+	// Monitoring (hardening Group B).
+	LongRunning           []PerfLongQuery `json:"longRunning"`
+	LongQueryThresholdSec int             `json:"longQueryThresholdSec"`
+	Pool                  PerfPoolStatus  `json:"pool"`
+	Deadlocks             PerfDeadlocks   `json:"deadlocks"`
+	SizeHistory           []PerfSizePoint `json:"sizeHistory"`
+	SnapshotNote          string          `json:"snapshotNote"`
+	Health                PerfHealth      `json:"health"`
 }
 
 // --- User & grants viewer ---
