@@ -798,5 +798,4 @@ Parquet/CSV/JSON files work today via file-query mode
 ---
 
 *DB Quick-Browser v0.7.1 · [README](../README.md) ·
-[မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned; license
-TBD (no license file yet).*
+[မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned; MIT licensed.*

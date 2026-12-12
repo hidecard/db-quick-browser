@@ -557,5 +557,4 @@ Profile၊ history၊ audit log၊ settings၊ schedule နဲ့ bookmark တ�
 ---
 
 *DB Quick-Browser v0.7.1 · [README](../README.md) ·
-[English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ၊ license က
-TBD ပါ (license file အခုထိ မရှိသေးပါဘူး)။*
+[English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ၊ MIT License ပါ။*

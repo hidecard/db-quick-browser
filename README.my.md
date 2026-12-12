@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
 ![Go](https://img.shields.io/badge/Go-%E2%89%A51.26-00ADD8?logo=go&logoColor=white)
 ![Wails](https://img.shields.io/badge/Wails-v2-red)
-![License](https://img.shields.io/badge/license-TBD-lightgrey)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 [English](README.md) | **မြန်မာ**
 
@@ -750,5 +750,4 @@ real-machine run က စစ်ဆေးမှုပါ — ပျက်တာရ
 
 ## License
 
-License မရှိသေးပါ — license TBD ပါ။ License file မထည့်မချင်း အခွင့်အရေး
-အားလုံး လက်ဝယ်ထားပါတယ်။
+MIT License ပါ — [LICENSE](LICENSE) ကို ကြည့်ပါ။ Copyright (c) 2026 Arkar Yan (hidecard).

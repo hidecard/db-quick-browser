@@ -8,7 +8,7 @@
 [![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
 ![Go](https://img.shields.io/badge/Go-%E2%89%A51.26-00ADD8?logo=go&logoColor=white)
 ![Wails](https://img.shields.io/badge/Wails-v2-red)
-![License](https://img.shields.io/badge/license-TBD-lightgrey)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 A fast, safe-by-default **local database quick-browser** for SQLite,
 MySQL, PostgreSQL and SQL Server, with standalone Redis and MongoDB
@@ -658,5 +658,4 @@ please report anything that breaks with a screenshot.
 
 ## License
 
-No license yet — license TBD. All rights reserved until a license
-file is added.
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Arkar Yan (hidecard).
