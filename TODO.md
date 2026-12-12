@@ -90,7 +90,7 @@
 - [x] README reorganized by area (Connect, Browse/Edit, SQL, Import/Export, Backup/Restore, Design/Compare, Power tools, Safety, Shortcuts); ui-preview Power tools tab
 - [ ] Phase 8 UX in the real Wails window; live PG/MySQL data diff/anonymize/scheduled export; ERD PNG in WebView; scheduler firing over time on desktop
 
-## Phase 9 — Group A backend (frontend pending)
+## Phase 9 — Group A backend + frontend (Group D)
 
 - [x] Global search binding (text columns across tables, views skipped, caps 200 tables/50 cols/500 hits, LIKE/ILIKE via dialect, CancelJob + 60s timeout)
 - [x] Data-quality report binding (NULL/empty %, duplicate groups, orphan FK counts, email/phone regex sample; JSON/CSV export text)
@@ -100,9 +100,9 @@
 - [x] Geo preview binding (WKT/EWKT/GeoJSON parse, PostGIS ST_AsText, bbox; frontend renders SVG offline)
 - [x] pgvector similarity binding (cosine/L2 in Go over capped 5000-row scan, query vector or reference row)
 - [x] Saved-query Git sync bindings (status/init/pull --ff-only/push never forced, .sql export/import upsert by name)
-- [ ] Phase 9 Group A frontend wiring for the bindings above
+- [x] Phase 9 Group A frontend wiring — Explore tab sections (search/quality/docs/notebook/format/geo/vector/git), Ctrl+Shift+F global search, SQL Runner Format button
 
-## Phase 9 — Group B drivers/backend (frontend pending)
+## Phase 9 — Group B drivers/backend + frontend (Group D)
 
 - [x] SQL Server dialect (`microsoft/go-mssqldb`, pure Go; `[ident]` quoting, `@pN` placeholders, OFFSET/FETCH paging, INFORMATION_SCHEMA/sys introspection incl. FKs + incoming FKs, schema default `dbo`, `sqlserver://` URL paste, SSH tunnel supported; read-only layers 1–2 + best-effort `ApplicationIntent=ReadOnly` — T-SQL has no session read-only switch)
 - [x] Redis browser backend (driver `redis`, DB index in Database field, default port 6379; SCAN + type/TTL, capped values, confirmed set/delete/TTL, read-only rejected, audit log; TLS only when TLS mode is `required` — go-redis has no try-then-fallback mode)
@@ -110,8 +110,18 @@
 - [x] File-query mode (Parquet via parquet-go + CSV/JSON via the import pipeline into a temp read-only SQLite profile, 500k row cap with truncation note; honest DuckDB substitute — DuckDB needs CGO, this build is pure Go; temp files under the OS temp dir, left for OS cleanup)
 - [x] Performance dashboard binding (per-driver size/table sizes/connections/uptime/cache/slow queries, `-1` + notes for n/a, local-history slow-query fallback)
 - [x] User & grants viewer binding (PG pg_roles + grant summary, MySQL mysql.user + SHOW GRANTS capped, SQL Server database principals/permissions, SQLite honest n/a)
-- [ ] Phase 9 Group B frontend wiring (Explore tab for Redis/Mongo, SQL Server in the profile form, file-query open, perf/grants panels)
+- [x] Phase 9 Group B frontend wiring — Explore Redis/Mongo browsers, SQL Server/Redis/MongoDB in the profile form (Basic/Advanced), data-file open → connect + grid, perf/grants panels
 - [ ] Live verification against real SQL Server / Redis / MongoDB (env-gated tests written: `DBQB_TEST_MSSQL_DSN`, `DBQB_TEST_REDIS_ADDR`, `DBQB_TEST_MONGO_URI`; no servers in the build VM)
+
+## Phase 9 — Group D frontend + UI/UX declutter
+
+- [x] Explore tab (13 sections: global search, data quality, schema docs, notebook, format & lint, geo map, vector search, Git sync, Redis, MongoDB, data files, performance, users & grants) with connect-first empty states, confirm-gated mutations, read-only disabling, backend message + next-step hints, browser-mock sample data for every section
+- [x] Connection form: SQL Server/Redis/MongoDB drivers with default ports (1433/6379/27017), Redis DB-index / Mongo database labels + helper text, Basic/Advanced split (TLS/schema/timeouts/SSH collapsed; SSH note for Redis/Mongo); NoSQL sidebar/profile actions open Explore instead of erroring; driver badges MSSQL/Redis/Mongo
+- [x] First-run 3-step onboarding (Connect → Browse → Query/Explore, localStorage-dismissed, reopenable from Ctrl+K); empty-state primary actions filled (data file, Redis/Mongo)
+- [x] Declutter: grid toolbar rarely-used actions into More menu (code/indexes/designer/import/fake/backup/restore/quality), sidebar duplicate actions removed (Schema + Search all kept), header Shortcuts button removed (Ctrl+K + ? remain), Power tools tab shortened to Power; palette entries for all Explore sections with shortcuts in hints; tooltips/aria-labels on icon buttons
+- [x] Code-splitting: Explore/Power/ERD/Compare/import/phase6/phase7 modals + Vim extension load on demand — initial JS 1013.3 kB → 828.8 kB (gzip 319.4 → 266.0 kB) even after adding Explore
+- [x] Settings search box + Appearance/Query & safety/Updates/Editor sections; shortcuts help gains Ctrl+Shift+F
+- [ ] Phase 9 UX in the real Wails window; live Redis/Mongo/SQL Server through the Explore UI (no servers in the build VM)
 
 ## Phase 9 — Group C CLI companion
 

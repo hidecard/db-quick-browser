@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   api, errorMessage, isWails, defaultSettings,
   type AuditEntry, type Cell, type CellValue, type ChangePreview,
   type ChangeSet, type ColumnInfo, type Filter,
   type KeyValue, type Page, type Profile,
   type ReferencedBy, type SavedQuery, type SecretStoreInfo,
-  type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
+  type DataFileResult, type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
 } from './lib/api';
 import SqlWorkspace from './components/SqlWorkspace';
-import { CompareView, CsvImportModal, ErdView } from './components/v15';
+import { EXPLORE_SECTIONS } from './components/exploreSections';
+// Heavy/rare views are code-split: they load on first open, keeping the
+// initial bundle (grid + SQL runner) lean.
+const ErdView = lazy(() => import('./components/v15').then((m) => ({ default: m.ErdView })));
+const CompareView = lazy(() => import('./components/v15').then((m) => ({ default: m.CompareView })));
+const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ default: m.CsvImportModal })));
+const ExploreView = lazy(() => import('./components/phase9'));
 import { Palette } from './components/Palette';
 import {
   BackupModal, CodegenModal, ColumnStatsPopover, ExportModal,
@@ -20,11 +26,15 @@ import {
   RowDetailDrawer, cellValueOf, editorKind, filterLabel, keyOf, keySig,
   pendingId, valuesEqual, type PendingEntry,
 } from './components/editing';
-import { AISettingsSection, FakeDataModal, JsonEditDrawer } from './components/phase6';
-import {
-  DesignerModal, IndexAdvisorModal, RestoreModal, UpdateBanner, UpdateSettingsSection,
-} from './components/phase7';
-import { PowerView } from './components/phase8';
+const JsonEditDrawer = lazy(() => import('./components/phase6').then((m) => ({ default: m.JsonEditDrawer })));
+const UpdateBanner = lazy(() => import('./components/phase7').then((m) => ({ default: m.UpdateBanner })));
+const AISettingsSection = lazy(() => import('./components/phase6').then((m) => ({ default: m.AISettingsSection })));
+const FakeDataModal = lazy(() => import('./components/phase6').then((m) => ({ default: m.FakeDataModal })));
+const DesignerModal = lazy(() => import('./components/phase7').then((m) => ({ default: m.DesignerModal })));
+const IndexAdvisorModal = lazy(() => import('./components/phase7').then((m) => ({ default: m.IndexAdvisorModal })));
+const RestoreModal = lazy(() => import('./components/phase7').then((m) => ({ default: m.RestoreModal })));
+const UpdateSettingsSection = lazy(() => import('./components/phase7').then((m) => ({ default: m.UpdateSettingsSection })));
+const PowerView = lazy(() => import('./components/phase8').then((m) => ({ default: m.PowerView })));
 
 interface NavEntry {
   table: string;
@@ -37,7 +47,7 @@ interface NavEntry {
 
 type PreviewSource = 'pending' | 'delete' | 'insert';
 
-type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power';
+type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power' | 'explore';
 
 const emptyProfile = (): Profile => ({
   id: 0, name: '', driver: 'sqlite', path: '', host: '', port: 0,
@@ -50,24 +60,44 @@ const emptyProfile = (): Profile => ({
   createdAt: '', updatedAt: '', lastUsedAt: '',
 });
 
-const isRemote = (driver: string): boolean => driver === 'mysql' || driver === 'postgres';
-const defaultPort = (driver: string): number => (driver === 'mysql' ? 3306 : driver === 'postgres' ? 5432 : 0);
+/** Server drivers (host/port form). SQLite is a file. */
+const isRemote = (driver: string): boolean => driver !== 'sqlite';
+/** SQL-session drivers that support SSH tunnels. */
+const isSqlServer = (driver: string): boolean =>
+  driver === 'mysql' || driver === 'postgres' || driver === 'sqlserver';
+/** Redis/MongoDB have no SQL session — they open in Explore. */
+const isNoSQL = (driver: string): boolean => driver === 'redis' || driver === 'mongodb';
+const defaultPort = (driver: string): number =>
+  driver === 'mysql' ? 3306
+    : driver === 'postgres' ? 5432
+      : driver === 'sqlserver' ? 1433
+        : driver === 'redis' ? 6379
+          : driver === 'mongodb' ? 27017 : 0;
 
 function driverLabel(driver: string): string {
   if (driver === 'mysql') return 'MySQL';
   if (driver === 'postgres') return 'PostgreSQL';
+  if (driver === 'sqlserver') return 'SQL Server';
+  if (driver === 'redis') return 'Redis';
+  if (driver === 'mongodb') return 'MongoDB';
   return 'SQLite';
 }
 
 function driverShort(driver: string): string {
   if (driver === 'mysql') return 'MySQL';
   if (driver === 'postgres') return 'PG';
+  if (driver === 'sqlserver') return 'MSSQL';
+  if (driver === 'redis') return 'Redis';
+  if (driver === 'mongodb') return 'Mongo';
   return 'SQLite';
 }
 
 function driverIcon(driver: string): string {
   if (driver === 'mysql') return '🐬';
   if (driver === 'postgres') return '🐘';
+  if (driver === 'sqlserver') return '🪟';
+  if (driver === 'redis') return '🟥';
+  if (driver === 'mongodb') return '🍃';
   return '🗄';
 }
 
@@ -84,8 +114,11 @@ function profileSummary(p: Profile): string {
   if (!isRemote(p.driver)) return p.path;
   const via = p.sshEnabled && p.sshHost ? ` via SSH ${p.sshUser ? `${p.sshUser}@` : ''}${p.sshHost}:${p.sshPort || 22}` : '';
   const auth = p.username ? `${p.username}@` : '';
-  const schema = p.driver === 'postgres' && p.schema && p.schema !== 'public' ? ` · schema ${p.schema}` : '';
-  return `${auth}${p.host}:${p.port || defaultPort(p.driver)}/${p.database}${schema}${via}`;
+  const schema = (p.driver === 'postgres' && p.schema && p.schema !== 'public')
+    || (p.driver === 'sqlserver' && p.schema && p.schema !== 'dbo')
+    ? ` · schema ${p.schema}` : '';
+  const db = p.driver === 'redis' ? ` · DB ${p.database || '0'}` : `/${p.database}`;
+  return `${auth}${p.host}:${p.port || defaultPort(p.driver)}${db}${schema}${via}`;
 }
 
 function ColorPill({ profile }: { profile: Profile }) {
@@ -209,6 +242,15 @@ export default function App() {
   const [tableCap, setTableCap] = useState(200);
   const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
+  const [exploreSection, setExploreSection] = useState('search');
+  const [explorePreset, setExplorePreset] = useState(0);
+  const [showOnboarding, setShowOnboarding] = useState(
+    () => { try { return !window.localStorage.getItem('dbqb:onboarding-dismissed'); } catch { return false; } },
+  );
+  const dismissOnboarding = useCallback(() => {
+    setShowOnboarding(false);
+    try { window.localStorage.setItem('dbqb:onboarding-dismissed', '1'); } catch { /* private mode */ }
+  }, []);
   const [sideCollapsed, setSideCollapsed] = useState(() => window.innerWidth <= 860);
   const closeSideOnSmall = () => { if (window.innerWidth <= 860) setSideCollapsed(true); };
 
@@ -406,8 +448,20 @@ export default function App() {
     [loadPage, pageSize, persistUI, clearEditingState, touchRecent],
   );
 
+  const openExplore = useCallback((section: string, presetProfileId = 0) => {
+    setExploreSection(section);
+    if (presetProfileId) setExplorePreset(presetProfileId);
+    changeTab('explore');
+  }, [changeTab]);
+
   const connect = useCallback(
     async (profile: Profile, opts?: { table?: string; tab?: Tab }): Promise<SessionInfo | null> => {
+      // Redis/MongoDB have no SQL session — open their Explore browser.
+      if (isNoSQL(profile.driver)) {
+        openExplore(profile.driver === 'redis' ? 'redis' : 'mongo', profile.id);
+        setNotice(`${profile.name} opens in Explore — ${driverLabel(profile.driver)} has no SQL session`);
+        return null;
+      }
       if (!guardPending()) return null;
       setBusy(true);
       setError('');
@@ -448,8 +502,16 @@ export default function App() {
         setBusy(false);
       }
     },
-    [session, openTable, persistUI, refreshProfiles, guardPending],
+    [session, openTable, persistUI, refreshProfiles, guardPending, openExplore],
   );
+
+  const openDataFile = useCallback(async (result: DataFileResult) => {
+    await refreshProfiles(true);
+    const sess = await connect(normalizeProfile(result.profile), { table: result.table });
+    if (sess) {
+      setNotice(`${result.note} Table “${result.table}” · ${result.rowCount.toLocaleString()} rows (read-only).`);
+    }
+  }, [connect, refreshProfiles]);
 
   // Initial load + session restore. SQLite auto-reconnects and reopens the
   // saved table; remote profiles never auto-connect (they may need network
@@ -466,7 +528,7 @@ export default function App() {
       } catch {
         ui = null;
       }
-      const savedTab: Tab = ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' ? ui.tab : 'grid';
+      const savedTab: Tab = ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' || ui?.tab === 'power' || ui?.tab === 'explore' ? ui.tab : 'grid';
       uiRef.current = {
         profileId: ui?.profileId ?? 0,
         table: ui?.table ?? '',
@@ -643,6 +705,11 @@ export default function App() {
         undoPending();
         return;
       }
+      if (mod && e.shiftKey && e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        openExplore('search');
+        return;
+      }
       if (mod && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setShowPalette((v) => !v);
@@ -679,7 +746,8 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        if (showDesigner) setShowDesigner(false);
+        if (showOnboarding) dismissOnboarding();
+        else if (showDesigner) setShowDesigner(false);
         else if (showRestore) setShowRestore(false);
         else if (showAdvisor) setShowAdvisor(false);
         else if (showFake) setShowFake(false);
@@ -702,7 +770,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undoPending, refreshSchema, tab, showDesigner, showRestore, showAdvisor, showFake, showImport, showPalette, exportCtx, showBackup, codegenTable,
+  }, [undoPending, refreshSchema, tab, openExplore, showOnboarding, dismissOnboarding, showDesigner, showRestore, showAdvisor, showFake, showImport, showPalette, exportCtx, showBackup, codegenTable,
     statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy,
     rowDetail, longEdit, insertState, editingId, sideCollapsed]);
 
@@ -878,7 +946,11 @@ export default function App() {
       driver,
       port: isRemote(driver) ? defaultPort(driver) : f.port,
       tlsMode: isRemote(driver) && !f.tlsMode ? 'preferred' : f.tlsMode,
-      schema: driver === 'postgres' && !f.schema ? 'public' : f.schema,
+      schema: driver === 'postgres' ? (f.schema && f.schema !== 'dbo' ? f.schema : 'public')
+        : driver === 'sqlserver' ? (f.schema && f.schema !== 'public' ? f.schema : 'dbo')
+          : f.schema,
+      database: driver === 'redis' && !/^\d+$/.test(f.database) ? '0' : f.database,
+      sshEnabled: isSqlServer(driver) ? f.sshEnabled : false,
     }));
   };
 
@@ -899,7 +971,7 @@ export default function App() {
       draftToken: '',
       sshPassword: '',
       tlsMode: isRemote(p.driver) && !p.tlsMode ? 'preferred' : p.tlsMode,
-      schema: p.driver === 'postgres' && !p.schema ? 'public' : p.schema,
+      schema: p.driver === 'postgres' && !p.schema ? 'public' : p.driver === 'sqlserver' && !p.schema ? 'dbo' : p.schema,
     });
     setUrlInput('');
     setUrlNote('');
@@ -945,7 +1017,7 @@ export default function App() {
         draftToken: draft.draftToken,
         port: d.port || defaultPort(d.driver),
         tlsMode: isRemote(d.driver) && !d.tlsMode ? 'preferred' : d.tlsMode,
-        schema: d.driver === 'postgres' && !d.schema ? 'public' : d.schema,
+        schema: d.driver === 'postgres' && !d.schema ? 'public' : d.driver === 'sqlserver' && !d.schema ? 'dbo' : d.schema,
         readOnly: d.color === 'prod' ? true : d.readOnly,
       }));
       setUrlNote(
@@ -962,7 +1034,7 @@ export default function App() {
   };
 
   const sshProblems = (): string[] => {
-    if (!form.sshEnabled || !isRemote(form.driver)) return [];
+    if (!form.sshEnabled || !isSqlServer(form.driver)) return [];
     const out: string[] = [];
     if (!form.sshHost.trim()) out.push('SSH host is required');
     if (!form.sshUser.trim()) out.push('SSH user is required');
@@ -1109,7 +1181,9 @@ export default function App() {
     } else if (id === 'fake-data') {
       if (detail && session) setShowFake(true);
       else setError('Open a table first to generate fake data');
-    } else if (id === 'erd') changeTab('erd');
+    } else if (id.startsWith('explore-')) openExplore(id.slice('explore-'.length));
+    else if (id === 'onboarding') setShowOnboarding(true);
+    else if (id === 'erd') changeTab('erd');
     else if (id === 'compare') { setCompareOpened(true); changeTab('compare'); }
     else if (id === 'power') changeTab('power');
     else if (id === 'settings') setShowSettings(true);
@@ -1172,8 +1246,7 @@ export default function App() {
         )}
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
         <span className="sp" />
-        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings">⚙<span className="btn-label"> Settings</span></button>
-        <button className="btn small" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts (?)">?<span className="btn-label"> Shortcuts</span></button>
+        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings">⚙<span className="btn-label"> Settings</span></button>
         <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Open command palette"><span className="btn-label">Search </span><span className="kbd-key">Ctrl+K</span></button>
       </header>
 
@@ -1182,7 +1255,8 @@ export default function App() {
         <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'} onClick={() => changeTab('sql')}>&lt;/&gt; SQL Runner</button>
         <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'} onClick={() => changeTab('erd')}>⬡ ERD</button>
         <button className={tab === 'compare' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'compare'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
-        <button className={tab === 'power' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'power'} onClick={() => changeTab('power')}>🚀 Power tools</button>
+        <button className={tab === 'explore' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'explore'} onClick={() => changeTab('explore')} title="Search, quality, notebook, Redis, MongoDB, data files and more">🧭 Explore</button>
+        <button className={tab === 'power' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'power'} onClick={() => changeTab('power')} title="Data diff, migration, anonymize, schedules, analytics, bookmarks">🚀 Power</button>
         <button className={tab === 'conn' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'conn'} onClick={() => changeTab('conn')}>⚡ Connections</button>
       </nav>
 
@@ -1211,7 +1285,9 @@ export default function App() {
                     : 'conn'
               }
               onClick={() => { closeSideOnSmall(); void connect(p); }}
-              title={profileSummary(p)}
+              title={isNoSQL(p.driver)
+                ? `${profileSummary(p)} — opens in Explore (${driverLabel(p.driver)} browser)`
+                : profileSummary(p)}
             >
               <span>{driverIcon(p.driver)}</span>
               <span className="conn-name">
@@ -1227,13 +1303,8 @@ export default function App() {
           ))}
           {session && (
             <div className="side-actions">
-              <button className="btn small" onClick={() => setShowBackup(true)} title="Backup / dump this database">💾 Backup</button>
-              <button className="btn small" onClick={() => setShowRestore(true)} title="Restore from a backup dump">↩ Restore</button>
-              <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)">↻ Schema</button>
-              <button className="btn small" onClick={() => setShowDesigner(true)} title="Create or alter tables, columns, indexes and foreign keys">🛠 Designer</button>
-              <button className="btn small" onClick={() => setShowImport(true)} title="Import CSV, Excel or JSON">⬆ Import data</button>
-              <button className="btn small" onClick={() => changeTab('erd')} title="Entity-relationship diagram">⬡ ERD</button>
-              <button className="btn small" onClick={() => { setCompareOpened(true); changeTab('compare'); }} title="Compare schemas">⇄ Compare</button>
+              <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)" aria-label="Refresh schema">↻ Schema</button>
+              <button className="btn small" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Global search">🔍 Search all</button>
             </div>
           )}
           {pinnedNames.length > 0 && (
@@ -1278,7 +1349,7 @@ export default function App() {
 
         <main className="main">
           {updateInfo && (
-            <UpdateBanner info={updateInfo} onDismiss={() => setUpdateInfo(null)} />
+            <Suspense fallback={null}><UpdateBanner info={updateInfo} onDismiss={() => setUpdateInfo(null)} /></Suspense>
           )}
           {readOnly && (
             <div className="banner">
@@ -1327,7 +1398,7 @@ export default function App() {
                     <p>
                       {session
                         ? 'Choose a table from the sidebar, or press Ctrl+K to search tables and columns.'
-                        : 'Connect to a SQLite file or a MySQL / PostgreSQL server to start browsing. You can also drop a .db file onto this window.'}
+                        : 'Connect to SQLite, MySQL, PostgreSQL or SQL Server — or open Redis, MongoDB and data files in Explore. You can also drop a .db file onto this window.'}
                     </p>
                     {session && (
                       <div className="empty-actions">
@@ -1341,6 +1412,8 @@ export default function App() {
                     {!session && (
                       <div className="empty-actions">
                         <button className="btn primary" onClick={() => changeTab('conn')}>New connection</button>
+                        <button className="btn" onClick={() => openExplore('files')}>Open data file</button>
+                        <button className="btn" onClick={() => openExplore('redis')}>Redis / MongoDB</button>
                         <button className="btn" onClick={() => setShowPalette(true)}>Search (Ctrl+K)</button>
                       </div>
                     )}
@@ -1394,30 +1467,45 @@ export default function App() {
                     >
                       ＋ Row
                     </button>
-                    <button className="btn" onClick={() => setCodegenTable(detail.table.name)} title="Generate Laravel / Go / TypeScript code for this table">
-                      {'</>'} Code
-                    </button>
-                    <button className="btn" onClick={() => setShowBackup(true)} title="Backup / dump this database">💾 Backup</button>
-                    <button className="btn" onClick={() => setShowRestore(true)} title="Restore from a backup dump (preview + typed confirm)">↩ Restore</button>
-                    <button className="btn" onClick={() => setShowDesigner(true)} title="Table designer: create/alter tables, columns, indexes, foreign keys">🛠 Designer</button>
-                    <button className="btn" onClick={() => setShowAdvisor(true)} title="Index advisor: existing indexes, usage, duplicates, suggestions">⚡ Indexes</button>
-                    <button className="btn" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}>
+                    <button className="btn" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}
+                      title="Export this table (CSV / Excel / JSON / SQL)" aria-label="Export table">
                       ⬇ Export
                     </button>
-                    <button className="btn" disabled={readOnly}
-                      title={readOnly ? 'Read-only connection — import disabled' : 'Import CSV, Excel or JSON into a table'}
-                      onClick={() => setShowImport(true)}>
-                      ⬆ Import data
-                    </button>
-                    <button className="btn" disabled={readOnly || detail.table.type === 'view'}
-                      title={readOnly
-                        ? 'Read-only connection — fake-data generation is disabled'
-                        : detail.table.type === 'view'
-                          ? 'Views cannot receive generated rows'
-                          : 'Generate fake rows for this table'}
-                      onClick={() => setShowFake(true)}>
-                      🎲 Fake data
-                    </button>
+                    <details className="more-menu">
+                      <summary className="btn" title="More table tools" aria-label="More table tools">More ▾</summary>
+                      <div className="more-items" role="menu">
+                        <button role="menuitem" title="Generate Laravel / Go / TypeScript code for this table"
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setCodegenTable(detail.table.name); }}>
+                          {'</>'} Generate code</button>
+                        <button role="menuitem" title="Index advisor: existing indexes, usage, duplicates, suggestions"
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowAdvisor(true); }}>
+                          ⚡ Index advisor</button>
+                        <button role="menuitem" title="Table designer: create/alter tables, columns, indexes, foreign keys"
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowDesigner(true); }}>
+                          🛠 Table designer</button>
+                        <button role="menuitem" disabled={readOnly}
+                          title={readOnly ? 'Read-only connection — import disabled' : 'Import CSV, Excel or JSON into a table'}
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowImport(true); }}>
+                          ⬆ Import data</button>
+                        <button role="menuitem" disabled={readOnly || detail.table.type === 'view'}
+                          title={readOnly
+                            ? 'Read-only connection — fake-data generation is disabled'
+                            : detail.table.type === 'view'
+                              ? 'Views cannot receive generated rows'
+                              : 'Generate fake rows for this table'}
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowFake(true); }}>
+                          🎲 Generate fake data</button>
+                        <button role="menuitem" title="Backup / dump this database"
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowBackup(true); }}>
+                          💾 Backup database</button>
+                        <button role="menuitem" title="Restore from a backup dump (preview + typed confirm)"
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowRestore(true); }}>
+                          ↩ Restore backup</button>
+                        <button role="menuitem" title="Data quality checks for this table"
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; openExplore('quality'); }}>
+                          ✓ Data quality</button>
+                      </div>
+                    </details>
                   </div>
 
                   {filters.length > 0 && (
@@ -1738,19 +1826,46 @@ export default function App() {
           </div>
 
           {tab === 'erd' && (
-            <ErdView session={session} onOpenTable={openTableFromSidebar} />
+            <Suspense fallback={<p className="hint" role="status">Loading ERD…</p>}>
+              <ErdView session={session} onOpenTable={openTableFromSidebar} />
+            </Suspense>
           )}
           {/* Kept mounted once opened so compare sessions/results survive tab switches */}
           {compareOpened && (
             <div style={{ display: tab === 'compare' ? 'block' : 'none' }}>
-              <CompareView profiles={profiles} session={session} onError={setError} />
+              <Suspense fallback={<p className="hint" role="status">Loading compare…</p>}>
+                <CompareView profiles={profiles} session={session} onError={setError} />
+              </Suspense>
             </div>
           )}
 
+          {tab === 'explore' && (
+            <Suspense fallback={<p className="hint" role="status">Loading Explore…</p>}>
+              <ExploreView
+                profiles={profiles} session={session} tables={tables}
+                currentTable={detail?.table.name ?? ''}
+                section={exploreSection} onSection={setExploreSection}
+                presetProfileId={explorePreset}
+                onOpenTable={(table, term) => {
+                  if (!session) return;
+                  if (!guardPending()) return;
+                  changeTab('grid');
+                  void openTable(session, table, { search: term })
+                    .catch((e) => setError(errorMessage(e)));
+                }}
+                onDataFile={(result) => void openDataFile(result)}
+                onGoConnections={() => changeTab('conn')}
+                onNotice={setNotice} onError={setError}
+              />
+            </Suspense>
+          )}
+
           {tab === 'power' && (
-            <PowerView profiles={profiles} session={session} tables={tables}
-              currentTable={detail?.table.name ?? ''} dark={dark} onError={setError}
-              onOpenTable={(t) => { changeTab('grid'); openTableFromSidebar(t); }} />
+            <Suspense fallback={<p className="hint" role="status">Loading Power tools…</p>}>
+              <PowerView profiles={profiles} session={session} tables={tables}
+                currentTable={detail?.table.name ?? ''} dark={dark} onError={setError}
+                onOpenTable={(t) => { changeTab('grid'); openTableFromSidebar(t); }} />
+            </Suspense>
           )}
 
           {tab === 'conn' && (
@@ -1766,7 +1881,8 @@ export default function App() {
               <div className="card">
                 <h3>{form.id ? 'Edit profile' : 'New connection'} ({driverLabel(form.driver)})</h3>
                 <p>
-                  Connect to a SQLite file or a MySQL / PostgreSQL server.
+                  SQLite, MySQL, PostgreSQL and SQL Server open as SQL sessions.
+                  Redis and MongoDB open in the Explore tab (no SQL session).
                   Passwords are stored only in the OS keyring — never inside the profile.
                   You can also drop a .db file onto the window to open it right away.
                 </p>
@@ -1796,12 +1912,22 @@ export default function App() {
                       onChange={(e) => setForm({ ...form, name: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label>Driver</label>
+                    <label>Database type</label>
                     <select value={form.driver} onChange={(e) => setDriver(e.target.value)}>
                       <option value="sqlite">SQLite file</option>
                       <option value="mysql">MySQL</option>
                       <option value="postgres">PostgreSQL</option>
+                      <option value="sqlserver">SQL Server</option>
+                      <option value="redis">Redis (Explore browser)</option>
+                      <option value="mongodb">MongoDB (Explore browser)</option>
                     </select>
+                    <p className="hint">
+                      {form.driver === 'redis' || form.driver === 'mongodb'
+                        ? 'Opens in Explore — keys/documents, no SQL session.'
+                        : form.driver === 'sqlite'
+                          ? 'A local .db file. No server needed.'
+                          : 'Opens as a SQL session: grid, SQL runner, ERD.'}
+                    </p>
                   </div>
                 </div>
 
@@ -1833,52 +1959,81 @@ export default function App() {
                           value={form.port || ''} placeholder={String(defaultPort(form.driver))}
                           onChange={(e) => setForm({ ...form, port: Number(e.target.value) || 0 })}
                         />
+                        <p className="hint">Default {defaultPort(form.driver)} for {driverLabel(form.driver)}.</p>
                       </div>
                     </div>
                     <div className="form-grid">
                       <div className="field">
-                        <label>Database</label>
-                        <input value={form.database} placeholder="easyzay" autoComplete="off"
+                        <label>{form.driver === 'redis' ? 'Redis DB index' : form.driver === 'mongodb' ? 'MongoDB database' : 'Database'}</label>
+                        <input
+                          value={form.database}
+                          placeholder={form.driver === 'redis' ? '0' : form.driver === 'mongodb' ? 'atuthin' : 'easyzay'}
+                          inputMode={form.driver === 'redis' ? 'numeric' : undefined}
+                          autoComplete="off"
                           onChange={(e) => setForm({ ...form, database: e.target.value })} />
+                        <p className="hint">
+                          {form.driver === 'redis'
+                            ? 'Numeric index, usually 0–15.'
+                            : form.driver === 'mongodb'
+                              ? 'Database name; also used as the auth source.'
+                              : 'Database to open on connect.'}
+                        </p>
                       </div>
                       <div className="field">
-                        <label>Username</label>
+                        <label>Username{form.driver === 'redis' ? ' (optional, ACL user)' : ''}</label>
                         <input value={form.username} placeholder="app_user" autoComplete="off"
                           onChange={(e) => setForm({ ...form, username: e.target.value })} />
                       </div>
                     </div>
-                    <div className="form-grid">
-                      <div className="field">
-                        <label>Password</label>
-                        <input
-                          type="password" autoComplete="new-password"
-                          value={form.password ?? ''}
-                          placeholder={form.hasPassword ? '•••••• (saved — blank keeps existing)' : 'Password'}
-                          onChange={(e) => {
-                            // A typed password overrides any URL-parsed one.
-                            setForm({ ...form, password: e.target.value, draftToken: '' });
-                            if (e.target.value) setUrlNote('');
-                          }}
-                        />
-                      </div>
-                      {form.driver === 'postgres' ? (
-                        <div className="field">
-                          <label>Schema</label>
-                          <input value={form.schema} placeholder="public" autoComplete="off"
-                            onChange={(e) => setForm({ ...form, schema: e.target.value })} />
-                        </div>
-                      ) : (
-                        tlsField
-                      )}
+                    <div className="field">
+                      <label>Password</label>
+                      <input
+                        type="password" autoComplete="new-password"
+                        value={form.password ?? ''}
+                        placeholder={form.hasPassword ? '•••••• (saved — blank keeps existing)' : 'Password'}
+                        onChange={(e) => {
+                          // A typed password overrides any URL-parsed one.
+                          setForm({ ...form, password: e.target.value, draftToken: '' });
+                          if (e.target.value) setUrlNote('');
+                        }}
+                      />
+                      <p className="hint">Stored only in the OS keyring.</p>
                     </div>
-                    {form.driver === 'postgres' && (
-                      <div className="form-grid">
-                        {tlsField}
-                        {caField}
-                      </div>
-                    )}
-                    {form.driver === 'mysql' && caField}
 
+                    <details className="advanced-box">
+                      <summary>Advanced — TLS, schema, timeouts{isSqlServer(form.driver) ? ', SSH tunnel' : ''}</summary>
+                      <div className="form-grid">
+                        {(form.driver === 'postgres' || form.driver === 'sqlserver') && (
+                          <div className="field">
+                            <label>Schema</label>
+                            <input value={form.schema}
+                              placeholder={form.driver === 'sqlserver' ? 'dbo' : 'public'}
+                              autoComplete="off"
+                              onChange={(e) => setForm({ ...form, schema: e.target.value })} />
+                            <p className="hint">Default {form.driver === 'sqlserver' ? 'dbo' : 'public'}.</p>
+                          </div>
+                        )}
+                        {tlsField}
+                      </div>
+                      {caField}
+                      <div className="form-grid">
+                        <div className="field">
+                          <label>Connect timeout (seconds)</label>
+                          <input type="number" min={1} max={120} value={form.connectTimeoutSec || ''}
+                            placeholder="5"
+                            onChange={(e) => setForm({ ...form, connectTimeoutSec: Number(e.target.value) || 0 })} />
+                        </div>
+                        <div className="field">
+                          <label>Query timeout (seconds)</label>
+                          <input type="number" min={1} max={3600} value={form.queryTimeoutSec || ''}
+                            placeholder="30"
+                            onChange={(e) => setForm({ ...form, queryTimeoutSec: Number(e.target.value) || 0 })} />
+                        </div>
+                      </div>
+                      {isNoSQL(form.driver) && (
+                        <p className="hint">SSH tunnel is not available for Redis/MongoDB profiles yet — connect directly or through your own tunnel.</p>
+                      )}
+                    {isSqlServer(form.driver) && (<>
                     <label className="switch">
                       <input
                         type="checkbox" checked={form.sshEnabled}
@@ -1947,6 +2102,8 @@ export default function App() {
                         )}
                       </div>
                     )}
+                    </>)}
+                    </details>
                   </>
                 )}
 
@@ -2015,7 +2172,9 @@ export default function App() {
                     <DriverPill driver={p.driver} />
                     <SshPill profile={p} />
                     <ColorPill profile={p} />
-                    <button className="btn" disabled={busy} onClick={() => void connect(p)}>Connect</button>
+                    <button className="btn" disabled={busy} onClick={() => void connect(p)}
+                      title={isNoSQL(p.driver) ? `Open in Explore (${driverLabel(p.driver)} browser)` : 'Connect'}>
+                      {isNoSQL(p.driver) ? 'Explore' : 'Connect'}</button>
                     <button className="btn" onClick={() => editProfile(p)}>Edit</button>
                     <button className="btn danger" onClick={() => void deleteProfile(p)}>Delete</button>
                   </div>
@@ -2056,14 +2215,14 @@ export default function App() {
       </footer>
 
       {longEdit && (longEdit.isJson ? (
-        <JsonEditDrawer
+        <Suspense fallback={null}><JsonEditDrawer
           columnName={longEdit.column.name}
           columnType={longEdit.column.type}
           notNull={longEdit.column.notNull}
           initial={longEdit.initial}
           onSave={(v) => commitPending(longEdit.column, longEdit.key, longEdit.original, v)}
           onCancel={() => setLongEdit(null)}
-        />
+        /></Suspense>
       ) : (
         <LongTextDrawer
           column={longEdit.column}
@@ -2155,6 +2314,15 @@ export default function App() {
             { id: 'erd', label: 'Open ERD diagram', hint: 'foreign-key graph' },
             { id: 'compare', label: 'Compare schemas…', hint: 'diff + migration SQL preview' },
             { id: 'power', label: 'Power tools…', hint: 'data diff, migration, anonymize, schedules, analytics' },
+            ...EXPLORE_SECTIONS.map(([id, label]) => ({
+              id: `explore-${id}`,
+              label: `Explore: ${label.replace(/^\S+\s/, '')}`,
+              hint: id === 'search' ? 'Ctrl+Shift+F · search every table'
+                : id === 'redis' || id === 'mongo' ? 'no SQL session needed'
+                  : id === 'files' ? 'Parquet / CSV / JSON as a table'
+                    : 'Explore tab',
+            })),
+            { id: 'onboarding', label: 'Show getting-started guide', hint: 'Connect → Browse → Query/Explore' },
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
             { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
             { id: 'settings', label: 'Settings…', hint: 'theme, page size, timeouts' },
@@ -2185,7 +2353,7 @@ export default function App() {
         />
       )}
       {showImport && session && (
-        <CsvImportModal
+        <Suspense fallback={null}><CsvImportModal
           sessionId={session.id}
           readOnly={readOnly}
           tables={tables}
@@ -2195,10 +2363,10 @@ export default function App() {
             void api.ListTables(session.id).then(setTables).catch(() => { /* refresh best-effort */ });
             setNotice(`Import finished into ${table}`);
           }}
-        />
+        /></Suspense>
       )}
       {showFake && session && detail && (
-        <FakeDataModal
+        <Suspense fallback={null}><FakeDataModal
           sessionId={session.id}
           table={detail.table.name}
           readOnly={readOnly}
@@ -2209,10 +2377,10 @@ export default function App() {
               .catch((e) => setError(errorMessage(e)));
             void api.ListTables(session.id).then(setTables).catch(() => { /* refresh best-effort */ });
           }}
-        />
+        /></Suspense>
       )}
       {showDesigner && session && (
-        <DesignerModal
+        <Suspense fallback={null}><DesignerModal
           sessionId={session.id} driver={session.driver} tables={tables}
           detail={detail} readOnly={readOnly}
           onClose={() => setShowDesigner(false)}
@@ -2230,10 +2398,10 @@ export default function App() {
               } catch (e) { setError(errorMessage(e)); }
             })();
           }}
-        />
+        /></Suspense>
       )}
       {showRestore && session && (
-        <RestoreModal
+        <Suspense fallback={null}><RestoreModal
           sessionId={session.id} profileName={session.profileName}
           readOnly={readOnly} isProd={isProd}
           onClose={() => setShowRestore(false)}
@@ -2254,21 +2422,21 @@ export default function App() {
               } catch (e) { setError(errorMessage(e)); }
             })();
           }}
-        />
+        /></Suspense>
       )}
       {showAdvisor && session && detail && (
-        <IndexAdvisorModal
+        <Suspense fallback={null}><IndexAdvisorModal
           sessionId={session.id} table={detail.table.name} readOnly={readOnly}
           onClose={() => setShowAdvisor(false)}
           onApplied={() => void refreshSchema()}
-        />
+        /></Suspense>
       )}
       {showSettings && (
         <SettingsModal
           settings={settings}
           isProd={isProd}
-          aiSection={<AISettingsSection />}
-          updateSection={<UpdateSettingsSection />}
+          aiSection={<Suspense fallback={null}><AISettingsSection /></Suspense>}
+          updateSection={<Suspense fallback={null}><UpdateSettingsSection /></Suspense>}
           onSave={(next) => {
             saveSettings(next);
             if ([100, 500, 1000].includes(next.defaultPageSize)) {
@@ -2284,6 +2452,43 @@ export default function App() {
         />
       )}
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
+      {showOnboarding && (
+        <div className="modal-backdrop onboard-backdrop" onClick={dismissOnboarding}>
+          <div className="modal onboard" role="dialog" aria-modal="true" aria-label="Getting started"
+            onClick={(e) => e.stopPropagation()}>
+            <div className="modal-body">
+              <h2>Welcome to DB Quick-Browser</h2>
+              <p className="muted">Three steps to your data — everything stays on this machine.</p>
+              <div className="onboard-steps">
+                <div className="onboard-step">
+                  <span className="step-num">1</span>
+                  <h4>Connect</h4>
+                  <p>Add a SQLite file, MySQL, PostgreSQL or SQL Server profile — or Redis / MongoDB for the Explore browsers. Passwords go to the OS keyring.</p>
+                </div>
+                <div className="onboard-step">
+                  <span className="step-num">2</span>
+                  <h4>Browse</h4>
+                  <p>Pick a table in the sidebar. Filter, sort, pin columns and edit cells safely — every write shows an SQL preview first.</p>
+                </div>
+                <div className="onboard-step">
+                  <span className="step-num">3</span>
+                  <h4>Query &amp; Explore</h4>
+                  <p>Run SQL in the SQL Runner (Ctrl+T), search every table (Ctrl+Shift+F), or open Explore for notebooks, data quality, geo maps and data files.</p>
+                </div>
+              </div>
+              <div className="toolbar wrap">
+                <button className="btn primary" onClick={() => { dismissOnboarding(); changeTab('conn'); }}>
+                  Add a connection</button>
+                <button className="btn" onClick={() => { dismissOnboarding(); openExplore('files'); }}>
+                  Open a data file</button>
+                <span className="sp" />
+                <button className="btn" onClick={dismissOnboarding}>Skip for now</button>
+              </div>
+              <p className="hint">Press Ctrl+K any time to search tables, columns and every tool. This guide will not show again (reopen it from Ctrl+K).</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

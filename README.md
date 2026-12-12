@@ -205,7 +205,11 @@ DBeaver clone.
   (sidebar drawer, full-screen modal sheets, priority status bar),
   focus-visible outlines, modal focus trap, grid arrow-key
   navigation, aria labels, reduced-motion support, toasts.
-- **More databases (Phase 9 backend, frontend pending)** — SQL
+- **Explore tab + more databases (Phase 9)** — one tab for global
+  search (Ctrl+Shift+F), data quality, schema docs, SQL notebooks
+  (.dbqnb), format & lint, offline geo map, vector similarity,
+  saved-query Git sync, Redis/MongoDB browsers, Parquet/CSV/JSON
+  data files, performance dashboard and users/grants. SQL
   Server dialect (bracket quoting, `@pN` placeholders, OFFSET/FETCH
   paging, `sys.*` introspection, schema default `dbo`; T-SQL has no
   session read-only switch, so read-only relies on the UI + backend
@@ -264,6 +268,7 @@ commands refuse with a clear message. Exit codes: `0` success,
 | Keys | Action |
 |---|---|
 | `Ctrl+K` | Command palette (tables, columns, saved queries, actions) |
+| `Ctrl+Shift+F` | Global search — find a value in every table (Explore) |
 | `Ctrl+T` / `Ctrl+W` | New / close query tab |
 | `Ctrl+Enter` | Run SQL (all / selected / statement under cursor) |
 | `Ctrl+S` | Save current query |

@@ -7,7 +7,7 @@
 // from the live session reconnects to that profile first (disconnecting
 // the previous session). The tab header shows its bound profile so the
 // switch is never silent.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
   api, errorMessage,
   type ClassifyResult, type ExplainResult, type IndexSuggestion, type HistoryEntry, type Profile, type QueryTab,
@@ -16,8 +16,9 @@ import {
 import SqlEditor, { jsIndexToRuneOffset, type SqlEditorHandle } from './SqlEditor';
 import { ResultChart, numericColumns } from './Chart';
 import { ClassifyModal } from './editing';
-import { AIPanel, ExplainPanel } from './phase6';
-import { SuggestionCard } from './phase7';
+const AIPanel = lazy(() => import('./phase6').then((m) => ({ default: m.AIPanel })));
+const ExplainPanel = lazy(() => import('./phase6').then((m) => ({ default: m.ExplainPanel })));
+const SuggestionCard = lazy(() => import('./phase7').then((m) => ({ default: m.SuggestionCard })));
 
 const DEFAULT_SQL =
   "-- Orders per day\nSELECT date(created_at) AS day, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;";
@@ -497,6 +498,17 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           title="Ask AI for SQL (schema names/types only — never row data)">
           ✨ Ask AI
         </button>
+        <button className="btn" disabled={!active.sql.trim()}
+          title="Format SQL and show lint warnings (Explore → Format & lint)"
+          aria-label="Format SQL"
+          onClick={() => void api.FormatAndLint(active.sql).then((r) => {
+            updateTab(active.id, { sql: r.formatted });
+            props.onNotice(r.warnings.length
+              ? `Formatted · ${r.warnings.length} lint warning${r.warnings.length === 1 ? '' : 's'}: ${r.warnings.map((w) => w.rule).join(', ')}`
+              : 'Formatted · no lint warnings');
+          }).catch((e) => props.onError(errorMessage(e)))}>
+          ✨ Format
+        </button>
         <button className="btn" disabled={running} onClick={() => void run(editorRef.current?.getSelection() || '')}
           title="Run selected text">
           ▶ Selected
@@ -527,7 +539,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         tables={tables.map((t) => t.name)}
       />
       <p className="hint" style={{ marginTop: 6 }}>
-        Ctrl+Enter run statement/selection · Ctrl+S save query · Ctrl+T new tab · tabs auto-restore
+        Ctrl+Enter run · Ctrl+S save · Ctrl+T new tab · Ctrl+Shift+F search all tables · tabs auto-restore
       </p>
 
       {tabResults.length > 0 && (
@@ -570,9 +582,9 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
             <div style={{ marginTop: 10 }}>
               <h4 className="section-h">INDEX ADVISOR</h4>
               {explainState.suggestions.map((suggestion) => (
-                <SuggestionCard key={suggestion.indexName} suggestion={suggestion}
+                <Suspense key={suggestion.indexName} fallback={null}><SuggestionCard suggestion={suggestion}
                   sessionId={explainState.sessionId} readOnly={explainState.readOnly}
-                  onApplied={() => propsRef.current.onNotice(`Index ${suggestion.indexName} created`)} />
+                  onApplied={() => propsRef.current.onNotice(`Index ${suggestion.indexName} created`)} /></Suspense>
               ))}
             </div>
           )}
@@ -631,12 +643,12 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       </div>
 
       {showAI && session && (
-        <AIPanel
+        <Suspense fallback={null}><AIPanel
           sessionId={session.id}
           onInsert={(sql) => insertSql(sql)}
           onRun={(sql) => void run(sql)}
           onClose={() => setShowAI(false)}
-        />
+        /></Suspense>
       )}
 
       {classifyState && (

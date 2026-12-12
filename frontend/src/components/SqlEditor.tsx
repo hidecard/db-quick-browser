@@ -11,7 +11,8 @@ import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } 
 import { bracketMatching, indentOnInput, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { tags } from '@lezer/highlight';
-import { vim } from '@replit/codemirror-vim';
+// Vim keybindings load on demand (Settings toggle) to keep the
+// initial bundle lean.
 
 export interface SqlEditorHandle {
   /** Selected text, or '' when nothing is selected. */
@@ -203,7 +204,7 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor
           sqlExtension(driver, schema, tables),
         ),
         themeCompartment.current.of(themeExt(dark)),
-        vimCompartment.current.of(vimMode ? vim() : []),
+        vimCompartment.current.of([]),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) cbRef.current.onChange(u.state.doc.toString());
         }),
@@ -265,7 +266,19 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    view.dispatch({ effects: vimCompartment.current.reconfigure(vimMode ? vim() : []) });
+    if (!vimMode) {
+      view.dispatch({ effects: vimCompartment.current.reconfigure([]) });
+      return undefined;
+    }
+    let alive = true;
+    void import('@replit/codemirror-vim').then((m) => {
+      if (alive && viewRef.current) {
+        viewRef.current.dispatch({
+          effects: vimCompartment.current.reconfigure(m.vim()),
+        });
+      }
+    }).catch(() => { /* vim is optional; editor keeps working */ });
+    return () => { alive = false; };
   }, [vimMode]);
 
   return <div ref={hostRef} className="cm-host" />;

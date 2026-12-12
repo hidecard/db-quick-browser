@@ -390,6 +390,9 @@ export function SettingsModal({
   updateSection?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<Settings>({ ...settings });
+  const [query, setQuery] = useState('');
+  const q = query.trim().toLowerCase();
+  const show = (label: string) => !q || label.toLowerCase().includes(q);
   const set = (patch: Partial<Settings>) => setDraft((d) => ({ ...d, ...patch }));
   const num = (v: string, fallback: number) => {
     const n = Number(v);
@@ -408,7 +411,12 @@ export function SettingsModal({
         </>
       )}
     >
+      <input className="search settings-search" placeholder="🔍 Search settings…"
+        aria-label="Search settings" value={query}
+        onChange={(e) => setQuery(e.target.value)} />
+      {show('appearance theme grid font') && <h4 className="settings-section-h">Appearance</h4>}
       <div className="form-grid">
+        {show('theme appearance dark light') && (
         <div className="field">
           <label>Theme</label>
           <select value={draft.theme} onChange={(e) => set({ theme: e.target.value })}>
@@ -421,6 +429,8 @@ export function SettingsModal({
             <option value="solarized-light">Solarized Light</option>
           </select>
         </div>
+        )}
+        {show('default page size rows grid') && (
         <div className="field">
           <label>Default page size</label>
           <select value={draft.defaultPageSize} onChange={(e) => set({ defaultPageSize: Number(e.target.value) })}>
@@ -429,22 +439,31 @@ export function SettingsModal({
             <option value={1000}>1000 / page</option>
           </select>
         </div>
+        )}
+        {show('query timeout seconds') && (
         <div className="field">
           <label>Query timeout (seconds)</label>
           <input type="number" min={1} value={draft.queryTimeoutSec}
             onChange={(e) => set({ queryTimeoutSec: num(e.target.value, draft.queryTimeoutSec) })} />
         </div>
+        )}
+        {show('result cap rows limit') && (
         <div className="field">
           <label>Result cap (rows)</label>
           <input type="number" min={100} step={100} value={draft.resultCap}
             onChange={(e) => set({ resultCap: num(e.target.value, draft.resultCap) })} />
         </div>
+        )}
+        {show('grid font size appearance') && (
         <div className="field">
           <label>Grid font size (px)</label>
           <input type="number" min={10} max={24} step={1} value={draft.gridFontSize}
             onChange={(e) => set({ gridFontSize: num(e.target.value, draft.gridFontSize) })} />
         </div>
+        )}
       </div>
+      {show('query editor safety delete confirm') && <h4 className="settings-section-h">Query &amp; safety</h4>}
+      {show('confirm before delete safety') && (
       <label className="switch">
         <input
           type="checkbox"
@@ -459,18 +478,29 @@ export function SettingsModal({
             : 'OFF skips the preview modal for grid deletes on non-prod profiles'}
         </span>
       </label>
+      )}
+      {show('updates check automatically about') && <h4 className="settings-section-h">Updates</h4>}
+      {show('check for updates automatically') && (
       <label className="switch">
         <input type="checkbox" checked={draft.checkForUpdates ?? true}
           onChange={(e) => set({ checkForUpdates: e.target.checked })} />
         Check for updates automatically (at most once a day)
         <span className="meta">Asks GitHub for the latest release; never downloads or installs automatically</span>
       </label>
+      )}
+      {show('editor vim keybindings') && <h4 className="settings-section-h">Editor</h4>}
+      {show('vim keybindings editor') && (
       <label className="switch">
         <input type="checkbox" checked={draft.vimMode ?? false}
           onChange={(e) => set({ vimMode: e.target.checked })} />
         Vim keybindings in SQL editor
         <span className="meta">Normal/insert/visual modes via CodeMirror Vim; Ctrl+Enter still runs</span>
       </label>
+      )}
+      {q && !['theme','page','timeout','cap','font','delete','update','vim','appearance','query','editor','safety']
+        .some((k) => k.includes(q) || q.includes(k)) && (
+        <p className="hint">No settings match “{query}” — try “theme”, “timeout” or “vim”.</p>
+      )}
       <p className="hint">
         History and saved queries are stored locally only (app.db on this machine).
         Avoid pasting secrets into SQL — history keeps what you ran.
@@ -485,6 +515,7 @@ export function SettingsModal({
 
 const SHORTCUTS: [string, string][] = [
   ['Ctrl+K', 'Command palette (tables, columns, saved queries, actions)'],
+  ['Ctrl+Shift+F', 'Global search — find a value in every table (Explore)'],
   ['Ctrl+T', 'New query tab'],
   ['Ctrl+W', 'Close current query tab (browser may intercept outside Wails)'],
   ['Ctrl+Enter', 'Run statement under cursor (or selection)'],
