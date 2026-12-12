@@ -34,6 +34,13 @@ export interface Profile {
   sshHostKeyPolicy: 'strict' | 'accept-new' | '';
   sshPassword?: string;
   sshHasPassword: boolean;
+  // v0.8.0 passphrase-protected SSH keys. sshKeyPassphrase is transient
+  // send-only like sshPassword; sshHasKeyPassphrase reports a stored
+  // secret (the value itself is never returned); sshClearKeyPassphrase
+  // asks the backend to delete the stored passphrase on save.
+  sshKeyPassphrase?: string;
+  sshHasKeyPassphrase: boolean;
+  sshClearKeyPassphrase?: boolean;
   group: string;
   color: string; // 'local' | 'staging' | 'prod'
   readOnly: boolean;
@@ -410,6 +417,20 @@ export interface PerfStats { driver:string; serverVersion:string; database:strin
 export interface UserGrants { name:string; host:string; roles:string[]; grants:string[] }
 export interface UsersGrantsResult { supported:boolean; driver:string; note:string; users:UserGrants[] }
 
+// --- v0.8.0: SSH key passphrase, query-result diff, visual builder ---
+export interface SSHKeyInfo { path:string; exists:boolean; valid:boolean; encrypted:boolean; message:string }
+export interface QueryDiffRequest { sourceSession:string; sourceSql:string; targetSession:string; targetSql:string; keyColumns:string[]; limit:number }
+// DiffRow kind: added = in SOURCE only, removed = in TARGET only,
+// changed = same key, changes old=target new=source.
+export interface QueryDiffResult { columns:string[]; keyColumns:string[]; sourceColumns:string[]; targetColumns:string[]; added:number; removed:number; changed:number; unchanged:number; sourceScanned:number; targetScanned:number; truncated:boolean; rows:DiffRow[]; durationMs:number }
+export interface QBValue { kind:string; value:string } // text|number|bool|null
+export interface QBColumn { table:string; column:string; alias:string; aggregate:string }
+export interface QBJoin { type:string; schema:string; table:string; alias:string; leftTable:string; leftColumn:string; operator:string; rightTable:string; rightColumn:string }
+export interface QBCondition { table:string; column:string; aggregate:string; operator:string; value:QBValue; value2:QBValue; values:QBValue[]; connector:string }
+export interface QBOrder { table:string; column:string; aggregate:string; desc:boolean }
+export interface QueryBuilderRequest { dialect:string; schema:string; table:string; tableAlias:string; distinct:boolean; columns:QBColumn[]; joins:QBJoin[]; where:QBCondition[]; groupBy:QBColumn[]; having:QBCondition[]; orderBy:QBOrder[]; limit:number; offset:number }
+export interface QueryBuilderResult { dialect:string; sql:string; parameterizedSql:string; params:QBValue[] }
+
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
   SaveProfile(p: Profile): Promise<Profile>;
@@ -528,6 +549,12 @@ export interface Api {
   OpenDataFile(path:string):Promise<DataFileResult>;
   GetPerfStats(sessionId:string):Promise<PerfStats>;
   ListUsersGrants(sessionId:string):Promise<UsersGrantsResult>;
+  // v0.8.0
+  InspectSSHKey(path:string):Promise<SSHKeyInfo>;
+  ClearSSHKeyPassphrase(profileId:number):Promise<Profile>;
+  DiffQueryResults(req:QueryDiffRequest):Promise<QueryDiffResult>;
+  BuildVisualQuery(req:QueryBuilderRequest):Promise<QueryBuilderResult>;
+  BuildVisualQueryForSession(sessionId:string,req:QueryBuilderRequest):Promise<QueryBuilderResult>;
 }
 
 declare global {
@@ -697,7 +724,7 @@ const mockProfileBase = {
   tlsMode: '' as TlsMode | '', tlsCaPath: '', secretRef: '', hasPassword: false,
   group: '', color: 'local', readOnly: false,
   sshEnabled: false, sshHost: '', sshPort: 22, sshUser: '', sshKeyPath: '',
-  sshHostKeyPolicy: 'strict' as Profile['sshHostKeyPolicy'], sshHasPassword: false,
+  sshHostKeyPolicy: 'strict' as Profile['sshHostKeyPolicy'], sshHasPassword: false, sshHasKeyPassphrase: false,
   connectTimeoutSec: 5, queryTimeoutSec: 30,
   createdAt: '', updatedAt: '', lastUsedAt: '',
 };
@@ -722,7 +749,7 @@ let mockProfiles: Profile[] = [
     group: 'EasyZay', color: 'staging',
     sshEnabled: true, sshHost: 'bastion.easyzay.com', sshPort: 22,
     sshUser: 'deploy', sshKeyPath: '~/.ssh/id_ed25519',
-    sshHostKeyPolicy: 'strict', sshHasPassword: false,
+    sshHostKeyPolicy: 'strict', sshHasPassword: false, sshHasKeyPassphrase: true,
   },
   {
     ...mockProfileBase,
@@ -1227,6 +1254,268 @@ function mockGuardNoSQL(profileId:number, confirm:boolean, what:string): void {
   if (!confirm) throw new Error('confirmation_required: Confirm before ' + what);
 }
 
+// --- v0.8.0 mock helpers: a small SELECT evaluator over mockTables so
+// the query diff and visual builder are demonstrable in the browser
+// preview (joins, WHERE, aggregates/GROUP BY, ORDER BY, LIMIT). It is
+// deliberately a subset; unsupported SQL returns null and RunQuery
+// falls back to its canned sample result.
+type MockCtx = Record<string, Cell[]>;
+const mockUnquote = (s: string): string => s.trim().replace(/^["`\[]/, '').replace(/["`\]]$/, '');
+function mockSplitTop(s: string, sep = ','): string[] {
+  const out: string[] = []; let cur = ''; let depth = 0; let inStr = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === "'") { if (inStr && s[i + 1] === "'") { cur += "''"; i++; continue; } inStr = !inStr; }
+    if (!inStr) { if (ch === '(') depth++; if (ch === ')') depth--; }
+    if (!inStr && depth === 0 && s.startsWith(sep, i)) { out.push(cur.trim()); cur = ''; i += sep.length - 1; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+function mockLiteral(raw: string): Cell {
+  const t = raw.trim();
+  if (/^null$/i.test(t)) return { kind: 'null', value: '' };
+  if (/^'.*'$/s.test(t)) return cell(t.slice(1, -1).replace(/''/g, "'"));
+  if (/^(true|false)$/i.test(t)) return cell(t.toLowerCase(), 'bool');
+  if (/^-?\d+$/.test(t)) return cell(t, 'int');
+  if (/^-?\d+\.\d+$/.test(t)) return cell(t, 'float');
+  return cell(t);
+}
+function mockResolve(ctx: MockCtx, ref: string): Cell {
+  const parts = ref.trim().split('.').map(mockUnquote);
+  const col = parts[parts.length - 1];
+  const scopes = parts.length > 1 ? [parts[parts.length - 2]] : Object.keys(ctx);
+  for (const scope of scopes) {
+    const t = mockTables[scope] ?? Object.values(mockTables).find((x) => ctx[scope] && x.columns.length === ctx[scope].length);
+    const tableName = mockTables[scope] ? scope : Object.keys(mockTables).find((k) => mockTables[k] === t);
+    const cols = tableName ? mockTables[tableName].columns : [];
+    const idx = cols.findIndex((c) => c.name === col);
+    if (idx >= 0 && ctx[scope]) return ctx[scope][idx];
+  }
+  // Alias scope whose table is unknown to the lookup above: search by
+  // column name across every scope's row using stored table mapping.
+  for (const [scope, row] of Object.entries(ctx)) {
+    const tableName = mockScopeTable[scope];
+    if (!tableName) continue;
+    const idx = mockTables[tableName].columns.findIndex((c) => c.name === col);
+    if (idx >= 0) return row[idx];
+  }
+  return { kind: 'null', value: '' };
+}
+const mockScopeTable: Record<string, string> = {};
+function mockCond(ctx: MockCtx, cond: string): boolean {
+  const c = cond.trim().replace(/^\((.*)\)$/s, '$1');
+  let m = c.match(/^([\w."`[\]]+)\s+is\s+(not\s+)?null$/i);
+  if (m) { const v = mockResolve(ctx, m[1]); return m[2] ? v.kind !== 'null' : v.kind === 'null'; }
+  m = c.match(/^([\w."`[\]]+)\s+between\s+(.+?)\s+and\s+(.+)$/i);
+  if (m) { const v = mockResolve(ctx, m[1]); return v.kind !== 'null'
+    && compareValues(v.value, mockLiteral(m[2]).value) >= 0
+    && compareValues(v.value, mockLiteral(m[3]).value) <= 0; }
+  m = c.match(/^([\w."`[\]]+)\s+(not\s+)?in\s*\((.*)\)$/is);
+  if (m) { const v = mockResolve(ctx, m[1]); const hit = mockSplitTop(m[3])
+    .some((x) => compareValues(v.value, mockLiteral(x).value) === 0); return m[2] ? !hit : hit; }
+  m = c.match(/^([\w."`[\]]+)\s*(=|!=|<>|>=|<=|>|<|i?like)\s*(.+)$/is);
+  if (!m) return true;
+  const v = /^-?\d+(\.\d+)?$/.test(m[1]) || /^'.*'$/.test(m[1]) ? mockLiteral(m[1]) : mockResolve(ctx, m[1]);
+  const rhs = mockLiteral(m[3]); const op = m[2].toLowerCase();
+  if (v.kind === 'null' || rhs.kind === 'null') return false;
+  if (op.includes('like')) {
+    const pat = rhs.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '.*').replace(/_/g, '.');
+    return new RegExp('^' + pat + '$', 'i').test(v.value);
+  }
+  const cmp = compareValues(v.value, rhs.value);
+  return op === '=' ? cmp === 0 : op === '!=' || op === '<>' ? cmp !== 0
+    : op === '>' ? cmp > 0 : op === '>=' ? cmp >= 0 : op === '<' ? cmp < 0 : cmp <= 0;
+}
+function mockWhere(ctx: MockCtx, where: string): boolean {
+  if (!where.trim()) return true;
+  const parts = where.split(/\s+(and|or)\s+(?![^()]*\))/i);
+  let result = mockCond(ctx, parts[0]);
+  for (let i = 1; i + 1 < parts.length; i += 2) {
+    const next = mockCond(ctx, parts[i + 1]);
+    result = parts[i].toLowerCase() === 'or' ? result || next : result && next;
+  }
+  return result;
+}
+interface MockColExpr { raw: string; alias: string; agg: string; distinctAgg: boolean; ref: string; star: string }
+function mockParseCols(list: string): MockColExpr[] {
+  return mockSplitTop(list).map((raw) => {
+    const asMatch = raw.match(/^(.*?)\s+(?:as\s+)?["`[]?(\w+)["`\]]?$/i);
+    let expr = raw.trim(); let alias = '';
+    if (asMatch && !/^(count|sum|avg|min|max)\s*\(/i.test(raw) || (asMatch && /\bas\b/i.test(raw))) {
+      expr = asMatch[1].trim(); alias = asMatch[2];
+    }
+    const aggMatch = expr.match(/^(count|sum|avg|min|max)\s*\(\s*(distinct\s+)?(.+?)\s*\)$/i);
+    if (aggMatch) return { raw, alias: alias || expr, agg: aggMatch[1].toLowerCase(),
+      distinctAgg: Boolean(aggMatch[2]), ref: aggMatch[3].trim(), star: '' };
+    if (expr === '*' || /\.\*$/.test(expr)) return { raw, alias, agg: '', distinctAgg: false, ref: expr, star: expr };
+    return { raw, alias: alias || mockUnquote(expr.split('.').pop() ?? expr), agg: '', distinctAgg: false, ref: expr, star: '' };
+  });
+}
+function mockSelect(sqlIn: string): QueryResult | null {
+  const sql = sqlIn.replace(/--.*$/gm, ' ').trim().replace(/;\s*$/, '');
+  const head = sql.match(/^select\s+(distinct\s+)?(.+?)\s+from\s+(.+)$/is);
+  if (!head) return null;
+  const distinct = Boolean(head[1]);
+  let rest = head[3].trim();
+  // Split trailing clauses (first occurrence wins; mock subset).
+  const clause = (re: RegExp): string => {
+    const m = rest.match(re);
+    if (!m || m.index === undefined) return '';
+    const tail = rest.slice(m.index + m[0].length);
+    rest = rest.slice(0, m.index).trim();
+    return tail.trim();
+  };
+  let limit = 0; let offset = 0;
+  const limitClause = clause(/\blimit\s+(\d+)(?:\s*,\s*(\d+))?(?:\s+offset\s+(\d+))?\s*$/i);
+  if (limitClause) { const nums = limitClause.match(/\d+/g)?.map(Number) ?? [];
+    // clause() consumed the keyword; re-derive from the full text below.
+    limit = nums[0] ?? 0; }
+  const orderBy = clause(/\border\s+by\s+/i);
+  const having = clause(/\bhaving\s+/i);
+  const groupBy = clause(/\bgroup\s+by\s+/i);
+  const where = clause(/\bwhere\s+/i);
+  const limMatch = sql.match(/\blimit\s+(\d+)(?:\s+offset\s+(\d+))?/i);
+  if (limMatch) { limit = Number(limMatch[1]); offset = Number(limMatch[2] ?? 0); }
+  const offMatch = sql.match(/\boffset\s+(\d+)\s+rows?(?:\s+fetch\s+next\s+(\d+)\s+rows?\s+only)?/i);
+  if (offMatch) { offset = Number(offMatch[1]); if (offMatch[2]) limit = Number(offMatch[2]); }
+  const topMatch = sql.match(/^select\s+(?:distinct\s+)?top\s+(\d+)\s+/i);
+  if (topMatch) limit = Number(topMatch[1]);
+
+  const fromMatch = rest.match(/^["`[]?(\w+)["`\]]?(?:\s+(?:as\s+)?(\w+))?\s*(.*)$/is);
+  if (!fromMatch || !mockTables[fromMatch[1]]) return null;
+  const mainTable = fromMatch[1];
+  const mainAlias = fromMatch[2] && !/^(join|inner|left|right|full|cross)$/i.test(fromMatch[2]) ? fromMatch[2] : mainTable;
+  let joinText = (fromMatch[2] && /^(join|inner|left|right|full|cross)$/i.test(fromMatch[2])
+    ? fromMatch[2] + ' ' : '') + (fromMatch[3] ?? '');
+  interface Join { type: string; table: string; alias: string; left: string; right: string }
+  const joins: Join[] = [];
+  const joinRe = /(inner|left|right|full|cross)?\s*join\s+["`[]?(\w+)["`\]]?(?:\s+(?:as\s+)?(\w+))?(?:\s+on\s+([\w."`[\]]+)\s*=\s*([\w."`[\]]+))?/gi;
+  let jm: RegExpExecArray | null;
+  while ((jm = joinRe.exec(joinText)) !== null) {
+    if (!mockTables[jm[2]]) return null;
+    joins.push({ type: (jm[1] ?? 'inner').toLowerCase(), table: jm[2],
+      alias: jm[3] && !/^on$/i.test(jm[3]) ? jm[3] : jm[2], left: jm[4] ?? '', right: jm[5] ?? '' });
+  }
+  mockScopeTable[mainAlias] = mainTable; mockScopeTable[mainTable] = mainTable;
+  for (const j of joins) { mockScopeTable[j.alias] = j.table; mockScopeTable[j.table] = j.table; }
+
+  let ctxs: MockCtx[] = mockTables[mainTable].rows.map((row) => ({ [mainAlias]: row, [mainTable]: row }));
+  for (const j of joins) {
+    const nullRow = mockTables[j.table].columns.map(() => ({ kind: 'null', value: '' } as Cell));
+    const next: MockCtx[] = [];
+    for (const ctx of ctxs) {
+      let matched = false;
+      for (const row of mockTables[j.table].rows) {
+        const cand: MockCtx = { ...ctx, [j.alias]: row, [j.table]: row };
+        if (j.type === 'cross' || !j.left
+          || mockResolve(cand, j.left).value === mockResolve(cand, j.right).value) {
+          next.push(cand); matched = true;
+        }
+      }
+      if (!matched && (j.type === 'left' || j.type === 'full')) {
+        next.push({ ...ctx, [j.alias]: nullRow, [j.table]: nullRow });
+      }
+    }
+    ctxs = next;
+  }
+  ctxs = ctxs.filter((ctx) => mockWhere(ctx, where));
+
+  // Expand star columns against the scopes in FROM/JOIN order.
+  const scopes: [string, string][] = [[mainAlias, mainTable], ...joins.map((j) => [j.alias, j.table] as [string, string])];
+  const cols: MockColExpr[] = [];
+  for (const c of mockParseCols(head[2].replace(/^top\s+\d+\s+/i, ''))) {
+    if (!c.star) { cols.push(c); continue; }
+    const wanted = c.star === '*' ? scopes : scopes.filter(([a, t]) => a === mockUnquote(c.star.split('.')[0]) || t === mockUnquote(c.star.split('.')[0]));
+    for (const [alias, table] of wanted) {
+      for (const col of mockTables[table].columns) {
+        cols.push({ raw: col.name, alias: col.name, agg: '', distinctAgg: false, ref: `${alias}.${col.name}`, star: '' });
+      }
+    }
+  }
+  const groupRefs = groupBy ? mockSplitTop(groupBy) : [];
+  const hasAgg = cols.some((c) => c.agg);
+  const aggValue = (c: MockColExpr, group: MockCtx[]): Cell => {
+    if (c.agg === 'count' && c.ref === '*') return cell(String(group.length), 'int');
+    const vals = group.map((ctx) => mockResolve(ctx, c.ref)).filter((v) => v.kind !== 'null');
+    const uniq = c.distinctAgg ? [...new Map(vals.map((v) => [v.value, v])).values()] : vals;
+    if (c.agg === 'count') return cell(String(uniq.length), 'int');
+    if (!uniq.length) return { kind: 'null', value: '' };
+    const nums = uniq.map((v) => Number(v.value)).filter((n) => !Number.isNaN(n));
+    if (c.agg === 'sum') return cell(String(nums.reduce((a, b) => a + b, 0)), 'float');
+    if (c.agg === 'avg') return cell(String(nums.reduce((a, b) => a + b, 0) / Math.max(1, nums.length)), 'float');
+    const sorted = [...uniq].sort((a, b) => compareValues(a.value, b.value));
+    return c.agg === 'min' ? sorted[0] : sorted[sorted.length - 1];
+  };
+  let outRows: { row: Cell[]; ctx: MockCtx }[] = [];
+  if (hasAgg || groupRefs.length) {
+    const groups = new Map<string, MockCtx[]>();
+    for (const ctx of ctxs) {
+      const key = groupRefs.map((r) => mockResolve(ctx, r).value).join('\u0001');
+      groups.set(key, [...(groups.get(key) ?? []), ctx]);
+    }
+    if (!groups.size && hasAgg && !groupRefs.length) groups.set('', []);
+    for (const group of groups.values()) {
+      const first = group[0] ?? {};
+      const row = cols.map((c) => (c.agg ? aggValue(c, group) : mockResolve(first, c.ref)));
+      outRows.push({ row, ctx: first });
+    }
+  } else {
+    outRows = ctxs.map((ctx) => ({ row: cols.map((c) => mockResolve(ctx, c.ref)), ctx }));
+  }
+  if (having) {
+    // HAVING in the mock compares output aliases (builder aliases agg cols).
+    outRows = outRows.filter(({ row, ctx }) => {
+      // Substitute aggregate expressions and output aliases with their
+      // computed literals, then evaluate against the group context.
+      let expr = having;
+      cols.forEach((c, i) => {
+        if (c.agg) {
+          const re = new RegExp(c.agg.replace('-', '\\-') + '\\s*\\(\\s*(?:distinct\\s+)?[^)]*\\)', 'i');
+          expr = expr.replace(re, row[i].kind === 'null' ? 'NULL' : row[i].value);
+        }
+      });
+      cols.forEach((c, i) => {
+        if (/^\w+$/.test(c.alias)) {
+          expr = expr.replace(new RegExp('(^|\\s)' + c.alias + '(?=\\s*(=|!=|<>|>=|<=|>|<))', 'i'),
+            '$1' + (row[i].kind === 'null' ? 'NULL' : row[i].value));
+        }
+      });
+      return mockWhere(ctx, expr);
+    });
+  }
+  if (distinct) {
+    const seen = new Set<string>();
+    outRows = outRows.filter(({ row }) => {
+      const k = row.map((c) => c.kind + ':' + c.value).join('\u0001');
+      if (seen.has(k)) return false; seen.add(k); return true;
+    });
+  }
+  if (orderBy) {
+    const terms = mockSplitTop(orderBy).map((t) => {
+      const m = t.match(/^(.+?)(?:\s+(asc|desc))?$/i);
+      return { ref: (m?.[1] ?? t).trim(), desc: /desc/i.test(m?.[2] ?? '') };
+    });
+    outRows.sort((a, b) => {
+      for (const term of terms) {
+        const colIdx = cols.findIndex((c) => c.alias === mockUnquote(term.ref.split('.').pop() ?? ''));
+        const av = colIdx >= 0 ? a.row[colIdx] : mockResolve(a.ctx, term.ref);
+        const bv = colIdx >= 0 ? b.row[colIdx] : mockResolve(b.ctx, term.ref);
+        const cmp = compareValues(av.value, bv.value);
+        if (cmp) return term.desc ? -cmp : cmp;
+      }
+      return 0;
+    });
+  }
+  const sliced = outRows.slice(offset, limit > 0 ? offset + limit : undefined);
+  return {
+    columns: cols.map((c) => c.alias), rows: sliced.map((r) => r.row),
+    rowsReturned: sliced.length, rowsAffected: 0, durationMs: 3,
+    kind: 'select', truncated: false,
+  };
+}
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -1234,7 +1523,7 @@ const mockApi: Api = {
   async SaveProfile(p) {
     // Strip transient secrets like the real backend: the password goes to
     // the keyring, only hasPassword/secretRef stay on the profile.
-    const { password, draftToken, sshPassword, ...rest } = p;
+    const { password, draftToken, sshPassword, sshKeyPassphrase, sshClearKeyPassphrase, ...rest } = p;
     const id = p.id || Math.max(0, ...mockProfiles.map((x) => x.id)) + 1;
     const hasPassword = p.hasPassword || Boolean(password) || Boolean(draftToken);
     const saved: Profile = {
@@ -1242,6 +1531,8 @@ const mockApi: Api = {
       id,
       hasPassword,
       sshHasPassword: p.sshHasPassword || Boolean(sshPassword),
+      sshHasKeyPassphrase: sshClearKeyPassphrase ? false
+        : p.sshHasKeyPassphrase || Boolean(sshKeyPassphrase),
       secretRef: hasPassword ? p.secretRef || `mock-secret-${id}` : '',
       readOnly: p.color === 'prod' ? true : p.readOnly,
     };
@@ -1345,7 +1636,8 @@ const mockApi: Api = {
       }, ...mockHistory];
       throw new Error('read_only: This connection is read-only — only SELECT statements can run');
     }
-    const result: QueryResult = isSelect
+    const evaluated = isSelect ? mockSelect(sql) : null;
+    const result: QueryResult = evaluated ?? (isSelect
       ? {
           columns: ['day', 'orders', 'revenue'],
           rows: [
@@ -1357,7 +1649,7 @@ const mockApi: Api = {
       : {
           columns: [], rows: [], rowsReturned: 0, rowsAffected: 1,
           durationMs: 2, kind, truncated: false,
-        };
+        });
     mockHistory = [{
       id: Date.now(), profileId: mockSessionProfile?.id ?? 0, sql, kind: result.kind,
       durationMs: result.durationMs, rowsReturned: result.rowsReturned,
@@ -2266,7 +2558,167 @@ const mockApi: Api = {
       { name: 'admin', host: 'localhost', roles: ['db_owner'], grants: ['ALL PRIVILEGES'] },
     ] };
   },
+  // --- v0.8.0 mocks ---
+  async InspectSSHKey(path) {
+    const p = path.trim();
+    if (!p) return { path: p, exists: false, valid: false, encrypted: false, message: 'No key path given — the SSH agent will be used. (mock)' };
+    if (/missing|notfound|nope/i.test(p)) return { path: p, exists: false, valid: false, encrypted: false, message: 'Key file not found. (mock)' };
+    const encrypted = /encrypt|protected|passphrase|id_ed25519|id_rsa/i.test(p) && !/plain|unencrypted/i.test(p);
+    return { path: p, exists: true, valid: true, encrypted,
+      message: encrypted
+        ? 'Private key is passphrase-protected — enter its passphrase below. (mock)'
+        : 'Private key found, no passphrase needed. (mock)' };
+  },
+  async ClearSSHKeyPassphrase(profileId) {
+    const profile = mockProfiles.find((x) => x.id === profileId);
+    if (!profile) throw new Error('profile_not_found: Profile not found');
+    const saved = { ...profile, sshHasKeyPassphrase: false };
+    mockProfiles = mockProfiles.map((x) => (x.id === profileId ? saved : x));
+    return saved;
+  },
+  async DiffQueryResults(req) {
+    const started = Date.now();
+    const runSide = (sql: string, label: string): QueryResult => {
+      if (mockSplit(sql).length !== 1 || mockClassify(sql).kind !== 'select') {
+        throw new Error(`invalid_query: ${label} must be a single SELECT statement`);
+      }
+      const r = mockSelect(sql);
+      if (!r) throw new Error(`unsupported_query: The browser mock cannot evaluate the ${label} query — try a plain SELECT from a sample table`);
+      return r;
+    };
+    if (!req.keyColumns.length) throw new Error('invalid_key: Pick at least one key column');
+    const src = runSide(req.sourceSql, 'source');
+    const tgt = runSide(req.targetSql, 'target');
+    for (const k of req.keyColumns) {
+      if (!src.columns.includes(k) || !tgt.columns.includes(k)) {
+        throw new Error(`invalid_key: Key column "${k}" must exist in both results`);
+      }
+    }
+    const cap = req.limit > 0 ? req.limit : 50000;
+    const columns = src.columns.filter((c) => tgt.columns.includes(c));
+    const project = (r: QueryResult) => r.rows.slice(0, cap).map((row) =>
+      columns.map((c) => row[r.columns.indexOf(c)]));
+    const keyOfRow = (row: Cell[]) => req.keyColumns.map((k) => {
+      const c = row[columns.indexOf(k)];
+      if (!c || c.kind === 'null') throw new Error(`invalid_key: Key column "${k}" contains NULL`);
+      return c.value;
+    }).join('\u0001');
+    const srcRows = project(src); const tgtRows = project(tgt);
+    const srcMap = new Map<string, Cell[]>(); const tgtMap = new Map<string, Cell[]>();
+    for (const r of srcRows) { const k = keyOfRow(r); if (srcMap.has(k)) throw new Error('invalid_key: Duplicate key in source result'); srcMap.set(k, r); }
+    for (const r of tgtRows) { const k = keyOfRow(r); if (tgtMap.has(k)) throw new Error('invalid_key: Duplicate key in target result'); tgtMap.set(k, r); }
+    const keyValues = (row: Cell[]): KeyValue[] => req.keyColumns.map((k) => ({
+      column: k, value: { isNull: false, value: row[columns.indexOf(k)].value },
+    }));
+    const rows: DiffRow[] = []; let added = 0; let removed = 0; let changed = 0; let unchanged = 0;
+    for (const [k, sRow] of srcMap) {
+      const tRow = tgtMap.get(k);
+      if (!tRow) { added++; rows.push({ kind: 'added', key: keyValues(sRow), row: sRow }); continue; }
+      const changes = columns
+        .map((c, i) => ({ column: c, old: tRow[i], new: sRow[i] }))
+        .filter((ch) => ch.old.kind !== ch.new.kind || ch.old.value !== ch.new.value);
+      if (changes.length) { changed++; rows.push({ kind: 'changed', key: keyValues(sRow), changes, row: sRow }); }
+      else unchanged++;
+    }
+    for (const [k, tRow] of tgtMap) {
+      if (!srcMap.has(k)) { removed++; rows.push({ kind: 'removed', key: keyValues(tRow), row: tRow }); }
+    }
+    return {
+      columns, keyColumns: req.keyColumns, sourceColumns: src.columns, targetColumns: tgt.columns,
+      added, removed, changed, unchanged,
+      sourceScanned: srcRows.length, targetScanned: tgtRows.length,
+      truncated: src.rows.length > cap || tgt.rows.length > cap,
+      rows: rows.slice(0, 5000), durationMs: Math.max(1, Date.now() - started),
+    };
+  },
+  async BuildVisualQuery(req) {
+    return mockBuildVisualQuery(req);
+  },
+  async BuildVisualQueryForSession(_sessionId, req) {
+    const driver = mockSessionProfile?.driver ?? 'sqlite';
+    return mockBuildVisualQuery({ ...req, dialect: driver === 'postgres' ? 'postgres' : driver });
+  },
 };
+
+// Mock visual-builder SQL generation (mirrors the backend shapes:
+// runnable SQL with escaped literals + parameterized SQL + params).
+function mockBuildVisualQuery(req: QueryBuilderRequest): QueryBuilderResult {
+  const dialect = req.dialect || 'sqlite';
+  if (!req.table.trim()) throw new Error('invalid_query: Pick a main table first');
+  const q = (name: string): string => dialect === 'mysql'
+    ? '`' + name.replace(/`/g, '``') + '`'
+    : dialect === 'sqlserver' ? '[' + name.replace(/]/g, ']]') + ']'
+    : '"' + name.replace(/"/g, '""') + '"';
+  const qual = (table: string, column: string): string =>
+    column === '*' ? (table ? `${q(table)}.*` : '*') : table ? `${q(table)}.${q(column)}` : q(column);
+  const aggSql = (c: QBColumn): string => {
+    if (!c.aggregate) return qual(c.table, c.column);
+    if (c.aggregate === 'count-distinct') return `COUNT(DISTINCT ${qual(c.table, c.column)})`;
+    return `${c.aggregate.toUpperCase()}(${qual(c.table, c.column)})`;
+  };
+  const params: QBValue[] = [];
+  const literal = (v: QBValue): string => {
+    if (v.kind === 'null') return 'NULL';
+    if (v.kind === 'number') {
+      if (!/^-?\d+(\.\d+)?$/.test(v.value.trim())) throw new Error(`invalid_value: "${v.value}" is not a number`);
+      return v.value.trim();
+    }
+    if (v.kind === 'bool') return /^(true|1)$/i.test(v.value) ? (dialect === 'mysql' ? '1' : 'TRUE') : (dialect === 'mysql' ? '0' : 'FALSE');
+    return "'" + v.value.replace(/'/g, "''") + "'";
+  };
+  const placeholder = (): string => dialect === 'postgres' ? `$${params.length}` : '?';
+  const condSql = (c: QBCondition, parameterized: boolean): string => {
+    const lhs = aggSql({ table: c.table, column: c.column, alias: '', aggregate: c.aggregate });
+    const val = (v: QBValue): string => {
+      if (!parameterized) return literal(v);
+      params.push(v); return placeholder();
+    };
+    switch (c.operator) {
+      case 'isnull': return `${lhs} IS NULL`;
+      case 'notnull': return `${lhs} IS NOT NULL`;
+      case 'in': return `${lhs} IN (${(c.values ?? []).map(val).join(', ')})`;
+      case 'between': return `${lhs} BETWEEN ${val(c.value)} AND ${val(c.value2)}`;
+      case 'like': return `${lhs} LIKE ${val(c.value)}`;
+      case 'ilike': return dialect === 'postgres' ? `${lhs} ILIKE ${val(c.value)}` : `${lhs} LIKE ${val(c.value)}`;
+      case 'contains': return `${lhs} LIKE ${parameterized ? val({ kind: 'text', value: `%${c.value.value}%` }) : literal({ kind: 'text', value: `%${c.value.value}%` })}`;
+      case 'startswith': return `${lhs} LIKE ${parameterized ? val({ kind: 'text', value: `${c.value.value}%` }) : literal({ kind: 'text', value: `${c.value.value}%` })}`;
+      default: {
+        const op = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' }[c.operator] ?? '=';
+        return `${lhs} ${op} ${val(c.value)}`;
+      }
+    }
+  };
+  const render = (parameterized: boolean): string => {
+    params.length = 0;
+    const cols = req.columns.length
+      ? req.columns.map((c) => aggSql(c) + (c.alias ? ` AS ${q(c.alias)}` : '')).join(', ')
+      : '*';
+    const schemaPrefix = req.schema ? `${q(req.schema)}.` : '';
+    let sql = `SELECT ${req.distinct ? 'DISTINCT ' : ''}${cols}\nFROM ${schemaPrefix}${q(req.table)}${req.tableAlias ? ` AS ${q(req.tableAlias)}` : ''}`;
+    for (const j of req.joins) {
+      const joinSchema = j.schema ? `${q(j.schema)}.` : schemaPrefix;
+      sql += `\n${j.type.toUpperCase()} JOIN ${joinSchema}${q(j.table)}${j.alias ? ` AS ${q(j.alias)}` : ''}`;
+      if (j.type !== 'cross') sql += ` ON ${qual(j.leftTable, j.leftColumn)} ${j.operator || '='} ${qual(j.rightTable, j.rightColumn)}`;
+    }
+    const where = (req.where ?? []).filter((c) => c.column);
+    if (where.length) sql += `\nWHERE ${where.map((c, i) => (i ? `${(c.connector || 'and').toUpperCase()} ` : '') + condSql(c, parameterized)).join(' ')}`;
+    if (req.groupBy?.length) sql += `\nGROUP BY ${req.groupBy.map((c) => qual(c.table, c.column)).join(', ')}`;
+    const having = (req.having ?? []).filter((c) => c.column);
+    if (having.length) sql += `\nHAVING ${having.map((c, i) => (i ? `${(c.connector || 'and').toUpperCase()} ` : '') + condSql(c, parameterized)).join(' ')}`;
+    if (req.orderBy?.length) {
+      sql += `\nORDER BY ${req.orderBy.map((o) => aggSql({ table: o.table, column: o.column, alias: '', aggregate: o.aggregate }) + (o.desc ? ' DESC' : '')).join(', ')}`;
+    }
+    if (req.limit > 0) {
+      sql += dialect === 'sqlserver'
+        ? `\nOFFSET ${req.offset || 0} ROWS FETCH NEXT ${req.limit} ROWS ONLY`
+        : `\nLIMIT ${req.limit}${req.offset ? ` OFFSET ${req.offset}` : ''}`;
+    }
+    return sql + ';';
+  };
+  const sql = render(false);
+  const parameterizedSql = render(true);
+  return { dialect, sql, parameterizedSql, params: [...params] };
+}
 
 export const api: Api = new Proxy({} as Api, {
   get(_target, prop: string) {

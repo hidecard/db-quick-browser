@@ -7,7 +7,7 @@ import {
   type ChangeSet, type ColumnInfo, type Filter,
   type KeyValue, type Page, type Profile,
   type ReferencedBy, type SavedQuery, type SecretStoreInfo,
-  type DataFileResult, type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
+  type DataFileResult, type SessionInfo, type Settings, type SSHKeyInfo, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
 } from './lib/api';
 import SqlWorkspace from './components/SqlWorkspace';
 import { useFocusTrap } from './lib/focusTrap';
@@ -58,6 +58,7 @@ const emptyProfile = (): Profile => ({
   secretRef: '', hasPassword: false, password: '', draftToken: '',
   sshEnabled: false, sshHost: '', sshPort: 22, sshUser: '', sshKeyPath: '',
   sshHostKeyPolicy: 'strict', sshPassword: '', sshHasPassword: false,
+  sshKeyPassphrase: '', sshHasKeyPassphrase: false, sshClearKeyPassphrase: false,
   group: '', color: 'local', readOnly: false,
   connectTimeoutSec: 5, queryTimeoutSec: 30,
   createdAt: '', updatedAt: '', lastUsedAt: '',
@@ -176,6 +177,19 @@ export default function App() {
 
   const readOnly = session?.readOnly ?? false;
 
+  // v0.8.0: inspect the SSH private key (debounced) so the passphrase
+  // field only appears when the chosen key is passphrase-protected.
+  useEffect(() => {
+    if (!form.sshEnabled || !form.sshKeyPath.trim()) { setSshKeyInfo(null); return undefined; }
+    let cancelled = false;
+    const t = window.setTimeout(() => {
+      void api.InspectSSHKey(form.sshKeyPath.trim())
+        .then((info) => { if (!cancelled) setSshKeyInfo(info); })
+        .catch(() => { if (!cancelled) setSshKeyInfo(null); });
+    }, 400);
+    return () => { cancelled = true; window.clearTimeout(t); };
+  }, [form.sshEnabled, form.sshKeyPath]);
+
   // Notice toast auto-dismisses; errors stay until dismissed.
   useEffect(() => {
     if (!notice) return undefined;
@@ -238,6 +252,7 @@ export default function App() {
   const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
   const [formTouched, setFormTouched] = useState(false);
+  const [sshKeyInfo, setSshKeyInfo] = useState<SSHKeyInfo | null>(null);
   const [exploreSection, setExploreSection] = useState('search');
   const [explorePreset, setExplorePreset] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(
@@ -1055,6 +1070,8 @@ export default function App() {
       password: '',
       draftToken: '',
       sshPassword: '',
+      sshKeyPassphrase: '',
+      sshClearKeyPassphrase: false,
       tlsMode: isRemote(p.driver) && !p.tlsMode ? 'preferred' : p.tlsMode,
       schema: p.driver === 'postgres' && !p.schema ? 'public' : p.driver === 'sqlserver' && !p.schema ? 'dbo' : p.schema,
     });
@@ -1094,6 +1111,8 @@ export default function App() {
         sshUser: f.sshUser, sshKeyPath: f.sshKeyPath,
         sshHostKeyPolicy: f.sshHostKeyPolicy, sshPassword: f.sshPassword,
         sshHasPassword: f.sshHasPassword,
+        sshKeyPassphrase: f.sshKeyPassphrase, sshHasKeyPassphrase: f.sshHasKeyPassphrase,
+        sshClearKeyPassphrase: f.sshClearKeyPassphrase,
         hasPassword: f.id !== 0 && !draft.passwordSet ? f.hasPassword : d.hasPassword,
         secretRef: f.id !== 0 && !draft.passwordSet ? f.secretRef : d.secretRef,
         createdAt: f.id !== 0 ? f.createdAt : d.createdAt,
@@ -1124,6 +1143,9 @@ export default function App() {
     if (!form.sshHost.trim()) out.push('SSH host is required');
     if (!form.sshUser.trim()) out.push('SSH user is required');
     if (!(form.sshPort >= 1 && form.sshPort <= 65535)) out.push('SSH port must be 1–65535');
+    if (sshKeyInfo?.encrypted && !form.sshHasKeyPassphrase && !(form.sshKeyPassphrase ?? '').trim()) {
+      out.push('SSH key is passphrase-protected — enter its passphrase');
+    }
     return out;
   };
 
@@ -1133,6 +1155,29 @@ export default function App() {
     if (form.driver === 'sqlite' && !form.path.trim()) out.push('SQLite file path is required');
     if (form.driver !== 'sqlite' && !form.host.trim()) out.push('Host is required');
     return [...out, ...sshProblems()];
+  };
+
+  /** Delete the stored SSH key passphrase (saved profiles) or just the
+   * typed one (unsaved). The stored value is never shown. */
+  const clearSshKeyPassphrase = async () => {
+    if (form.id && form.sshHasKeyPassphrase) {
+      setBusy(true); setError('');
+      try {
+        const saved = await api.ClearSSHKeyPassphrase(form.id);
+        setForm((f) => ({
+          ...f, sshHasKeyPassphrase: saved.sshHasKeyPassphrase,
+          sshKeyPassphrase: '', sshClearKeyPassphrase: false,
+        }));
+        setNotice('Stored SSH key passphrase cleared');
+        await refreshProfiles();
+      } catch (e) {
+        setError(errorMessage(e));
+      } finally {
+        setBusy(false);
+      }
+    } else {
+      setForm((f) => ({ ...f, sshKeyPassphrase: '', sshClearKeyPassphrase: true }));
+    }
   };
 
   const testConnection = async () => {
@@ -1166,7 +1211,7 @@ export default function App() {
         ...form,
         readOnly: form.color === 'prod' ? true : form.readOnly,
       });
-      setForm({ ...normalizeProfile(saved), password: '', draftToken: '', sshPassword: '' });
+      setForm({ ...normalizeProfile(saved), password: '', draftToken: '', sshPassword: '', sshKeyPassphrase: '', sshClearKeyPassphrase: false });
       setUrlInput('');
       setUrlNote('');
       setNotice(`Saved profile: ${saved.name}`);
@@ -2277,6 +2322,35 @@ export default function App() {
                             </select>
                           </div>
                         </div>
+                        {sshKeyInfo && form.sshKeyPath.trim() && (
+                          <p className="hint" role="status">
+                            <Icon name={sshKeyInfo.encrypted ? 'lock-key' : sshKeyInfo.valid ? 'check' : 'warn'} size={13} />{' '}
+                            {sshKeyInfo.message}
+                          </p>
+                        )}
+                        {(sshKeyInfo?.encrypted || form.sshHasKeyPassphrase) && (
+                          <div className="field">
+                            <label htmlFor="ssh-key-passphrase">SSH key passphrase</label>
+                            <div className="url-row">
+                              <input id="ssh-key-passphrase" type="password" autoComplete="new-password"
+                                value={form.sshKeyPassphrase ?? ''}
+                                placeholder={form.sshHasKeyPassphrase ? '•••••• (saved — blank keeps existing)' : 'Passphrase for this private key'}
+                                aria-describedby="ssh-key-passphrase-hint"
+                                onChange={(e) => setForm({ ...form, sshKeyPassphrase: e.target.value, sshClearKeyPassphrase: false })} />
+                              {(form.sshHasKeyPassphrase || (form.sshKeyPassphrase ?? '')) && (
+                                <button type="button" className="btn" disabled={busy}
+                                  onClick={() => void clearSshKeyPassphrase()}
+                                  title={form.sshHasKeyPassphrase ? 'Delete the stored key passphrase from the OS keyring' : 'Clear the typed passphrase'}>
+                                  Clear passphrase
+                                </button>
+                              )}
+                            </div>
+                            <p className="hint" id="ssh-key-passphrase-hint">
+                              This key is passphrase-protected. The passphrase is stored only in the OS keyring
+                              and is never shown again — leave blank to keep the saved one.
+                            </p>
+                          </div>
+                        )}
                         <p className="hint">
                           {form.sshHostKeyPolicy === 'accept-new'
                             ? 'Accept-new: first connection trusts whatever key the server presents (TOFU) — a changed key later is rejected. Use strict with a known_hosts entry for production bastions.'
