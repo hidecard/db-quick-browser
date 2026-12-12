@@ -248,8 +248,8 @@ wails build -platform linux/amd64 -tags webkit2_41 # Linux binary
 wails build -platform darwin/universal             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/db-quick-browser 0.4.0 dist-artifacts
-./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.4.0 dist-artifacts
+./scripts/package-deb.sh build/bin/db-quick-browser 0.4.1 dist-artifacts
+./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.4.1 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
