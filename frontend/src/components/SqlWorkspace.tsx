@@ -20,6 +20,7 @@ import { ClassifyModal } from './editing';
 const AIPanel = lazy(() => import('./phase6').then((m) => ({ default: m.AIPanel })));
 const ExplainPanel = lazy(() => import('./phase6').then((m) => ({ default: m.ExplainPanel })));
 const SuggestionCard = lazy(() => import('./phase7').then((m) => ({ default: m.SuggestionCard })));
+const QueryDiffView = lazy(() => import('./v080').then((m) => ({ default: m.QueryDiffView })));
 
 const DEFAULT_SQL =
   "-- Orders per day\nSELECT date(created_at) AS day, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;";
@@ -134,6 +135,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     suggestions: IndexSuggestion[]; sessionId: string; readOnly: boolean;
   } | null>(null);
   const [showAI, setShowAI] = useState(false);
+  const [showDiff, setShowDiff] = useState(false);
   const editorRef = useRef<SqlEditorHandle | null>(null);
   const restoredRef = useRef(false);
   const persistTimer = useRef<number | undefined>(undefined);
@@ -259,7 +261,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
 
   // Global shortcut events dispatched by App.
   useEffect(() => {
-    const onNew = () => addTab();
+    const onNew = (e: Event) => addTab(String((e as CustomEvent).detail ?? ''));
     const onClose = () => { if (activeId) closeTab(activeId); };
     const onSave = () => { propsRef.current.onActivate(); void saveCurrent(); };
     const onInsert = (e: Event) => insertSql(String((e as CustomEvent).detail ?? ''));
@@ -527,6 +529,11 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           title="Explain plan for the selected / current statement (does not execute it)">
           <Icon name="search" size={15} /> Explain
         </button>
+        <button className="btn" aria-pressed={showDiff}
+          onClick={() => setShowDiff((v) => !v)}
+          title="Diff this query result against another SELECT (added = source only)">
+          <Icon name="compare" size={15} /> Diff results
+        </button>
         <button className="btn" onClick={() => void openAI()}
           title="Ask AI for SQL (schema names/types only — never row data)">
           <Icon name="sparkles" size={15} /> Ask AI
@@ -559,6 +566,21 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           </button>
         )}
       </div>
+
+      {showDiff && (
+        <div style={{ marginBottom: 12 }}>
+          <Suspense fallback={<p className="hint" role="status">Loading query diff…</p>}>
+            <QueryDiffView
+              key={`${active.id}:${active.profileId}`}
+              profiles={profiles}
+              session={session}
+              initialProfileId={active.profileId || session?.profileId || 0}
+              initialSql={active.sql}
+              resultColumns={tabResults.find((r) => r.result?.columns.length)?.result?.columns ?? []}
+            />
+          </Suspense>
+        </div>
+      )}
 
       <SqlEditor
         ref={editorRef}

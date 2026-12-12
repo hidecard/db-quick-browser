@@ -1,7 +1,7 @@
 // Phase 8 power tools UI: data diff + sync, migration generator,
 // anonymize copy, scheduled export, history analytics, bookmarks.
 // Mutations only run from backend preview + explicit confirm.
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
 import {
   api, errorMessage, type AnonymizePreview, type DataDiffResult,
@@ -10,6 +10,7 @@ import {
   type SyncPreview, type TableInfo,
 } from '../lib/api';
 import { copyText } from './editing';
+const QueryDiffView = lazy(() => import('./v080').then((m) => ({ default: m.QueryDiffView })));
 
 function useSessions(_profiles: Profile[], session: SessionInfo | null) {
   const extra = useRef<string[]>([]);
@@ -119,6 +120,7 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
   const sections: [string, string, IconName][] = [
     ['diff', 'Data diff', 'compare'], ['migration', 'Migration', 'dna'], ['anonymize', 'Anonymize', 'mask'],
     ['schedules', 'Scheduled export', 'calendar-clock'], ['analytics', 'History analytics', 'chart-bar'], ['bookmarks', 'Bookmarks', 'bookmark'],
+    ['querydiff', 'Query diff', 'compare'],
   ];
   const maxDay = Math.max(1, ...(analytics?.perDay.map((d) => d.runs) ?? [1]));
 
@@ -204,6 +206,12 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
             </div>
           )}
         </section>
+      )}
+
+      {section === 'querydiff' && (
+        <Suspense fallback={<p className="hint" role="status">Loading query diff…</p>}>
+          <QueryDiffView profiles={profiles} session={session} />
+        </Suspense>
       )}
 
       {section === 'migration' && (

@@ -5,7 +5,7 @@
 // Redis/Mongo/data-files work from profiles alone. Every mutation is
 // confirm-gated and disabled on read-only profiles (backend enforces
 // both again).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
 import {
   api, errorMessage,
@@ -20,6 +20,7 @@ import {
 import { ResultChart, numericColumns } from './Chart';
 import { copyText } from './editing';
 import { EXPLORE_SECTIONS } from './exploreSections';
+const QueryDiffView = lazy(() => import('./v080').then((m) => ({ default: m.QueryDiffView })));
 
 
 export interface ExploreProps {
@@ -1528,6 +1529,11 @@ export default function ExploreView(props: ExploreProps) {
       {active === 'files' && <FilesSection {...props} />}
       {active === 'perf' && <PerfSection {...props} />}
       {active === 'users' && <UsersSection {...props} />}
+      {active === 'querydiff' && (
+        <Suspense fallback={<p className="hint" role="status">Loading query diff…</p>}>
+          <QueryDiffView profiles={props.profiles} session={props.session} />
+        </Suspense>
+      )}
     </div>
   );
 }

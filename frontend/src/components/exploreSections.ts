@@ -16,4 +16,5 @@ export const EXPLORE_SECTIONS: [string, string, IconName][] = [
   ['files', 'Data files', 'package'],
   ['perf', 'Performance', 'chart-line'],
   ['users', 'Users & grants', 'users'],
+  ['querydiff', 'Query diff', 'compare'],
 ];

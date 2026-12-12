@@ -39,6 +39,7 @@ const IndexAdvisorModal = lazy(() => import('./components/phase7').then((m) => (
 const RestoreModal = lazy(() => import('./components/phase7').then((m) => ({ default: m.RestoreModal })));
 const UpdateSettingsSection = lazy(() => import('./components/phase7').then((m) => ({ default: m.UpdateSettingsSection })));
 const PowerView = lazy(() => import('./components/phase8').then((m) => ({ default: m.PowerView })));
+const QueryBuilderView = lazy(() => import('./components/v080').then((m) => ({ default: m.QueryBuilderView })));
 
 interface NavEntry {
   table: string;
@@ -51,7 +52,7 @@ interface NavEntry {
 
 type PreviewSource = 'pending' | 'delete' | 'insert';
 
-type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power' | 'explore';
+type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power' | 'explore' | 'builder';
 
 const emptyProfile = (): Profile => ({
   id: 0, name: '', driver: 'sqlite', path: '', host: '', port: 0,
@@ -557,7 +558,7 @@ export default function App() {
       } catch {
         ui = null;
       }
-      const savedTab: Tab = ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' || ui?.tab === 'power' || ui?.tab === 'explore' ? ui.tab : 'grid';
+      const savedTab: Tab = ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' || ui?.tab === 'power' || ui?.tab === 'explore' || ui?.tab === 'builder' ? ui.tab : 'grid';
       uiRef.current = {
         profileId: ui?.profileId ?? 0,
         table: ui?.table ?? '',
@@ -1327,6 +1328,8 @@ export default function App() {
     else if (id === 'erd') changeTab('erd');
     else if (id === 'compare') { setCompareOpened(true); changeTab('compare'); }
     else if (id === 'power') changeTab('power');
+    else if (id === 'builder') changeTab('builder');
+    else if (id === 'querydiff') openExplore('querydiff');
     else if (id === 'settings') setShowSettings(true);
     else if (id === 'shortcuts') setShowShortcuts(true);
     else if (id === 'refresh') void refreshSchema();
@@ -1415,6 +1418,9 @@ export default function App() {
         <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'}
           tabIndex={tab === 'sql' ? 0 : -1}
           onClick={() => { changeTab('sql'); }}><Icon name="code" size={15} /> SQL Runner</button>
+        <button className={tab === 'builder' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'builder'}
+          tabIndex={tab === 'builder' ? 0 : -1}
+          onClick={() => { changeTab('builder'); }}><Icon name="sliders" size={15} /> Builder</button>
         <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'}
           tabIndex={tab === 'erd' ? 0 : -1}
           onClick={() => { changeTab('erd'); }}><Icon name="hexagon" size={15} /> ERD</button>
@@ -2051,6 +2057,19 @@ export default function App() {
             />
           </div>
 
+          {tab === 'builder' && (
+            <Suspense fallback={<p className="hint" role="status">Loading query builder…</p>}>
+              <QueryBuilderView session={session} tables={tables}
+                currentTable={detail?.table.name ?? ''}
+                onOpenSql={(sqlText) => {
+                  changeTab('sql');
+                  window.dispatchEvent(new CustomEvent('dbqb:new-query-tab', { detail: sqlText }));
+                }}
+                onSavedChanged={() => void refreshSaved()}
+                onError={setError} onNotice={setNotice} />
+            </Suspense>
+          )}
+
           {tab === 'erd' && (
             <Suspense fallback={<p className="hint" role="status">Loading ERD…</p>}>
               <ErdView session={session} onOpenTable={openTableFromSidebar} />
@@ -2588,6 +2607,8 @@ export default function App() {
             { id: 'erd', label: 'Open ERD diagram', hint: 'foreign-key graph' },
             { id: 'compare', label: 'Compare schemas…', hint: 'diff + migration SQL preview' },
             { id: 'power', label: 'Power tools…', hint: 'data diff, migration, anonymize, schedules, analytics' },
+            { id: 'builder', label: 'Visual query builder…', hint: 'drag tables, auto JOINs, generated SELECT' },
+            { id: 'querydiff', label: 'Query result diff…', hint: 'compare two SELECT results by key columns' },
             ...EXPLORE_SECTIONS.map(([id, label]) => ({
               id: `explore-${id}`,
               label: `Explore: ${label}`,
