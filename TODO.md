@@ -149,3 +149,13 @@
 - Oracle driver: deferred (see above — pure-Go `go-ora` exists, no server to verify against; revisit with Oracle XE/Free test instance).
 - Native DuckDB: deferred (CGO); Parquet/CSV/JSON file-query into temp SQLite is the substitute.
 - Live-server verification still owed: SQL Server, Redis, MongoDB (env-gated tests written), PostGIS/pgvector extensions, Oracle MySQL, TLS-enabled server, real SSH host, real OS keyring, Windows/macOS packaged builds + `dbqb` binaries on real machines.
+
+## Quality batch (Groups 1–3, after v0.7.0)
+
+- [x] Group 1 perf: stream filtered exports (4.1x), single-scan global search (-24%), cut diff allocs (-48%)
+- [x] Group 1 size: minimal RESP2 Redis client replacing go-redis (-10 MiB), strip/trimpath release builds, frontend vendor chunks (dbqb stripped 25.6 MB Linux measured; GUI Windows cross-compile 41 MB; UPX deliberately not used — AV heuristics / macOS signing / startup cost)
+- [x] Group 2 live tests: Phase 7–9 coverage on real PostgreSQL 16.16 + PostGIS/pgvector, MariaDB 10.11, Redis 7, MongoDB 8 (20 live pass) + CI live-test job incl. SQL Server 2022 service container
+- [x] Group 3 accessibility: keyboard-only path (skip link, sidebar buttons, tab/query-tab arrows, grid Home/End/Page, palette combobox/listbox, More-menu arrows/Esc, focus-trapped dialogs/drawers with focus return), ARIA (grid caption/aria-sort, dialogs, toasts, status, progress bars, icon buttons, 84 form labels associated + aria-invalid/describedby errors), contrast fixed in all themes (scripts/contrast-check.py, all body pairs >= 4.5:1), prefers-reduced-motion/contrast + forced-colors; axe-core 0 violations on mock screens, keyboard drive-through passes
+- [x] Group 3 error recovery: connection-loss classification + backoff (internal/recovery), reconnect banner + auto-reconnect (session/SSH/read-only re-applied, 30s heartbeat ping), writes never auto-retried (unknown-outcome message), session restore extended (Explore section, sidebar, notebook draft autosave + unsaved warning; remote never auto-connects), app.db integrity_check + rotating backups (last 3, pre-migration + post-open) + corruption restore with corrupt file preserved; tests for classification/backoff, backup/corruption, persist/restore, reconnect
+- [x] Group 3 docs: README verification status (live evidence, size/perf numbers, CI live job, a11y + recovery), ui-preview reconnect banner sample
+- [ ] Quality batch UX in the real Wails window (reconnect banner against a real dropped server, keyboard path in WebView); Oracle MySQL; real desktop installers

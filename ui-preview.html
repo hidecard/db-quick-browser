@@ -32,6 +32,8 @@ body{background:#020617;color:#e5edf7;padding:14px}
 .main{flex:1;min-width:0;padding:18px}
 .banner{display:none;background:#2b0a0a;border:1px solid #b91c1c;color:#fecaca;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
 .banner.show{display:block}
+.reconnect-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#2b1d05;border:1px solid #b45309;color:#fcd34d;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-bottom:12px}
+.reconnect-banner .sp{flex:1}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .toolbar .name{font-size:18px;font-weight:700}
 .meta{font-size:12.5px;color:#7d8ea8}
@@ -96,7 +98,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
 <button class="dev-btn on" data-w="1280">1280 Desktop</button>
 <button class="dev-btn" data-w="768">768 Tablet / split</button>
 <button class="dev-btn" data-w="390">390 Phone</button></div>
-<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections / Phase 7 / Power / Explore</b> (Phase 9: global search, data quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding). All numbers are sample data. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
+<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections / Phase 7 / Power / Explore</b> (Phase 9: global search, data quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding). All numbers are sample data. The amber banner is the sample connection-lost/reconnect state. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
 <div class="frame-wrap"><div class="win" id="win">
   <div class="titlebar">
     <button class="burger" id="burger" aria-label="Toggle sidebar">☰</button>
@@ -129,6 +131,13 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
       <div class="tbl" data-t="courses">courses <span>347</span></div>
     </aside>
     <main class="main">
+      <!-- Sample: connection-lost recovery banner (quality batch G3) -->
+      <div class="reconnect-banner" role="alert">
+        <span>⚠ <b>Connection lost — easyzay-prod.</b> Auto-reconnect attempt 2 of 4 in 2s. Reads will refresh; writes are never replayed. <i>(sample)</i></span>
+        <span class="sp"></span>
+        <button class="btn primary">Reconnect now</button>
+        <button class="btn">Dismiss</button>
+      </div>
       <div class="banner" id="banner">🔒 <b>Read-only — easyzay-prod</b> · Editing and deleting are disabled on this connection (locked at the database session level).</div>
 
       <section class="view on" id="v-grid">

@@ -32,10 +32,10 @@ out. Not a DBeaver clone.
 |---|---|---|---|
 | **SQLite** | Full: grid, SQL, editing, designer, backup/restore | `mode=ro` + `PRAGMA query_only=ON` (session layer) | Single file; some alters refused with a reason (e.g. add FK to existing table) |
 | **MySQL / MariaDB** | Full, incl. SSH tunnel + TLS | `SET SESSION TRANSACTION READ ONLY` on every pooled connection | Verified live on MariaDB 10.11; Oracle MySQL not yet exercised |
-| **PostgreSQL** | Full, incl. SSH tunnel, TLS, schema, PostGIS geo + pgvector in Explore | `default_transaction_read_only=on` | Verified live on PostgreSQL 16.16 (earlier phases) |
-| **SQL Server** | Grid, SQL, editing, designer via the SQL dialect (`[ident]` quoting, `@pN`, OFFSET/FETCH, `sys.*` introspection, default schema `dbo`), SSH tunnel | UI + backend layers, plus best-effort `ApplicationIntent=ReadOnly` — **T-SQL has no session read-only switch**, so use a SELECT-only login for a hard guarantee | No live SQL Server in the build VM yet (env-gated tests written); backup/restore/EXPLAIN coverage is thinner than PG/MySQL |
-| **Redis** | Standalone browser in Explore: SCAN pages with type/TTL, capped string/hash/list/set/zset values, confirmed set/delete/TTL | Mutations rejected on read-only profiles + confirm + audit log | No SQL session, no grid/SQL tabs, no SSH tunnel; TLS only when mode is `required`; no live server verified yet |
-| **MongoDB** | Standalone browser in Explore: collections + estimated counts, extended-JSON find (cap 200), confirmed insert/update/delete | Same as Redis | No SQL session, no SSH tunnel; TLS only when `required`; authSource = database or `admin`; no live server verified yet |
+| **PostgreSQL** | Full, incl. SSH tunnel, TLS, schema, PostGIS geo + pgvector in Explore | `default_transaction_read_only=on` | Verified live on PostgreSQL 16.16 incl. PostGIS + pgvector |
+| **SQL Server** | Grid, SQL, editing, designer via the SQL dialect (`[ident]` quoting, `@pN`, OFFSET/FETCH, `sys.*` introspection, default schema `dbo`), SSH tunnel | UI + backend layers, plus best-effort `ApplicationIntent=ReadOnly` — **T-SQL has no session read-only switch**, so use a SELECT-only login for a hard guarantee | Live-tested in CI against SQL Server 2022 (service container); backup/restore/EXPLAIN coverage is thinner than PG/MySQL |
+| **Redis** | Standalone browser in Explore: SCAN pages with type/TTL, capped string/hash/list/set/zset values, confirmed set/delete/TTL | Mutations rejected on read-only profiles + confirm + audit log | No SQL session, no grid/SQL tabs, no SSH tunnel; TLS only when mode is `required`; verified live on Redis 7 |
+| **MongoDB** | Standalone browser in Explore: collections + estimated counts, extended-JSON find (cap 200), confirmed insert/update/delete | Same as Redis | No SQL session, no SSH tunnel; TLS only when `required`; authSource = database or `admin`; verified live on MongoDB 8 |
 | **Data files** (Parquet / CSV / JSON) | Open a file → imported into a temporary read-only SQLite profile, then grid + SQL as usual | Temporary profile is read-only | This is an import (cap 500,000 rows, truncation reported), **not** native DuckDB — DuckDB's Go driver needs CGO and this build is pure Go; temp files are left for OS cleanup |
 | Oracle | — | — | **Roadmap, deferred:** `go-ora` is pure Go, but there is no Oracle server here to verify introspection/paging/read-only against, and an unverified dialect would break the safety story |
 | DuckDB (native) | — | — | **Roadmap, deferred:** needs CGO; file-query mode above is the substitute |
@@ -254,7 +254,9 @@ backend messages with a next step:
 - **Schema docs** — one-click Markdown or self-contained HTML
   documentation (tables, columns, indexes, FKs, embedded ERD SVG).
 - **SQL notebook** — `.dbqnb` files of markdown + SQL cells; run
-  cells against the connected profile, export HTML.
+  cells against the connected profile, export HTML. Unsaved drafts
+  auto-save on this machine and restore on reopen (marked unsaved
+  until saved to a file), with a close-window warning.
 - **Format & lint** — SQL formatter (keyword casing, clause layout;
   also a Format button in the SQL runner) + linter (7 rules).
 - **Geo map** — WKT/EWKT/GeoJSON geometry (incl. PostGIS
@@ -324,7 +326,10 @@ commands refuse with a clear message. Exit codes: `0` success,
 | `F5` | Refresh schema |
 | `Esc` | Close top modal / drawer / palette |
 | `?` | Shortcuts help |
-| `← ↑ ↓ →` | Move between grid cells (cell focused) |
+| `← ↑ ↓ →` | Move between grid cells (cell focused); `Home`/`End` row start/end, `PgUp`/`PgDn` ±10 rows |
+| `←` / `→` on tabs | Move between main tabs / query tabs (`Home`/`End` too) |
+| `F2` | Rename focused query tab |
+| `↑` / `↓` in More ▾ | Move in the table-tools menu (`Esc` closes, focus returns) |
 | `Enter` | Edit focused grid cell (or view row when read-only) |
 | `i` / `Esc` | Vim insert / normal mode (when Vim keybindings are on) |
 
@@ -361,6 +366,47 @@ warning in the Connections tab; that fallback is weaker than an OS
 keyring. There is no cloud account and no telemetry; everything is
 local (the only network calls are your databases, optional SSH/AI
 endpoints you configure, and the optional GitHub update check).
+
+### Accessibility
+
+- **Keyboard-only path** for the whole app: skip-to-content link,
+  sidebar connections/tables as real buttons, arrow-key main tabs and
+  query tabs, grid arrow/Home/End/Page navigation with Enter-to-edit,
+  command palette (combobox + listbox semantics), More-menu arrows,
+  and focus-trapped modals/drawers that return focus on `Esc`/close.
+- **ARIA**: labelled grid (caption, `aria-sort`, sort buttons),
+  dialogs, toasts (`aria-live`), status bar, progress bars, icon-only
+  buttons, and form labels/errors (`aria-invalid` + described-by).
+- **Contrast**: every theme (system/dark/light/Dracula/Nord/Solarized
+  Dark/Light) passes WCAG 4.5:1 for body text pairs — audited by
+  `scripts/contrast-check.py` from the CSS tokens — and focus is
+  visible in all themes. `prefers-reduced-motion`,
+  `prefers-contrast: more` and forced-colors mode are respected.
+- Verified with **axe-core** (headless Chromium) over the mock app's
+  grid/SQL/Connections/Explore/Power/palette/settings screens:
+  **0 violations**, plus a scripted keyboard-only drive-through.
+
+### Error recovery
+
+- **Dropped connection** (server restart, network, SSH tunnel): a
+  banner offers **Reconnect**, and the session re-establishes
+  automatically with backoff (1s/2s/4s/8s, max 4 tries) — including
+  the SSH tunnel and every read-only layer. Remote sessions are
+  pinged every 30s so a drop surfaces before your next click.
+- **Writes are never auto-retried.** A write that dies with the
+  connection has an unknown outcome; the app says so and tells you
+  to reconnect and verify instead of silently replaying it. Only
+  reads refresh automatically after a reconnect.
+- **Session restore**: open query tabs + SQL drafts, active
+  profile/table/tab, Explore section and sidebar state restore on
+  launch; notebook drafts restore marked unsaved. Remote/prod
+  profiles still never auto-connect.
+- **`app.db` integrity**: `PRAGMA integrity_check` on every open, a
+  rotating backup (last 3, `app.db.bak1…3`) taken before migrations
+  and after each successful open. If the file is corrupt it is
+  preserved renamed (`app.db.corrupt-<timestamp>`, never deleted),
+  the newest healthy backup is restored (or a fresh database starts
+  when none is usable), and the UI reports exactly what happened.
 
 ## Download
 
@@ -446,8 +492,10 @@ cd frontend && npm ci && npm run build   # tsc --noEmit && vite build
 ```
 
 CI ([.github/workflows/build.yml](.github/workflows/build.yml)) runs
-the test suite on every push/PR, then builds Windows, Linux and
-macOS packages. Pushing a `v*` tag additionally publishes a GitHub
+the test suite on every push/PR, a **live-test job** against real
+PostgreSQL 16 / MariaDB 10.11 / Redis 7 / MongoDB 8 / SQL Server
+2022 service containers, then builds Windows, Linux and macOS
+packages. Pushing a `v*` tag additionally publishes a GitHub
 Release with all installers attached.
 
 ## Architecture
@@ -469,6 +517,8 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
+   ├── internal/recovery  Connection-loss classification + retry policy
+   │                      (reads may retry; writes never auto-retry)
    ├── internal/mutate    Structured changes -> preview/apply (transaction)
    ├── internal/ddl       Table designer DDL generation (structured)
    ├── internal/export    Streaming CSV/JSON/SQL/XLSX writers + escaping
@@ -498,7 +548,8 @@ cmd/dbqb/                dbqb CLI entry point
 wails.json               Wails project config
 build/appicon.png        App icon (1024×1024)
 build/linux/             .desktop entry for the .deb package
-scripts/                 package-deb.sh / package-dmg.sh
+scripts/                 package-deb.sh / package-dmg.sh /
+                         contrast-check.py (theme WCAG audit)
 frontend/src/            React UI (App.tsx, components/ incl. lazy
                          phase6/7/8/9 chunks, lib/api.ts binding +
                          browser mock, styles.css themes)
@@ -511,52 +562,62 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 
 Verified in the build environment (Go 1.27.5, Node 24):
 
-- `gofmt` / `go vet ./...` — clean
-- `go test ./...` — **228 tests pass across 26 packages, 0 failures**
-  (Phase 9 final check). Phase 9 adds global-search/quality/docs/
-  notebook/format-lint/geo/vector/Git-sync unit tests, SQL Server
-  dialect golden tests, Redis/MongoDB/file-query/perf/grants tests
-  with fakes + temp SQLite, CLI tests against a temp data dir, and
-  app-level Explore flows on SQLite. Phase 8 adds data-diff +
-  sync-SQL generation, migration generation (SQL/Laravel/Goose/
-  golang-migrate), anonymize masking consistency, schedule next-run
-  math, history analytics aggregation, ERD SVG generation, and an
-  app-level SQLite flow (diff → sync preview → apply → clean diff,
-  anonymize copy with masked values, schedule run-now writing a real
-  export file, bookmarks, analytics). Earlier phases cover DDL per
-  dialect, XLSX/JSON round-trips, restore, index advisor, EXPLAIN,
-  fake data, AI privacy assertions, SSH, CSV import, ERD/compare,
-  statement splitting, cancellation, streaming export, codegen,
-  column stats, backup round-trips and safe-editing transactions.
-- **Live servers** (earlier phases): env-gated integration tests pass
-  against local **PostgreSQL 16.16** and **MariaDB 10.11**
-  (MySQL-compatible; Oracle MySQL not yet exercised) — connect,
-  introspection, grid, SQL runner, layer-3 read-only refusal,
-  mutations with rollback, dumps content-checked.
-- `npm run build` — TypeScript clean, Vite production build succeeds:
-  initial JS **828.8 kB** (gzip 266.0 kB) + lazy Explore chunk
-  53.0 kB (gzip 14.2 kB) and Power/ERD/Compare/modal chunks on demand.
-- `dbqb` smoke: `dbqb version` → `dbqb 0.7.0`; `dbqb help` /
-  `dbqb help query` verified against this README's CLI section.
-- Headless Chromium drive-through of the browser mock at 390px and
-  1280px: grid + all Power tools sections, no horizontal overflow;
-  `ui-preview.html` spot-checked at 390px for the Phase 9 tab.
+- `gofmt` / `go vet ./...` — clean.
+- `go test ./...` — **211 top-level tests pass across 27 packages,
+  0 failures** (quality batch final check), including recovery
+  classification/backoff, app.db backup/corruption-restore, session
+  persist/restore and reconnect tests, plus the full Phase 1–9
+  coverage (safe-editing transactions, DDL per dialect, XLSX/JSON
+  round-trips, restore, index advisor, EXPLAIN, fake data, AI
+  privacy assertions, SSH, CSV import, ERD/compare, cancellation,
+  streaming export, codegen, data diff/sync, anonymize, schedules,
+  global search/quality/docs/notebook/format-lint/geo/vector/Git
+  sync, SQL Server dialect goldens, Redis/MongoDB/file-query, CLI).
+- **Live servers — 20 live tests pass** against real
+  **PostgreSQL 16.16 + PostGIS + pgvector**, **MariaDB 10.11**,
+  **Redis 7** and **MongoDB 8** locally (`docker-compose.test.yml`),
+  covering Phase 7–9 flows (DDL, import, restore round-trip, diff,
+  anonymize, scheduled export, geo/vector, Redis/Mongo browsers)
+  plus connect/introspection/grid/runner/layer-3 read-only refusal/
+  mutations with rollback/dumps. **SQL Server** live tests run in
+  CI's live-test job (SQL Server 2022 service container; the local
+  VM cannot run it). Oracle MySQL still not exercised (MariaDB is
+  the MySQL-compatible stand-in).
+- **Size** (measured): `dbqb` CLI stripped (`-trimpath -ldflags
+  "-s -w"`) is **25.6 MB on Linux**; the GUI cross-compiled for
+  Windows is **41 MB**. UPX is deliberately **not** used: it trips
+  antivirus heuristics on unsigned binaries, breaks macOS code
+  signing/notarization, and adds startup decompression cost — the
+  strip/trimpath + vendor-chunk split already took the win safely.
+- **Performance** (benchmarked): filtered export streaming is
+  **4.1× faster**, data-diff allocations **−48%**, global search
+  **−24%** (single scan). Frontend initial JS is split into vendor
+  chunks (React/CodeMirror cached separately from app code) with
+  Explore/Power/ERD/Compare/modals lazy-loaded on first open.
+- `npm run build` — TypeScript clean, Vite production build succeeds.
+- **Accessibility**: axe-core (headless Chromium) over grid/SQL/
+  Connections/Explore/Power/palette/settings in the browser mock —
+  **0 violations**; color-contrast clean in all 6 named themes
+  (system = dark/light); `scripts/contrast-check.py` passes every
+  body-text token pair at ≥4.5:1; scripted keyboard-only
+  drive-through (skip link, sidebar Enter, tab arrows, grid arrows,
+  More menu, palette, dialog trap/focus-return) passes; no
+  horizontal overflow at 390px or 1280px.
+- `dbqb` smoke: `dbqb version` → `dbqb 0.7.0`; `dbqb help` verified
+  against this README's CLI section.
 
 **Not verified yet:** launching the actual Wails desktop window (no
 display in the build VM) and the JS bridge in a live shell, native
-file/folder/save dialogs and progress events, a real OS keyring (VM
-has no Secret Service; encrypted-file fallback ran), TLS handshakes
-against a TLS-enabled server, Oracle MySQL, Phase 7/8/9 features live
-on PostgreSQL/MySQL (SQLite-live + unit/mock verified), **live SQL
-Server / Redis / MongoDB** (no servers in the build VM; env-gated
-tests `DBQB_TEST_MSSQL_DSN` / `DBQB_TEST_REDIS_ADDR` /
-`DBQB_TEST_MONGO_URI` are written and ready), PostGIS/pgvector
-against a real extension install, scheduled export firing from the
-desktop app over time, ERD PNG rendering in WebView, Vim mode in the
-real editor, and Windows/macOS packaged builds (incl. `dbqb`
-binaries) on real machines (unsigned; SmartScreen/Gatekeeper
-warnings expected). First real-machine run is the check for all of
-these — please report anything that breaks with a screenshot.
+file/folder/save dialogs and progress events in the real window,
+Windows/macOS packaged builds + installers on real machines
+(unsigned; SmartScreen/Gatekeeper warnings expected), a real OS
+keyring on a desktop (VM has no Secret Service; encrypted-file
+fallback ran), TLS handshakes against a TLS-enabled server, a real
+SSH host end-to-end, Oracle MySQL, the Oracle driver itself
+(deferred — no server to verify against), scheduled-export firing
+over time on a desktop, ERD PNG rendering in WebView, and Vim mode
+in the real editor. First real-machine run is the check for these —
+please report anything that breaks with a screenshot.
 
 ## License
 
