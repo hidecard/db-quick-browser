@@ -3,7 +3,7 @@
 **English** | [မြန်မာ](USER_GUIDE.my.md) ·
 [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-This guide explains how to use **DB Quick-Browser v0.7.1** day to
+This guide explains how to use **DB Quick-Browser v0.7.2** day to
 day: connecting to databases, browsing and editing data safely,
 running SQL, importing/exporting, backups, design tools, the Power
 and Explore tabs, the `dbqb` command-line companion, keyboard
@@ -39,7 +39,7 @@ Screenshots in this guide come from the interactive UI preview with
 
 Download the file for your operating system from
 [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases)
-(latest: **v0.7.1**).
+(latest: **v0.7.2**).
 
 | Platform | File | How to install |
 |---|---|---|
@@ -797,5 +797,5 @@ Parquet/CSV/JSON files work today via file-query mode
 
 ---
 
-*DB Quick-Browser v0.7.1 · [README](../README.md) ·
+*DB Quick-Browser v0.7.2 · [README](../README.md) ·
 [မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned; MIT licensed.*
