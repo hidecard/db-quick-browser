@@ -65,7 +65,11 @@ export function Palette({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null;
+    inputRef.current?.focus();
+    return () => opener?.focus?.();
+  }, []);
 
   const items = useMemo<Item[]>(() => {
     const out: Item[] = [];
@@ -159,10 +163,14 @@ export function Palette({
 
   return (
     <div className="modal-backdrop palette-backdrop" onClick={onClose}>
-      <div className="palette" onClick={(e) => e.stopPropagation()}>
+      <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette"
+        onClick={(e) => e.stopPropagation()}>
         <input
           ref={inputRef}
           className="palette-input"
+          role="combobox" aria-expanded="true" aria-controls="palette-listbox"
+          aria-activedescendant={items[cursor] ? `palette-opt-${cursor}` : undefined}
+          aria-label="Search tables, columns, saved queries, actions"
           placeholder="Search tables, columns, saved queries, actions…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -170,14 +178,17 @@ export function Palette({
             if (e.key === 'ArrowDown') { e.preventDefault(); setCursor((c) => Math.min(c + 1, items.length - 1)); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setCursor((c) => Math.max(c - 1, 0)); }
             else if (e.key === 'Enter') { e.preventDefault(); pick(items[cursor]); }
+            else if (e.key === 'Home') { e.preventDefault(); setCursor(0); }
+            else if (e.key === 'End') { e.preventDefault(); setCursor(Math.max(0, items.length - 1)); }
             else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
           }}
         />
-        <div className="palette-list" ref={listRef}>
+        <div className="palette-list" ref={listRef} role="listbox" id="palette-listbox" aria-label="Results">
           {items.length === 0 && <p className="hint" style={{ padding: 12 }}>No matches.</p>}
           {items.map((item, i) => (
             <div
               key={item.key}
+              id={`palette-opt-${i}`} role="option" aria-selected={i === cursor}
               className={i === cursor ? 'palette-item on' : 'palette-item'}
               onMouseEnter={() => setCursor(i)}
               onClick={() => pick(item)}

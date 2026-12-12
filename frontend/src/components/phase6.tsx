@@ -9,6 +9,7 @@ import {
 } from '../lib/api';
 import { ModalShell } from './modals';
 import { copyText } from './editing';
+import { useFocusTrap } from '../lib/focusTrap';
 
 // ---------------------------------------------------------------- Explain
 
@@ -75,7 +76,7 @@ export function ExplainPanel({
         <button className={showRaw ? 'btn small primary' : 'btn small'} onClick={() => setShowRaw((v) => !v)}>
           Raw
         </button>
-        <button className="btn small" onClick={onClose} title="Close explain panel">✕</button>
+        <button className="btn small" onClick={onClose} title="Close explain panel" aria-label="Close explain panel">✕</button>
       </div>
       <code className="stmt-sql stmt-preview" title={result.sql}>
         {result.sql.replace(/\s+/g, ' ').trim().slice(0, 140)}
@@ -576,8 +577,8 @@ export function FakeDataModal({
       )}
       <div className="form-grid">
         <div className="field">
-          <label>Rows to insert (1–100,000)</label>
-          <input
+          <label htmlFor="fld-phase6-1">Rows to insert (1–100,000)</label>
+          <input id="fld-phase6-1"
             type="number" min={1} max={100000} step={1} value={count} disabled={running}
             onChange={(e) => {
               const v = Number(e.target.value);
@@ -592,8 +593,8 @@ export function FakeDataModal({
           {!countValid && <p className="hint" style={{ color: 'var(--danger-bright)' }}>Count must be between 1 and 100,000.</p>}
         </div>
         <div className="field">
-          <label>Seed (same seed = same rows)</label>
-          <input
+          <label htmlFor="fld-phase6-2">Seed (same seed = same rows)</label>
+          <input id="fld-phase6-2"
             type="number" step={1} value={seed} disabled={running}
             onChange={(e) => onSeed(Number(e.target.value) || 0)}
           />
@@ -651,7 +652,7 @@ export function FakeDataModal({
       </p>
       {(running || progress) && (
         <div>
-          <div className="progress-track">
+          <div className="progress-track" role="progressbar" aria-label="Generation progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={result ? 100 : pct}>
             <div className="progress-fill" style={{ width: `${result ? 100 : pct}%` }} />
           </div>
           <p className="meta" style={{ marginTop: 6 }}>
@@ -705,23 +706,23 @@ export function AISettingsSection({ onSaved }: { onSaved?(s: AISettings): void }
       {error && <div className="error-box">{error}</div>}
       {savedNote && <div className="notice-box">{savedNote}</div>}
       <div className="field">
-        <label>Base URL</label>
-        <input
+        <label htmlFor="fld-phase6-3">Base URL</label>
+        <input id="fld-phase6-3"
           value={baseUrl} spellCheck={false} placeholder="https://api.openai.com/v1"
           onChange={(e) => setBaseUrl(e.target.value)}
         />
       </div>
       <div className="form-grid">
         <div className="field">
-          <label>Model (required)</label>
-          <input
+          <label htmlFor="fld-phase6-4">Model (required)</label>
+          <input id="fld-phase6-4"
             value={model} spellCheck={false} placeholder="gpt-4o-mini"
             onChange={(e) => setModel(e.target.value)}
           />
         </div>
         <div className="field">
-          <label>API key</label>
-          <input
+          <label htmlFor="fld-phase6-5">API key</label>
+          <input id="fld-phase6-5"
             type="password" value={apiKey} autoComplete="off"
             placeholder={settings?.hasKey ? '•••• saved' : 'sk-… (blank = keep existing)'}
             onChange={(e) => setApiKey(e.target.value)}
@@ -815,8 +816,8 @@ export function AIPanel({
       </div>
       {error && <div className="error-box">{error}</div>}
       <div className="field">
-        <label>Question</label>
-        <textarea
+        <label htmlFor="fld-phase6-6">Question</label>
+        <textarea id="fld-phase6-6"
           className="long-editor" rows={3} autoFocus value={question}
           placeholder="e.g. top 10 customers by total order revenue this month"
           onChange={(e) => setQuestion(e.target.value)}
@@ -874,12 +875,15 @@ export function JsonEditDrawer({
   onCancel(): void;
 }) {
   const [isNull, setIsNull] = useState(initial.isNull);
+  const boxRef = useRef<HTMLElement | null>(null);
+  useFocusTrap(boxRef);
   return (
     <div className="drawer-backdrop" onClick={onCancel}>
-      <aside className="drawer json-drawer" onClick={(e) => e.stopPropagation()}>
+      <aside ref={boxRef} className="drawer json-drawer" role="dialog" aria-modal="true"
+        aria-label={`Edit ${columnName}`} onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>Edit {columnName} ({columnType})</span>
-          <button className="btn small" onClick={onCancel} title="Close (Esc)">✕</button>
+          <button className="btn small" onClick={onCancel} title="Close (Esc)" aria-label="Close dialog">✕</button>
         </div>
         <div className="drawer-body">
           <label className="switch">

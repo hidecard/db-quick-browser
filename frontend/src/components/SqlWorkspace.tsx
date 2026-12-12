@@ -9,7 +9,7 @@
 // switch is never silent.
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  api, errorMessage,
+  api, errorMessage, isConnectionLost,
   type ClassifyResult, type ExplainResult, type IndexSuggestion, type HistoryEntry, type Profile, type QueryTab,
   type SavedQuery, type SessionInfo, type StatementResult, type TableInfo,
 } from '../lib/api';
@@ -111,6 +111,8 @@ export interface SqlWorkspaceProps {
   onActivate(): void;
   onError(msg: string): void;
   onNotice(msg: string): void;
+  /** Connection dropped mid-run: App shows the reconnect banner. */
+  onConnLost?(msg: string): void;
 }
 
 export default function SqlWorkspace(props: SqlWorkspaceProps) {
@@ -285,9 +287,19 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           ? { ...stmt.result, columns: stmt.result.columns ?? [], rows: stmt.result.rows ?? [] }
           : null,
       }));
+      for (const stmt of normalized) {
+        if (stmt.error && isConnectionLost(stmt.error)) {
+          propsRef.current.onConnLost?.(stmt.error);
+          const verb = stmt.sql.replace(/^\s*(--[^\n]*\n\s*)*/,'').trimStart().split(/\s+/)[0]?.toLowerCase();
+          if (['insert','update','delete','drop','alter','truncate','create','replace','merge'].includes(verb)) {
+            stmt.error += ' — Connection lost during this write: the result is unknown and it was NOT retried automatically. Reconnect and verify before running it again.';
+          }
+        }
+      }
       setResults((cur) => ({ ...cur, [tab.id]: normalized }));
       propsRef.current.onSchemaChanged(sess);
     } catch (e) {
+      if (isConnectionLost(e)) propsRef.current.onConnLost?.(errorMessage(e));
       setResults((cur) => ({
         ...cur,
         [tab.id]: [{ index: 0, sql: sqlText, result: null, error: errorMessage(e) }],
@@ -443,33 +455,53 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
 
   return (
     <section>
-      <div className="query-tabs">
+      <div className="query-tabs-wrap">
+      <div className="query-tabs" role="toolbar" aria-label="Query tabs (arrow keys move)"
+        onKeyDown={(e) => {
+          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+          const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-query-tab]')];
+          const idx = items.indexOf(document.activeElement as HTMLElement);
+          if (idx < 0) return;
+          e.preventDefault();
+          const next = e.key === 'Home' ? 0
+            : e.key === 'End' ? items.length - 1
+            : (idx + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+          items[next].focus(); items[next].click();
+        }}>
         {tabs.map((t) => (
           <div
             key={t.id}
             className={t.id === active.id ? 'query-tab on' : 'query-tab'}
-            onClick={() => setActiveId(t.id)}
             title={`${t.title} · ${profiles.find((p) => p.id === t.profileId)?.name ?? 'no profile bound'}`}
           >
             {renamingId === t.id ? (
               <input
-                className="tab-rename" defaultValue={t.title} autoFocus
-                onClick={(e) => e.stopPropagation()}
+                className="tab-rename" defaultValue={t.title} autoFocus aria-label="Rename query tab"
                 onBlur={(e) => { updateTab(t.id, { title: e.target.value.trim() || t.title }); setRenamingId(''); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
               />
             ) : (
-              <span onDoubleClick={() => setRenamingId(t.id)} title="Double-click to rename">{t.title}</span>
+              <button type="button" data-query-tab="" aria-current={t.id === active.id ? 'true' : undefined}
+                tabIndex={t.id === active.id ? 0 : -1}
+                className="query-tab-main"
+                aria-label={`${t.title} query tab`}
+                onClick={() => setActiveId(t.id)}
+                onDoubleClick={() => setRenamingId(t.id)}
+                onKeyDown={(e) => { if (e.key === 'F2') { e.preventDefault(); setRenamingId(t.id); } }}
+                title="Double-click or F2 to rename">
+                <span>{t.title}</span>
+                <span className="meta">
+                  {profiles.find((p) => p.id === t.profileId)?.name ?? '—'}
+                </span>
+              </button>
             )}
-            <span className="meta">
-              {profiles.find((p) => p.id === t.profileId)?.name ?? '—'}
-            </span>
             <button
-              className="tab-close" title="Close tab (Ctrl+W)"
-              onClick={(e) => { e.stopPropagation(); closeTab(t.id); }}
+              className="tab-close" title="Close tab (Ctrl+W)" aria-label={`Close query tab ${t.title}`}
+              onClick={() => closeTab(t.id)}
             >✕</button>
           </div>
         ))}
+      </div>
         <button className="btn small" onClick={() => addTab()} title="New query tab (Ctrl+T)">＋ Tab</button>
       </div>
 
@@ -595,29 +627,29 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         <div className="card">
           <h3>Saved queries</h3>
           <div className="url-row" style={{ marginBottom: 8 }}>
-            <input value={saveName} placeholder="Name for current tab query…"
+            <input value={saveName} placeholder="Name for current tab query…" aria-label="Name for current tab query"
               onChange={(e) => setSaveName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrent(); }} />
             <button className="btn" onClick={() => void saveCurrent()}>💾 Save current</button>
           </div>
           <input className="search" style={{ width: '100%', marginBottom: 8 }}
-            placeholder="🔍 Search saved…" value={savedSearch}
+            placeholder="🔍 Search saved…" aria-label="Search saved queries" value={savedSearch}
             onChange={(e) => setSavedSearch(e.target.value)} />
           {filteredSaved.length === 0 && <p className="hint">No saved queries.</p>}
           {filteredSaved.map((q) => (
             <div key={q.id} className="history-row" title={q.sql}>
               <button
-                className="btn small" title={q.pinned ? 'Unpin' : 'Pin'}
+                className="btn small" title={q.pinned ? 'Unpin' : 'Pin'} aria-label={`${q.pinned ? 'Unpin' : 'Pin'} saved query ${q.name}`} aria-pressed={q.pinned}
                 onClick={() => void api.SaveSavedQuery({ ...q, pinned: !q.pinned })
                   .then(() => props.onSavedChanged())
                   .catch((e) => props.onError(errorMessage(e)))}
               >{q.pinned ? '📌' : '📍'}</button>
-              <span className="saved-main" onClick={() => insertSql(q.sql)}>
+              <button type="button" className="saved-main" title="Insert saved query into the editor" onClick={() => insertSql(q.sql)}>
                 <b>{q.name}</b>
                 <code>{q.sql.replace(/\s+/g, ' ').slice(0, 70)}</code>
-              </span>
+              </button>
               <button
-                className="btn small danger" title="Delete saved query"
+                className="btn small danger" title="Delete saved query" aria-label={`Delete saved query ${q.name}`}
                 onClick={() => void api.DeleteSavedQuery(q.id)
                   .then(() => props.onSavedChanged())
                   .catch((e) => props.onError(errorMessage(e)))}
@@ -629,15 +661,16 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         <div className="card">
           <h3>History</h3>
           <input className="search" style={{ width: '100%', marginBottom: 8 }}
-            placeholder="🔍 Search history…" value={historyQuery}
+            placeholder="🔍 Search history…" aria-label="Search history" value={historyQuery}
             onChange={(e) => setHistoryQuery(e.target.value)} />
           {history.length === 0 && <p className="hint">No history matches.</p>}
           {history.map((h) => (
-            <div key={h.id} className="history-row" onClick={() => insertSql(h.sql)} title={h.error || h.createdAt}>
-              <span className={h.success ? 'ok' : 'fail'}>{h.success ? '✓' : '✗'}</span>
+            <button type="button" key={h.id} className="history-row" onClick={() => insertSql(h.sql)}
+              title={h.error || `Insert into editor · ${h.createdAt}`}>
+              <span className={h.success ? 'ok' : 'fail'} aria-hidden="true">{h.success ? '✓' : '✗'}</span>
               <code>{h.sql.replace(/\s+/g, ' ').slice(0, 80)}</code>
               <span className="meta">{h.kind} · {h.durationMs} ms</span>
-            </div>
+            </button>
           ))}
         </div>
       </div>

@@ -54,6 +54,8 @@ export interface UIState {
   profileId: number;
   table: string;
   tab: string;
+  exploreSection?: string;
+  sideCollapsed?: boolean;
 }
 
 export interface SecretStoreInfo {
@@ -415,6 +417,9 @@ export interface Api {
   TestConnection(p: Profile): Promise<TestResult>;
   ConnectProfile(id: number): Promise<SessionInfo>;
   Disconnect(sessionId: string): Promise<void>;
+  PingSession(sessionId: string): Promise<void>;
+  ReconnectSession(sessionId: string): Promise<SessionInfo>;
+  RecoveryNote(): Promise<string>;
   ListTables(sessionId: string): Promise<TableInfo[]>;
   DescribeTable(sessionId: string, table: string): Promise<TableDetail>;
   FetchPage(sessionId: string, req: PageRequest): Promise<Page>;
@@ -1271,6 +1276,17 @@ const mockApi: Api = {
   async Disconnect() {
     mockSessionProfile = null;
   },
+  async PingSession() { /* mock session never drops */ },
+  async ReconnectSession(sessionId) {
+    const profile = mockSessionProfile;
+    if (!profile) throw new Error('session_not_found: Session is not connected — reconnect the profile');
+    return {
+      id: sessionId, profileId: profile.id, profileName: profile.name,
+      driver: profile.driver, readOnly: profile.readOnly,
+      serverVersion: `${mockVersions[profile.driver] ?? '0.0.0'} (mock)`,
+    };
+  },
+  async RecoveryNote() { return ''; },
   async ListTables() {
     return Object.keys(mockTables).map((name) => ({
       name, type: mockTables[name].type ?? 'table',
@@ -2266,3 +2282,27 @@ export function errorMessage(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
 }
+
+/** True when an error means the connection dropped (server restart,
+ * network, tunnel) rather than a SQL/auth error. Mirrors
+ * internal/recovery.Classify — keep the pattern list in sync. */
+export function isConnectionLost(err: unknown): boolean {
+  const msg = errorMessage(err).toLowerCase();
+  if (msg.includes('connection_lost') || msg.includes('session_not_found')) return true;
+  return [
+    'connection reset', 'connection refused', 'broken pipe', 'connection closed',
+    'closed network connection', 'server closed the connection',
+    'terminating connection', 'connection terminated', 'unexpected eof',
+    'i/o timeout', 'dial tcp', 'no such host', 'network is unreachable',
+    'connection timed out', 'server has gone away', 'lost connection',
+    'bad connection', 'reset by peer', 'forcibly closed',
+    'database system is starting up', 'in recovery mode',
+    'admin shutdown', 'crash shutdown', 'could not connect to server',
+    'session is not connected',
+  ].some((p) => msg.includes(p));
+}
+
+/** Backoff before auto-reconnect attempt n (0-based): 1s,2s,4s,8s. */
+export const reconnectBackoffMs = (attempt: number): number =>
+  Math.min(1000 * 2 ** Math.max(0, attempt), 15000);
+export const MAX_AUTO_RECONNECTS = 4;

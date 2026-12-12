@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
-  api, errorMessage, isWails, defaultSettings,
+  api, errorMessage, isWails, defaultSettings, isConnectionLost,
+  reconnectBackoffMs, MAX_AUTO_RECONNECTS,
   type AuditEntry, type Cell, type CellValue, type ChangePreview,
   type ChangeSet, type ColumnInfo, type Filter,
   type KeyValue, type Page, type Profile,
@@ -8,6 +9,7 @@ import {
   type DataFileResult, type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
 } from './lib/api';
 import SqlWorkspace from './components/SqlWorkspace';
+import { useFocusTrap } from './lib/focusTrap';
 import { EXPLORE_SECTIONS } from './components/exploreSections';
 // Heavy/rare views are code-split: they load on first open, keeping the
 // initial bundle (grid + SQL runner) lean.
@@ -242,6 +244,7 @@ export default function App() {
   const [tableCap, setTableCap] = useState(200);
   const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
+  const [formTouched, setFormTouched] = useState(false);
   const [exploreSection, setExploreSection] = useState('search');
   const [explorePreset, setExplorePreset] = useState(0);
   const [showOnboarding, setShowOnboarding] = useState(
@@ -252,6 +255,15 @@ export default function App() {
     try { window.localStorage.setItem('dbqb:onboarding-dismissed', '1'); } catch { /* private mode */ }
   }, []);
   const [sideCollapsed, setSideCollapsed] = useState(() => window.innerWidth <= 860);
+  // Dropped-connection recovery: banner + auto-reconnect with backoff.
+  // Only the SESSION is re-established automatically; statements are
+  // never replayed, and writes that died mid-flight surface as
+  // "outcome unknown — verify" (see doApply / SqlWorkspace).
+  const [connLost, setConnLost] = useState<{ message: string; attempt: number; retrying: boolean } | null>(null);
+  const reconnectTimer = useRef<number | undefined>(undefined);
+  const sessionRef = useRef<SessionInfo | null>(null);
+  sessionRef.current = session;
+  const noteConnLostRef = useRef<(message: string) => void>(() => {});
   const closeSideOnSmall = () => { if (window.innerWidth <= 860) setSideCollapsed(true); };
 
   const pendingCount = Object.keys(pending).length;
@@ -409,12 +421,17 @@ export default function App() {
       sess: SessionInfo, table: string, p: number, size: number,
       term: string, sort: string, desc: boolean, flts: Filter[] = [],
     ) => {
-      const data = await api.FetchPage(sess.id, {
-        table, page: p, pageSize: size, sortColumn: sort, sortDesc: desc,
-        search: term, filters: flts,
-      });
-      setPage(data);
-      setPageNum(p);
+      try {
+        const data = await api.FetchPage(sess.id, {
+          table, page: p, pageSize: size, sortColumn: sort, sortDesc: desc,
+          search: term, filters: flts,
+        });
+        setPage(data);
+        setPageNum(p);
+      } catch (e) {
+        if (isConnectionLost(e)) noteConnLostRef.current(errorMessage(e));
+        throw e;
+      }
     },
     [],
   );
@@ -450,9 +467,10 @@ export default function App() {
 
   const openExplore = useCallback((section: string, presetProfileId = 0) => {
     setExploreSection(section);
+    persistUI({ exploreSection: section });
     if (presetProfileId) setExplorePreset(presetProfileId);
     changeTab('explore');
-  }, [changeTab]);
+  }, [changeTab, persistUI]);
 
   const connect = useCallback(
     async (profile: Profile, opts?: { table?: string; tab?: Tab }): Promise<SessionInfo | null> => {
@@ -470,6 +488,8 @@ export default function App() {
       try {
         if (session) await api.Disconnect(session.id);
         const sess = await api.ConnectProfile(profile.id);
+        window.clearTimeout(reconnectTimer.current);
+        setConnLost(null);
         setSession(sess);
         setNavStack([]);
         const list = await api.ListTables(sess.id);
@@ -533,7 +553,13 @@ export default function App() {
         profileId: ui?.profileId ?? 0,
         table: ui?.table ?? '',
         tab: savedTab,
+        exploreSection: ui?.exploreSection ?? 'search',
+        sideCollapsed: ui?.sideCollapsed ?? false,
       };
+      if (ui?.exploreSection) setExploreSection(ui.exploreSection);
+      if (ui?.sideCollapsed && window.innerWidth > 860) setSideCollapsed(true);
+      // app.db corruption recovery at startup is reported, never silent.
+      void api.RecoveryNote().then((note) => { if (note) setError(note); }).catch(() => {});
       restoredRef.current = true;
       const profile = ui ? list.find((p) => p.id === ui.profileId) : undefined;
       if (!ui || !profile) return;
@@ -641,6 +667,66 @@ export default function App() {
       setError(errorMessage(e));
     }
   }, [session, detail]);
+
+  // --- Connection recovery ---
+  const doReconnect = useCallback(async (attempt: number): Promise<boolean> => {
+    const sess = sessionRef.current;
+    if (!sess) return false;
+    setConnLost((cur) => (cur ? { ...cur, attempt, retrying: true } : cur));
+    try {
+      const fresh = await api.ReconnectSession(sess.id);
+      setSession(fresh);
+      window.clearTimeout(reconnectTimer.current);
+      setConnLost(null);
+      setError('');
+      setNotice(`Reconnected: ${fresh.profileName} · ${driverLabel(fresh.driver)} ${fresh.serverVersion}${fresh.readOnly ? ' · read-only' : ''}`);
+      // Refresh read state (tables + current page) — reads only.
+      try {
+        setTables(await api.ListTables(fresh.id));
+        if (detail) {
+          await loadPage(fresh, detail.table.name, pageNum, pageSize, search, sortColumn, sortDesc, filters);
+        }
+      } catch { /* banner cleared; user can refresh manually */ }
+      return true;
+    } catch (e) {
+      const next = attempt + 1;
+      setConnLost({ message: errorMessage(e), attempt: next, retrying: false });
+      if (next < MAX_AUTO_RECONNECTS) {
+        reconnectTimer.current = window.setTimeout(() => void doReconnect(next), reconnectBackoffMs(next));
+      }
+      return false;
+    }
+  }, [detail, pageNum, pageSize, search, sortColumn, sortDesc, filters, loadPage]);
+
+  const noteConnLost = useCallback((message: string) => {
+    if (!sessionRef.current) return;
+    setConnLost((cur) => {
+      if (cur) return cur; // already handling this drop
+      reconnectTimer.current = window.setTimeout(() => void doReconnect(0), reconnectBackoffMs(0));
+      return { message, attempt: 0, retrying: false };
+    });
+  }, [doReconnect]);
+  noteConnLostRef.current = noteConnLost;
+
+  // Heartbeat: ping remote sessions so a server restart / dropped
+  // tunnel surfaces as the reconnect banner instead of a surprise
+  // error on the next click. SQLite files don't drop — skip them.
+  useEffect(() => {
+    if (!session || session.driver === 'sqlite' || connLost) return undefined;
+    const ping = () => {
+      void api.PingSession(session.id).catch((e) => {
+        if (isConnectionLost(e)) noteConnLost(errorMessage(e));
+      });
+    };
+    const t = window.setInterval(ping, 30000);
+    window.addEventListener('focus', ping);
+    return () => { window.clearInterval(t); window.removeEventListener('focus', ping); };
+  }, [session, connLost, noteConnLost]);
+
+  const manualReconnect = useCallback(() => {
+    window.clearTimeout(reconnectTimer.current);
+    void doReconnect(0);
+  }, [doReconnect]);
 
   // --- Phase 3: pending edits, preview/apply, navigation ---
 
@@ -834,10 +920,16 @@ export default function App() {
       void refreshAudit();
     } catch (e) {
       // Keep pending changes / selection / form so the user can fix & retry.
+      // A write that died with the connection has an UNKNOWN outcome:
+      // never auto-retried — say so and tell the user to verify.
+      const msg = isConnectionLost(e)
+        ? 'Connection lost during the write — the result is unknown. It was NOT retried automatically. Reconnect and verify the data before applying again.'
+        : errorMessage(e);
+      if (isConnectionLost(e)) noteConnLostRef.current(errorMessage(e));
       if (previewState) {
-        setPreviewState((cur) => (cur ? { ...cur, error: errorMessage(e) } : cur));
+        setPreviewState((cur) => (cur ? { ...cur, error: msg } : cur));
       } else {
-        setError(errorMessage(e));
+        setError(msg);
       }
     } finally {
       setApplyBusy(false);
@@ -1042,8 +1134,17 @@ export default function App() {
     return out;
   };
 
+  const formProblems = (): string[] => {
+    const out: string[] = [];
+    if (!form.name.trim()) out.push('Name is required');
+    if (form.driver === 'sqlite' && !form.path.trim()) out.push('SQLite file path is required');
+    if (form.driver !== 'sqlite' && !form.host.trim()) out.push('Host is required');
+    return [...out, ...sshProblems()];
+  };
+
   const testConnection = async () => {
-    const problems = sshProblems();
+    setFormTouched(true);
+    const problems = formProblems();
     if (problems.length > 0) { setError(problems.join(' · ')); return; }
     setBusy(true);
     setError('');
@@ -1062,7 +1163,8 @@ export default function App() {
   };
 
   const saveProfile = async () => {
-    const problems = sshProblems();
+    setFormTouched(true);
+    const problems = formProblems();
     if (problems.length > 0) { setError(problems.join(' · ')); return; }
     setBusy(true);
     setError('');
@@ -1126,14 +1228,14 @@ export default function App() {
       <div
         key={t.name}
         className={detail?.table.name === t.name ? 'tbl on' : 'tbl'}
-        onClick={() => openTableFromSidebar(t.name)}
       >
         <button
           className={pinned ? 'pin-btn pinned' : 'pin-btn'}
           title={pinned ? 'Unpin table' : 'Pin table'} aria-label={`${pinned ? 'Unpin' : 'Pin'} table ${t.name}`} aria-pressed={pinned}
           onClick={(e) => { e.stopPropagation(); togglePin(t.name); }}
         >📌</button>
-        <span className="tbl-main">{t.name}</span>
+        <button type="button" className="tbl-main" aria-current={detail?.table.name === t.name ? 'true' : undefined}
+          aria-label={`Open table ${t.name}`} onClick={() => openTableFromSidebar(t.name)}>{t.name}</button>
         <span>{t.type === 'view' ? 'view' : t.rowEstimate >= 0 ? t.rowEstimate.toLocaleString() : '—'}</span>
       </div>
     );
@@ -1194,8 +1296,8 @@ export default function App() {
 
   const tlsField = (
     <div className="field">
-      <label>TLS</label>
-      <select
+      <label htmlFor="fld-app-1">TLS</label>
+      <select id="fld-app-1"
         value={form.tlsMode || 'preferred'}
         onChange={(e) => setForm({ ...form, tlsMode: e.target.value as Profile['tlsMode'] })}
       >
@@ -1208,8 +1310,8 @@ export default function App() {
 
   const caField = form.tlsMode === 'required' && (
     <div className="field">
-      <label>CA certificate path</label>
-      <input
+      <label htmlFor="fld-app-2">CA certificate path</label>
+      <input id="fld-app-2"
         value={form.tlsCaPath} placeholder="/path/to/ca.pem (blank = system CA)"
         onChange={(e) => setForm({ ...form, tlsCaPath: e.target.value })}
       />
@@ -1218,9 +1320,14 @@ export default function App() {
 
   return (
     <div className="win">
-      <header className="titlebar">
+      <a className="skip-link" href="#main-content"
+        onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>
+        Skip to content
+      </a>
+      <header>
+      <div className="titlebar">
         <button
-          className="icon-btn" onClick={() => setSideCollapsed((v) => !v)}
+          className="icon-btn" onClick={() => { const next = !sideCollapsed; setSideCollapsed(next); persistUI({ sideCollapsed: next }); }}
           title={sideCollapsed ? 'Show sidebar' : 'Hide sidebar'}
           aria-label={sideCollapsed ? 'Show sidebar' : 'Hide sidebar'}
           aria-expanded={!sideCollapsed}
@@ -1237,7 +1344,7 @@ export default function App() {
             <path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" strokeWidth="1.8" />
           </svg>
         </span>
-        <span className="t">DB Quick-Browser</span>
+        <h1 className="t">DB Quick-Browser</h1>
         {session && (
           <span className="title-session" title={profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)}>
             {session.profileName}
@@ -1247,23 +1354,50 @@ export default function App() {
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
         <span className="sp" />
         <button className="btn small" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings">⚙<span className="btn-label"> Settings</span></button>
-        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Open command palette"><span className="btn-label">Search </span><span className="kbd-key">Ctrl+K</span></button>
-      </header>
+        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Search Ctrl+K — open command palette"><span className="btn-label">Search </span><span className="kbd-key">Ctrl+K</span></button>
+      </div>
 
-      <nav className="tabs" role="tablist" aria-label="Main views">
-        <button className={tab === 'grid' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'grid'} onClick={() => changeTab('grid')}>▦ Data Grid</button>
-        <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'} onClick={() => changeTab('sql')}>&lt;/&gt; SQL Runner</button>
-        <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'} onClick={() => changeTab('erd')}>⬡ ERD</button>
-        <button className={tab === 'compare' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'compare'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
-        <button className={tab === 'explore' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'explore'} onClick={() => changeTab('explore')} title="Search, quality, notebook, Redis, MongoDB, data files and more">🧭 Explore</button>
-        <button className={tab === 'power' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'power'} onClick={() => changeTab('power')} title="Data diff, migration, anonymize, schedules, analytics, bookmarks">🚀 Power</button>
-        <button className={tab === 'conn' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'conn'} onClick={() => changeTab('conn')}>⚡ Connections</button>
+      <nav className="tabs" role="tablist" aria-label="Main views"
+        onKeyDown={(e) => {
+          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+          const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
+          const idx = items.indexOf(document.activeElement as HTMLElement);
+          if (idx < 0) return;
+          e.preventDefault();
+          const next = e.key === 'Home' ? 0
+            : e.key === 'End' ? items.length - 1
+            : (idx + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+          items[next].focus();
+          items[next].click();
+        }}>
+        <button className={tab === 'grid' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'grid'}
+          tabIndex={tab === 'grid' ? 0 : -1}
+          onClick={() => { changeTab('grid'); }}>▦ Data Grid</button>
+        <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'}
+          tabIndex={tab === 'sql' ? 0 : -1}
+          onClick={() => { changeTab('sql'); }}>&lt;/&gt; SQL Runner</button>
+        <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'}
+          tabIndex={tab === 'erd' ? 0 : -1}
+          onClick={() => { changeTab('erd'); }}>⬡ ERD</button>
+        <button className={tab === 'compare' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'compare'}
+          tabIndex={tab === 'compare' ? 0 : -1}
+          onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
+        <button className={tab === 'explore' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'explore'}
+          tabIndex={tab === 'explore' ? 0 : -1}
+          onClick={() => { changeTab('explore'); }}>🧭 Explore</button>
+        <button className={tab === 'power' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'power'}
+          tabIndex={tab === 'power' ? 0 : -1}
+          onClick={() => { changeTab('power'); }}>🚀 Power</button>
+        <button className={tab === 'conn' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'conn'}
+          tabIndex={tab === 'conn' ? 0 : -1}
+          onClick={() => { changeTab('conn'); }}>⚡ Connections</button>
       </nav>
+      </header>
 
       <div className="body">
         {!sideCollapsed && <div className="side-backdrop" aria-hidden="true" onClick={() => setSideCollapsed(true)} />}
         <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
-          <h4>CONNECTIONS</h4>
+          <h2>CONNECTIONS</h2>
           {[...new Set(profiles.map((p) => p.group).filter(Boolean))].length > 0 && (
             <select className="search side-search" aria-label="Filter by group" value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}>
@@ -1275,8 +1409,10 @@ export default function App() {
           )}
           {profiles.length === 0 && <p className="hint">No profiles yet — add one in the Connections tab.</p>}
           {profiles.filter((p) => !groupFilter || p.group === groupFilter).map((p) => (
-            <div
+            <button
+              type="button"
               key={p.id}
+              aria-current={session?.profileId === p.id ? 'true' : undefined}
               className={
                 session?.profileId === p.id
                   ? 'conn on'
@@ -1299,27 +1435,27 @@ export default function App() {
                 <SshPill profile={p} />
                 <ColorPill profile={p} />
               </span>
-            </div>
+            </button>
           ))}
           {session && (
             <div className="side-actions">
               <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)" aria-label="Refresh schema">↻ Schema</button>
-              <button className="btn small" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Global search">🔍 Search all</button>
+              <button className="btn small" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Search all tables (global search)">🔍 Search all</button>
             </div>
           )}
           {pinnedNames.length > 0 && (
             <>
-              <h4>📌 PINNED</h4>
+              <h2>📌 PINNED</h2>
               {pinnedNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
             </>
           )}
           {recentNames.length > 0 && (
             <>
-              <h4>🕘 RECENT</h4>
+              <h2>🕘 RECENT</h2>
               {recentNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
             </>
           )}
-          <h4>TABLES{tables.length > 0 ? ` (${tables.length})` : ''}</h4>
+          <h2>TABLES{tables.length > 0 ? ` (${tables.length})` : ''}</h2>
           {!session && <p className="hint">Select a connection above to see its tables.</p>}
           {session && tables.length > 12 && (
             <input
@@ -1347,9 +1483,29 @@ export default function App() {
           })()}
         </aside>
 
-        <main className="main">
+        <main className="main" id="main-content" tabIndex={-1} aria-label="Main content">
           {updateInfo && (
             <Suspense fallback={null}><UpdateBanner info={updateInfo} onDismiss={() => setUpdateInfo(null)} /></Suspense>
+          )}
+          {connLost && session && (
+            <div className="reconnect-banner" role="alert">
+              <span>
+                ⚠ <b>Connection lost — {session.profileName}.</b>{' '}
+                {connLost.retrying
+                  ? 'Reconnecting…'
+                  : connLost.attempt < MAX_AUTO_RECONNECTS
+                    ? `Auto-reconnect attempt ${connLost.attempt + 1} of ${MAX_AUTO_RECONNECTS} in ${reconnectBackoffMs(connLost.attempt) / 1000}s. Reads will refresh; writes are never replayed.`
+                    : 'Automatic reconnect gave up — check the server/network, then reconnect manually. Writes are never replayed.'}
+              </span>
+              <span className="sp" />
+              <button className="btn primary" disabled={connLost.retrying} onClick={manualReconnect}>
+                {connLost.retrying ? 'Reconnecting…' : 'Reconnect now'}
+              </button>
+              <button className="btn" aria-label="Dismiss connection-lost banner"
+                onClick={() => { window.clearTimeout(reconnectTimer.current); setConnLost(null); }}>
+                Dismiss
+              </button>
+            </div>
           )}
           {readOnly && (
             <div className="banner">
@@ -1471,8 +1627,22 @@ export default function App() {
                       title="Export this table (CSV / Excel / JSON / SQL)" aria-label="Export table">
                       ⬇ Export
                     </button>
-                    <details className="more-menu">
-                      <summary className="btn" title="More table tools" aria-label="More table tools">More ▾</summary>
+                    <details className="more-menu" onKeyDown={(e) => {
+                        const menu = e.currentTarget;
+                        const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+                        const idx = items.indexOf(document.activeElement as HTMLElement);
+                        if (e.key === 'Escape') {
+                          e.preventDefault(); e.stopPropagation();
+                          menu.open = false;
+                          menu.querySelector<HTMLElement>('summary')?.focus();
+                        } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          if (!menu.open) { menu.open = true; items[0]?.focus(); }
+                          else items[(idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+                        } else if (e.key === 'Home' && menu.open) { e.preventDefault(); items[0]?.focus(); }
+                        else if (e.key === 'End' && menu.open) { e.preventDefault(); items[items.length - 1]?.focus(); }
+                      }}>
+                      <summary className="btn" title="More table tools" aria-label="More table tools" aria-haspopup="menu">More ▾</summary>
                       <div className="more-items" role="menu">
                         <button role="menuitem" title="Generate Laravel / Go / TypeScript code for this table"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setCodegenTable(detail.table.name); }}>
@@ -1535,7 +1705,8 @@ export default function App() {
                   )}
 
                   <div className="gridwrap">
-                    <table>
+                    <table aria-label={`${detail.table.name} data grid. Arrow keys move between cells, Enter edits.`}>
+                      <caption className="sr-only">{detail.table.name} — page {page.page}, {page.rows.length} rows</caption>
                       <thead>
                         <tr>
                           {canEdit && (
@@ -1560,11 +1731,17 @@ export default function App() {
                               />
                             </th>
                           )}
-                          <th className="row-actions" title="Row actions"> </th>
+                          <th className="row-actions" title="Row actions"><span className="sr-only">Row actions</span></th>
                           {page.columns.map((c, ci) => (
-                            <th key={c.name} className={[ci === 0 ? 'col-first' : '', (settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? 'col-pinned' : ''].join(' ')} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
-                              {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
-                              {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
+                            <th key={c.name} scope="col"
+                              aria-sort={sortColumn === c.name ? (sortDesc ? 'descending' : 'ascending') : undefined}
+                              className={[ci === 0 ? 'col-first' : '', (settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? 'col-pinned' : ''].join(' ')}
+                              title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
+                              <button type="button" className="th-sort" onClick={() => onSort(c.name)}
+                                aria-label={`Sort by ${c.name}${sortColumn === c.name ? (sortDesc ? ', currently descending' : ', currently ascending') : ''}`}>
+                                {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
+                                {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
+                              </button>
                               <button
                                 className="col-info" title={`Column stats for ${c.name}`} aria-label={`Column stats for ${c.name}`}
                                 onClick={(e) => { e.stopPropagation(); setStatsColumn(c.name); }}
@@ -1599,6 +1776,10 @@ export default function App() {
                           else if (e.key === 'ArrowUp') { e.preventDefault(); move(r - 1, c); }
                           else if (e.key === 'ArrowRight') { e.preventDefault(); move(r, c + 1); }
                           else if (e.key === 'ArrowLeft') { e.preventDefault(); move(r, c - 1); }
+                          else if (e.key === 'Home') { e.preventDefault(); move(r, 0); }
+                          else if (e.key === 'End') { e.preventDefault(); move(r, page.columns.length - 1); }
+                          else if (e.key === 'PageDown') { e.preventDefault(); move(r + 10, c); }
+                          else if (e.key === 'PageUp') { e.preventDefault(); move(r - 10, c); }
                           else if (e.key === 'Enter') {
                             e.preventDefault();
                             const row = page.rows[r];
@@ -1616,6 +1797,7 @@ export default function App() {
                                 <td className="check-col">
                                   <input
                                     type="checkbox"
+                                    aria-label={`Select row ${i + 1}`}
                                     checked={Boolean(selected[sig])}
                                     onChange={(e) => setSelected((cur) => {
                                       const next = { ...cur };
@@ -1782,7 +1964,7 @@ export default function App() {
                       onClick={() => session && void loadPage(session, detail.table.name, pageNum + 1, pageSize, search, sortColumn, sortDesc, filters)}
                     >Next ›</button>
                     <select
-                      className="pagesize" value={pageSize}
+                      className="pagesize" aria-label="Rows per page" value={pageSize}
                       onChange={(e) => {
                         const size = Number(e.target.value);
                         setPageSize(size);
@@ -1812,6 +1994,7 @@ export default function App() {
               dark={dark}
               vimMode={settings.vimMode}
               onEnsureSession={ensureSession}
+              onConnLost={noteConnLost}
               onSavedChanged={() => void refreshSaved()}
               onSchemaChanged={(sess) => {
                 void api.ListTables(sess.id).then(setTables).catch(() => { /* DDL refresh best-effort */ });
@@ -1888,9 +2071,9 @@ export default function App() {
                 </p>
 
                 <div className="field">
-                  <label>Paste a connection URL (mysql://… · postgres://…)</label>
+                  <label htmlFor="fld-app-3">Paste a connection URL (mysql://… · postgres://…)</label>
                   <div className="url-row">
-                    <input
+                    <input id="fld-app-3"
                       value={urlInput} placeholder="mysql://user:password@host:3306/database"
                       autoComplete="off" spellCheck={false}
                       onChange={(e) => setUrlInput(e.target.value)}
@@ -1907,13 +2090,17 @@ export default function App() {
 
                 <div className="form-grid">
                   <div className="field">
-                    <label>Name</label>
-                    <input value={form.name} placeholder="atuthin-local"
+                    <label htmlFor="fld-app-4">Name</label>
+                    <input id="fld-app-4" value={form.name} placeholder="atuthin-local"
+                      aria-required="true"
+                      aria-invalid={formTouched && !form.name.trim() ? true : undefined}
+                      aria-describedby={formTouched && !form.name.trim() ? 'err-name' : undefined}
                       onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                    {formTouched && !form.name.trim() && <p className="field-error" id="err-name" role="alert">Name is required.</p>}
                   </div>
                   <div className="field">
-                    <label>Database type</label>
-                    <select value={form.driver} onChange={(e) => setDriver(e.target.value)}>
+                    <label htmlFor="fld-app-5">Database type</label>
+                    <select id="fld-app-5" value={form.driver} onChange={(e) => setDriver(e.target.value)}>
                       <option value="sqlite">SQLite file</option>
                       <option value="mysql">MySQL</option>
                       <option value="postgres">PostgreSQL</option>
@@ -1933,14 +2120,18 @@ export default function App() {
 
                 {!remote && (
                   <div className="field">
-                    <label>SQLite file path</label>
+                    <label htmlFor="fld-app-6">SQLite file path</label>
                     <div className="url-row">
-                      <input value={form.path} placeholder="/path/to/database.db"
+                      <input id="fld-app-6" value={form.path} placeholder="/path/to/database.db"
+                        aria-required="true"
+                        aria-invalid={formTouched && !form.path.trim() ? true : undefined}
+                        aria-describedby={formTouched && !form.path.trim() ? 'err-path' : undefined}
                         onChange={(e) => setForm({ ...form, path: e.target.value })} />
                       <button className="btn" disabled={busy} onClick={() => void browseSQLite()}>
                         Browse…
                       </button>
                     </div>
+                    {formTouched && !form.path.trim() && <p className="field-error" id="err-path" role="alert">SQLite file path is required.</p>}
                   </div>
                 )}
 
@@ -1948,13 +2139,17 @@ export default function App() {
                   <>
                     <div className="form-grid">
                       <div className="field">
-                        <label>Host</label>
-                        <input value={form.host} placeholder="db.example.com" autoComplete="off"
+                        <label htmlFor="fld-app-7">Host</label>
+                        <input id="fld-app-7" value={form.host} placeholder="db.example.com" autoComplete="off"
+                          aria-required="true"
+                          aria-invalid={formTouched && !form.host.trim() ? true : undefined}
+                          aria-describedby={formTouched && !form.host.trim() ? 'err-host' : undefined}
                           onChange={(e) => setForm({ ...form, host: e.target.value })} />
+                        {formTouched && !form.host.trim() && <p className="field-error" id="err-host" role="alert">Host is required.</p>}
                       </div>
                       <div className="field">
-                        <label>Port</label>
-                        <input
+                        <label htmlFor="fld-app-8">Port</label>
+                        <input id="fld-app-8"
                           type="number" min={1} max={65535}
                           value={form.port || ''} placeholder={String(defaultPort(form.driver))}
                           onChange={(e) => setForm({ ...form, port: Number(e.target.value) || 0 })}
@@ -1964,8 +2159,8 @@ export default function App() {
                     </div>
                     <div className="form-grid">
                       <div className="field">
-                        <label>{form.driver === 'redis' ? 'Redis DB index' : form.driver === 'mongodb' ? 'MongoDB database' : 'Database'}</label>
-                        <input
+                        <label htmlFor="fld-app-9">{form.driver === 'redis' ? 'Redis DB index' : form.driver === 'mongodb' ? 'MongoDB database' : 'Database'}</label>
+                        <input id="fld-app-9"
                           value={form.database}
                           placeholder={form.driver === 'redis' ? '0' : form.driver === 'mongodb' ? 'atuthin' : 'easyzay'}
                           inputMode={form.driver === 'redis' ? 'numeric' : undefined}
@@ -1980,14 +2175,14 @@ export default function App() {
                         </p>
                       </div>
                       <div className="field">
-                        <label>Username{form.driver === 'redis' ? ' (optional, ACL user)' : ''}</label>
-                        <input value={form.username} placeholder="app_user" autoComplete="off"
+                        <label htmlFor="fld-app-10">Username{form.driver === 'redis' ? ' (optional, ACL user)' : ''}</label>
+                        <input id="fld-app-10" value={form.username} placeholder="app_user" autoComplete="off"
                           onChange={(e) => setForm({ ...form, username: e.target.value })} />
                       </div>
                     </div>
                     <div className="field">
-                      <label>Password</label>
-                      <input
+                      <label htmlFor="fld-app-11">Password</label>
+                      <input id="fld-app-11"
                         type="password" autoComplete="new-password"
                         value={form.password ?? ''}
                         placeholder={form.hasPassword ? '•••••• (saved — blank keeps existing)' : 'Password'}
@@ -2005,8 +2200,8 @@ export default function App() {
                       <div className="form-grid">
                         {(form.driver === 'postgres' || form.driver === 'sqlserver') && (
                           <div className="field">
-                            <label>Schema</label>
-                            <input value={form.schema}
+                            <label htmlFor="fld-app-12">Schema</label>
+                            <input id="fld-app-12" value={form.schema}
                               placeholder={form.driver === 'sqlserver' ? 'dbo' : 'public'}
                               autoComplete="off"
                               onChange={(e) => setForm({ ...form, schema: e.target.value })} />
@@ -2018,14 +2213,14 @@ export default function App() {
                       {caField}
                       <div className="form-grid">
                         <div className="field">
-                          <label>Connect timeout (seconds)</label>
-                          <input type="number" min={1} max={120} value={form.connectTimeoutSec || ''}
+                          <label htmlFor="fld-app-13">Connect timeout (seconds)</label>
+                          <input id="fld-app-13" type="number" min={1} max={120} value={form.connectTimeoutSec || ''}
                             placeholder="5"
                             onChange={(e) => setForm({ ...form, connectTimeoutSec: Number(e.target.value) || 0 })} />
                         </div>
                         <div className="field">
-                          <label>Query timeout (seconds)</label>
-                          <input type="number" min={1} max={3600} value={form.queryTimeoutSec || ''}
+                          <label htmlFor="fld-app-14">Query timeout (seconds)</label>
+                          <input id="fld-app-14" type="number" min={1} max={3600} value={form.queryTimeoutSec || ''}
                             placeholder="30"
                             onChange={(e) => setForm({ ...form, queryTimeoutSec: Number(e.target.value) || 0 })} />
                         </div>
@@ -2109,9 +2304,9 @@ export default function App() {
 
                 <div className="form-grid">
                   <div className="field">
-                    <label>Group</label>
+                    <label htmlFor="fld-app-15">Group</label>
                     <div className="inline-fields">
-                      <input value={form.group} placeholder="Local / Staging / Prod / custom…"
+                      <input id="fld-app-15" value={form.group} placeholder="Local / Staging / Prod / custom…"
                         list="conn-groups"
                         onChange={(e) => setForm({ ...form, group: e.target.value })} />
                       <datalist id="conn-groups">
@@ -2127,8 +2322,8 @@ export default function App() {
                     </div>
                   </div>
                   <div className="field">
-                    <label>Color label</label>
-                    <select value={form.color} onChange={(e) => setColor(e.target.value)}>
+                    <label htmlFor="fld-app-16">Color label</label>
+                    <select id="fld-app-16" value={form.color} onChange={(e) => setColor(e.target.value)}>
                       <option value="local">🟢 Local</option>
                       <option value="staging">🟡 Staging</option>
                       <option value="prod">🔴 Production</option>
@@ -2192,9 +2387,9 @@ export default function App() {
         </main>
       </div>
 
-      <footer className="statusbar" aria-label="Status">
+      <div className="statusbar" aria-label="Status" role="status">
         <span className={session ? 'status-dot on' : 'status-dot'} aria-hidden="true" />
-        <span className="status-name">{session ? session.profileName : 'Not connected'}</span>
+        <span className="status-name">{connLost ? `Disconnected — ${session?.profileName ?? ''}` : session ? session.profileName : 'Not connected'}</span>
         {session && <span className="status-sep status-p3">{driverLabel(session.driver)} {session.serverVersion}</span>}
         {session && (
           <span className={readOnly ? 'status-ro' : 'status-sep'}>
@@ -2212,7 +2407,7 @@ export default function App() {
         {busy && <span className="status-busy" role="status">Working…</span>}
         {pendingCount > 0 && <span className="status-pending">{pendingCount} pending change{pendingCount === 1 ? '' : 's'}</span>}
         <span className="status-sep status-p3">{profiles.length} profile{profiles.length === 1 ? '' : 's'}</span>
-      </footer>
+      </div>
 
       {longEdit && (longEdit.isJson ? (
         <Suspense fallback={null}><JsonEditDrawer
@@ -2453,42 +2648,54 @@ export default function App() {
       )}
       {showShortcuts && <ShortcutsModal onClose={() => setShowShortcuts(false)} />}
       {showOnboarding && (
-        <div className="modal-backdrop onboard-backdrop" onClick={dismissOnboarding}>
-          <div className="modal onboard" role="dialog" aria-modal="true" aria-label="Getting started"
-            onClick={(e) => e.stopPropagation()}>
-            <div className="modal-body">
-              <h2>Welcome to DB Quick-Browser</h2>
-              <p className="muted">Three steps to your data — everything stays on this machine.</p>
-              <div className="onboard-steps">
-                <div className="onboard-step">
-                  <span className="step-num">1</span>
-                  <h4>Connect</h4>
-                  <p>Add a SQLite file, MySQL, PostgreSQL or SQL Server profile — or Redis / MongoDB for the Explore browsers. Passwords go to the OS keyring.</p>
-                </div>
-                <div className="onboard-step">
-                  <span className="step-num">2</span>
-                  <h4>Browse</h4>
-                  <p>Pick a table in the sidebar. Filter, sort, pin columns and edit cells safely — every write shows an SQL preview first.</p>
-                </div>
-                <div className="onboard-step">
-                  <span className="step-num">3</span>
-                  <h4>Query &amp; Explore</h4>
-                  <p>Run SQL in the SQL Runner (Ctrl+T), search every table (Ctrl+Shift+F), or open Explore for notebooks, data quality, geo maps and data files.</p>
-                </div>
-              </div>
-              <div className="toolbar wrap">
-                <button className="btn primary" onClick={() => { dismissOnboarding(); changeTab('conn'); }}>
-                  Add a connection</button>
-                <button className="btn" onClick={() => { dismissOnboarding(); openExplore('files'); }}>
-                  Open a data file</button>
-                <span className="sp" />
-                <button className="btn" onClick={dismissOnboarding}>Skip for now</button>
-              </div>
-              <p className="hint">Press Ctrl+K any time to search tables, columns and every tool. This guide will not show again (reopen it from Ctrl+K).</p>
+        <OnboardingDialog
+          onDismiss={dismissOnboarding}
+          onConnect={() => { dismissOnboarding(); changeTab('conn'); }}
+          onDataFile={() => { dismissOnboarding(); openExplore('files'); }}
+        />
+      )}
+    </div>
+  );
+}
+
+function OnboardingDialog({ onDismiss, onConnect, onDataFile }: {
+  onDismiss(): void; onConnect(): void; onDataFile(): void;
+}) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(boxRef);
+  return (
+    <div className="modal-backdrop onboard-backdrop" onClick={onDismiss}>
+      <div ref={boxRef} className="modal onboard" role="dialog" aria-modal="true" aria-label="Getting started"
+        onClick={(e) => e.stopPropagation()}>
+        <div className="modal-body">
+          <h2>Welcome to DB Quick-Browser</h2>
+          <p className="muted">Three steps to your data — everything stays on this machine.</p>
+          <div className="onboard-steps">
+            <div className="onboard-step">
+              <span className="step-num" aria-hidden="true">1</span>
+              <h4>Connect</h4>
+              <p>Add a SQLite file, MySQL, PostgreSQL or SQL Server profile — or Redis / MongoDB for the Explore browsers. Passwords go to the OS keyring.</p>
+            </div>
+            <div className="onboard-step">
+              <span className="step-num" aria-hidden="true">2</span>
+              <h4>Browse</h4>
+              <p>Pick a table in the sidebar. Filter, sort, pin columns and edit cells safely — every write shows an SQL preview first.</p>
+            </div>
+            <div className="onboard-step">
+              <span className="step-num" aria-hidden="true">3</span>
+              <h4>Query &amp; Explore</h4>
+              <p>Run SQL in the SQL Runner (Ctrl+T), search every table (Ctrl+Shift+F), or open Explore for notebooks, data quality, geo maps and data files.</p>
             </div>
           </div>
+          <div className="toolbar wrap">
+            <button className="btn primary" onClick={onConnect}>Add a connection</button>
+            <button className="btn" onClick={onDataFile}>Open a data file</button>
+            <span className="sp" />
+            <button className="btn" onClick={onDismiss}>Skip for now</button>
+          </div>
+          <p className="hint">Press Ctrl+K any time to search tables, columns and every tool. This guide will not show again (reopen it from Ctrl+K).</p>
         </div>
-      )}
+      </div>
     </div>
   );
 }

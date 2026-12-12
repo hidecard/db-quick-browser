@@ -7,6 +7,7 @@ import {
   type PageRequest, type ProgressEvent, type Settings,
 } from '../lib/api';
 import { copyText } from './editing';
+import { useFocusTrap } from '../lib/focusTrap';
 
 export function ModalShell({
   title, onClose, children, footer, danger,
@@ -17,30 +18,8 @@ export function ModalShell({
   footer?: React.ReactNode;
   danger?: boolean;
 }) {
-  // Focus trap-ish: focus the first control on open, keep Tab inside the
-  // modal, and restore focus to the opener on close. Esc is handled by App.
   const boxRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const box = boxRef.current;
-    const focusables = () => [...(box?.querySelectorAll<HTMLElement>(
-      'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
-    ) ?? [])].filter((el) => el.offsetParent !== null);
-    focusables()[0]?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Tab' || !box) return;
-      const items = focusables();
-      if (items.length === 0) return;
-      const first = items[0]; const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKey, true);
-    return () => {
-      document.removeEventListener('keydown', onKey, true);
-      opener?.focus?.();
-    };
-  }, []);
+  useFocusTrap(boxRef);
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div ref={boxRef} role="dialog" aria-modal="true" aria-label={title}
@@ -65,7 +44,7 @@ function ProgressBar({ progress }: { progress: ProgressEvent | null }) {
   // indeterminate bar until done.
   return (
     <div>
-      <div className="progress-track">
+      <div className="progress-track" role="progressbar" aria-label="Progress" aria-valuetext={progress?.done ? 'Done' : progress ? `${progress.rows.toLocaleString()} rows written` : 'Starting'}>
         <div className={progress?.done ? 'progress-fill done' : 'progress-fill indeterminate'} />
       </div>
       <p className="meta" style={{ marginTop: 6 }}>
@@ -157,8 +136,8 @@ export function ExportModal({
       )}
       <div className="form-grid">
         <div className="field">
-          <label>Format</label>
-          <select value={format} disabled={running} onChange={(e) => setFormat(e.target.value)}>
+          <label htmlFor="fld-modals-1">Format</label>
+          <select id="fld-modals-1" value={format} disabled={running} onChange={(e) => setFormat(e.target.value)}>
             <option value="csv">CSV</option>
             <option value="xlsx">Excel (.xlsx)</option>
             <option value="json">JSON (array)</option>
@@ -167,8 +146,8 @@ export function ExportModal({
           </select>
         </div>
         <div className="field">
-          <label>Scope</label>
-          <select value={scope} disabled={running} onChange={(e) => setScope(e.target.value)}>
+          <label htmlFor="fld-modals-2">Scope</label>
+          <select id="fld-modals-2" value={scope} disabled={running} onChange={(e) => setScope(e.target.value)}>
             <option value="page" disabled={!ctx.page}>Current page</option>
             <option value="filtered" disabled={!ctx.page}>Filtered (all matching rows)</option>
             <option value="query" disabled={!ctx.sql}>Query result</option>
@@ -177,8 +156,8 @@ export function ExportModal({
       </div>
       {scope === 'query' && ctx.sql && <pre className="stmt-sql block">{ctx.sql}</pre>}
       <div className="field">
-        <label>File path (blank = backend save dialog / default location)</label>
-        <input value={filePath} disabled={running} placeholder={`~/Downloads/export.${format}`} spellCheck={false}
+        <label htmlFor="fld-modals-3">File path (blank = backend save dialog / default location)</label>
+        <input id="fld-modals-3" value={filePath} disabled={running} placeholder={`~/Downloads/export.${format}`} spellCheck={false}
           onChange={(e) => setFilePath(e.target.value)} />
       </div>
       <p className="hint">Streaming export — rows are written by the backend, not loaded into the UI. CSV cells starting with = + - @ are escaped.</p>
@@ -418,8 +397,8 @@ export function SettingsModal({
       <div className="form-grid">
         {show('theme appearance dark light') && (
         <div className="field">
-          <label>Theme</label>
-          <select value={draft.theme} onChange={(e) => set({ theme: e.target.value })}>
+          <label htmlFor="fld-modals-4">Theme</label>
+          <select id="fld-modals-4" value={draft.theme} onChange={(e) => set({ theme: e.target.value })}>
             <option value="system">System</option>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
@@ -432,8 +411,8 @@ export function SettingsModal({
         )}
         {show('default page size rows grid') && (
         <div className="field">
-          <label>Default page size</label>
-          <select value={draft.defaultPageSize} onChange={(e) => set({ defaultPageSize: Number(e.target.value) })}>
+          <label htmlFor="fld-modals-5">Default page size</label>
+          <select id="fld-modals-5" value={draft.defaultPageSize} onChange={(e) => set({ defaultPageSize: Number(e.target.value) })}>
             <option value={100}>100 / page</option>
             <option value={500}>500 / page</option>
             <option value={1000}>1000 / page</option>
@@ -442,22 +421,22 @@ export function SettingsModal({
         )}
         {show('query timeout seconds') && (
         <div className="field">
-          <label>Query timeout (seconds)</label>
-          <input type="number" min={1} value={draft.queryTimeoutSec}
+          <label htmlFor="fld-modals-6">Query timeout (seconds)</label>
+          <input id="fld-modals-6" type="number" min={1} value={draft.queryTimeoutSec}
             onChange={(e) => set({ queryTimeoutSec: num(e.target.value, draft.queryTimeoutSec) })} />
         </div>
         )}
         {show('result cap rows limit') && (
         <div className="field">
-          <label>Result cap (rows)</label>
-          <input type="number" min={100} step={100} value={draft.resultCap}
+          <label htmlFor="fld-modals-7">Result cap (rows)</label>
+          <input id="fld-modals-7" type="number" min={100} step={100} value={draft.resultCap}
             onChange={(e) => set({ resultCap: num(e.target.value, draft.resultCap) })} />
         </div>
         )}
         {show('grid font size appearance') && (
         <div className="field">
-          <label>Grid font size (px)</label>
-          <input type="number" min={10} max={24} step={1} value={draft.gridFontSize}
+          <label htmlFor="fld-modals-8">Grid font size (px)</label>
+          <input id="fld-modals-8" type="number" min={10} max={24} step={1} value={draft.gridFontSize}
             onChange={(e) => set({ gridFontSize: num(e.target.value, draft.gridFontSize) })} />
         </div>
         )}

@@ -31,7 +31,7 @@ function ProfilePicker({ label, profiles, value, onChange }: {
   return (
     <div className="field">
       <label>{label}</label>
-      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      <select aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>
         <option value={0}>Choose connection…</option>
         {profiles.map((p) => (
           <option key={p.id} value={p.id}>{p.name}{p.readOnly ? ' (read-only)' : ''}</option>
@@ -137,8 +137,8 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
           <ProfilePicker label="Source connection (A)" profiles={profiles} value={srcId} onChange={setSrcId} />
           <ProfilePicker label="Target connection (B)" profiles={profiles} value={tgtId} onChange={setTgtId} />
           <div className="field">
-            <label>Table</label>
-            <input list="power-tables" value={diffTable} placeholder="users"
+            <label htmlFor="fld-phase8-1">Table</label>
+            <input id="fld-phase8-1" list="power-tables" value={diffTable} placeholder="users"
               onChange={(e) => setDiffTable(e.target.value)} />
             <datalist id="power-tables">
               {tables.map((t) => <option key={t.name} value={t.name} />)}
@@ -210,15 +210,15 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
           <h3>Migration generator — from schema compare</h3>
           <p className="muted">Generates files only; never auto-applies. Down migrations are best-effort with TODO comments where reversal is not safe.</p>
           <div className="form-grid">
-            <div className="field"><label>Format</label>
-              <select value={migFormat} onChange={(e) => setMigFormat(e.target.value)}>
+            <div className="field"><label htmlFor="fld-phase8-2">Format</label>
+              <select id="fld-phase8-2" value={migFormat} onChange={(e) => setMigFormat(e.target.value)}>
                 <option value="laravel">Laravel migration (PHP)</option>
                 <option value="sql">Plain SQL</option>
                 <option value="goose">Goose (up/down)</option>
                 <option value="golang-migrate">golang-migrate (up/down files)</option>
               </select></div>
-            <div className="field"><label>Name</label>
-              <input value={migName} onChange={(e) => setMigName(e.target.value)} /></div>
+            <div className="field"><label htmlFor="fld-phase8-3">Name</label>
+              <input id="fld-phase8-3" value={migName} onChange={(e) => setMigName(e.target.value)} /></div>
           </div>
           <button className="btn primary" disabled={busy || !srcId || !tgtId}
             onClick={() => run(async () => setMigration(await api.GenerateMigration({
@@ -244,11 +244,11 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
           <h3>Anonymize copy — safe test data</h3>
           <p className="muted">Copies source table to target with masking (Myanmar-aware names/phones). Same source value always maps to the same fake value (seed), so FK consistency is preserved.</p>
           <div className="form-grid">
-            <div className="field"><label>Target table</label>
-              <input value={anonTarget} placeholder={`${diffTable || 'table'}_anon`}
+            <div className="field"><label htmlFor="fld-phase8-4">Target table</label>
+              <input id="fld-phase8-4" value={anonTarget} placeholder={`${diffTable || 'table'}_anon`}
                 onChange={(e) => setAnonTarget(e.target.value)} /></div>
-            <div className="field"><label>Seed</label>
-              <input type="number" value={anonSeed} onChange={(e) => setAnonSeed(Number(e.target.value) || 0)} /></div>
+            <div className="field"><label htmlFor="fld-phase8-5">Seed</label>
+              <input id="fld-phase8-5" type="number" value={anonSeed} onChange={(e) => setAnonSeed(Number(e.target.value) || 0)} /></div>
           </div>
           <div className="toolbar wrap">
             <button className="btn" disabled={busy || !srcId || !diffTable}
@@ -268,7 +268,7 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
               <div className="form-grid">
                 {anonPreview.rules.map((r, i) => (
                   <div className="field" key={r.column}><label>{r.column}</label>
-                    <select value={r.rule} onChange={(e) => {
+                    <select aria-label={`Anonymize rule for ${r.column}`} value={r.rule} onChange={(e) => {
                       const rules = anonPreview.rules.map((x, j) => j === i ? { ...x, rule: e.target.value } : x);
                       setAnonPreview({ ...anonPreview, rules });
                     }}>
@@ -293,36 +293,36 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
           <h3>Scheduled export</h3>
           <p className="muted">Runs while the app is open (no background daemon when closed — a missed run fires once on next launch). Filename: {'{table}_{date}_{time}'}.</p>
           <div className="form-grid">
-            <div className="field"><label>Name</label>
-              <input value={sched.name} onChange={(e) => setSched({ ...sched, name: e.target.value })} /></div>
+            <div className="field"><label htmlFor="fld-phase8-6">Name</label>
+              <input id="fld-phase8-6" value={sched.name} onChange={(e) => setSched({ ...sched, name: e.target.value })} /></div>
             <ProfilePicker label="Connection" profiles={profiles} value={sched.profileId}
               onChange={(id) => setSched({ ...sched, profileId: id })} />
-            <div className="field"><label>Table (or query below)</label>
-              <input list="power-tables" value={sched.table} onChange={(e) => setSched({ ...sched, table: e.target.value })} /></div>
-            <div className="field"><label>Query (optional)</label>
-              <input value={sched.query} placeholder="SELECT …" onChange={(e) => setSched({ ...sched, query: e.target.value })} /></div>
-            <div className="field"><label>Format</label>
-              <select value={sched.format} onChange={(e) => setSched({ ...sched, format: e.target.value })}>
+            <div className="field"><label htmlFor="fld-phase8-7">Table (or query below)</label>
+              <input id="fld-phase8-7" list="power-tables" value={sched.table} onChange={(e) => setSched({ ...sched, table: e.target.value })} /></div>
+            <div className="field"><label htmlFor="fld-phase8-8">Query (optional)</label>
+              <input id="fld-phase8-8" value={sched.query} placeholder="SELECT …" onChange={(e) => setSched({ ...sched, query: e.target.value })} /></div>
+            <div className="field"><label htmlFor="fld-phase8-9">Format</label>
+              <select id="fld-phase8-9" value={sched.format} onChange={(e) => setSched({ ...sched, format: e.target.value })}>
                 <option value="csv">CSV</option><option value="json">JSON</option>
                 <option value="xlsx">Excel</option><option value="sql">SQL dump</option>
               </select></div>
-            <div className="field"><label>Folder</label>
+            <div className="field"><label htmlFor="fld-phase8-10">Folder</label>
               <div className="inline-fields">
-                <input value={sched.folder} onChange={(e) => setSched({ ...sched, folder: e.target.value })} />
+                <input id="fld-phase8-10" value={sched.folder} onChange={(e) => setSched({ ...sched, folder: e.target.value })} />
                 <button className="btn small" onClick={() => run(async () => {
                   const folder = await api.PickExportFolder();
                   if (folder) setSched((s) => ({ ...s, folder }));
                 })}>Browse…</button>
               </div></div>
-            <div className="field"><label>Frequency</label>
-              <select value={sched.frequency} onChange={(e) => setSched({ ...sched, frequency: e.target.value })}>
+            <div className="field"><label htmlFor="fld-phase8-11">Frequency</label>
+              <select id="fld-phase8-11" value={sched.frequency} onChange={(e) => setSched({ ...sched, frequency: e.target.value })}>
                 <option value="hourly">Hourly</option><option value="daily">Daily</option><option value="weekly">Weekly</option>
               </select></div>
-            <div className="field"><label>Time (HH:MM)</label>
-              <input value={sched.timeOfDay} onChange={(e) => setSched({ ...sched, timeOfDay: e.target.value })} /></div>
+            <div className="field"><label htmlFor="fld-phase8-12">Time (HH:MM)</label>
+              <input id="fld-phase8-12" value={sched.timeOfDay} onChange={(e) => setSched({ ...sched, timeOfDay: e.target.value })} /></div>
             {sched.frequency === 'weekly' && (
-              <div className="field"><label>Weekday</label>
-                <select value={sched.weekday} onChange={(e) => setSched({ ...sched, weekday: Number(e.target.value) })}>
+              <div className="field"><label htmlFor="fld-phase8-13">Weekday</label>
+                <select id="fld-phase8-13" value={sched.weekday} onChange={(e) => setSched({ ...sched, weekday: Number(e.target.value) })}>
                   {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) =>
                     <option key={d} value={i}>{d}</option>)}
                 </select></div>

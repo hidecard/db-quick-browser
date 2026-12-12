@@ -209,6 +209,7 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor
           if (u.docChanged) cbRef.current.onChange(u.state.doc.toString());
         }),
         EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ 'aria-label': 'SQL editor' }),
       ],
     });
     const view = new EditorView({ state, parent: hostRef.current });

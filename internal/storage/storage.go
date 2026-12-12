@@ -9,8 +9,11 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	"dbquickbrowser/internal/model"
@@ -24,7 +27,17 @@ const schemaVersion = 6
 type Store struct {
 	db   *sql.DB
 	path string
+	// RecoveryNote is set when Open had to restore app.db from a
+	// rotating backup (or start fresh) because the file was corrupt.
+	// The UI shows it once; the corrupt file is preserved, never deleted.
+	RecoveryNote string
 }
+
+// BackupKeep is how many rotating app.db backups are retained
+// (app.db.bak1 newest … app.db.bakN oldest).
+const BackupKeep = 3
+
+func backupPath(path string, n int) string { return fmt.Sprintf("%s.bak%d", path, n) }
 
 // Path returns the app.db file path (its directory also holds the
 // encrypted-secret fallback files).
@@ -43,22 +56,151 @@ func DefaultPath() (string, error) {
 	return filepath.Join(cfg, "db-quick-browser", "app.db"), nil
 }
 
-// Open creates (if needed) and migrates the app database at path.
-func Open(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
+func openSQLite(path string) (*sql.DB, error) {
 	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)")
 	if err != nil {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, path: path}
+	return db, nil
+}
+
+// integrityOK runs PRAGMA integrity_check. A missing/empty file is a
+// fresh database, not corruption.
+func integrityOK(path string) (bool, string) {
+	info, err := os.Stat(path)
+	if err != nil || info.Size() == 0 {
+		return true, ""
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro&_pragma=busy_timeout(5000)")
+	if err != nil {
+		return false, err.Error()
+	}
+	defer db.Close()
+	var result string
+	if err := db.QueryRow(`PRAGMA integrity_check`).Scan(&result); err != nil {
+		return false, err.Error()
+	}
+	return result == "ok", result
+}
+
+// rotateBackup snapshots the current (healthy) app.db into the
+// rotating backup set via VACUUM INTO (consistent even under WAL).
+// Best-effort: a backup failure never blocks opening the app.
+func rotateBackup(db *sql.DB, path string) {
+	// Shift bak(n-1) -> bak(n), dropping the oldest.
+	for n := BackupKeep; n >= 2; n-- {
+		_ = os.Remove(backupPath(path, n))
+		_ = os.Rename(backupPath(path, n-1), backupPath(path, n))
+	}
+	_ = os.Remove(backupPath(path, 1))
+	tmp := backupPath(path, 1) + ".tmp"
+	_ = os.Remove(tmp)
+	if _, err := db.Exec(`VACUUM INTO '` + strings.ReplaceAll(tmp, "'", "''") + `'`); err != nil {
+		_ = os.Remove(tmp)
+		return
+	}
+	_ = os.Rename(tmp, backupPath(path, 1))
+}
+
+// recoverCorrupt preserves the corrupt file (renamed, never deleted)
+// and restores the newest healthy rotating backup, or starts fresh
+// when no backup is usable. Returns a user-facing note.
+func recoverCorrupt(path, detail string) string {
+	stamp := time.Now().UTC().Format("20060102-150405")
+	preserved := path + ".corrupt-" + stamp
+	_ = os.Rename(path, preserved)
+	// Stale WAL/SHM belong to the corrupt file; preserve them too.
+	_ = os.Rename(path+"-wal", preserved+"-wal")
+	_ = os.Rename(path+"-shm", preserved+"-shm")
+	for n := 1; n <= BackupKeep; n++ {
+		bak := backupPath(path, n)
+		if ok, _ := integrityOK(bak); !ok {
+			continue
+		}
+		if err := copyFile(bak, path); err == nil {
+			return fmt.Sprintf("Your app database (profiles, history, settings) was corrupt (%s) and has been restored from backup %s. The corrupt file was kept as %s — nothing was deleted.",
+				detail, filepath.Base(bak), filepath.Base(preserved))
+		}
+	}
+	return fmt.Sprintf("Your app database (profiles, history, settings) was corrupt (%s) and no usable backup was found, so a fresh one was started. The corrupt file was kept as %s — nothing was deleted.",
+		detail, filepath.Base(preserved))
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+// schemaVersionOf reads meta.schema_version (0 when absent/fresh).
+func schemaVersionOf(db *sql.DB) int {
+	var v int
+	_ = db.QueryRow(`SELECT CAST(value AS INTEGER) FROM meta WHERE key='schema_version'`).Scan(&v)
+	return v
+}
+
+// Open creates (if needed) and migrates the app database at path.
+//
+// Recovery contract:
+//   - PRAGMA integrity_check runs on every open of an existing file.
+//   - A corrupt file is preserved renamed (app.db.corrupt-<ts>) and
+//     the newest healthy rotating backup is restored; with no usable
+//     backup a fresh database starts. Nothing is silently deleted,
+//     and Store.RecoveryNote tells the UI what happened.
+//   - Before a migration (stored schema version < current) a rotating
+//     backup is taken; a fresh backup is also taken after every
+//     successful open so recovery always has a recent copy.
+func Open(path string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return nil, err
+	}
+	note := ""
+	if ok, detail := integrityOK(path); !ok {
+		note = recoverCorrupt(path, detail)
+	}
+	db, err := openSQLite(path)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{db: db, path: path, RecoveryNote: note}
+	existed := false
+	if info, err := os.Stat(path); err == nil && info.Size() > 0 {
+		existed = true
+	}
+	if existed && schemaVersionOf(db) < schemaVersion {
+		rotateBackup(db, path) // pre-migration snapshot
+	}
 	if err := s.migrate(); err != nil {
 		db.Close()
 		return nil, err
 	}
+	// Post-open rotating backup: the recovery source for next launch.
+	rotateBackup(db, path)
 	return s, nil
+}
+
+// BackupFiles lists existing rotating backups, newest first (tests/UI).
+func BackupFiles(path string) []string {
+	var out []string
+	for n := 1; n <= BackupKeep; n++ {
+		if _, err := os.Stat(backupPath(path, n)); err == nil {
+			out = append(out, backupPath(path, n))
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 func (s *Store) Close() error { return s.db.Close() }

@@ -28,20 +28,20 @@ function ColumnEditor({
     <div className="designer-col">
       <div className="form-grid designer-grid">
         <div className="field">
-          <label>Column name</label>
-          <input value={column.name} placeholder="email" spellCheck={false}
+          <label htmlFor="fld-phase7-1">Column name</label>
+          <input id="fld-phase7-1" value={column.name} placeholder="email" spellCheck={false}
             onChange={(e) => set({ name: e.target.value })} />
         </div>
         <div className="field">
-          <label>Type</label>
-          <select value={types.includes(column.type) ? column.type : types[0]}
+          <label htmlFor="fld-phase7-2">Type</label>
+          <select id="fld-phase7-2" value={types.includes(column.type) ? column.type : types[0]}
             onChange={(e) => set({ type: e.target.value })}>
             {types.map((t) => <option key={t} value={t}>{t}</option>)}
           </select>
         </div>
         <div className="field">
-          <label>Length</label>
-          <input type="number" min={0} value={column.length || ''}
+          <label htmlFor="fld-phase7-3">Length</label>
+          <input id="fld-phase7-3" type="number" min={0} value={column.length || ''}
             placeholder="255" onChange={(e) => set({ length: Number(e.target.value) || 0 })} />
         </div>
         <div className="field">
@@ -54,14 +54,14 @@ function ColumnEditor({
           </div>
         </div>
         <div className="field">
-          <label>Default (literal)</label>
-          <input value={column.hasDefault ? column.defaultValue : ''}
+          <label htmlFor="fld-phase7-4">Default (literal)</label>
+          <input id="fld-phase7-4" value={column.hasDefault ? column.defaultValue : ''}
             placeholder="blank = no default" spellCheck={false}
             onChange={(e) => set({ defaultValue: e.target.value, hasDefault: e.target.value !== '' })} />
         </div>
         <div className="field">
-          <label>References table</label>
-          <select value={column.refTable} onChange={(e) => set({ refTable: e.target.value })}>
+          <label htmlFor="fld-phase7-5">References table</label>
+          <select id="fld-phase7-5" value={column.refTable} onChange={(e) => set({ refTable: e.target.value })}>
             <option value="">— no foreign key —</option>
             {tables.filter((t) => t.type !== 'view').map((t) => (
               <option key={t.name} value={t.name}>{t.name}</option>
@@ -71,19 +71,19 @@ function ColumnEditor({
         {column.refTable && (
           <>
             <div className="field">
-              <label>References column</label>
-              <input value={column.refColumn} placeholder="id" spellCheck={false}
+              <label htmlFor="fld-phase7-6">References column</label>
+              <input id="fld-phase7-6" value={column.refColumn} placeholder="id" spellCheck={false}
                 onChange={(e) => set({ refColumn: e.target.value })} />
             </div>
             <div className="field">
-              <label>On delete</label>
-              <select value={column.onDelete} onChange={(e) => set({ onDelete: e.target.value })}>
+              <label htmlFor="fld-phase7-7">On delete</label>
+              <select id="fld-phase7-7" value={column.onDelete} onChange={(e) => set({ onDelete: e.target.value })}>
                 {FK_ACTIONS.map((a) => <option key={a} value={a}>{a || 'Default'}</option>)}
               </select>
             </div>
             <div className="field">
-              <label>On update</label>
-              <select value={column.onUpdate} onChange={(e) => set({ onUpdate: e.target.value })}>
+              <label htmlFor="fld-phase7-8">On update</label>
+              <select id="fld-phase7-8" value={column.onUpdate} onChange={(e) => set({ onUpdate: e.target.value })}>
                 {FK_ACTIONS.map((a) => <option key={a} value={a}>{a || 'Default'}</option>)}
               </select>
             </div>
@@ -196,8 +196,8 @@ export function DesignerModal({
       {done && <div className="notice-box">{done}</div>}
       <div className="form-grid">
         <div className="field">
-          <label>Operation</label>
-          <select value={action} onChange={(e) => { setAction(e.target.value); invalidate(); }}>
+          <label htmlFor="fld-phase7-9">Operation</label>
+          <select id="fld-phase7-9" value={action} onChange={(e) => { setAction(e.target.value); invalidate(); }}>
             <option value="create_table">Create table</option>
             <option value="add_column">Add column</option>
             <option value="drop_column">Drop column</option>
@@ -256,8 +256,8 @@ export function DesignerModal({
           </div>
           {action === 'rename_column' && (
             <div className="field">
-              <label>New column name</label>
-              <input value={newName} spellCheck={false}
+              <label htmlFor="fld-phase7-10">New column name</label>
+              <input id="fld-phase7-10" value={newName} spellCheck={false}
                 onChange={(e) => { setNewName(e.target.value); invalidate(); }} />
             </div>
           )}
@@ -265,8 +265,8 @@ export function DesignerModal({
       )}
       {action === 'rename_table' && (
         <div className="field">
-          <label>New table name</label>
-          <input value={newName} spellCheck={false}
+          <label htmlFor="fld-phase7-11">New table name</label>
+          <input id="fld-phase7-11" value={newName} spellCheck={false}
             onChange={(e) => { setNewName(e.target.value); invalidate(); }} />
         </div>
       )}
@@ -292,8 +292,8 @@ export function DesignerModal({
           </div>
           <div className="form-grid">
             <div className="field">
-              <label>Index name (blank = auto)</label>
-              <input value={indexName} spellCheck={false}
+              <label htmlFor="fld-phase7-12">Index name (blank = auto)</label>
+              <input id="fld-phase7-12" value={indexName} spellCheck={false}
                 onChange={(e) => { setIndexName(e.target.value); invalidate(); }} />
             </div>
             <label className="switch" style={{ alignSelf: 'end' }}>
@@ -321,26 +321,26 @@ export function DesignerModal({
       )}
       {action === 'add_foreign_key' && (
         <div className="form-grid">
-          <div className="field"><label>Column</label>
-            <input value={fk.column} spellCheck={false} placeholder="user_id"
+          <div className="field"><label htmlFor="fld-phase7-13">Column</label>
+            <input id="fld-phase7-13" value={fk.column} spellCheck={false} placeholder="user_id"
               onChange={(e) => { setFk({ ...fk, column: e.target.value }); invalidate(); }} /></div>
-          <div className="field"><label>References table</label>
-            <select value={fk.refTable} onChange={(e) => { setFk({ ...fk, refTable: e.target.value }); invalidate(); }}>
+          <div className="field"><label htmlFor="fld-phase7-14">References table</label>
+            <select id="fld-phase7-14" value={fk.refTable} onChange={(e) => { setFk({ ...fk, refTable: e.target.value }); invalidate(); }}>
               <option value="">— pick —</option>
               {tables.filter((t) => t.type !== 'view').map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}
             </select></div>
-          <div className="field"><label>References column</label>
-            <input value={fk.refColumn} spellCheck={false}
+          <div className="field"><label htmlFor="fld-phase7-15">References column</label>
+            <input id="fld-phase7-15" value={fk.refColumn} spellCheck={false}
               onChange={(e) => { setFk({ ...fk, refColumn: e.target.value }); invalidate(); }} /></div>
-          <div className="field"><label>Constraint name (blank = auto)</label>
-            <input value={fk.name} spellCheck={false}
+          <div className="field"><label htmlFor="fld-phase7-16">Constraint name (blank = auto)</label>
+            <input id="fld-phase7-16" value={fk.name} spellCheck={false}
               onChange={(e) => { setFk({ ...fk, name: e.target.value }); invalidate(); }} /></div>
-          <div className="field"><label>On delete</label>
-            <select value={fk.onDelete} onChange={(e) => { setFk({ ...fk, onDelete: e.target.value }); invalidate(); }}>
+          <div className="field"><label htmlFor="fld-phase7-17">On delete</label>
+            <select id="fld-phase7-17" value={fk.onDelete} onChange={(e) => { setFk({ ...fk, onDelete: e.target.value }); invalidate(); }}>
               {FK_ACTIONS.map((a) => <option key={a} value={a}>{a || 'Default'}</option>)}
             </select></div>
-          <div className="field"><label>On update</label>
-            <select value={fk.onUpdate} onChange={(e) => { setFk({ ...fk, onUpdate: e.target.value }); invalidate(); }}>
+          <div className="field"><label htmlFor="fld-phase7-18">On update</label>
+            <select id="fld-phase7-18" value={fk.onUpdate} onChange={(e) => { setFk({ ...fk, onUpdate: e.target.value }); invalidate(); }}>
               {FK_ACTIONS.map((a) => <option key={a} value={a}>{a || 'Default'}</option>)}
             </select></div>
         </div>
@@ -353,8 +353,8 @@ export function DesignerModal({
           <pre className="stmt-sql block">{preview.statements.join('\n')}</pre>
           {preview.confirmText && (
             <div className="field">
-              <label>Type <b>{preview.confirmText}</b> to confirm this destructive change</label>
-              <input value={confirmText} spellCheck={false} autoComplete="off"
+              <label htmlFor="fld-phase7-19">Type <b>{preview.confirmText}</b> to confirm this destructive change</label>
+              <input id="fld-phase7-19" value={confirmText} spellCheck={false} autoComplete="off"
                 onChange={(e) => setConfirmText(e.target.value)} />
             </div>
           )}
@@ -463,9 +463,9 @@ export function RestoreModal({
         <span className="hint">.sql dump (app backup, mysqldump, pg_dump, SQLite .dump) or SQLite .db backup</span>
       </div>
       <div className="field">
-        <label>Backup file path</label>
+        <label htmlFor="fld-phase7-20">Backup file path</label>
         <div className="inline-fields">
-          <input value={filePath} spellCheck={false} placeholder="~/Downloads/backup.sql"
+          <input id="fld-phase7-20" value={filePath} spellCheck={false} placeholder="~/Downloads/backup.sql"
             onChange={(e) => { setFilePath(e.target.value); setPreview(null); }} />
           <button className="btn" disabled={busy || running || !filePath.trim()} onClick={() => void previewTyped()}>
             Preview
@@ -487,8 +487,8 @@ export function RestoreModal({
             </>
           )}
           <div className="field">
-            <label>Type the target profile name <b>{profileName}</b> to confirm</label>
-            <input value={confirmText} spellCheck={false} autoComplete="off"
+            <label htmlFor="fld-phase7-21">Type the target profile name <b>{profileName}</b> to confirm</label>
+            <input id="fld-phase7-21" value={confirmText} spellCheck={false} autoComplete="off"
               onChange={(e) => setConfirmText(e.target.value)} />
           </div>
           {preview.requiresExtraConfirm && (
@@ -502,7 +502,7 @@ export function RestoreModal({
       )}
       {(running || progress) && !result && (
         <div aria-live="polite">
-          <div className="progress-track">
+          <div className="progress-track" role="progressbar" aria-label="Progress" aria-valuetext={progress?.done ? 'Done' : 'Working'}>
             <div className={progress?.done ? 'progress-fill done' : 'progress-fill indeterminate'} />
           </div>
           <p className="meta" style={{ marginTop: 6 }}>

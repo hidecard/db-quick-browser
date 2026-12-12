@@ -95,6 +95,10 @@ type UIState struct {
 	ProfileID int64  `json:"profileId"`
 	Table     string `json:"table"`
 	Tab       string `json:"tab"`
+	// ExploreSection restores the Explore tab's open section.
+	ExploreSection string `json:"exploreSection,omitempty"`
+	// SideCollapsed restores the sidebar state.
+	SideCollapsed bool `json:"sideCollapsed,omitempty"`
 }
 
 // SecretStoreInfo reports which secret backend is active so the UI can

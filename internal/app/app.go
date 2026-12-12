@@ -18,6 +18,7 @@ import (
 	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/query"
+	"dbquickbrowser/internal/recovery"
 	"dbquickbrowser/internal/schema"
 	"dbquickbrowser/internal/secrets"
 	"dbquickbrowser/internal/sshtunnel"
@@ -169,10 +170,12 @@ func mapError(err error) error {
 			"Connection timed out — check the host, port and network/VPN", msg, true)
 	case strings.Contains(lower, "connection refused"),
 		strings.Contains(lower, "no such host"),
-		strings.Contains(lower, "dial tcp"),
-		strings.Contains(lower, "connection reset"):
+		strings.Contains(lower, "dial tcp"):
 		return model.NewError("connect_failed",
 			"Could not connect — check the host and port, and that the server is running", msg, true)
+	case recovery.IsConnectionLost(err):
+		return model.NewError("connection_lost",
+			"Connection lost — the server may have restarted or the network dropped. Reconnect to continue; writes are never retried automatically, so verify any write that was in flight.", msg, true)
 	case strings.Contains(lower, "unknown database"),
 		strings.Contains(lower, "cannot open database"),
 		strings.Contains(lower, "does not exist") && strings.Contains(lower, "database"):
@@ -525,23 +528,19 @@ func (a *App) SecretStoreInfo() (model.SecretStoreInfo, error) {
 
 // --- Sessions ---
 
-func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
-	store, err := a.requireStore()
-	if err != nil {
-		return model.SessionInfo{}, err
-	}
-	profile, err := store.GetProfile(profileID)
-	if err != nil {
-		return model.SessionInfo{}, mapError(err)
-	}
+// establishSession opens a fresh DB handle (+ SSH tunnel when the
+// profile uses one), pings it, and re-applies every read-only layer.
+// Shared by ConnectProfile and ReconnectSession so a reconnect can
+// never silently drop the tunnel or the read-only session lock.
+func (a *App) establishSession(profile model.Profile) (*session, error) {
 	dialect, err := dialectFor(profile)
 	if err != nil {
-		return model.SessionInfo{}, err
+		return nil, err
 	}
 	db, tunnel, err := a.openProfile(profile, dialect,
 		a.storedSecret(profile), a.storedSSHSecret(profile))
 	if err != nil {
-		return model.SessionInfo{}, mapError(err)
+		return nil, mapError(err)
 	}
 	closeOnFail := func() {
 		db.Close()
@@ -557,7 +556,7 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 	defer cancel()
 	if err := db.PingContext(ctx); err != nil {
 		closeOnFail()
-		return model.SessionInfo{}, mapError(err)
+		return nil, mapError(err)
 	}
 	if profile.ReadOnly {
 		// Layer 3 (session level): SQLite mode=ro / MySQL session
@@ -565,24 +564,104 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 		// Open; ApplyReadOnly is belt-and-braces on this connection.
 		if err := dialect.ApplyReadOnly(ctx, db); err != nil {
 			closeOnFail()
-			return model.SessionInfo{}, mapError(err)
+			return nil, mapError(err)
 		}
 	}
 	version, _ := dialect.ServerVersion(ctx, db)
+	profile.Password, profile.DraftToken, profile.SSHPassword = "", "", ""
+	return &session{
+		info: model.SessionInfo{
+			ProfileID: profile.ID, ProfileName: profile.Name,
+			Driver: dialect.Name(), ReadOnly: profile.ReadOnly, ServerVersion: version,
+		},
+		profile: profile, db: db, dialect: dialect,
+		schema: schema.New(dialect, db), tunnel: tunnel,
+	}, nil
+}
+
+func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
+	store, err := a.requireStore()
+	if err != nil {
+		return model.SessionInfo{}, err
+	}
+	profile, err := store.GetProfile(profileID)
+	if err != nil {
+		return model.SessionInfo{}, mapError(err)
+	}
+	sess, err := a.establishSession(profile)
+	if err != nil {
+		return model.SessionInfo{}, err
+	}
 	_ = store.TouchProfile(profile.ID)
 	id := fmt.Sprintf("session-%d", a.counter.Add(1))
-	info := model.SessionInfo{
-		ID: id, ProfileID: profile.ID, ProfileName: profile.Name,
-		Driver: dialect.Name(), ReadOnly: profile.ReadOnly, ServerVersion: version,
-	}
+	sess.info.ID = id
 	a.mu.Lock()
-	profile.Password, profile.DraftToken, profile.SSHPassword = "", "", ""
-	a.sessions[id] = &session{
-		info: info, profile: profile, db: db, dialect: dialect,
-		schema: schema.New(dialect, db), tunnel: tunnel,
-	}
+	a.sessions[id] = sess
 	a.mu.Unlock()
-	return info, nil
+	return sess.info, nil
+}
+
+// PingSession checks the live session with a short deadline. The
+// frontend heartbeats remote sessions with it and treats a
+// connection_lost error as "show the reconnect banner".
+func (a *App) PingSession(sessionID string) error {
+	s, err := a.getSession(sessionID)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := s.db.PingContext(ctx); err != nil {
+		return mapError(err)
+	}
+	return nil
+}
+
+// ReconnectSession re-establishes a dropped session in place: the old
+// handle/tunnel are closed, a fresh connection (incl. SSH tunnel) is
+// opened from the stored profile, read-only layers are re-applied,
+// and the SAME session ID keeps working for the frontend. It never
+// replays any statement — retry policy lives in the frontend and is
+// read-only-only (internal/recovery).
+func (a *App) ReconnectSession(sessionID string) (model.SessionInfo, error) {
+	store, err := a.requireStore()
+	if err != nil {
+		return model.SessionInfo{}, err
+	}
+	old, err := a.getSession(sessionID)
+	if err != nil {
+		return model.SessionInfo{}, err
+	}
+	profile, err := store.GetProfile(old.profile.ID)
+	if err != nil {
+		return model.SessionInfo{}, mapError(err)
+	}
+	fresh, err := a.establishSession(profile)
+	if err != nil {
+		return model.SessionInfo{}, err
+	}
+	fresh.info.ID = sessionID
+	a.mu.Lock()
+	a.sessions[sessionID] = fresh
+	a.mu.Unlock()
+	a.clearStatsCache(sessionID)
+	// Close the dropped handle after the swap so concurrent readers
+	// either see the old (failing) or the new session, never a gap.
+	_ = old.db.Close()
+	if old.tunnel != nil {
+		_ = old.tunnel.Close()
+	}
+	_ = store.TouchProfile(profile.ID)
+	return fresh.info, nil
+}
+
+// RecoveryNote reports an app.db corruption recovery that happened at
+// startup ("" when storage opened cleanly).
+func (a *App) RecoveryNote() string {
+	if a.store == nil {
+		return ""
+	}
+	return a.store.RecoveryNote
 }
 
 func (a *App) Disconnect(sessionID string) error {

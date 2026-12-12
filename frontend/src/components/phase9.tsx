@@ -5,7 +5,7 @@
 // Redis/Mongo/data-files work from profiles alone. Every mutation is
 // confirm-gated and disabled on read-only profiles (backend enforces
 // both again).
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   api, errorMessage,
   type Cell, type DataFileResult, type FormatLintResult, type GeoPreview,
@@ -89,7 +89,7 @@ function TablePicker({ tables, value, onChange, label = 'Table' }: {
   return (
     <div className="field">
       <label>{label}</label>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Choose table…</option>
         {tables.map((t) => (
           <option key={t.name} value={t.name}>{t.name}{t.type === 'view' ? ' (view)' : ''}</option>
@@ -320,8 +320,8 @@ function DocsSection(props: ExploreProps) {
       <h3>Schema documentation</h3>
       <p className="muted">Generate a shareable document of every table, column, index and foreign key. HTML is self-contained (ERD diagram embedded).</p>
       <div className="form-grid">
-        <div className="field"><label>Format</label>
-          <select value={format} onChange={(e) => setFormat(e.target.value)}>
+        <div className="field"><label htmlFor="fld-phase9-1">Format</label>
+          <select id="fld-phase9-1" value={format} onChange={(e) => setFormat(e.target.value)}>
             <option value="md">Markdown (.md)</option>
             <option value="html">HTML (.html)</option>
           </select></div>
@@ -445,11 +445,46 @@ function ResultTable({ out }: { out: CellOutput }) {
 function NotebookSection(props: ExploreProps) {
   const { session, onGoConnections, onNotice } = props;
   const { busy, error, run } = useRun();
-  const [title, setTitle] = useState('Untitled notebook');
-  const [cells, setCells] = useState<NotebookCell[]>(() => [newCell('markdown'), newCell('sql'), newCell('chart')]);
+  // Draft autosave: an unsaved notebook survives a crash/restart via
+  // localStorage and is restored on open, marked unsaved until the
+  // user saves it to a .dbqnb file.
+  const [draft] = useState<{ title: string; cells: NotebookCell[]; path: string } | null>(() => {
+    try {
+      const raw = window.localStorage.getItem('dbqb:notebook-draft');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { title: string; cells: NotebookCell[]; path: string };
+      return parsed.cells?.length ? parsed : null;
+    } catch { return null; }
+  });
+  const [title, setTitle] = useState(draft?.title ?? 'Untitled notebook');
+  const [cells, setCells] = useState<NotebookCell[]>(
+    () => draft?.cells ?? [newCell('markdown'), newCell('sql'), newCell('chart')]);
   const [outputs, setOutputs] = useState<Record<string, CellOutput>>({});
   const [runningId, setRunningId] = useState('');
-  const [path, setPath] = useState('');
+  const [path, setPath] = useState(draft?.path ?? '');
+  const [dirty, setDirty] = useState(Boolean(draft));
+  const savedSnapshot = useRef('');
+  useEffect(() => {
+    const snapshot = JSON.stringify({ title, cells, path });
+    if (snapshot === savedSnapshot.current) { setDirty(false); return; }
+    setDirty(true);
+    const t = window.setTimeout(() => {
+      try { window.localStorage.setItem('dbqb:notebook-draft', snapshot); } catch { /* full/blocked */ }
+    }, 400);
+    return () => window.clearTimeout(t);
+  }, [title, cells, path]);
+  // Warn before closing the window with unsaved notebook changes.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [dirty]);
+  const markSaved = () => {
+    savedSnapshot.current = JSON.stringify({ title, cells, path });
+    setDirty(false);
+    try { window.localStorage.removeItem('dbqb:notebook-draft'); } catch { /* ignore */ }
+  };
 
   const notebook = (): Notebook => ({ version: 1, title: title.trim() || 'Untitled notebook', cells });
 
@@ -504,17 +539,17 @@ function NotebookSection(props: ExploreProps) {
 
   return (
     <section className="card">
-      <h3>SQL notebook (.dbqnb)</h3>
+      <h3>SQL notebook (.dbqnb){dirty && <span className="notebook-dirty" role="status"> · unsaved changes (draft auto-saved on this machine)</span>}</h3>
       <p className="muted">Mix markdown, SQL and chart cells. SQL runs on the live session{session ? ` (${session.profileName})` : ' — connect first to run cells'}; a chart cell with an empty query charts the SQL result above it.</p>
       {!session && (
         <p className="warn-banner">No live SQL session — you can still write, save and load notebooks. <button className="btn small" onClick={onGoConnections}>Go to Connections</button></p>
       )}
       <div className="form-grid">
-        <div className="field"><label>Title</label>
-          <input value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-        <div className="field"><label>File path (.dbqnb)</label>
+        <div className="field"><label htmlFor="fld-phase9-2">Title</label>
+          <input id="fld-phase9-2" value={title} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="field"><label htmlFor="fld-phase9-3">File path (.dbqnb)</label>
           <div className="url-row">
-            <input value={path} placeholder="/path/to/notebook.dbqnb" spellCheck={false}
+            <input id="fld-phase9-3" value={path} placeholder="/path/to/notebook.dbqnb" spellCheck={false}
               onChange={(e) => setPath(e.target.value)} />
             <button className="btn" disabled={busy} title="Pick a notebook file (All files)"
               onClick={() => run(async () => {
@@ -530,10 +565,12 @@ function NotebookSection(props: ExploreProps) {
         <button className="btn" disabled={busy} onClick={() => run(async () => {
           if (path.trim()) {
             const saved = await api.SaveNotebookFile(path.trim(), notebook());
+            markSaved();
             onNotice(`Notebook saved to ${saved || path.trim()}`);
           } else {
             await saveText(`${(title.trim() || 'notebook').replace(/[^\w-]+/g, '-').toLowerCase()}.dbqnb`,
               JSON.stringify(notebook(), null, 2), onNotice);
+            markSaved();
           }
         }, 'enter a writable .dbqnb path, or leave it blank to use the save dialog')}>Save notebook</button>
         <button className="btn" disabled={busy || !path.trim()} title="Load the .dbqnb at the path above"
@@ -542,6 +579,8 @@ function NotebookSection(props: ExploreProps) {
             setTitle(nb.title || 'Untitled notebook');
             setCells(nb.cells?.length ? nb.cells : [newCell('sql')]);
             setOutputs({});
+            savedSnapshot.current = JSON.stringify({ title: nb.title || 'Untitled notebook', cells: nb.cells?.length ? nb.cells : cells, path: path.trim() });
+            setDirty(false);
             onNotice(`Loaded notebook “${nb.title}” (${nb.cells?.length ?? 0} cells)`);
           }, 'check the path points to a .dbqnb file saved by this app')}>Load</button>
         <button className="btn" disabled={busy} onClick={() => run(async () => {
@@ -740,8 +779,8 @@ function GeoSection(props: ExploreProps) {
         <TablePicker tables={tables} value={table} onChange={(v) => { setTable(v); setColumn(''); }} />
         <ColumnPicker session={session} table={table} value={column} onChange={setColumn}
           suggest={/geo|geom|location|point|wkt|coord|lat|lng|lon/i} label="Geometry column" />
-        <div className="field"><label>Row limit</label>
-          <input type="number" min={1} max={5000} value={limit}
+        <div className="field"><label htmlFor="fld-phase9-4">Row limit</label>
+          <input id="fld-phase9-4" type="number" min={1} max={5000} value={limit}
             onChange={(e) => setLimit(Number(e.target.value) || 500)} /></div>
       </div>
       <button className="btn primary" disabled={busy || !table || !column.trim()}
@@ -782,21 +821,21 @@ function VectorSection(props: ExploreProps) {
         <TablePicker tables={tables} value={table} onChange={(v) => { setTable(v); setColumn(''); }} />
         <ColumnPicker session={session} table={table} value={column} onChange={setColumn}
           suggest={/vector|embedding|vec/i} label="Vector column" />
-        <div className="field"><label>Metric</label>
-          <select value={metric} onChange={(e) => setMetric(e.target.value)}>
+        <div className="field"><label htmlFor="fld-phase9-5">Metric</label>
+          <select id="fld-phase9-5" value={metric} onChange={(e) => setMetric(e.target.value)}>
             <option value="cosine">Cosine distance</option>
             <option value="l2">Euclidean (L2)</option>
           </select></div>
-        <div className="field"><label>Results</label>
-          <input type="number" min={1} max={200} value={limit}
+        <div className="field"><label htmlFor="fld-phase9-6">Results</label>
+          <input id="fld-phase9-6" type="number" min={1} max={200} value={limit}
             onChange={(e) => setLimit(Number(e.target.value) || 20)} /></div>
       </div>
-      <div className="field"><label>Query vector — or leave blank and use a reference row below</label>
-        <textarea className="sql-editor" rows={2} spellCheck={false}
+      <div className="field"><label htmlFor="fld-phase9-7">Query vector — or leave blank and use a reference row below</label>
+        <textarea id="fld-phase9-7" className="sql-editor" rows={2} spellCheck={false}
           placeholder="[0.12, -0.03, 0.42, …]" value={queryVector}
           onChange={(e) => setQueryVector(e.target.value)} /></div>
-      <div className="field"><label>Reference row key (e.g. id=5)</label>
-        <input value={referenceKey} placeholder="id=5" spellCheck={false}
+      <div className="field"><label htmlFor="fld-phase9-8">Reference row key (e.g. id=5)</label>
+        <input id="fld-phase9-8" value={referenceKey} placeholder="id=5" spellCheck={false}
           onChange={(e) => setReferenceKey(e.target.value)} /></div>
       <button className="btn primary"
         disabled={busy || !table || !column.trim() || (!queryVector.trim() && !referenceKey.trim())}
@@ -854,9 +893,9 @@ function GitSection(props: ExploreProps) {
     <section className="card">
       <h3>Saved-query Git sync</h3>
       <p className="muted">Keep saved queries as .sql files in a git folder: export, commit + push, pull on another machine, import. Pulls are fast-forward only and pushes are never forced — conflicts are reported, not overwritten.</p>
-      <div className="field"><label>Sync folder</label>
+      <div className="field"><label htmlFor="fld-phase9-9">Sync folder</label>
         <div className="url-row">
-          <input value={dir} placeholder="/path/to/saved-queries" spellCheck={false}
+          <input id="fld-phase9-9" value={dir} placeholder="/path/to/saved-queries" spellCheck={false}
             onChange={(e) => setDir(e.target.value)} />
           <button className="btn" disabled={busy} title="Pick the sync folder"
             onClick={() => run(async () => {
@@ -866,11 +905,11 @@ function GitSection(props: ExploreProps) {
         </div>
       </div>
       <div className="form-grid">
-        <div className="field"><label>Remote URL (for Init)</label>
-          <input value={remote} placeholder="git@github.com:you/saved-queries.git" spellCheck={false}
+        <div className="field"><label htmlFor="fld-phase9-10">Remote URL (for Init)</label>
+          <input id="fld-phase9-10" value={remote} placeholder="git@github.com:you/saved-queries.git" spellCheck={false}
             onChange={(e) => setRemote(e.target.value)} /></div>
-        <div className="field"><label>Commit message (for Push)</label>
-          <input value={message} onChange={(e) => setMessage(e.target.value)} /></div>
+        <div className="field"><label htmlFor="fld-phase9-11">Commit message (for Push)</label>
+          <input id="fld-phase9-11" value={message} onChange={(e) => setMessage(e.target.value)} /></div>
       </div>
       <div className="toolbar wrap">
         <button className="btn" disabled={busy || !dir.trim()}
@@ -930,10 +969,10 @@ function NoSqlProfilePicker({ profiles, driver, value, onChange }: {
   const selected = options.find((p) => p.id === value);
   return (
     <div className="field">
-      <label>{driver === 'redis' ? 'Redis profile' : 'MongoDB profile'}
+      <label htmlFor="fld-phase9-12">{driver === 'redis' ? 'Redis profile' : 'MongoDB profile'}
         {selected?.readOnly && <> <span className="badge notedit">🔒 read-only — mutations disabled</span></>}
       </label>
-      <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+      <select id="fld-phase9-12" value={value} onChange={(e) => onChange(Number(e.target.value))}>
         <option value={0}>Choose profile…</option>
         {options.map((p) => (
           <option key={p.id} value={p.id}>{p.name} · {p.host}:{p.port}{p.readOnly ? ' (read-only)' : ''}</option>
@@ -1000,8 +1039,8 @@ function RedisSection(props: ExploreProps) {
       <div className="form-grid">
         <NoSqlProfilePicker profiles={profiles} driver="redis" value={profileId}
           onChange={(id) => { setProfileId(id); setScan(null); setDetail(null); }} />
-        <div className="field"><label>Key pattern</label>
-          <input value={pattern} placeholder="user:*" spellCheck={false}
+        <div className="field"><label htmlFor="fld-phase9-13">Key pattern</label>
+          <input id="fld-phase9-13" value={pattern} placeholder="user:*" spellCheck={false}
             onChange={(e) => setPattern(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && profileId) void doScan(0); }} /></div>
       </div>
@@ -1092,11 +1131,11 @@ function RedisSection(props: ExploreProps) {
       <div className="explore-group">
         <h4>New string key</h4>
         <div className="form-grid">
-          <div className="field"><label>Key</label>
-            <input value={newKey} placeholder="cache:example" spellCheck={false} disabled={readOnly}
+          <div className="field"><label htmlFor="fld-phase9-14">Key</label>
+            <input id="fld-phase9-14" value={newKey} placeholder="cache:example" spellCheck={false} disabled={readOnly}
               onChange={(e) => setNewKey(e.target.value)} /></div>
-          <div className="field"><label>Value</label>
-            <input value={newValue} placeholder="value" disabled={readOnly}
+          <div className="field"><label htmlFor="fld-phase9-15">Value</label>
+            <input id="fld-phase9-15" value={newValue} placeholder="value" disabled={readOnly}
               onChange={(e) => setNewValue(e.target.value)} /></div>
         </div>
         <button className="btn" disabled={busy || readOnly || !profileId || !newKey.trim()}
@@ -1181,8 +1220,8 @@ function MongoSection(props: ExploreProps) {
       <div className="form-grid">
         <NoSqlProfilePicker profiles={profiles} driver="mongodb" value={profileId}
           onChange={(id) => { setProfileId(id); setFound(null); setCollections([]); }} />
-        <div className="field"><label>Collection</label>
-          <select value={collection} onChange={(e) => { setCollection(e.target.value); setFound(null); }}>
+        <div className="field"><label htmlFor="fld-phase9-16">Collection</label>
+          <select id="fld-phase9-16" value={collection} onChange={(e) => { setCollection(e.target.value); setFound(null); }}>
             <option value="">Choose collection…</option>
             {collections.map((c) => (
               <option key={c.name} value={c.name}>
@@ -1205,12 +1244,12 @@ function MongoSection(props: ExploreProps) {
         </div>
       )}
       <div className="form-grid">
-        <div className="field"><label>Filter (JSON)</label>
-          <input value={filter} placeholder='{"city": "Yangon"}' spellCheck={false}
+        <div className="field"><label htmlFor="fld-phase9-17">Filter (JSON)</label>
+          <input id="fld-phase9-17" value={filter} placeholder='{"city": "Yangon"}' spellCheck={false}
             onChange={(e) => setFilter(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && collection) void find(); }} /></div>
-        <div className="field"><label>Limit (1–200)</label>
-          <input type="number" min={1} max={200} value={limit}
+        <div className="field"><label htmlFor="fld-phase9-18">Limit (1–200)</label>
+          <input id="fld-phase9-18" type="number" min={1} max={200} value={limit}
             onChange={(e) => setLimit(Number(e.target.value) || 50)} /></div>
       </div>
       <button className="btn primary" disabled={busy || !profileId || !collection} onClick={() => void find()}>
@@ -1289,9 +1328,9 @@ function FilesSection(props: ExploreProps) {
         like any table, so you can browse, search and run SQL on it. The original file is never
         modified; re-opening creates a fresh import (up to 500,000 rows).
       </p>
-      <div className="field"><label>Data file</label>
+      <div className="field"><label htmlFor="fld-phase9-19">Data file</label>
         <div className="url-row">
-          <input value={path} placeholder="/path/to/sales.parquet · data.csv · export.json"
+          <input id="fld-phase9-19" value={path} placeholder="/path/to/sales.parquet · data.csv · export.json"
             spellCheck={false} onChange={(e) => setPath(e.target.value)} />
           <button className="btn" disabled={busy} title="Pick a Parquet/CSV/JSON file"
             onClick={() => run(async () => {

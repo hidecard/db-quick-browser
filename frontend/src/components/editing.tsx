@@ -9,6 +9,7 @@ import {
   type ColumnInfo, type Filter, type KeyValue, type ReferencedBy,
   type TableDetail,
 } from '../lib/api';
+import { useFocusTrap } from '../lib/focusTrap';
 
 // --- shared helpers ---
 
@@ -200,12 +201,15 @@ function Drawer({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const boxRef = useRef<HTMLElement | null>(null);
+  useFocusTrap(boxRef);
   return (
     <div className="drawer-backdrop" onClick={onClose}>
-      <aside className="drawer" onClick={(e) => e.stopPropagation()}>
+      <aside ref={boxRef} className="drawer" role="dialog" aria-modal="true" aria-label={title}
+        onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>{title}</span>
-          <button className="btn small" onClick={onClose} title="Close (Esc)">✕</button>
+          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog">✕</button>
         </div>
         <div className="drawer-body">{children}</div>
         {footer && <div className="drawer-foot">{footer}</div>}
@@ -223,12 +227,15 @@ function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  useFocusTrap(boxRef);
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className={danger ? 'modal danger' : 'modal'} onClick={(e) => e.stopPropagation()}>
+      <div ref={boxRef} className={danger ? 'modal danger' : 'modal'} role="dialog" aria-modal="true"
+        aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>{title}</span>
-          <button className="btn small" onClick={onClose} title="Close (Esc)">✕</button>
+          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog">✕</button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="drawer-foot">{footer}</div>}
@@ -699,8 +706,8 @@ export function ClassifyModal({
       <pre className="stmt-sql block">{sql}</pre>
       {typeName && (
         <div className="field">
-          <label>Type <b>{expected}</b> to enable Run</label>
-          <input
+          <label htmlFor="fld-editing-1">Type <b>{expected}</b> to enable Run</label>
+          <input id="fld-editing-1"
             value={typed} autoFocus spellCheck={false} autoComplete="off"
             placeholder={expected}
             onChange={(e) => setTyped(e.target.value)}
