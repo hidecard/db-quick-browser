@@ -6,7 +6,9 @@
 ![License](https://img.shields.io/badge/license-TBD-lightgrey)
 
 A fast, safe-by-default **local database quick-browser** for SQLite,
-MySQL and PostgreSQL — built with **Go + Wails v2** and a
+MySQL, PostgreSQL and SQL Server (plus Redis/MongoDB browsers and
+Parquet/CSV/JSON file-query mode in the backend, frontend wiring
+pending) — built with **Go + Wails v2** and a
 **React + TypeScript** UI (English interface). Made for daily quick
 use: open a database, browse tables, run a query, get out. Not a
 DBeaver clone.
@@ -31,7 +33,8 @@ DBeaver clone.
   (profile/table/tab) restores on startup — remote databases never
   auto-connect, local SQLite does. Test Connection reports server
   version, duration and read-only state.
-- **Connection URL paste** — `postgres://…` / `mysql://…` auto-fills
+- **Connection URL paste** — `postgres://…` / `mysql://…` /
+  `sqlserver://…` auto-fills
   the form; the password is extracted server-side behind a one-time
   draft token and never sent back to the UI. A `prod` hostname
   suggests read-only + red label automatically.
@@ -202,6 +205,22 @@ DBeaver clone.
   (sidebar drawer, full-screen modal sheets, priority status bar),
   focus-visible outlines, modal focus trap, grid arrow-key
   navigation, aria labels, reduced-motion support, toasts.
+- **More databases (Phase 9 backend, frontend pending)** — SQL
+  Server dialect (bracket quoting, `@pN` placeholders, OFFSET/FETCH
+  paging, `sys.*` introspection, schema default `dbo`; T-SQL has no
+  session read-only switch, so read-only relies on the UI + backend
+  layers plus `ApplicationIntent=ReadOnly` — use a SELECT-only login
+  for a hard guarantee); standalone **Redis** browser (SCAN pages
+  with type/TTL, capped string/hash/list/set/zset values, confirmed
+  set/delete/TTL) and **MongoDB** browser (collections, extended-JSON
+  find capped at 200, confirmed insert/update/delete) — both
+  profile-based and stateless, read-only profiles rejected,
+  mutations audit-logged; **file-query mode** imports
+  Parquet/CSV/JSON into a temporary read-only SQLite profile (cap
+  500,000 rows) — the honest DuckDB substitute, since DuckDB's Go
+  driver needs CGO and this build is pure Go; **performance
+  dashboard** + **user/grants viewer** bindings (SELECT-only catalog
+  reads, unavailable numbers reported as n/a with notes).
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs
   against in-memory sample data for design preview.
 
@@ -234,6 +253,11 @@ database cannot be modified even if one layer has a bug:
    `PRAGMA query_only=ON`; PostgreSQL sessions start with
    `default_transaction_read_only=on`; every pooled MySQL connection
    runs `SET SESSION TRANSACTION READ ONLY` before it can be used.
+   SQL Server has no session read-only switch, so layer 3 there is
+   best-effort only (`ApplicationIntent=ReadOnly` for Availability
+   Groups) and layers 1–2 carry the guarantee. Redis/MongoDB
+   mutations need an explicit confirm and are rejected outright on
+   read-only profiles.
 
 Mutations follow one rule everywhere: **structured input → backend
 generated SQL → preview → explicit confirm → transaction → audit
@@ -345,7 +369,10 @@ Frontend (React + TypeScript)
    ▼
 internal/app        Wails bound methods, session registry, error mapping,
                     preview-token applies, export scheduler ticker
-   ├── internal/drivers   Dialect interface + SQLite/MySQL/PostgreSQL
+   ├── internal/drivers   Dialect interface + SQLite/MySQL/PostgreSQL/SQL Server
+   ├── internal/nosql     Redis + MongoDB standalone browsers (stateless)
+   ├── internal/filequery Parquet/CSV/JSON -> temp SQLite file-query mode
+   ├── internal/perfstats Performance dashboard + user/grants viewer
    ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells

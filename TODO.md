@@ -101,3 +101,19 @@
 - [x] pgvector similarity binding (cosine/L2 in Go over capped 5000-row scan, query vector or reference row)
 - [x] Saved-query Git sync bindings (status/init/pull --ff-only/push never forced, .sql export/import upsert by name)
 - [ ] Phase 9 Group A frontend wiring for the bindings above
+
+## Phase 9 — Group B drivers/backend (frontend pending)
+
+- [x] SQL Server dialect (`microsoft/go-mssqldb`, pure Go; `[ident]` quoting, `@pN` placeholders, OFFSET/FETCH paging, INFORMATION_SCHEMA/sys introspection incl. FKs + incoming FKs, schema default `dbo`, `sqlserver://` URL paste, SSH tunnel supported; read-only layers 1–2 + best-effort `ApplicationIntent=ReadOnly` — T-SQL has no session read-only switch)
+- [x] Redis browser backend (driver `redis`, DB index in Database field, default port 6379; SCAN + type/TTL, capped values, confirmed set/delete/TTL, read-only rejected, audit log; TLS only when TLS mode is `required` — go-redis has no try-then-fallback mode)
+- [x] MongoDB browser backend (driver `mongodb`, default port 27017, authSource = database or `admin`; collections + estimated counts, extended-JSON find capped at 200, confirmed insert/update/delete, read-only rejected, audit log; TLS only when `required`)
+- [x] File-query mode (Parquet via parquet-go + CSV/JSON via the import pipeline into a temp read-only SQLite profile, 500k row cap with truncation note; honest DuckDB substitute — DuckDB needs CGO, this build is pure Go; temp files under the OS temp dir, left for OS cleanup)
+- [x] Performance dashboard binding (per-driver size/table sizes/connections/uptime/cache/slow queries, `-1` + notes for n/a, local-history slow-query fallback)
+- [x] User & grants viewer binding (PG pg_roles + grant summary, MySQL mysql.user + SHOW GRANTS capped, SQL Server database principals/permissions, SQLite honest n/a)
+- [ ] Phase 9 Group B frontend wiring (Explore tab for Redis/Mongo, SQL Server in the profile form, file-query open, perf/grants panels)
+- [ ] Live verification against real SQL Server / Redis / MongoDB (env-gated tests written: `DBQB_TEST_MSSQL_DSN`, `DBQB_TEST_REDIS_ADDR`, `DBQB_TEST_MONGO_URI`; no servers in the build VM)
+
+## Roadmap — deferred drivers
+
+- Oracle: deferred. `sijms/go-ora/v2` is a pure-Go driver (no CGO / no Oracle Instant Client), so it is technically addable, but it is a large third-party protocol implementation with its own type/TNS/wallet surface and this project has no Oracle server to verify introspection, paging, read-only behaviour or error mapping against. Adding an unverified dialect would break the safety story; revisit when a test Oracle instance (e.g. Oracle XE/Free in Docker) is available to run env-gated live tests like the other drivers.
+- DuckDB: not added — its Go driver requires CGO; file-query mode above is the pure-Go substitute.
