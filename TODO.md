@@ -257,10 +257,17 @@ Smith decides releases.
 - [x] Docs EN+MY (README + user guide), CHANGELOG Unreleased,
       ui-preview performance sample; English UI, SVG icons,
       responsive/theme tokens
-- [ ] CI green on the pushed commits — matrix results per version
-      are only known once GitHub Actions has run them (no Docker
-      or live servers in the build VM); real Wails window check of
-      the dashboard on a desktop machine
+- [x] CI matrix evidence (run 49009601734 on ae6cab6): all 12
+      live-matrix jobs passed (PostgreSQL 14/15/16/17, MySQL 8.0,
+      MariaDB 10.11/11.4, Redis 7, MongoDB 7/8, SQL Server
+      2019/2022), plus primary full live suite, Test, 3-OS builds,
+      CodeQL, gosec, npm audit, gitleaks. govulncheck/staticcheck/
+      SonarCloud failed on this head AND on the previous Group A
+      head ebe920b (pre-existing CI-side failures; both tools are
+      clean locally on this tree) — not introduced by Group B
+- [ ] Real Wails window check of the dashboard on a desktop
+      machine; investigate the pre-existing CI govulncheck/
+      staticcheck/SonarCloud failures (logs need GitHub auth)
 
 ### Later groups (not started; criteria to refine when scheduled)
 

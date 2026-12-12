@@ -794,10 +794,9 @@ Build environment မှာ စမ်းသပ်အတည်ပြုထား�
   14/15/16/17, **တကယ့် MySQL 8.0**, MariaDB 10.11/11.4, Redis 7,
   MongoDB 7/8 နဲ့ SQL Server 2019/2022 များမှာ run ပါတယ်။
   `docker-compose.test.yml` က matrix image/port များကို `matrix`
-  profile အောက်မှာ local run အတွက် မှန်တင်ထားပါတယ်။ Matrix
-  ရလဒ်က နောက်ဆုံး CI run ပြတာပဲ ဖြစ်ပါတယ် — CI က တကယ်
-  run ပြီးမှာသာ version တစ်ခု pass တယ်လို့ ဒီ README က
-  ဆိုပါမယ်။
+  profile အောက်မှာ local run အတွက် မှန်တင်ထားပါတယ်။ ပထမ
+  matrix run (2026-12-13, commit `ae6cab6`): matrix job 12 ခုလုံး
+  pass ပြီး primary full live suite လည်း pass ပါတယ်။
 - **အရွယ်အစား** (တိုင်းတာထားပါတယ်): `dbqb` CLI stripped (`-trimpath
   -ldflags "-s -w"`) က **Linux မှာ 25.6 MB**; Windows အတွက်
   cross-compile လုပ်ထားတဲ့ GUI က **41 MB**။ UPX ကို တမင် **မသုံးပါ**:

@@ -703,9 +703,9 @@ Verified in the build environment (Go 1.27.5, Node 24):
   PostgreSQL 14/15/16/17, **real MySQL 8.0**, MariaDB 10.11/11.4,
   Redis 7, MongoDB 7/8 and SQL Server 2019/2022.
   `docker-compose.test.yml` mirrors the matrix images/ports under
-  the `matrix` profile for local runs. Matrix results are whatever
-  the latest CI run shows — this README does not claim a version
-  passes until CI has actually run it.
+  the `matrix` profile for local runs. First matrix run
+  (2026-12-13, commit `ae6cab6`): all 12 matrix jobs passed, plus
+  the primary full live suite.
 - **Size** (measured): `dbqb` CLI stripped (`-trimpath -ldflags
   "-s -w"`) is **25.6 MB on Linux**; the GUI cross-compiled for
   Windows is **41 MB**. UPX is deliberately **not** used: it trips
