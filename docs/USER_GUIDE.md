@@ -181,8 +181,17 @@ MySQL, PostgreSQL and SQL Server can connect through a bastion host:
    always rejected**; if you see that error, stop and verify the
    server really changed before editing `known_hosts`.
 
-Limits: passphrase-protected SSH keys are not supported yet (you get
-a clear error). Redis/MongoDB profiles have no SSH tunnel.
+**Passphrase-protected keys are supported** (v0.8.0): when the
+chosen private key is encrypted, an **SSH key passphrase** field
+appears in the form. Enter the passphrase once — it is stored only
+in the OS keyring (or the encrypted-file fallback, like passwords),
+is never shown again (a saved passphrase shows as `•••••• (saved —
+blank keeps existing)`), and can be removed with **Clear
+passphrase**. Unencrypted keys show no extra field. A wrong
+passphrase gives a clear connection error; fix it in the profile
+and reconnect.
+
+Limits: Redis/MongoDB profiles have no SSH tunnel.
 
 ### 3.7 Where passwords live
 
@@ -211,7 +220,11 @@ if you can.
    (dialect-correct escaping).
 8. **Foreign keys** — click an FK cell to jump to the parent row;
    "Referenced by" lists child tables with counts. A back stack
-   returns you.
+   returns you. **Hover or focus** an FK cell (in the grid or the
+   row-detail drawer) to see an inline **parent-row preview**
+   popover first — one cached single-row fetch, no navigation;
+   `Esc` closes it. If the parent row is missing, the popover says
+   so instead of erroring.
 9. **Column stats** — from the column header: NULL %, distinct
    count, min/max, max length (on demand, cached).
 10. **Pin columns** (📍) to freeze them on the left per table;
@@ -256,6 +269,9 @@ Rules and limits:
 
 > ⚠️ Editing production data is still editing production data. The
 > preview is your last chance to read the SQL — read it.
+
+![Demo: pending change, SQL preview, confirm](images/demo-sql-preview.gif)
+*Demo GIF from the UI preview with sample data.*
 
 ## 6. SQL runner
 
@@ -309,6 +325,45 @@ destructive guard still applies when you run it.
 From any table, generate a **Laravel Model** (fillable/casts/
 relations), **Go struct** or **TypeScript interface** — copy or
 save the result.
+
+### Visual Query Builder
+
+The **Builder** tab builds a SELECT without typing SQL:
+
+1. Add tables to the canvas (drag, or the **Add** button) and tick
+   the columns you want; **DISTINCT** is a checkbox.
+2. When a second table has a foreign key to one already on the
+   canvas, the join is suggested for you (`orders.user_id =
+   users.id`) — pick INNER / LEFT / RIGHT / FULL / CROSS.
+3. Add **WHERE** conditions (column + operator + value, values are
+   bound), and GROUP BY / HAVING / ORDER BY / LIMIT from the
+   controls below.
+4. The generated SQL updates live with dialect-correct quoting.
+   **Run (read-only)** executes it as a read-only query and shows
+   the grid; **Open in SQL Runner** hands it to the editor;
+   **Copy SQL** and **Save query** do what they say.
+
+Limits: the builder generates SELECT statements only. It never
+writes — edits still go through the pending → preview → confirm
+path in [§5](#5-editing-data-safely).
+
+### Query-result diff
+
+Compare the results of two SELECTs (for example staging vs
+production, or before/after a migration) by key columns:
+
+1. Open **Query diff** from Power, Explore, or **Diff results** in
+   the SQL Runner.
+2. Give a source SELECT, a target SELECT (each on its connection)
+   and the key column(s) that identify a row.
+3. **Run diff** — rows are classified **added** (in source only),
+   **removed** (in target only) and **changed**, with changed
+   cells shown as target → source. Export the diff as CSV/JSON.
+
+Limits: this is a read-only comparison — it never writes or syncs.
+To apply differences between two connections, use **Data diff +
+sync** in Power tools ([§11](#11-power-tools)), which has the
+preview-token + transaction safety path.
 
 
 ## 7. Import and export
@@ -427,6 +482,9 @@ guessing.
   so foreign keys stay consistent. Read-only targets rejected;
   audit-logged. Ideal for turning production data into safe test
   data.
+
+![Demo: anonymize copy rules and before/after preview](images/demo-anonymize.gif)
+*Demo GIF from the UI preview with sample data.*
 - **Fake data generator** — 🎲 seeded test rows (1–100,000): Myanmar
   names/cities, `09…` phones, emails, money, dates, UUIDs, enums
   from existing values. FK columns sample real parent keys. Preview
@@ -434,6 +492,9 @@ guessing.
 - **History analytics** — most-run and slowest queries, runs per
   day chart, per-connection stats, clear history. Local only, no
   telemetry.
+- **Query diff** — compare two SELECT results by key columns
+  (added/removed/changed, CSV/JSON export); read-only, see
+  [§6](#6-sql-runner).
 - **Bookmarks** — jump to bookmarked rows (see [§4](#4-browsing-data)).
 - **Scheduled export** — see [§7](#7-import-and-export).
 
@@ -571,6 +632,11 @@ Data directory: `--data-dir DIR`, else `$DBQB_DATA_DIR`, else
 | `dbqb diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Compare a table between profiles (counts only) |
 | `dbqb search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Global text search across tables |
 | `dbqb quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report |
+| `dbqb redis get --profile <id\|name> [--format table\|json] <key>` | Show one Redis key (string/hash/list/set/zset; value capped 64 KiB / 200 entries, truncation flagged) |
+| `dbqb redis scan --profile <id\|name> [--pattern P] [--limit N] [--format table\|json]` | List keys matching a pattern (default `*`, `--limit` default 100, max 10000) |
+| `dbqb redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | Export matching keys + values as JSON (hash = object, list/set = array, zset = [{member,score}]) |
+| `dbqb mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Find documents (`--limit` default 50, max 200; truncation reported) |
+| `dbqb mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Export documents (default limit 1000, max 10000) |
 | `dbqb version` | Print the version (same as the desktop app) |
 | `dbqb help [command]` | Help, or per-command help with examples |
 
@@ -587,6 +653,12 @@ dbqb schema-doc --profile shop --format md --out schema.md
 dbqb diff --profile-a staging --profile-b prod --table users
 dbqb search --profile shop "yangon"
 dbqb quality --profile shop --table users --format json
+dbqb redis scan --profile cache --pattern "session:*" --limit 50
+dbqb redis get --profile cache session:abc --format json
+dbqb redis export --profile cache --pattern "user:*" --out users.json
+dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
+dbqb help redis
 dbqb help query
 ```
 
@@ -605,8 +677,13 @@ Safety and limits:
   truncation. It is read-only — nothing is written.
 - `search` caps: 200 tables, 50 text columns per table, 500 hits;
   `--limit` caps hits per table (default 20, max 100).
-- Redis/MongoDB profiles support `ping` only; SQL commands refuse
-  with a clear message.
+- Redis/MongoDB profiles refuse SQL commands with a clear message;
+  use the read-only `dbqb redis get|scan|export` and
+  `dbqb mongo find|export` verbs instead (plus `ping`). There is
+  deliberately no set/delete/insert/update verb, so read-only
+  profiles work and nothing mutates. MongoDB `--filter` is extended
+  JSON (`{"$oid": "…"}` works). Export summaries go to stderr when
+  writing to stdout, so pipes stay clean.
 
 Exit codes: `0` success · `1` failure · `2` usage error ·
 `3` safety-guard refusal. That makes `dbqb` safe to use in scripts:
@@ -719,8 +796,12 @@ possible man-in-the-middle and stop.
 
 ### Passphrase-protected SSH key error
 
-Not supported yet. Use a dedicated key without a passphrase for the
-tunnel, or SSH password auth (stored in the keyring).
+Supported since v0.8.0. If connecting fails with a passphrase
+error, the stored passphrase is probably wrong or missing: edit
+the profile, re-enter the key passphrase (the field appears when
+the chosen key is encrypted), save, and reconnect. **Clear
+passphrase** deletes the stored secret from the keyring. The
+passphrase is never displayed and never stored in `app.db`.
 
 ### Keyring warning in Connections
 

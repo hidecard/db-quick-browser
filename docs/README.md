@@ -6,8 +6,10 @@
 | [အသုံးပြုသူ လမ်းညွှန်](USER_GUIDE.my.md) | မြန်မာ (Myanmar) |
 | [README](../README.md) | English |
 | [README (မြန်မာ)](../README.my.md) | မြန်မာ (Myanmar) |
+| [CHANGELOG](../CHANGELOG.md) | English (release history) |
+| [Packaging](PACKAGING.md) | English (package-manager manifests + owner steps) |
 | [SPEC](../SPEC.md) | English (design spec) |
 | [TODO](../TODO.md) | English (roadmap/checklist) |
 
-Screenshots in [images/](images/) come from the interactive UI
-preview (`ui-preview.html`) with sample data.
+Screenshots and demo GIFs in [images/](images/) come from the
+interactive UI preview (`ui-preview.html`) with sample data.

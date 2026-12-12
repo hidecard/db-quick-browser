@@ -2,7 +2,8 @@
 
 **English** | [မြန်မာ](README.my.md) ·
 📖 [User Guide (English)](docs/USER_GUIDE.md) ·
-[အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md)
+[အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) ·
+[Changelog](CHANGELOG.md)
 
 [![Build](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml/badge.svg)](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
@@ -29,7 +30,14 @@ out. Not a DBeaver clone.
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html) ·
 > Step-by-step help: [User Guide](docs/USER_GUIDE.md) /
-> [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md)
+> [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md) ·
+> Release history: [CHANGELOG.md](CHANGELOG.md)
+>
+> **Unreleased (v0.8.0 in preparation, not tagged yet):**
+> passphrase-protected SSH keys, inline FK hover preview, Visual
+> Query Builder tab, query-result diff, and read-only
+> `dbqb redis` / `dbqb mongo` CLI commands — see
+> [CHANGELOG.md](CHANGELOG.md#unreleased--v080-in-preparation).
 
 ![Data grid with sidebar connections and tables](docs/images/grid.png)
 
@@ -37,6 +45,18 @@ out. Not a DBeaver clone.
 real database. More: [SQL runner](docs/images/sql.png) ·
 [Connections](docs/images/conn.png) · [Power tools](docs/images/power.png) ·
 [Explore](docs/images/explore.png).*
+
+![Demo: edit a cell, review pending changes, confirm the generated SQL preview](docs/images/demo-sql-preview.gif)
+
+*Demo GIF from the interactive UI preview with sample data — safe
+editing: pending change → generated SQL preview → confirm →
+transaction (audit-logged, rollback on row-count mismatch).*
+
+![Demo: anonymize copy with per-column masking rules and before/after preview](docs/images/demo-anonymize.gif)
+
+*Demo GIF from the interactive UI preview with sample data —
+anonymize copy: per-column rules, before/after preview,
+deterministic seed so the same source value maps to the same fake.*
 
 <img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
 
@@ -104,8 +124,11 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   against `~/.ssh/known_hosts` (strict, or accept-new TOFU; a changed
   key is always rejected; Redis/MongoDB have no SSH tunnel and the
   form says so). TLS-required MySQL still verifies against
-  the real hostname. Passphrase-protected keys are not supported yet
-  (clear error).
+  the real hostname. **Passphrase-protected keys are supported**
+  (v0.8.0): choosing an encrypted key reveals an SSH key passphrase
+  field; the passphrase is stored only in the OS keyring (or the
+  encrypted-file fallback), never shown again, and removable via
+  **Clear passphrase**. Unencrypted keys show no extra field.
 - **Passwords in the OS keyring** — Windows Credential Manager /
   macOS Keychain / Linux Secret Service, never in `app.db` or
   plaintext (see [Safety](#safety-read-only-means-read-only)).
@@ -134,8 +157,11 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 - **JSON column editor** — tree edit (add/remove keys, edit leaves),
   raw format/minify/validate with error position, changed-paths diff;
   applies through the same pending → preview → transaction path.
-- **FK navigation** — FK cells jump to the parent row; "Referenced
-  by" lists child tables with live counts; back stack included.
+- **FK navigation + hover preview** — FK cells jump to the parent
+  row; "Referenced by" lists child tables with live counts; back
+  stack included. Hovering or focusing an FK cell (grid or row
+  drawer) shows an inline **parent-row popover** from one cached
+  single-row fetch — no navigation needed; `Esc` closes it.
 - **Row detail drawer** — key-value view, JSON pretty-print, copy
   value / row as JSON / row as INSERT (dialect-correct escaping).
 - **Column stats** — NULL %, distinct, min/max, max length from the
@@ -177,6 +203,19 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   never row data.** SQL is previewed, never auto-run.
 - **Code generation** — Laravel Model (fillable/casts/relations),
   Go struct, TypeScript interface from any table.
+- **Visual Query Builder** (Builder tab, v0.8.0) — add tables to a
+  canvas, tick columns, joins suggested from foreign keys
+  (INNER/LEFT/RIGHT/FULL/CROSS), WHERE / GROUP BY / HAVING /
+  ORDER BY / LIMIT from controls; generated SQL shown live with
+  dialect-correct quoting. **Run (read-only)**, open in the SQL
+  Runner, copy, or save the query. It builds SELECTs only — writes
+  still go through the safe-editing preview path.
+- **Query-result diff** (v0.8.0) — compare two SELECT results by key
+  columns: added (source only), removed (target only), changed
+  cells shown as target → source, with CSV/JSON export. Entry
+  points: Power, Explore, and SQL Runner (**Diff results**). It is
+  a comparison only — it never writes (use data diff + sync in
+  Power tools to apply changes).
 
 ### Import / export
 
@@ -333,6 +372,11 @@ dbqb schema-doc --profile shop --format md --out schema.md   # or html
 dbqb diff --profile-a staging --profile-b prod --table users # counts only
 dbqb search --profile shop "yangon"      # global text search
 dbqb quality --profile shop --table users --format json
+dbqb redis scan --profile cache --pattern "session:*" --limit 50
+dbqb redis get --profile cache session:abc --format json
+dbqb redis export --profile cache --pattern "user:*" --out users.json
+dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
 dbqb help query                          # per-command help + examples
 ```
 
@@ -343,8 +387,15 @@ destructive statements (`DROP`/`TRUNCATE`/`ALTER`,
 `UPDATE`/`DELETE` without `WHERE`) need `--yes`. `export` streams
 rows (CSV/JSON/NDJSON/SQL/XLSX, no cap unless `--limit`); `diff`
 scans at most 50,000 rows per side by default and reports
-truncation. Redis/MongoDB profiles support `ping` only — SQL
-commands refuse with a clear message. Exit codes: `0` success,
+truncation. Redis/MongoDB profiles refuse SQL commands with a clear
+message and instead get read-only verbs (v0.8.0): `dbqb redis
+get|scan|export` (`--pattern`, `--limit` default 100/max 10000 for
+scan; values capped at 64 KiB / 200 entries, truncation flagged;
+export is JSON) and `dbqb mongo find|export` (`--collection`,
+`--filter` extended JSON, `--limit` find default 50/max 200, export
+default 1000/max 10000, JSON/NDJSON). There is deliberately no
+set/delete/insert/update verb, so read-only profiles work and
+nothing mutates; `ping` works for both. Exit codes: `0` success,
 `1` failure, `2` usage error, `3` safety-guard refusal.
 
 ## Keyboard shortcuts
@@ -478,6 +529,13 @@ Install per OS:
 > ⚠️ **Builds are unsigned.** Windows SmartScreen may warn on first
 > run ("More info" → "Run anyway"), and macOS Gatekeeper requires
 > **right-click → Open** the first time.
+
+Package-manager manifests (Homebrew tap, Scoop, Winget, AUR,
+Flatpak) are drafted under [`packaging/`](packaging/) but **not yet
+submitted anywhere** — owner steps and signing options (SignPath
+free OSS signing, Apple Developer ID + notarization) are in
+[docs/PACKAGING.md](docs/PACKAGING.md). Release history:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source
 

@@ -8,7 +8,7 @@
 
 [English](README.md) | **မြန်မာ**
 
-[User Guide (English)](docs/USER_GUIDE.md) · [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md)
+[User Guide (English)](docs/USER_GUIDE.md) · [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) · [Changelog](CHANGELOG.md)
 
 SQLite, MySQL, PostgreSQL နဲ့ SQL Server အတွက် မြန်ပြီး default အနေနဲ့
 လုံခြုံအောင် တည်ဆောက်ထားတဲ့ **local database quick-browser** ပါ။
@@ -30,7 +30,14 @@ pure-Go `dbqb` command-line companion လည်း ပါဝင်ပါတယ�
 > Design အပြည့်အစုံ: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html) ·
 > အဆင့်ဆင့် အကူအညီ: [User Guide](docs/USER_GUIDE.md) /
-> [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md)
+> [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md) ·
+> Release history: [CHANGELOG.md](CHANGELOG.md)
+>
+> **Unreleased (v0.8.0 ပြင်ဆင်နေဆဲ၊ tag မလုပ်ရသေးပါ):**
+> passphrase ခံထားတဲ့ SSH key များ၊ inline FK hover preview၊
+> Visual Query Builder tab၊ query-result diff နဲ့ read-only
+> `dbqb redis` / `dbqb mongo` CLI command များ —
+> [CHANGELOG.md](CHANGELOG.md#unreleased--v080-in-preparation) ကို ကြည့်ပါ။
 
 <img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
 
@@ -41,6 +48,19 @@ preview က screenshot ဖြစ်ပြီး sample data နဲ့ပါ၊ �
 နောက်ထပ်: [SQL runner](docs/images/sql.png) ·
 [Connections](docs/images/conn.png) · [Power tools](docs/images/power.png) ·
 [Explore](docs/images/explore.png)။*
+
+![Demo: cell ပြင်၊ pending change ကြည့်၊ generated SQL preview ကို confirm လုပ်](docs/images/demo-sql-preview.gif)
+
+*Interactive UI preview က sample data နဲ့ demo GIF ပါ — safe editing:
+pending change → generated SQL preview → confirm → transaction
+(audit-log ရေးပြီး row-count မမှန်ရင် rollback လုပ်ပါတယ်)။*
+
+![Demo: column အလိုက် masking rule နဲ့ before/after preview ပါတဲ့ anonymize copy](docs/images/demo-anonymize.gif)
+
+*Interactive UI preview က sample data နဲ့ demo GIF ပါ — anonymize
+copy: column အလိုက် rule များ၊ before/after preview၊ source value
+တစ်ခုတည်းက fake တစ်ခုတည်းဆီ map ဖြစ်အောင် deterministic seed
+သုံးထားပါတယ်။*
 
 <a id="quick-start-5-minutes"></a>
 
@@ -117,8 +137,12 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   `~/.ssh/known_hosts` နဲ့ host-key verification (strict, သို့မဟုတ်
   accept-new TOFU; ပြောင်းသွားတဲ့ key ကို အမြဲ ငြင်းပါတယ်; Redis/MongoDB
   မှာ SSH tunnel မရှိဘူးလို့ form မှာ ပြောထားပါတယ်)။ TLS-required MySQL
-  ကတောင် တကယ့် hostname နဲ့ verify လုပ်ပါတယ်။ Passphrase ပါတဲ့ key
-  တွေကို မထောက်ပံ့သေးပါ (ရှင်းလင်းတဲ့ error ပြပါတယ်)။
+  ကတောင် တကယ့် hostname နဲ့ verify လုပ်ပါတယ်။ **Passphrase
+  ခံထားတဲ့ key တွေကို support လုပ်ပါတယ်** (v0.8.0) — encrypt
+  လုပ်ထားတဲ့ key ကို ရွေးလိုက်ရင် SSH key passphrase field ပေါ်လာပြီး
+  passphrase ကို OS keyring (သို့မဟုတ် encrypted-file fallback) ထဲမှာပဲ
+  သိမ်းပါတယ်၊ ပြန်ပြမပေးဘဲ **Clear passphrase** နဲ့ ဖျက်လို့ရပါတယ်။
+  Passphrase မပါတဲ့ key ဆိုရင် field အပို မပြပါ။
 - **Password များ OS keyring ထဲမှာ** — Windows Credential Manager /
   macOS Keychain / Linux Secret Service၊ `app.db` ထဲမှာဖြစ်စေ plaintext
   အနေနဲ့ဖြစ်စေ ဘယ်တော့မှ မထားပါ
@@ -154,9 +178,12 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   position ပါတဲ့ raw format/minify/validate, changed-paths diff;
   pending → preview → transaction လမ်းကြောင်း အတူတူကနေပဲ apply
   လုပ်ပါတယ်။
-- **FK navigation** — FK cell တွေက parent row ဆီ ခုန်သွားပါတယ်;
-  "Referenced by" က live count နဲ့ child table တွေကို စာရင်းပြပါတယ်;
-  back stack လည်း ပါပါတယ်။
+- **FK navigation + hover preview** — FK cell တွေက parent row ဆီ
+  ခုန်သွားပါတယ်; "Referenced by" က live count နဲ့ child table တွေကို
+  စာရင်းပြပါတယ်; back stack လည်း ပါပါတယ်။ FK cell ပေါ် hover လုပ်ရင်
+  (သို့မဟုတ် focus ပေးရင်) grid မှာဖြစ်စေ row drawer မှာဖြစ်စေ cached
+  single-row fetch တစ်ခုနဲ့ **parent-row popover** ကို inline ပြပေးပါတယ်
+  — navigation မလိုပါ; `Esc` နဲ့ ပိတ်ပါတယ်။
 - **Row detail drawer** — key-value view, JSON pretty-print, value /
   row ကို JSON အနေနဲ့ / row ကို INSERT အနေနဲ့ copy (dialect မှန်တဲ့
   escaping နဲ့)။
@@ -206,6 +233,21 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   preview ပြပြီး ဘယ်တော့မှ auto-run မလုပ်ပါ။
 - **Code generation** — table မည်သည့်ဟာကမဆို Laravel Model
   (fillable/casts/relations), Go struct, TypeScript interface။
+- **Visual Query Builder** (Builder tab, v0.8.0) — table တွေကို canvas
+  ပေါ် ထည့်ပါ၊ column တွေ အမှန်ခြစ်ပါ၊ foreign key ကနေ join
+  အကြံပြုပေးပါတယ် (INNER/LEFT/RIGHT/FULL/CROSS)၊ WHERE / GROUP BY /
+  HAVING / ORDER BY / LIMIT ကို control တွေကနေ ဆောက်ပါ; generate
+  လုပ်ထားတဲ့ SQL ကို dialect မှန်တဲ့ quoting နဲ့ live ပြပေးပါတယ်။
+  **Run (read-only)**၊ SQL Runner မှာ ဖွင့်၊ copy လုပ်၊ သို့မဟုတ် query
+  save လုပ်လို့ရပါတယ်။ SELECT တွေပဲ ဆောက်ပေးတာပါ — write တွေက
+  safe-editing preview လမ်းကြောင်းကပဲ သွားရပါတယ်။
+- **Query-result diff** (v0.8.0) — SELECT result နှစ်ခုကို key column
+  တွေနဲ့ နှိုင်းယှဉ်ပါ: ထည့်ထားတာ (source မှာပဲ ရှိ)၊ ဖျက်ထားတာ
+  (target မှာပဲ ရှိ)၊ ပြောင်းထားတဲ့ cell တွေကို target → source
+  ပြပေးပြီး CSV/JSON export ပါပါတယ်။ ဝင်ပေါက်များ: Power, Explore နဲ့
+  SQL Runner (**Diff results**)။ နှိုင်းယှဉ်မှုသက်သက်ပါ — ဘယ်တော့မှ
+  မရေးပါ (ပြောင်းလဲမှု apply လုပ်ဖို့ Power tools က data diff + sync
+  ကို သုံးပါ)။
 
 <a id="import--export"></a>
 
@@ -390,6 +432,11 @@ dbqb schema-doc --profile shop --format md --out schema.md   # or html
 dbqb diff --profile-a staging --profile-b prod --table users # counts only
 dbqb search --profile shop "yangon"      # global text search
 dbqb quality --profile shop --table users --format json
+dbqb redis scan --profile cache --pattern "session:*" --limit 50
+dbqb redis get --profile cache session:abc --format json
+dbqb redis export --profile cache --pattern "user:*" --out users.json
+dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
 dbqb help query                          # per-command help + examples
 ```
 
@@ -401,8 +448,16 @@ statement အများအပြားကို လက်ခံပါတယ်
 လိုအပ်ပါတယ်။ `export` က row တွေကို stream လုပ်ပါတယ်
 (CSV/JSON/NDJSON/SQL/XLSX, `--limit` မရှိရင် cap မရှိ); `diff` က default
 အနေနဲ့ တစ်ဖက်စီ row 50,000 အထိပဲ scan လုပ်ပြီး truncation ကို
-အစီရင်ခံပါတယ်။ Redis/MongoDB profile တွေက `ping` ကိုပဲ ထောက်ပံ့ပါတယ်
-— SQL command တွေကို ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပါတယ်။ Exit code
+အစီရင်ခံပါတယ်။ Redis/MongoDB profile တွေက SQL command တွေကို
+ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပြီး အစား read-only verb တွေ ရပါတယ်
+(v0.8.0): `dbqb redis get|scan|export` (`--pattern`၊ scan အတွက်
+`--limit` default 100/အများဆုံး 10000; value တွေကို 64 KiB / entry
+200 မှာ cap လုပ်ပြီး truncation ကို ဖော်ပြပါတယ်; export က JSON ပါ)
+နဲ့ `dbqb mongo find|export` (`--collection`၊ `--filter` extended
+JSON၊ `--limit` find default 50/အများဆုံး 200, export default
+1000/အများဆုံး 10000, JSON/NDJSON)။ Set/delete/insert/update verb ကို
+တမင် မထည့်ထားလို့ read-only profile တွေမှာလည်း အလုပ်လုပ်ပြီး ဘာမှ
+မပြောင်းလဲပါ; `ping` က နှစ်ခုလုံးမှာ ရပါတယ်။ Exit code
 များ: `0` အောင်မြင်, `1` မအောင်မြင်, `2` usage error, `3` safety-guard
 ငြင်းဆိုမှု။
 
@@ -556,6 +611,13 @@ OS အလိုက် install လုပ်ပါ:
 > ⚠️ **Build တွေက unsigned ပါ။** Windows SmartScreen က ပထမဆုံး run
 > မှာ သတိပေးနိုင်ပြီး ("More info" → "Run anyway"), macOS Gatekeeper က
 > ပထမအကြိမ်မှာ **right-click → Open** လိုအပ်ပါတယ်။
+
+Package-manager manifest များ (Homebrew tap, Scoop, Winget, AUR,
+Flatpak) ကို [`packaging/`](packaging/) အောက်မှာ draft ရေးထားပေမဲ့
+**ဘယ်နေရာကိုမှ မတင်ရသေးပါ** — owner အဆင့်များနဲ့ signing ရွေးချယ်စရာများ
+(SignPath free OSS signing, Apple Developer ID + notarization) ကို
+[docs/PACKAGING.md](docs/PACKAGING.md) မှာ ကြည့်ပါ။ Release history:
+[CHANGELOG.md](CHANGELOG.md)။
 
 <a id="build-from-source"></a>
 

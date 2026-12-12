@@ -142,7 +142,17 @@ MySQL၊ PostgreSQL နဲ့ SQL Server တို့ကို bastion host က�
 2. SSH host/port/user ထည့်ပြီး **key file** ဒါမှမဟုတ် **password** auth ရွေးပါ (SSH password ကလည်း OS keyring ထဲပဲ သွားပါတယ်)။
 3. Host key တွေကို `~/.ssh/known_hosts` နဲ့ တိုက်ပြီး verify လုပ်ပါတယ် — strict mode၊ ဒါမှမဟုတ် accept-new (ပထမဆုံးအကြိမ်မှာ ယုံကြည်လိုက်တာ) ပါ။ **ပြောင်းလဲသွားတဲ့ host key ကို အမြဲ ငြင်းပယ်ပါတယ်**။ ဒီ error မျိုး တွေ့ရင် ရပ်ပြီး `known_hosts` ကို မပြင်ခင် server တကယ် ပြောင်းသွားတာလား အရင် စစ်ဆေးပါ။
 
-ကန့်သတ်ချက်များ — passphrase ခံထားတဲ့ SSH key တွေကို အခုထိ support မလုပ်သေးပါဘူး (ရှင်းလင်းတဲ့ error ပြပေးပါမယ်)။ Redis/MongoDB profile တွေမှာ SSH tunnel မရှိပါဘူး။
+**Passphrase ခံထားတဲ့ key တွေကို support လုပ်ပါတယ်** (v0.8.0) —
+ရွေးထားတဲ့ private key က encrypt လုပ်ထားတာဆိုရင် form ထဲမှာ **SSH
+key passphrase** field ပေါ်လာပါတယ်။ Passphrase ကို တစ်ခါထည့်ပါ —
+OS keyring (သို့မဟုတ် encrypted-file fallback) ထဲမှာပဲ သိမ်းပြီး
+ပြန်ပြမပေးပါ (သိမ်းပြီးသားဆိုရင် `•••••• (saved — blank keeps
+existing)` လို့ ပြပါတယ်)၊ **Clear passphrase** နဲ့ ဖျက်လို့ရပါတယ်။
+Passphrase မပါတဲ့ key ဆိုရင် field အပို မပြပါ။ Passphrase မှားနေရင်
+ရှင်းလင်းတဲ့ connection error ပြပါမယ် — profile မှာ ပြင်ပြီး ပြန်
+connect လုပ်ပါ။
+
+ကန့်သတ်ချက်များ — Redis/MongoDB profile တွေမှာ SSH tunnel မရှိပါဘူး။
 
 <a id="37-where-passwords-live"></a>
 ### 3.7 Password တွေ ဘယ်မှာ သိမ်းသလဲ
@@ -159,7 +169,7 @@ Password တွေက OS keyring ထဲမှာ ရှိပါတယ်။ Key
 5. **Filters** က filter builder ကို ဖွင့်ပေးပါတယ် — column + operator (`=`၊ `!=`၊ `>`၊ `LIKE`၊ `IS NULL`၊ `IN`၊ `BETWEEN`၊ …) row တွေပါ။ Value တွေက bound parameter တွေဖြစ်ပြီး၊ raw `WHERE` စာသားကို ကိုယ်တိုင် ရိုက်ထည့်စရာ မလိုပါဘူး။
 6. Cell တွေမှာ type ရှိပါတယ် — `NULL` က empty text နဲ့ မတူအောင် ပြပါတယ်၊ DECIMAL က precision အပြည့် ထိန်းထားတယ်၊ BLOB တွေက preview ပြတယ်၊ JSON ကို detect လုပ်ပေးပါတယ်။
 7. **Row detail** — row တစ်ခုကို ဖွင့်ပြီး key-value pair တွေ၊ pretty JSON နဲ့ copy action တွေ ကြည့်ပါ — value copy လုပ်တာ၊ row ကို JSON အဖြစ်၊ row ကို `INSERT` အဖြစ် (dialect အလိုက် escaping မှန်မှန်နဲ့) copy လုပ်လို့ရပါတယ်။
-8. **Foreign key များ** — FK cell ကို နှိပ်ရင် parent row ဆီ ခုန်သွားပါမယ်။ "Referenced by" က child table တွေကို အရေအတွက်နဲ့ ပြပေးပါတယ်။ Back stack နဲ့ ပြန်လာလို့ရပါတယ်။
+8. **Foreign key များ** — FK cell ကို နှိပ်ရင် parent row ဆီ ခုန်သွားပါမယ်။ "Referenced by" က child table တွေကို အရေအတွက်နဲ့ ပြပေးပါတယ်။ Back stack နဲ့ ပြန်လာလို့ရပါတယ်။ FK cell ပေါ် **hover လုပ်ရင် (သို့မဟုတ် focus ပေးရင်)** grid မှာဖြစ်စေ row-detail drawer မှာဖြစ်စေ inline **parent-row preview** popover ကို အရင်ကြည့်လို့ရပါတယ် — cached single-row fetch တစ်ခုပဲ၊ navigation မလိုပါ။ `Esc` နဲ့ ပိတ်ပါတယ်။ Parent row မရှိရင် error မပြဘဲ မရှိကြောင်း ပြောပြပါမယ်။
 9. **Column stats** — column header ကနေ ကြည့်ပါ — NULL %၊ distinct အရေအတွက်၊ min/max၊ max length (တောင်းမှသာ တွက်ပြီး cache လုပ်ထားပါတယ်)။
 10. Column တွေကို table အလိုက် ဘယ်ဘက်မှာ freeze လုပ်ဖို့ **pin လုပ်ပါ** (📍)။ Row တွေကို primary key နဲ့ **bookmark လုပ်ပြီး** (🔖) Power → Bookmarks ကနေ ပြန်ခုန်သွားပါ။
 11. **Chart** — numeric result တွေမှာ chart view ဖွင့်ပြီး X/Y ရွေးကာ PNG/SVG download လုပ်ပါ။
@@ -184,6 +194,9 @@ Keyboard — arrow key တွေနဲ့ cell တွေကြား ရွှ�
 - **Read-only profile** ပေါ်မှာဆိုရင် editing အားလုံး ပိတ်ထားပြီး backend မှာလည်း ထပ်ပြီး ငြင်းပယ်ပါတယ်။
 
 > ⚠️ Production data ကို ပြင်တာက production data ကို ပြင်တာပါပဲ။ Preview က SQL ကို ဖတ်ဖို့ နောက်ဆုံးအခွင့်အရေးပါ — ဖတ်ပါ။
+
+![Demo: pending change, SQL preview, confirm](images/demo-sql-preview.gif)
+*UI preview က sample data နဲ့ demo GIF ပါ။*
 
 <a id="6-sql-runner"></a>
 ## 6. SQL runner
@@ -215,6 +228,29 @@ Keyboard — arrow key တွေနဲ့ cell တွေကြား ရွှ�
 ### Code generation
 
 Table တစ်ခုခုကနေ **Laravel Model** (fillable/casts/relation တွေ)၊ **Go struct** ဒါမှမဟုတ် **TypeScript interface** generate လုပ်ပါ — result ကို copy လုပ်ပါ ဒါမှမဟုတ် save လုပ်ပါ။
+
+<a id="visual-query-builder"></a>
+### Visual Query Builder
+
+**Builder** tab က SQL မရိုက်ဘဲ SELECT တစ်ခု ဆောက်ပေးပါတယ် —
+
+1. Table တွေကို canvas ပေါ် ထည့်ပါ (drag လုပ်ပါ၊ ဒါမှမဟုတ် **Add** ခလုတ်)၊ လိုတဲ့ column တွေ အမှန်ခြစ်ပါ။ **DISTINCT** က checkbox ပါ။
+2. ဒုတိယ table မှာ canvas ပေါ်က table ဆီ foreign key ရှိရင် join ကို အကြံပြုပေးပါတယ် (`orders.user_id = users.id`) — INNER / LEFT / RIGHT / FULL / CROSS ရွေးပါ။
+3. **WHERE** condition တွေ ထည့်ပါ (column + operator + value၊ value တွေက bound parameter တွေပါ)၊ အောက်က control တွေကနေ GROUP BY / HAVING / ORDER BY / LIMIT ဆောက်ပါ။
+4. Generate လုပ်ထားတဲ့ SQL က dialect မှန်တဲ့ quoting နဲ့ live update ဖြစ်ပါတယ်။ **Run (read-only)** က read-only query အဖြစ် run ပြီး grid ပြပေးပါတယ်။ **Open in SQL Runner** က editor ဆီ ပို့ပေးပါတယ်။ **Copy SQL** နဲ့ **Save query** ကတော့ နာမည်အတိုင်းပါပဲ။
+
+ကန့်သတ်ချက် — builder က SELECT statement တွေပဲ generate လုပ်ပါတယ်။ ဘယ်တော့မှ မရေးပါ — edit တွေက [§5](#5-editing-data-safely) က pending → preview → confirm လမ်းကြောင်းကပဲ သွားရပါတယ်။
+
+<a id="query-result-diff"></a>
+### Query-result diff
+
+SELECT နှစ်ခုရဲ့ result တွေကို (ဥပမာ staging vs production၊ ဒါမှမဟုတ် migration မတိုင်ခင်/ပြီးနောက်) key column တွေနဲ့ နှိုင်းယှဉ်ပါ —
+
+1. Power၊ Explore ကနေ **Query diff** ကို ဖွင့်ပါ၊ ဒါမှမဟုတ် SQL Runner က **Diff results** ကို သုံးပါ။
+2. Source SELECT တစ်ခု၊ target SELECT တစ်ခု (သူ့ connection အလိုက်) နဲ့ row တစ်ခုကို သတ်မှတ်တဲ့ key column တွေ ပေးပါ။
+3. **Run diff** လုပ်ပါ — row တွေကို **added** (source မှာပဲ ရှိ)၊ **removed** (target မှာပဲ ရှိ)၊ **changed** လို့ ခွဲပြပြီး ပြောင်းထားတဲ့ cell တွေကို target → source ပြပေးပါတယ်။ Diff ကို CSV/JSON export လုပ်လို့ရပါတယ်။
+
+ကန့်သတ်ချက် — ဒါက read-only နှိုင်းယှဉ်မှုသက်သက်ပါ — ဘယ်တော့မှ မရေးပါ၊ sync မလုပ်ပါ။ Connection နှစ်ခုကြား ကွာခြားချက်တွေ apply လုပ်ဖို့ Power tool များက **Data diff + sync** ကို သုံးပါ ([§11](#11-power-tools)) — preview-token + transaction safety လမ်းကြောင်း ပါပါတယ်။
 
 <a id="7-import-and-export"></a>
 ## 7. Import နှင့် export
@@ -291,8 +327,12 @@ Down migration တွေက best-effort ပါ — ပြန်လှန်ဖ�
 
 - **Data diff + sync** — connection နှစ်ခုကြားက table တစ်ခုတည်းကို primary key နဲ့ နှိုင်းယှဉ်ပါ — ထည့်ထားတဲ့ / ဖျက်ထားတဲ့ / ပြောင်းထားတဲ့ row တွေကို column အလိုက် အဟောင်း → အသစ်၊ summary အရေအတွက်၊ change-type filter၊ diff CSV export နဲ့ ပြပေးပါတယ်။ Scan တွေက တစ်ဘက်ကို row 50,000 မှာ cap လုပ်ပြီး truncation ဖြစ်ရင် report လုပ်ပါတယ်။ ရွေးချယ်ခွင့်ရှိတဲ့ **sync SQL** (INSERT/UPDATE/DELETE) ကို backend မှာ generate လုပ်ပြီး preview ပြကာ one-time preview token + confirm နဲ့မှသာ transaction တစ်ခုတည်းမှာ apply လုပ်ပြီး audit-log လုပ်ထားပါတယ်။ Read-only target တွေကို ငြင်းပယ်ပါတယ်။
 - **Anonymize copy** — column အလိုက် masking လုပ်ပြီး table တစ်ခုကို အခြား connection တစ်ခုဆီ copy လုပ်ပါ — name/email/phone/address တွေက မြန်မာအခြေအနေနဲ့ ကိုက်ညီတဲ့ လက်တွေ့ကျတဲ့ fake တွေ ဖြစ်သွားမယ်၊ ဒါမှမဟုတ် hash / null / keep လုပ်လို့ရပါတယ်။ Before/after preview ပြပေးပါတယ်။ Deterministic seed က source value တစ်ခုတည်းကို fake တစ်ခုတည်းဆီ map လုပ်ပေးတာကြောင့် foreign key တွေ ကိုက်ညီနေပါမယ်။ Read-only target တွေကို ငြင်းပယ်ပြီး audit-log လုပ်ထားပါတယ်။ Production data ကို လုံခြုံတဲ့ test data အဖြစ် ပြောင်းဖို့ အကောင်းဆုံးပါ။
+
+![Demo: anonymize copy rule များနဲ့ before/after preview](images/demo-anonymize.gif)
+*UI preview က sample data နဲ့ demo GIF ပါ။*
 - **Fake data generator** — 🎲 seed ပါတဲ့ test row တွေ (1–100,000) — မြန်မာနာမည်/မြို့တွေ၊ `09…` ဖုန်းနံပါတ်တွေ၊ email၊ ငွေ၊ ရက်စွဲ၊ UUID၊ ရှိပြီးသား value တွေက enum တွေပါ။ FK column တွေက တကယ့် parent key တွေကို sample ယူပါတယ်။ အရင် preview ကြည့်ပါ။ Transaction တစ်ခုတည်းပါ။ Progress + cancel ပါပါတယ်။
 - **History analytics** — အများဆုံး run တဲ့နဲ့ အနှေးဆုံး query တွေ၊ တစ်ရက်ချင်း run အရေအတွက် chart၊ connection အလိုက် stat တွေ၊ history ရှင်းတာပါ။ Local သာဖြစ်ပြီး telemetry မရှိပါဘူး။
+- **Query diff** — SELECT result နှစ်ခုကို key column တွေနဲ့ နှိုင်းယှဉ်ပါ (added/removed/changed, CSV/JSON export)။ Read-only ပါ၊ [§6](#6-sql-runner) ကို ကြည့်ပါ။
 - **Bookmark များ** — bookmark လုပ်ထားတဲ့ row တွေဆီ ခုန်သွားပါ ([§4](#4-browsing-data) ကို ကြည့်ပါ)။
 - **Scheduled export** — [§7](#7-import-and-export) ကို ကြည့်ပါ။
 
@@ -378,6 +418,11 @@ Data directory — `--data-dir DIR`၊ မဟုတ်ရင် `$DBQB_DATA_DIR`
 | `dbqb diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Profile တွေကြား table တစ်ခုကို နှိုင်းယှဉ်ပါ (အရေအတွက်သာ) |
 | `dbqb search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Table တွေအားလုံးမှာ global text search လုပ်ပါ |
 | `dbqb quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report ပါ |
+| `dbqb redis get --profile <id\|name> [--format table\|json] <key>` | Redis key တစ်ခု ပြပါ (string/hash/list/set/zset၊ value ကို 64 KiB / entry 200 cap၊ truncation ဖော်ပြပါတယ်) |
+| `dbqb redis scan --profile <id\|name> [--pattern P] [--limit N] [--format table\|json]` | Pattern နဲ့ ကိုက်တဲ့ key တွေ စာရင်းပြပါ (default `*`၊ `--limit` default 100၊ အများဆုံး 10000) |
+| `dbqb redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | ကိုက်တဲ့ key + value တွေကို JSON export လုပ်ပါ (hash = object၊ list/set = array၊ zset = [{member,score}]) |
+| `dbqb mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Document တွေ ရှာပါ (`--limit` default 50၊ အများဆုံး 200၊ truncation report လုပ်ပါတယ်) |
+| `dbqb mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Document တွေ export လုပ်ပါ (default limit 1000၊ အများဆုံး 10000) |
 | `dbqb version` | Version ပြပါ (desktop app နဲ့ အတူတူပဲ) |
 | `dbqb help [command]` | Help၊ ဒါမှမဟုတ် ဥပမာတွေပါတဲ့ command အလိုက် help ပါ |
 
@@ -394,6 +439,12 @@ dbqb schema-doc --profile shop --format md --out schema.md
 dbqb diff --profile-a staging --profile-b prod --table users
 dbqb search --profile shop "yangon"
 dbqb quality --profile shop --table users --format json
+dbqb redis scan --profile cache --pattern "session:*" --limit 50
+dbqb redis get --profile cache session:abc --format json
+dbqb redis export --profile cache --pattern "user:*" --out users.json
+dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
+dbqb help redis
 dbqb help query
 ```
 
@@ -404,7 +455,7 @@ dbqb help query
 - `export` က `--limit` မပေးရင် cap မရှိဘဲ row အလိုက် stream လုပ်ပါတယ်။ Export မအောင်မြင်ရင် partial file ကို ဖျက်ပစ်ပါတယ်။ Default output က stdout ပါ (summary က stderr ဆီ သွားပါတယ်)။
 - `diff` က default အနေနဲ့ တစ်ဘက်ကို row အများဆုံး 50,000 scan လုပ်ပြီး truncation ကို report လုပ်ပါတယ်။ Read-only ဖြစ်လို့ ဘာမှ မရေးပါဘူး။
 - `search` cap များ — table 200၊ table တစ်ခုကို text column 50၊ hit 500 ပါ။ `--limit` က table တစ်ခုချင်းစီအတွက် hit တွေကို cap လုပ်ပါတယ် (default 20၊ အများဆုံး 100)။
-- Redis/MongoDB profile တွေက `ping` ကိုပဲ support လုပ်ပါတယ်။ SQL command တွေဆိုရင် ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပယ်ပါမယ်။
+- Redis/MongoDB profile တွေက SQL command တွေကို ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပယ်ပါတယ်။ အစား read-only `dbqb redis get|scan|export` နဲ့ `dbqb mongo find|export` verb တွေကို သုံးပါ (`ping` လည်း ရပါတယ်)။ Set/delete/insert/update verb ကို တမင် မထည့်ထားလို့ read-only profile တွေမှာလည်း အလုပ်လုပ်ပြီး ဘာမှ မပြောင်းလဲပါ။ MongoDB `--filter` က extended JSON ပါ (`{"$oid": "…"}` ရပါတယ်)။ Stdout ကို ရေးတဲ့အခါ export summary တွေက stderr ဆီ သွားလို့ pipe တွေ သန့်နေပါမယ်။
 
 Exit code များ — `0` အောင်မြင် · `1` မအောင်မြင် · `2` usage error · `3` safety-guard က ငြင်းပယ်တာပါ။ ဒါကြောင့် `dbqb` ကို script တွေထဲမှာ လုံလုံခြုံခြုံ သုံးလို့ရပါတယ် — guard ငြင်းပယ်တာနဲ့ တကယ့် failure ကို ခွဲခြားနိုင်ပါတယ်။
 
@@ -491,7 +542,7 @@ Server ရဲ့ SSH host key က `~/.ssh/known_hosts` ထဲကဟာနဲ့ 
 <a id="passphrase-protected-ssh-key-error"></a>
 ### Passphrase ခံထားတဲ့ SSH key error
 
-အခုထိ support မလုပ်သေးပါဘူး။ Tunnel အတွက် passphrase မပါတဲ့ သီးခြား key တစ်ခု သုံးပါ၊ ဒါမှမဟုတ် SSH password auth သုံးပါ (keyring ထဲမှာ သိမ်းပါတယ်)။
+v0.8.0 ကစပြီး support လုပ်ပါတယ်။ Passphrase error နဲ့ connect မအောင်မြင်ရင် သိမ်းထားတဲ့ passphrase မှားနေတာ ဒါမှမဟုတ် မရှိတာ ဖြစ်နိုင်ပါတယ် — profile ကို ပြင်ပြီး key passphrase ကို ပြန်ထည့်ပါ (ရွေးထားတဲ့ key က encrypt လုပ်ထားတာဆိုရင် field ပေါ်လာပါတယ်)၊ save လုပ်ပြီး ပြန် connect လုပ်ပါ။ **Clear passphrase** က သိမ်းထားတဲ့ secret ကို keyring ကနေ ဖျက်ပေးပါတယ်။ Passphrase ကို ဘယ်တော့မှ ပြမပေးဘဲ `app.db` ထဲမှာလည်း မသိမ်းပါ။
 
 <a id="keyring-warning-in-connections"></a>
 ### Connections ထဲက keyring သတိပေးချက်

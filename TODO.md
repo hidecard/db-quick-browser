@@ -168,3 +168,18 @@
 - [x] docs/USER_GUIDE.my.md full Myanmar equivalent, same structure
 - [x] docs/README.md index; docs/images/ screenshots from ui-preview (sample data, headless Chromium)
 - [x] Internal link/anchor check script run over README + guides (EN/MY)
+
+## Phase 10 — v0.8.0 (in preparation, not tagged/released)
+
+- [x] Passphrase-protected SSH keys (backend + form field; passphrase in OS keyring/encrypted fallback only, never returned to UI, Clear passphrase; unencrypted keys show no field)
+- [x] Inline FK hover preview (grid + row drawer parent-row popover, cached single-row fetch, Esc closes)
+- [x] Visual Query Builder tab (canvas, FK-suggested joins, WHERE/GROUP BY/HAVING/ORDER BY/LIMIT, live generated SQL, run read-only / open in SQL Runner / copy / save)
+- [x] Query-result diff (source vs target SELECT by key columns, added/removed/changed, CSV/JSON export; Power/Explore/SQL Runner entry points; read-only, no sync)
+- [x] `dbqb` Redis/MongoDB read-only CLI (`redis get|scan|export`, `mongo find|export` with `--limit`/`--pattern`/`--filter`; no mutation verbs)
+- [x] CHANGELOG.md (Keep-a-Changelog, v0.1.0–v0.7.2 from git tags/history + Unreleased v0.8.0), linked from README EN/MY
+- [x] Demo GIFs (SQL preview → confirm, anonymize) from ui-preview sample data, embedded in README + user guide EN/MY
+- [x] Packaging drafts (`packaging/`: Homebrew cask + dbqb formula, Scoop, Winget set, AUR PKGBUILD, Flatpak draft) + `scripts/update-packaging.sh` (version/sha256 placeholders, --dry-run) + docs/PACKAGING.md owner steps
+- [x] Docs EN/MY updated for v0.8.0 (passphrase SSH, FK preview, builder, query diff, Redis/Mongo CLI; stale "passphrase unsupported" claims removed); internal link check run
+- [ ] Release v0.8.0 (version bump + `v0.8.0` tag + release assets) — Smith decides; not tagged in Phase 10
+- [ ] Owner-only distribution steps (homebrew-tap repo, Scoop bucket, winget PR, AUR account, Flathub, SignPath application, Apple Developer ID + notarization) — see docs/PACKAGING.md; nothing submitted
+- [ ] Phase 10 UX in the real Wails window; passphrase key against a real SSH host; builder/diff/FK preview on live PG/MySQL
