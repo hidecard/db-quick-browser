@@ -91,3 +91,34 @@ func TestDiffQueryResultsSQLite(t *testing.T) {
 		t.Fatalf("duplicate key err = %v", err)
 	}
 }
+
+func TestBuildVisualQueryBinding(t *testing.T) {
+	a := testApp(t)
+	sessionID := connectSQLiteFixture(t, a, true)
+	req := model.QueryBuilderRequest{
+		Table:   "users",
+		Columns: []model.QBColumn{{Column: "id"}, {Column: "name"}},
+		Where: []model.QBCondition{{Column: "name", Operator: "contains",
+			Value: model.QBValue{Kind: "text", Value: "Arkar"}}},
+		Limit: 10,
+	}
+	// Session binding takes the dialect from the session.
+	result, err := a.BuildVisualQueryForSession(sessionID, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Dialect != "sqlite" ||
+		!strings.Contains(result.SQL, `FROM "users"`) {
+		t.Fatalf("result = %+v", result)
+	}
+	// Generated SQL runs through the normal guarded runner, even
+	// on the read-only session.
+	queryResult, err := a.RunQuery(sessionID, result.SQL)
+	if err != nil || queryResult.RowsReturned != 1 {
+		t.Fatalf("run generated = %+v err=%v", queryResult, err)
+	}
+	if _, err := a.BuildVisualQuery(model.QueryBuilderRequest{
+		Dialect: "oracle", Table: "users"}); err == nil {
+		t.Fatal("bad dialect accepted")
+	}
+}

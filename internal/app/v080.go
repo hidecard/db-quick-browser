@@ -9,6 +9,7 @@ import (
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/power"
 	"dbquickbrowser/internal/query"
+	"dbquickbrowser/internal/querybuilder"
 )
 
 // v0.8.0 bindings: query-result diff and visual query builder.
@@ -80,4 +81,28 @@ func (a *App) runDiffSide(s *session, sqlText, side string, limit int) (model.Qu
 		res.Rows = res.Rows[:limit]
 	}
 	return res, truncated, nil
+}
+
+// BuildVisualQuery generates SELECT SQL from structured visual
+// builder state for req.Dialect. It only generates text (runnable
+// SQL + parameterized form); running it goes through the normal
+// SQL runner with its read-only/confirm guards.
+func (a *App) BuildVisualQuery(req model.QueryBuilderRequest) (model.QueryBuilderResult, error) {
+	result, err := querybuilder.Build(req)
+	if err != nil {
+		return model.QueryBuilderResult{}, mapError(err)
+	}
+	return result, nil
+}
+
+// BuildVisualQueryForSession is BuildVisualQuery with the dialect
+// taken from the live session, so generated SQL always matches
+// the connection it will run on.
+func (a *App) BuildVisualQueryForSession(sessionID string, req model.QueryBuilderRequest) (model.QueryBuilderResult, error) {
+	s, err := a.getSession(sessionID)
+	if err != nil {
+		return model.QueryBuilderResult{}, err
+	}
+	req.Dialect = s.dialect.Name()
+	return a.BuildVisualQuery(req)
 }
