@@ -381,48 +381,11 @@ func (SQLServer) ApplyReadOnly(ctx context.Context, db *sql.DB) error {
 	return nil
 }
 
-// Classify reuses the shared classifier plus T-SQL specifics:
-// MERGE is a mutation, EXEC/EXECUTE runs a procedure (unknown
-// effects, so KindOther and read-only sessions reject it).
-func (SQLServer) Classify(sqlText string) StmtKind {
-	kind := Classify(sqlText)
-	if kind != KindOther {
-		return kind
-	}
-	word := firstKeyword(sqlText)
-	switch word {
-	case "MERGE":
-		return KindUpdate
-	case "EXEC", "EXECUTE":
-		return KindOther
-	}
-	return kind
-}
-
-func firstKeyword(sqlText string) string {
-	s := strings.TrimSpace(sqlText)
-	for {
-		switch {
-		case strings.HasPrefix(s, "--"):
-			if i := strings.IndexByte(s, '\n'); i >= 0 {
-				s = strings.TrimSpace(s[i+1:])
-				continue
-			}
-			return ""
-		case strings.HasPrefix(s, "/*"):
-			if i := strings.Index(s, "*/"); i >= 0 {
-				s = strings.TrimSpace(s[i+2:])
-				continue
-			}
-			return ""
-		}
-		break
-	}
-	if i := strings.IndexAny(s, " \t\r\n(;"); i >= 0 {
-		s = s[:i]
-	}
-	return strings.ToUpper(s)
-}
+// Classify reuses the shared classifier, which already covers the
+// T-SQL specifics: MERGE is a mutation (including after a CTE) and
+// EXEC/EXECUTE is KindOther, so read-only sessions reject procedure
+// calls whose effects are unknown.
+func (SQLServer) Classify(sqlText string) StmtKind { return Classify(sqlText) }
 
 func (SQLServer) ServerVersion(ctx context.Context, db *sql.DB) (string, error) {
 	var version, edition sql.NullString

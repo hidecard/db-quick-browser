@@ -256,9 +256,12 @@ func generateRows(d drivers.Dialect, cols []resolvedColumn,
 	gens := make([]*generator, len(cols))
 	fkOrder := make([][]int, len(cols)) // shuffled sample indexes (unique FK)
 	for i, rc := range cols {
+		// #nosec G404 G115 -- seeded fake-data generation must be
+		// deterministic; the seed bit pattern is the input, and no
+		// security decision depends on this randomness.
 		rng := rand.New(rand.NewPCG(
-			uint64(seed)+uint64(i)*0x9E3779B97F4A7C15,
-			uint64(seed)^0xA0761D6478BD642F+uint64(i)))
+			uint64(seed)+uint64(i)*0x9E3779B97F4A7C15,  // #nosec G115
+			uint64(seed)^0xA0761D6478BD642F+uint64(i))) // #nosec G115
 		gens[i] = &generator{
 			rng: rng, col: rc.col, plan: rc.plan, unique: rc.unique,
 		}

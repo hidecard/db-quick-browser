@@ -207,9 +207,7 @@ func SuggestFromExplain(d drivers.Dialect, sqlText string,
 			if len(columns) == 0 {
 				// Fall back to columns named in the plan detail
 				// (e.g. PG "filter: (city = 'Yangon'::text)").
-				for _, ident := range identRe.FindAllString(node.Detail, -1) {
-					columns = append(columns, ident)
-				}
+				columns = append(columns, identRe.FindAllString(node.Detail, -1)...)
 				columns = validColumns(detail, columns)
 			}
 			if len(columns) > 3 {

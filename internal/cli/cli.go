@@ -457,7 +457,7 @@ func (e *env) writeOut(out, content, summary string) error {
 		}
 		return nil
 	}
-	if err := os.WriteFile(out, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(out, []byte(content), 0o600); err != nil {
 		return err
 	}
 	if summary != "" {

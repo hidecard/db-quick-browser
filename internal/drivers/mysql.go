@@ -162,6 +162,7 @@ func execOnConn(ctx context.Context, conn driver.Conn, query string) error {
 		_, err := ec.ExecContext(ctx, query, nil)
 		return err
 	}
+	//lint:ignore SA1019 fallback for drivers without ExecerContext; the context path above is preferred
 	if ex, ok := conn.(driver.Execer); ok {
 		_, err := ex.Exec(query, nil)
 		return err
@@ -171,6 +172,7 @@ func execOnConn(ctx context.Context, conn driver.Conn, query string) error {
 		return err
 	}
 	defer stmt.Close()
+	//lint:ignore SA1019 fallback for drivers without StmtExecContext
 	_, err = stmt.Exec(nil)
 	return err
 }

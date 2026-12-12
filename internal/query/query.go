@@ -259,6 +259,20 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 		return model.QueryResult{}, model.NewError("empty_query", "Query is empty", "", false)
 	}
 	kind := d.Classify(trimmed)
+	// Multi-statement guard: RunQueryCap executes exactly one
+	// statement. Without this, "SELECT 1; DELETE FROM t" classifies
+	// as SELECT and batch-executing drivers (SQL Server, PostgreSQL
+	// simple protocol) would run the DELETE even on a read-only
+	// profile. Callers that accept several statements (tab runner,
+	// CLI) split first and call once per statement. DDL is exempt:
+	// CREATE TRIGGER/PROCEDURE bodies legitimately contain
+	// semicolons, and read-only sessions reject DDL below anyway.
+	if kind != drivers.KindDDL && len(SplitStatements(d.Name(), trimmed)) > 1 {
+		return model.QueryResult{}, model.NewError(
+			"multi_statement",
+			"Only one statement can run here — use the SQL tab runner for multiple statements",
+			"statement kind: "+string(kind), false)
+	}
 	if readOnly && kind != drivers.KindSelect {
 		return model.QueryResult{}, model.NewError(
 			"read_only",

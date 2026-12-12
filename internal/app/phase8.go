@@ -257,7 +257,7 @@ func (a *App) SaveTextFile(filename, content string) (string, error) {
 	if path == "" {
 		return "", nil
 	}
-	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		return "", mapError(err)
 	}
 	return path, nil
@@ -525,7 +525,7 @@ func (a *App) runSchedule(sc model.ExportSchedule) model.ScheduleRun {
 	if err != nil {
 		return fail(err)
 	}
-	if err := os.MkdirAll(sc.Folder, 0o755); err != nil {
+	if err := os.MkdirAll(sc.Folder, 0o750); err != nil {
 		return fail(err)
 	}
 	now := time.Now()

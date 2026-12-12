@@ -308,7 +308,7 @@ func charValue(v any) byte {
 			return val[0]
 		}
 	case int64:
-		return byte(val)
+		return byte(val & 0xff)
 	}
 	return 0
 }

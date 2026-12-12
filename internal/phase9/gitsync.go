@@ -53,7 +53,7 @@ func validateSyncDir(dir string, mustExist bool) (string, error) {
 func runGit(dir string, timeout time.Duration, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed binary, no shell, internal arg list
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 	out, err := cmd.CombinedOutput()
@@ -151,7 +151,7 @@ func GitSyncInit(dir, remote string) (model.GitSyncResult, error) {
 	if strings.ContainsAny(remote, "\n\r\x00") || strings.HasPrefix(remote, "-") {
 		return model.GitSyncResult{}, model.NewError("validation", "Invalid remote URL", "", false)
 	}
-	if err := os.MkdirAll(abs, 0o755); err != nil {
+	if err := os.MkdirAll(abs, 0o750); err != nil {
 		return model.GitSyncResult{}, err
 	}
 	if !isGitRepo(abs) {
@@ -301,7 +301,7 @@ func ExportSavedQueriesToDir(dir string, queries []model.SavedQuery) (model.GitS
 	if err != nil {
 		return model.GitSyncResult{}, err
 	}
-	if err := os.MkdirAll(abs, 0o755); err != nil {
+	if err := os.MkdirAll(abs, 0o750); err != nil {
 		return model.GitSyncResult{}, err
 	}
 	used := map[string]bool{}
@@ -323,7 +323,7 @@ func ExportSavedQueriesToDir(dir string, queries []model.SavedQuery) (model.GitS
 		b.WriteString("\n")
 		b.WriteString(strings.TrimSpace(q.SQL))
 		b.WriteString("\n")
-		if err := os.WriteFile(filepath.Join(abs, filename), []byte(b.String()), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(abs, filename), []byte(b.String()), 0o600); err != nil {
 			return model.GitSyncResult{}, err
 		}
 		written[filename] = true

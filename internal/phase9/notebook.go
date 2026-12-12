@@ -90,7 +90,7 @@ func SaveNotebookFile(path string, nb model.Notebook) (string, error) {
 		return "", err
 	}
 	data = append(data, '\n')
-	if err := os.WriteFile(path, data, 0o644); err != nil {
+	if err := os.WriteFile(path, data, 0o600); err != nil {
 		return "", err
 	}
 	return path, nil

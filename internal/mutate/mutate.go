@@ -43,7 +43,7 @@ type Planned struct {
 
 // sensitiveColumn matches column names whose values are masked in previews
 // and the audit log.
-var sensitiveColumn = regexp.MustCompile(`(?i)password|passwd|secret|token|api[_-]?key|private[_-]?key`)
+var sensitiveColumn = regexp.MustCompile(`(?i)password|passwd|pwd|secret|token|api[_-]?key|private[_-]?key|credential|auth[_-]?(hash|token|key|code)|hash|salt|bearer|(^|_)session($|_)|cookie|cvv|card[_-]?number|credit[_-]?card|ssn|national[_-]?id|(^|_)pin($|_)|otp`)
 
 // Plan validates cs against detail and builds the statements. Order is
 // inserts, then updates, then deletes (new parent rows exist before

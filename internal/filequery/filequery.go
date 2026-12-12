@@ -107,7 +107,7 @@ func OpenWithCap(ctx context.Context, path, tempDir string, capRows int64) (mode
 	if tempDir == "" {
 		tempDir = TempDir()
 	}
-	if err := os.MkdirAll(tempDir, 0o755); err != nil {
+	if err := os.MkdirAll(tempDir, 0o750); err != nil {
 		return model.DataFileResult{}, model.NewError("internal",
 			"Could not create the temp folder for file imports", err.Error(), true)
 	}

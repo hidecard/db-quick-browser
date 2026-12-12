@@ -451,13 +451,13 @@ func (g *generator) lorem() string {
 func (g *generator) uuid(seq int) string {
 	var b [16]byte
 	for i := range b {
-		b[i] = byte(g.rng.IntN(256))
+		b[i] = byte(g.rng.IntN(256) & 0xff)
 	}
 	if g.unique {
-		b[12] ^= byte(seq >> 24)
-		b[13] ^= byte(seq >> 16)
-		b[14] ^= byte(seq >> 8)
-		b[15] ^= byte(seq)
+		b[12] ^= byte((seq >> 24) & 0xff)
+		b[13] ^= byte((seq >> 16) & 0xff)
+		b[14] ^= byte((seq >> 8) & 0xff)
+		b[15] ^= byte(seq & 0xff)
 	}
 	b[6] = (b[6] & 0x0f) | 0x40 // version 4
 	b[8] = (b[8] & 0x3f) | 0x80 // variant

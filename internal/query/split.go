@@ -87,11 +87,18 @@ func SplitStatements(dialectName, sqlText string) []model.StatementSpan {
 		case c == '[':
 			hasCode = true
 			i++
-			for i < len(r) && r[i] != ']' {
+			// T-SQL bracket identifier; ]] is an escaped ], so
+			// [a]];b] is one identifier, not a statement boundary.
+			for i < len(r) {
+				if r[i] == ']' {
+					if i+1 < len(r) && r[i+1] == ']' {
+						i += 2
+						continue
+					}
+					i++ // closing ]
+					break
+				}
 				i++
-			}
-			if i < len(r) {
-				i++ // closing ]
 			}
 		case postgres && c == '$':
 			if tag, ok := dollarTagRunes(r[i:]); ok {

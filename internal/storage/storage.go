@@ -163,7 +163,7 @@ func schemaVersionOf(db *sql.DB) int {
 //     backup is taken; a fresh backup is also taken after every
 //     successful open so recovery always has a recent copy.
 func Open(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
 		return nil, err
 	}
 	note := ""
@@ -353,7 +353,7 @@ func (s *Store) migrate() error {
 	if err != nil {
 		return err
 	}
-	for col, decl := range map[string]string{
+	for col, decl := range map[string]string{ // #nosec G101 -- column names only; secret values live in the secrets store
 		"ssh_enabled":         "INTEGER NOT NULL DEFAULT 0",
 		"ssh_host":            "TEXT NOT NULL DEFAULT ''",
 		"ssh_port":            "INTEGER NOT NULL DEFAULT 0",
