@@ -10,10 +10,7 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
-## [Unreleased] — v0.8.0 in preparation
-
-Not tagged or released yet. The version in `wails.json` still reads
-0.7.2 until the release bump.
+## [0.8.0] - 2026-12-12
 
 ### Added
 
@@ -206,7 +203,8 @@ Not tagged or released yet. The version in `wails.json` still reads
   with sample data.
 - README, CI workflow and packaging (.exe/.deb/.dmg).
 
-[Unreleased]: https://github.com/hidecard/db-quick-browser/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/hidecard/db-quick-browser/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/hidecard/db-quick-browser/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/hidecard/db-quick-browser/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/hidecard/db-quick-browser/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/hidecard/db-quick-browser/compare/v0.6.0...v0.7.0

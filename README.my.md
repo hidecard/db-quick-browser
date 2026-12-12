@@ -19,7 +19,10 @@ pure-Go `dbqb` command-line companion လည်း ပါဝင်ပါတယ�
 အသုံးပြုဖို့ ရည်ရွယ်ထားတာပါ — database ဖွင့်၊ table တွေကြည့်၊ query
 တစ်ခု run၊ ပြီးရင် ထွက်။ DBeaver clone မဟုတ်ပါဘူး။
 
-> **အခြေအနေ: v0.7.2 ထုတ်ပြီးပါပြီ — Phase 9.** Phase 9 မှာ
+> **အခြေအနေ: v0.8.0 ထုတ်ပြီးပါပြီ — Phase 10.** Phase 10 မှာ
+> passphrase ခံထားတဲ့ SSH key များ၊ inline FK hover preview၊
+> Visual Query Builder၊ query-result diff နဲ့ read-only
+> `dbqb redis` / `dbqb mongo` CLI command များ ပါဝင်ပါတယ်။ Phase 9 မှာ
 > **Explore** tab (global search, data quality, schema docs, SQL
 > notebooks, formatter/linter, offline geo map, pgvector similarity,
 > saved-query Git sync, Redis/MongoDB browsers, data files,
@@ -33,11 +36,6 @@ pure-Go `dbqb` command-line companion လည်း ပါဝင်ပါတယ�
 > [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md) ·
 > Release history: [CHANGELOG.md](CHANGELOG.md)
 >
-> **Unreleased (v0.8.0 ပြင်ဆင်နေဆဲ၊ tag မလုပ်ရသေးပါ):**
-> passphrase ခံထားတဲ့ SSH key များ၊ inline FK hover preview၊
-> Visual Query Builder tab၊ query-result diff နဲ့ read-only
-> `dbqb redis` / `dbqb mongo` CLI command များ —
-> [CHANGELOG.md](CHANGELOG.md#unreleased--v080-in-preparation) ကို ကြည့်ပါ။
 
 <img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
 
@@ -578,7 +576,7 @@ check ပဲ ဖြစ်ပါတယ်)။
 Prebuilt binary တွေကို `main` သို့ push တိုင်းအတွက် GitHub Actions က
 ထုတ်လုပ်ပြီး `v*` tag တိုင်းအတွက် GitHub Release မှာ ပူးတွဲထားပါတယ်။
 
-- **Release များ** (tagged version များ, နောက်ဆုံး **v0.7.2**):
+- **Release များ** (tagged version များ, နောက်ဆုံး **v0.8.0**):
   https://github.com/hidecard/db-quick-browser/releases
 - **နောက်ဆုံး build artifact များ** (push မည်သည့်ဟာမဆို):
   [Build workflow](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
@@ -650,8 +648,8 @@ wails build -platform linux/amd64 -tags webkit2_41 -trimpath # Linux binary
 wails build -platform darwin/universal -trimpath             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/db-quick-browser 0.7.2 dist-artifacts
-./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.7.2 dist-artifacts
+./scripts/package-deb.sh build/bin/db-quick-browser 0.8.0 dist-artifacts
+./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.8.0 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
@@ -718,7 +716,7 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/storage   app.db: profiles, history, audit, settings,
    │                      schedules, bookmarks (schema v6)
    ├── internal/jsonutil  Shared JSON helpers
-   ├── internal/version   Single version constant (0.7.2)
+   ├── internal/version   Single version constant (0.8.0)
    └── internal/model     DTOs + AppError (the binding contract)
 ```
 
@@ -791,7 +789,7 @@ Build environment မှာ စမ်းသပ်အတည်ပြုထား�
   drive-through (skip link, sidebar Enter, tab arrow များ, grid arrow
   များ, More menu, palette, dialog trap/focus-return) pass ပါတယ်;
   390px သို့မဟုတ် 1280px မှာ horizontal overflow မရှိပါ။
-- `dbqb` smoke: `dbqb version` → `dbqb 0.7.2`; `dbqb help` ကို ဒီ
+- `dbqb` smoke: `dbqb version` → `dbqb 0.8.0`; `dbqb help` ကို ဒီ
   README ရဲ့ CLI section နဲ့ တိုက်ဆိုင် စမ်းသပ်ထားပါတယ်။
 
 **မစမ်းသပ်ရသေးပါ:** တကယ့် Wails desktop window ကို launch လုပ်ခြင်း
