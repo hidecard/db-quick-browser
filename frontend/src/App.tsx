@@ -200,7 +200,8 @@ export default function App() {
   const [tableCap, setTableCap] = useState(200);
   const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
-  const [sideCollapsed, setSideCollapsed] = useState(false);
+  const [sideCollapsed, setSideCollapsed] = useState(() => window.innerWidth <= 860);
+  const closeSideOnSmall = () => { if (window.innerWidth <= 860) setSideCollapsed(true); };
 
   const pendingCount = Object.keys(pending).length;
   const selectedCount = Object.keys(selected).length;
@@ -676,13 +677,14 @@ export default function App() {
         else if (longEdit) setLongEdit(null);
         else if (insertState) setInsertState(null);
         else if (editingId) setEditingId(null);
+        else if (!sideCollapsed && window.innerWidth <= 860) setSideCollapsed(true);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [undoPending, refreshSchema, tab, showFake, showImport, showPalette, exportCtx, showBackup, codegenTable,
     statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy,
-    rowDetail, longEdit, insertState, editingId]);
+    rowDetail, longEdit, insertState, editingId, sideCollapsed]);
 
   const startEdit = (row: Cell[], cell: Cell, column: ColumnInfo) => {
     if (!detail || !canEdit || column.pk || cell.kind === 'bytes') return;
@@ -1019,6 +1021,7 @@ export default function App() {
 
   const openTableFromSidebar = (name: string) => {
     if (session && guardPending()) {
+      closeSideOnSmall();
       setNavStack([]);
       changeTab('grid');
       void openTable(session, name).catch((e) => setError(errorMessage(e)));
@@ -1139,9 +1142,9 @@ export default function App() {
         )}
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
         <span className="sp" />
-        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings">⚙ Settings</button>
-        <button className="btn small" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts (?)">? Shortcuts</button>
-        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Open command palette">Search <span className="kbd-key">Ctrl+K</span></button>
+        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings">⚙<span className="btn-label"> Settings</span></button>
+        <button className="btn small" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts (?)">?<span className="btn-label"> Shortcuts</span></button>
+        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Open command palette"><span className="btn-label">Search </span><span className="kbd-key">Ctrl+K</span></button>
       </header>
 
       <nav className="tabs" role="tablist" aria-label="Main views">
@@ -1153,6 +1156,7 @@ export default function App() {
       </nav>
 
       <div className="body">
+        {!sideCollapsed && <div className="side-backdrop" aria-hidden="true" onClick={() => setSideCollapsed(true)} />}
         <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
           <h4>CONNECTIONS</h4>
           {profiles.length === 0 && <p className="hint">No profiles yet — add one in the Connections tab.</p>}
@@ -1166,7 +1170,7 @@ export default function App() {
                     ? 'conn highlight'
                     : 'conn'
               }
-              onClick={() => void connect(p)}
+              onClick={() => { closeSideOnSmall(); void connect(p); }}
               title={profileSummary(p)}
             >
               <span>{driverIcon(p.driver)}</span>
@@ -1412,8 +1416,8 @@ export default function App() {
                             </th>
                           )}
                           <th className="row-actions" title="Row actions"> </th>
-                          {page.columns.map((c) => (
-                            <th key={c.name} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
+                          {page.columns.map((c, ci) => (
+                            <th key={c.name} className={ci === 0 ? 'col-first' : undefined} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
                               {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
                               {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
                               <button
@@ -1513,6 +1517,7 @@ export default function App() {
                                     tabIndex={focusCell.r === i && focusCell.c === j ? 0 : -1}
                                     onFocus={() => setFocusCell({ r: i, c: j })}
                                     className={[
+                                      j === 0 ? 'col-first' : '',
                                       col.pk ? 'pk' : '',
                                       pend ? 'pending' : '',
                                       ['int', 'float', 'decimal'].includes(display.kind) ? 'cell-num' : '',
@@ -1928,16 +1933,16 @@ export default function App() {
 
       <footer className="statusbar" aria-label="Status">
         <span className={session ? 'status-dot on' : 'status-dot'} aria-hidden="true" />
-        <span>{session ? session.profileName : 'Not connected'}</span>
-        {session && <span className="status-sep">{driverLabel(session.driver)} {session.serverVersion}</span>}
+        <span className="status-name">{session ? session.profileName : 'Not connected'}</span>
+        {session && <span className="status-sep status-p3">{driverLabel(session.driver)} {session.serverVersion}</span>}
         {session && (
           <span className={readOnly ? 'status-ro' : 'status-sep'}>
             {readOnly ? 'Read-only' : 'Read-write'}
           </span>
         )}
-        {detail && tab === 'grid' && <span className="status-sep">{detail.table.name}</span>}
+        {detail && tab === 'grid' && <span className="status-sep status-p2">{detail.table.name}</span>}
         {page && tab === 'grid' && (
-          <span className="status-sep">
+          <span className="status-sep status-p2">
             Page {page.page} · {page.rows.length} rows{page.hasMore ? ' · more available' : ''}
             {typeof page.durationMs === 'number' ? ` · ${page.durationMs} ms` : ''}
           </span>
@@ -1945,7 +1950,7 @@ export default function App() {
         <span className="sp" />
         {busy && <span className="status-busy" role="status">Working…</span>}
         {pendingCount > 0 && <span className="status-pending">{pendingCount} pending change{pendingCount === 1 ? '' : 's'}</span>}
-        <span className="status-sep">{profiles.length} profile{profiles.length === 1 ? '' : 's'}</span>
+        <span className="status-sep status-p3">{profiles.length} profile{profiles.length === 1 ? '' : 's'}</span>
       </footer>
 
       {longEdit && (longEdit.isJson ? (

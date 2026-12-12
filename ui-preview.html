@@ -7,7 +7,8 @@
 body{background:#020617;color:#e5edf7;padding:14px}
 .note{max-width:980px;margin:0 auto 12px;font-size:14px;color:#9fb0c7;line-height:1.65}
 .note b{color:#e5edf7}
-.win{max-width:980px;margin:0 auto;background:#0f172a;border:1px solid #2b3d5c;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.frame-wrap{overflow-x:auto;padding-bottom:6px}
+.win{container-type:inline-size;position:relative;width:min(1280px,100%);margin:0 auto;transition:width .25s ease;background:#0f172a;border:1px solid #2b3d5c;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
 .titlebar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#16233c;border-bottom:1px solid #2b3d5c}
 .app-mark{color:#2dd4bf;display:inline-flex}
 .titlebar .t{font-size:14px;font-weight:700}
@@ -66,15 +67,38 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
 .view{display:none}.view.on{display:block}
 .empty{max-width:520px;margin:36px auto;text-align:center;padding:32px 26px;border:1px dashed #2b3d5c;border-radius:16px;background:#111c30}
 .empty h2{font-size:19px;margin:12px 0 8px}.empty p{color:#9fb0c7;line-height:1.65;font-size:14px}
-@media(max-width:700px){.side{display:none}.body{min-height:0}body{padding:8px}.row2{grid-template-columns:1fr}.title-session{display:none}}
+.device-bar{display:flex;gap:8px;flex-wrap:wrap;max-width:1280px;margin:0 auto 12px;align-items:center}
+.device-bar .lbl{font-size:13px;color:#9fb0c7;font-weight:600}
+.dev-btn{background:#16233c;border:1px solid #2b3d5c;color:#9fb0c7;border-radius:99px;padding:7px 14px;font-size:13px;cursor:pointer}
+.dev-btn.on{background:#0d9488;border-color:#0d9488;color:#fff;font-weight:700}
+.burger{display:none;background:none;border:1px solid #2b3d5c;border-radius:8px;color:#cbd5e1;width:34px;height:34px;cursor:pointer;flex:none}
+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tab{flex:none;white-space:nowrap}
+.titlebar{flex-wrap:nowrap}.titlebar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statusbar{flex-wrap:nowrap;overflow:hidden}.statusbar>*{white-space:nowrap}
+@container (max-width:900px){.side{width:208px}.title-session{display:none}.main{padding:14px}}
+@container (max-width:860px){
+ .burger{display:inline-flex;align-items:center;justify-content:center}
+ .side{position:absolute;top:0;bottom:0;left:0;z-index:30;width:min(300px,86%);transform:translateX(-105%);transition:transform .2s ease;box-shadow:16px 0 40px rgba(0,0,0,.5)}
+ .side.open{transform:none}
+ .body{position:relative;min-height:0}
+}
+@container (max-width:768px){.status-p3{display:none}.toolbar .search{flex-basis:100%;order:10}}
+@container (max-width:640px){.row2{grid-template-columns:1fr}.main{padding:12px}.card{padding:14px}.tab{padding:8px 11px}.btn-label{display:none}}
+@container (max-width:520px){.status-p2{display:none}}
+@media(max-width:700px){body{padding:8px}}
 </style></head><body>
+<div class="device-bar"><span class="lbl">Responsive demo — window width:</span>
+<button class="dev-btn on" data-w="1280">1280 Desktop</button>
+<button class="dev-btn" data-w="768">768 Tablet / split</button>
+<button class="dev-btn" data-w="390">390 Phone</button></div>
 <p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections</b>. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
-<div class="win">
+<div class="frame-wrap"><div class="win" id="win">
   <div class="titlebar">
+    <button class="burger" id="burger" aria-label="Toggle sidebar">☰</button>
     <span class="app-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" stroke-width="1.8"/></svg></span>
     <span class="t">DB Quick-Browser</span>
     <span class="title-session" id="tsession">atuthin-local <span>SQLite</span></span>
-    <button class="kbd">Search Ctrl+K</button>
+    <button class="kbd"><span class="btn-label">Search </span>Ctrl+K</button>
   </div>
   <nav class="tabs" role="tablist">
     <button class="tab on" data-v="grid" role="tab">Data Grid</button>
@@ -166,11 +190,12 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
   </div>
   <footer class="statusbar">
     <span class="status-dot"></span><span id="sname">atuthin-local</span>
-    <span class="status-sep" id="sdriver">SQLite</span>
+    <span class="status-sep status-p3" id="sdriver">SQLite</span>
     <span class="status-ro" id="sro">Read-only</span>
-    <span class="status-sep" id="stable">users · Page 1 · 4 rows · 12 ms</span>
-    <span style="flex:1"></span><span class="status-sep">3 profiles</span>
+    <span class="status-sep status-p2" id="stable">users · Page 1 · 4 rows · 12 ms</span>
+    <span style="flex:1"></span><span class="status-sep status-p3">3 profiles</span>
   </footer>
+</div>
 </div>
 <script>
 const DATA={
@@ -208,3 +233,16 @@ document.querySelectorAll('.conn').forEach(b=>b.onclick=()=>{
  document.getElementById('sro').style.display=prod?'inline':'none';
  document.getElementById('tsession').innerHTML=b.dataset.name+" <span>"+b.dataset.driver+(prod?" · read-only":"")+"</span>";});
 </script></body></html>
+
+<script>
+document.querySelectorAll('.dev-btn').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.dev-btn').forEach(x=>x.classList.toggle('on',x===b));
+  const w=+b.dataset.w, win=document.getElementById('win');
+  win.style.width='min('+w+'px,100%)';
+  if(w>860) document.querySelector('.side').classList.remove('open');
+});
+document.getElementById('burger').onclick=()=>document.querySelector('.side').classList.toggle('open');
+document.querySelectorAll('.conn,.tbl').forEach(el=>el.addEventListener('click',()=>{
+  if(document.getElementById('win').clientWidth<=860) document.querySelector('.side').classList.remove('open');
+}));
+</script>

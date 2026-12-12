@@ -386,6 +386,8 @@ export function ErdView({
   const [query, setQuery] = useState('');
   const [view, setView] = useState({ x: 0, y: 0, k: 1 });
   const dragRef = useRef<{ sx: number; sy: number; vx: number; vy: number; moved: boolean } | null>(null);
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ dist: number; k: number } | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   useEffect(() => {
     const el = svgRef.current;
@@ -445,17 +447,45 @@ export function ErdView({
             ref={svgRef}
             className="erd-svg" role="img" aria-label={`ERD graph with ${layout.nodes.length} tables`}
             onPointerDown={(e) => {
-              dragRef.current = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false };
+              pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
               (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
+              if (pointersRef.current.size === 2) {
+                const [a, b] = [...pointersRef.current.values()];
+                pinchRef.current = { dist: Math.hypot(a.x - b.x, a.y - b.y), k: view.k };
+                dragRef.current = null;
+              } else {
+                dragRef.current = { sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y, moved: false };
+              }
             }}
             onPointerMove={(e) => {
+              if (pointersRef.current.has(e.pointerId)) {
+                pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+              }
+              if (pinchRef.current && pointersRef.current.size === 2) {
+                const [a, b] = [...pointersRef.current.values()];
+                const dist = Math.hypot(a.x - b.x, a.y - b.y);
+                if (dist > 0) {
+                  const k = Math.min(2.5, Math.max(0.15, pinchRef.current.k * (dist / pinchRef.current.dist)));
+                  setView((v) => ({ ...v, k }));
+                }
+                return;
+              }
               const d = dragRef.current;
               if (!d) return;
               const dx = e.clientX - d.sx; const dy = e.clientY - d.sy;
               if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
               if (d.moved) setView((v) => ({ ...v, x: d.vx + dx, y: d.vy + dy }));
             }}
-            onPointerUp={() => { window.setTimeout(() => { dragRef.current = null; }, 0); }}
+            onPointerUp={(e) => {
+              pointersRef.current.delete(e.pointerId);
+              if (pointersRef.current.size < 2) pinchRef.current = null;
+              window.setTimeout(() => { dragRef.current = null; }, 0);
+            }}
+            onPointerCancel={(e) => {
+              pointersRef.current.delete(e.pointerId);
+              pinchRef.current = null;
+              dragRef.current = null;
+            }}
           >
             <defs>
               <marker id="erd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
