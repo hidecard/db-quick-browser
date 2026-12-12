@@ -159,3 +159,12 @@
 - [x] Group 3 error recovery: connection-loss classification + backoff (internal/recovery), reconnect banner + auto-reconnect (session/SSH/read-only re-applied, 30s heartbeat ping), writes never auto-retried (unknown-outcome message), session restore extended (Explore section, sidebar, notebook draft autosave + unsaved warning; remote never auto-connects), app.db integrity_check + rotating backups (last 3, pre-migration + post-open) + corruption restore with corrupt file preserved; tests for classification/backoff, backup/corruption, persist/restore, reconnect
 - [x] Group 3 docs: README verification status (live evidence, size/perf numbers, CI live job, a11y + recovery), ui-preview reconnect banner sample
 - [ ] Quality batch UX in the real Wails window (reconnect banner against a real dropped server, keyboard path in WebView); Oracle MySQL; real desktop installers
+
+## Documentation (EN + MY, after v0.7.1)
+
+- [x] README.md polished (EN/MY cross-links, release badge, quick start, screenshots, guide links, stale CLI/JS-size claims fixed)
+- [x] README.my.md full Myanmar equivalent
+- [x] docs/USER_GUIDE.md complete English user guide (install → CLI → safety → troubleshooting → glossary)
+- [x] docs/USER_GUIDE.my.md full Myanmar equivalent, same structure
+- [x] docs/README.md index; docs/images/ screenshots from ui-preview (sample data, headless Chromium)
+- [x] Internal link/anchor check script run over README + guides (EN/MY)

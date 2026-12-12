@@ -1,0 +1,561 @@
+# DB Quick-Browser — အသုံးပြုသူလမ်းညွှန်
+
+[English](USER_GUIDE.md) | **မြန်မာ** · [README](../README.md) · [README (မြန်မာ)](../README.my.md)
+
+ဒီလမ်းညွှန်မှာ **DB Quick-Browser v0.7.1** ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ Power နဲ့ Explore tab တွေ၊ `dbqb` command-line companion၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
+
+ဒီလမ်းညွှန်ထဲက screenshot တွေက interactive UI preview ကနေ ယူထားတာဖြစ်ပြီး **sample data (နမူနာ data)** သာ ပြထားပါတယ် — layout ကို ပြဖို့အတွက်ဖြစ်ပြီး တကယ့် database မဟုတ်ပါဘူး။
+
+<a id="contents"></a>
+## မာတိကာ
+
+- [1. Install လုပ်ခြင်း](#1-install)
+- [2. ပထမဆုံးအကြိမ် ဖွင့်ခြင်း](#2-first-run)
+- [3. Connection များ](#3-connections)
+- [4. Data ကြည့်ရှုခြင်း](#4-browsing-data)
+- [5. Data ကို လုံလုံခြုံခြုံ ပြင်ဆင်ခြင်း](#5-editing-data-safely)
+- [6. SQL runner](#6-sql-runner)
+- [7. Import နှင့် export](#7-import-and-export)
+- [8. Backup နှင့် restore](#8-backup-and-restore)
+- [9. Table designer နှင့် ERD](#9-table-designer-and-erd)
+- [10. Schema compare နှင့် migration များ](#10-schema-compare-and-migrations)
+- [11. Power tool များ](#11-power-tools)
+- [12. Explore](#12-explore)
+- [13. Redis နှင့် MongoDB](#13-redis-and-mongodb)
+- [14. Data file များ (Parquet / CSV / JSON)](#14-data-files-parquet--csv--json)
+- [15. Theme နှင့် settings](#15-themes-and-settings)
+- [16. Command line (`dbqb`)](#16-command-line-dbqb)
+- [17. Keyboard shortcut များ](#17-keyboard-shortcuts)
+- [18. လုံခြုံရေး — read-only ဆိုတာ တကယ် read-only ပါ](#18-safety-read-only-means-read-only)
+- [19. ပြဿနာဖြေရှင်းခြင်းနှင့် အမေးများသောမေးခွန်းများ](#19-troubleshooting-and-faq)
+- [20. ဝေါဟာရ ရှင်းလင်းချက်](#20-glossary)
+
+<a id="1-install"></a>
+## 1. Install လုပ်ခြင်း
+
+သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v0.7.1**)။
+
+| Platform | File | Install လုပ်ပုံ |
+|---|---|---|
+| Windows | `db-quick-browser_<version>_windows_amd64_installer.exe` | Installer ကို run ပါ |
+| Windows (portable) | `db-quick-browser_<version>_windows_amd64.exe` | တန်းပြီး run လိုက်ပါ — install လုပ်စရာ မလိုပါဘူး |
+| Linux (Debian/Ubuntu) | `db-quick-browser_<version>_amd64.deb` | `sudo apt install ./db-quick-browser_<version>_amd64.deb` |
+| Linux (အခြား) | `db-quick-browser_<version>_linux_amd64.tar.gz` | Extract လုပ်ပြီး binary ကို run ပါ (GTK 3 + WebKitGTK 4.1 လိုပါတယ်) |
+| macOS | `db-quick-browser_<version>_macos.dmg` | ဖွင့်ပြီး app ကို Applications ထဲ ဆွဲထည့်ပါ |
+| macOS (zip) | `db-quick-browser_<version>_macos_app.zip` | Unzip လုပ်ပြီး run ပါ |
+| CLI (အားလုံး) | `dbqb_<version>_<os>` | `PATH` ထဲ ထည့်ထားပါ ([§16](#16-command-line-dbqb) ကို ကြည့်ပါ) |
+
+လိုအပ်ချက်များ —
+
+- **Windows** မှာ WebView2 runtime လိုပါတယ် (Windows 11 နဲ့ Windows 10 စက်အများစုမှာ ကြိုပြီး ပါပြီးသားပါ)။
+- **Linux** မှာ GTK 3 နဲ့ WebKitGTK 4.1 လိုပါတယ် (`.deb` file မှာ ကြေညာထားပြီးသားပါ)။
+- **macOS** build က universal ပါ (Apple Silicon + Intel နှစ်မျိုးလုံး ရပါတယ်)။
+
+> ⚠️ **Build တွေက unsigned ပါ။** ပထမဆုံးအကြိမ် run တဲ့အခါ Windows SmartScreen က သတိပေးချက် ပြနိုင်ပါတယ် — **More info → Run anyway** ကို နှိပ်ပါ။ macOS မှာတော့ Gatekeeper ကြောင့် ပထမဆုံးအကြိမ်မှာ **app ကို right-click → Open** လုပ်ရပါမယ်။ Unsigned build တွေမှာ ဒါမျိုး ဖြစ်တတ်ပါတယ်၊ [ပြဿနာဖြေရှင်းခြင်း](#19-troubleshooting-and-faq) ကို ကြည့်ပါ။
+
+<a id="2-first-run"></a>
+## 2. ပထမဆုံးအကြိမ် ဖွင့်ခြင်း
+
+![Data grid](images/grid.png)
+*UI preview က sample data ပါ။*
+
+ပထမဆုံးအကြိမ် ဖွင့်လိုက်တဲ့အခါ အဆင့် ၃ ဆင့်ပါတဲ့ **onboarding** အတိုလေး ပေါ်လာပါမယ် —
+
+1. Database တစ်ခု ဒါမှမဟုတ် data file တစ်ခုကို **ချိတ်ဆက်ပါ**။
+2. Table တွေကို grid ထဲမှာ **ကြည့်ရှုပါ**။
+3. SQL၊ search နဲ့ tool တွေနဲ့ **Query / Explore လုပ်ပါ**။
+
+ပြီးရင် ပိတ်လိုက်ပါ။ Command palette (`Ctrl+K` → "onboarding") ကနေ အချိန်မရွေး ပြန်ဖွင့်လို့ ရပါတယ်။
+
+Window layout က ဒီလိုပါ —
+
+- **Titlebar** — app နာမည်၊ လက်ရှိ session (profile · driver · read-only)၊ sidebar toggle၊ `Ctrl+K` search ခလုတ်။
+- **Sidebar** — connection profile တွေ (group filter ပါပြီး)၊ pin လုပ်ထားတဲ့ table တွေ၊ row အရေအတွက် ခန့်မှန်းချက်ပါတဲ့ table စာရင်း။
+- **Tab များ** — Data Grid၊ SQL Runner၊ Connections၊ Power၊ Explore (ဖွင့်ထားရင် ERD/Compare view တွေလည်း ပါပါတယ်)။
+- **Status bar** — connection အခြေအနေ၊ driver/version၊ read-only အညွှန်း (အနီရောင်)၊ table/page/row/query ကြာချိန်၊ pending change တွေ။ Window ကျဉ်းသွားရင် ဒုတိယဦးစားပေး item တွေက အရင်ပျောက်သွားပြီး connection နဲ့ read-only ကတော့ အမြဲမြင်နေရပါမယ်။
+
+နောက်ဆုံး session (profile၊ table၊ tab၊ query draft တွေ) က app ပြန်ဖွင့်တဲ့အခါ အလိုအလျောက် ပြန်ပေါ်လာပါမယ်။ **Remote database တွေကတော့ အလိုအလျောက် ချိတ်ဆက်မှာ မဟုတ်ပါဘူး** — ကိုယ်တိုင် နှိပ်ပြီး ချိတ်ရပါမယ်။ Local SQLite file တွေကတော့ ပြန်ပွင့်ပါတယ်။ Production profile တွေကို အလိုအလျောက် မချိတ်တာက တမင် ဒီဇိုင်းလုပ်ထားတာပါ။
+
+Connection ပြတ်သွားရင် (server restart၊ network ပြဿနာ၊ SSH tunnel ပြတ်တာ) banner တစ်ခုပေါ်လာပြီး **Reconnect** လုပ်ဖို့ ပေးပါမယ်။ App က backoff နဲ့ အလိုအလျောက် ပြန်ကြိုးစားပါမယ် (1s/2s/4s/8s၊ အများဆုံး ၄ ကြိမ်)။ SSH tunnel နဲ့ read-only layer အားလုံးကို ပြန်တည်ဆောက်ပေးပါမယ်။ ပြန်ချိတ်ပြီးရင် read တွေက refresh ဖြစ်သွားပါမယ်။ ဒါပေမယ့် **write တွေကိုတော့ ဘယ်တော့မှ အလိုအလျောက် ပြန် retry မလုပ်ပါဘူး** — connection ပြတ်တဲ့အချိန်မှာ write တစ်ခု သေသွားရင် ရလဒ်ကို မသိနိုင်ကြောင်း app က ပြောပြပြီး ကိုယ်တိုင် စစ်ဆေးခိုင်းပါမယ်။
+
+<a id="3-connections"></a>
+## 3. Connection များ
+
+![Connection များ](images/conn.png)
+*UI preview က sample data ပါ။*
+
+<a id="31-add-a-connection"></a>
+### 3.1 Connection အသစ်ထည့်ခြင်း
+
+**Connections → New connection** ကို ဖွင့်ပါ၊ ဒါမှမဟုတ် `Ctrl+K` နှိပ်ပြီး new-connection action ကို ရွေးပါ။ Form မှာ **Basic** field တွေက အပေါ်မှာရှိပြီး **Advanced** (TLS၊ schema၊ timeout၊ SSH) က ခေါက်ထားပါတယ်။
+
+Support လုပ်တဲ့ driver တွေနဲ့ default port များ —
+
+| Driver | Default port | မှတ်ချက် |
+|---|---|---|
+| SQLite | — | File path၊ native picker၊ ဒါမှမဟုတ် `.db` file ကို window ပေါ် drag & drop လုပ်ပါ |
+| MySQL / MariaDB | 3306 | TLS + SSH tunnel support လုပ်ပါတယ် |
+| PostgreSQL | 5432 | Schema field၊ TLS + SSH tunnel၊ Explore မှာ PostGIS/pgvector tool တွေ ပါပါတယ် |
+| SQL Server | 1433 | Default schema က `dbo`၊ read-only မှတ်ချက်ကို [§18](#18-safety-read-only-means-read-only) မှာ ကြည့်ပါ |
+| Redis | 6379 | Explore ထဲက standalone browser၊ DB index field ပါပါတယ် |
+| MongoDB | 27017 | Explore ထဲက standalone browser၊ database field ပါပါတယ် |
+
+အဆင့်များ —
+
+1. Driver ကို ရွေးပါ။
+2. Host/port/database/user ဖြည့်ပါ (ဒါမှမဟုတ် SQLite file path ပေးပါ)။
+3. Password ထည့်ပါ — **OS keyring** ထဲမှာ သိမ်းပါတယ် (Windows Credential Manager / macOS Keychain / Linux Secret Service)။ App database ထဲမှာဖြစ်စေ၊ plaintext အဖြစ်ဖြစ်စေ ဘယ်တော့မှ မသိမ်းပါဘူး။
+4. Production ဒါမှမဟုတ် shared database ဆိုရင် **Read-only** ကို အမှန်ခြစ်ပါ။
+5. လိုချင်ရင် **group** (Local / Staging / Prod / ကိုယ်ပိုင်အမည်) နဲ့ label အရောင် သတ်မှတ်ပါ။
+6. **Test Connection** — server version၊ ကြာချိန်နဲ့ read-only အခြေအနေကို ပြပေးပါမယ်။
+7. **Save** လုပ်ပြီး sidebar ထဲက profile ကို နှိပ်ပြီး ချိတ်ဆက်ပါ။
+
+<a id="32-paste-a-connection-url"></a>
+### 3.2 Connection URL paste လုပ်ခြင်း
+
+`postgres://…`၊ `mysql://…` ဒါမှမဟုတ် `sqlserver://…` URL ကို URL field ထဲ paste လုပ်လိုက်ရင် form က အလိုအလျောက် ဖြည့်သွားပါမယ်။ Password ကို backend ဘက်မှာ one-time draft token တစ်ခုနဲ့ ထုတ်ယူထားပြီး **UI ဆီ ဘယ်တော့မှ ပြန်မပို့ပါဘူး**။ Hostname ထဲမှာ `prod` ပါရင် read-only + အနီရောင် label ကို အလိုအလျောက် အကြံပြုပေးပါမယ် — သေချာတယ်ဆိုမှသာ ဖြုတ်ပါ။
+
+<a id="33-read-only-profiles"></a>
+### 3.3 Read-only profile များ
+
+**Read-only** ကို အမှန်ခြစ်လိုက်ရင် profile ကို layer ၃ ခုမှာ lock လုပ်လိုက်ပါတယ် (UI၊ backend၊ database session)။ Production အတွက် အမြဲသုံးပါ။ အသေးစိတ်နဲ့ SQL Server ရဲ့ ကန့်သတ်ချက်ကို [§18](#18-safety-read-only-means-read-only) မှာ ကြည့်ပါ။
+
+<a id="34-groups-colors-recent"></a>
+### 3.4 Group၊ အရောင်နှင့် recent
+
+- Profile တွေကို **Local / Staging / Prod** ဒါမှမဟုတ် ကိုယ်ပိုင်နာမည်တွေနဲ့ group ခွဲပါ။ Group တစ်ခုချင်းစီမှာ အရောင် ထားလို့ရပါတယ်။
+- Profile များရင် sidebar ကို group အလိုက် filter လုပ်ပါ။
+- Profile တစ်ခုကို ရွှေ့ချင်ရင် သူ့ရဲ့ group ကို ပြင်ပါ (အကြံပြုချက်တွေ ပြပေးပါမယ်)။
+- Recent connection တွေက အရင်ဆုံးပေါ်ပြီး၊ မကြာခဏသုံးတဲ့ table တွေကို sidebar မှာ pin လုပ်ထားပါ။
+
+<a id="35-tls"></a>
+### 3.5 TLS
+
+MySQL/PostgreSQL/SQL Server အတွက် TLS ကို **disable / preferred / required** ရွေးပြီး လိုချင်ရင် custom CA file ပေးလို့ရပါတယ်။ Redis/MongoDB ကတော့ mode က `required` ဖြစ်မှသာ TLS သုံးပါတယ်။ SSH tunnel နဲ့ ချိတ်ထားရင်တောင် TLS-required MySQL က တကယ့် hostname နဲ့ verify လုပ်နေပါသေးတယ်။
+
+<a id="36-ssh-tunnel"></a>
+### 3.6 SSH tunnel
+
+MySQL၊ PostgreSQL နဲ့ SQL Server တို့ကို bastion host ကနေတစ်ဆင့် ချိတ်လို့ရပါတယ် —
+
+1. **Advanced → SSH tunnel** မှာ tunnel ကို enable လုပ်ပါ။
+2. SSH host/port/user ထည့်ပြီး **key file** ဒါမှမဟုတ် **password** auth ရွေးပါ (SSH password ကလည်း OS keyring ထဲပဲ သွားပါတယ်)။
+3. Host key တွေကို `~/.ssh/known_hosts` နဲ့ တိုက်ပြီး verify လုပ်ပါတယ် — strict mode၊ ဒါမှမဟုတ် accept-new (ပထမဆုံးအကြိမ်မှာ ယုံကြည်လိုက်တာ) ပါ။ **ပြောင်းလဲသွားတဲ့ host key ကို အမြဲ ငြင်းပယ်ပါတယ်**။ ဒီ error မျိုး တွေ့ရင် ရပ်ပြီး `known_hosts` ကို မပြင်ခင် server တကယ် ပြောင်းသွားတာလား အရင် စစ်ဆေးပါ။
+
+ကန့်သတ်ချက်များ — passphrase ခံထားတဲ့ SSH key တွေကို အခုထိ support မလုပ်သေးပါဘူး (ရှင်းလင်းတဲ့ error ပြပေးပါမယ်)။ Redis/MongoDB profile တွေမှာ SSH tunnel မရှိပါဘူး။
+
+<a id="37-where-passwords-live"></a>
+### 3.7 Password တွေ ဘယ်မှာ သိမ်းသလဲ
+
+Password တွေက OS keyring ထဲမှာ ရှိပါတယ်။ Keyring မရှိရင် (Secret Service မပါတဲ့ Linux setup တချို့မှာ) app က AES-256-GCM နဲ့ encrypt လုပ်ထားတဲ့ file တစ်ခုကို fallback အဖြစ် သုံးပြီး `0600` key file နဲ့ သိမ်းပါတယ်။ Connections tab ထဲမှာ သတိပေးချက်လည်း ပြပေးပါမယ်။ အဲဒီ fallback က OS keyring ထက် အားနည်းပါတယ် — ရနိုင်ရင် Secret Service provider တစ်ခု (ဥပမာ GNOME Keyring) install လုပ်ထားပါ။
+
+<a id="4-browsing-data"></a>
+## 4. Data ကြည့်ရှုခြင်း
+
+1. ချိတ်ဆက်ပြီးရင် sidebar ထဲက table ဒါမှမဟုတ် view တစ်ခုကို နှိပ်ပါ။ ပြထားတဲ့ row အရေအတွက်က ခန့်မှန်းချက်သာဖြစ်ပြီး၊ အတိအကျအရေအတွက်ကိုတော့ တောင်းမှသာ ယူပေးပါမယ်။
+2. Prev/Next နဲ့ **page လှန်ပါ**။ Page size ကို Settings မှာ ပြောင်းလို့ရပါတယ်။
+3. Column header ကို နှိပ်ပြီး **sort လုပ်ပါ** (primary-key tie-breaker က paging ကို တည်ငြိမ်အောင် ထိန်းပေးပါတယ်)။
+4. **Quick search** က လက်ရှိ table ရဲ့ text column တွေကို filter လုပ်ပေးပါတယ်။
+5. **Filters** က filter builder ကို ဖွင့်ပေးပါတယ် — column + operator (`=`၊ `!=`၊ `>`၊ `LIKE`၊ `IS NULL`၊ `IN`၊ `BETWEEN`၊ …) row တွေပါ။ Value တွေက bound parameter တွေဖြစ်ပြီး၊ raw `WHERE` စာသားကို ကိုယ်တိုင် ရိုက်ထည့်စရာ မလိုပါဘူး။
+6. Cell တွေမှာ type ရှိပါတယ် — `NULL` က empty text နဲ့ မတူအောင် ပြပါတယ်၊ DECIMAL က precision အပြည့် ထိန်းထားတယ်၊ BLOB တွေက preview ပြတယ်၊ JSON ကို detect လုပ်ပေးပါတယ်။
+7. **Row detail** — row တစ်ခုကို ဖွင့်ပြီး key-value pair တွေ၊ pretty JSON နဲ့ copy action တွေ ကြည့်ပါ — value copy လုပ်တာ၊ row ကို JSON အဖြစ်၊ row ကို `INSERT` အဖြစ် (dialect အလိုက် escaping မှန်မှန်နဲ့) copy လုပ်လို့ရပါတယ်။
+8. **Foreign key များ** — FK cell ကို နှိပ်ရင် parent row ဆီ ခုန်သွားပါမယ်။ "Referenced by" က child table တွေကို အရေအတွက်နဲ့ ပြပေးပါတယ်။ Back stack နဲ့ ပြန်လာလို့ရပါတယ်။
+9. **Column stats** — column header ကနေ ကြည့်ပါ — NULL %၊ distinct အရေအတွက်၊ min/max၊ max length (တောင်းမှသာ တွက်ပြီး cache လုပ်ထားပါတယ်)။
+10. Column တွေကို table အလိုက် ဘယ်ဘက်မှာ freeze လုပ်ဖို့ **pin လုပ်ပါ** (📍)။ Row တွေကို primary key နဲ့ **bookmark လုပ်ပြီး** (🔖) Power → Bookmarks ကနေ ပြန်ခုန်သွားပါ။
+11. **Chart** — numeric result တွေမှာ chart view ဖွင့်ပြီး X/Y ရွေးကာ PNG/SVG download လုပ်ပါ။
+
+Keyboard — arrow key တွေနဲ့ cell တွေကြား ရွှေ့ပါ၊ `Home`/`End` က row အစ/အဆုံး၊ `PgUp`/`PgDn` က ±10 row၊ `Enter` က edit လုပ်တာ (read-only ဆိုရင် ကြည့်တာ) ပါ။ [§17](#17-keyboard-shortcuts) ကို ကြည့်ပါ။
+
+<a id="5-editing-data-safely"></a>
+## 5. Data ကို လုံလုံခြုံခြုံ ပြင်ဆင်ခြင်း
+
+ပြင်ဆင်မှုတိုင်းက စည်းမျဉ်းတစ်ခုတည်းကို လိုက်ပါတယ် — **ပြောင်းလဲခြင်း → SQL preview → confirm → transaction → audit log**။ Preview ကို confirm မလုပ်ခင် ဘာမှ မရေးပါဘူး။
+
+1. Cell တစ်ခုကို နှိပ်ပြီး ပြင်ပါ (ဒါမှမဟုတ် focus ရနေတဲ့ cell ပေါ်မှာ `Enter` နှိပ်ပါ)။ အဲဒီအပြောင်းအလဲက **pending change** ဖြစ်သွားပါမယ် — status bar က pending change အရေအတွက်ကို ပြပေးပြီး `Ctrl+Z` က pending edit တွေကို undo လုပ်ပေးပါတယ်။
+2. Insert၊ duplicate နဲ့ delete ကလည်း ဒီပုံစံအတိုင်းပါပဲ။
+3. အဆင်သင့်ဖြစ်ရင် **SQL preview** ကို ဖွင့်ပါ — bound parameter တွေပါတဲ့ generate လုပ်ထားတဲ့ statement တွေကို ပြပေးပြီး၊ secret လိုမျိုး value တွေကို mask လုပ်ထားပါတယ်။
+4. Apply လုပ်ဖို့ **confirm လုပ်ပါ**။ Backend က structured change တွေကနေ plan ကို ပြန်ဆွဲပါတယ် (UI က ပို့တဲ့ SQL စာသားကို ဘယ်တော့မှ execute မလုပ်ပါဘူး)၊ အားလုံးကို **transaction တစ်ခုတည်း**မှာ apply လုပ်ပြီး affected-row အရေအတွက်ကို verify လုပ်ပါတယ် — မမှန်ရင် rollback လုပ်လိုက်ပါမယ်။
+5. Apply လုပ်လိုက်တဲ့ အပြောင်းအလဲတိုင်းကို local **audit log** ထဲ ရေးမှတ်ထားပါတယ်။
+
+စည်းမျဉ်းများနှင့် ကန့်သတ်ချက်များ —
+
+- **Primary key မရှိတဲ့** table တွေနဲ့ **view** တွေက grid ထဲမှာ read-only ပါ။ အကြောင်းရင်းကိုလည်း ပြပေးပါတယ်။ မဖြစ်မနေ ပြောင်းရမယ်ဆိုရင် SQL runner ကို သုံးပါ၊ destructive guard က စောင့်ကြည့်နေပါမယ်။
+- **JSON column** တွေအတွက် tree editor ပါပါတယ် (key ထည့်/ဖြုတ်၊ leaf တွေ ပြင်)၊ ဒါ့အပြင် error position နဲ့ changed-paths diff ပါတဲ့ raw format/minify/validate လည်း ပါပါတယ်။ Pending → preview → transaction လမ်းကြောင်းအတိုင်းပဲ apply လုပ်ပါတယ်။
+- **Read-only profile** ပေါ်မှာဆိုရင် editing အားလုံး ပိတ်ထားပြီး backend မှာလည်း ထပ်ပြီး ငြင်းပယ်ပါတယ်။
+
+> ⚠️ Production data ကို ပြင်တာက production data ကို ပြင်တာပါပဲ။ Preview က SQL ကို ဖတ်ဖို့ နောက်ဆုံးအခွင့်အရေးပါ — ဖတ်ပါ။
+
+<a id="6-sql-runner"></a>
+## 6. SQL runner
+
+![SQL runner](images/sql.png)
+*UI preview က sample data ပါ။*
+
+- **Editor** — driver အလိုက် dialect နဲ့ schema-aware autocomplete ပါတဲ့ CodeMirror 6 ပါ။ Settings မှာ **Vim keybinding** ကို ရွေးပြီး ဖွင့်လို့ရပါတယ် (normal/insert/visual၊ `Ctrl+Enter` ကတော့ run နေဦးမှာပါ)။
+- **Run** — `Ctrl+Enter` က အားလုံး / selection / cursor အောက်က statement ကို run ပေးပါတယ်။ Multi-statement script တွေကို dialect အလိုက် လုံလုံခြုံခြုံ ခွဲပြီး၊ result ကို statement အလိုက် ပြပေးကာ error တွေ့ရင် ရပ်လိုက်ပါတယ်။
+- Run နေတဲ့ query ကို toolbar ကနေ **cancel လုပ်ပါ**။ Telemetry က millisecond၊ row အရေအတွက်နဲ့ statement အမျိုးအစားကို ပြပေးပါတယ်။ သတ်မှတ်လို့ရတဲ့ result cap က UI ကို result အကြီးကြီးတွေကနေ ကာကွယ်ပေးပါတယ်။
+- **Tab များ** — profile တစ်ခုနဲ့ ချိတ်ထားတဲ့ multi-tab scratchpad၊ အလိုအလျောက် ပြန်ပေါ်လာပါတယ်။ `Ctrl+T`/`Ctrl+W` က အသစ်ဖွင့်/ပိတ်၊ `F2` က နာမည်ပြောင်းတာပါ။ Search/pin ပါတဲ့ **saved query များ** (`Ctrl+S` က save လုပ်ပါတယ်)။ **History** ကိုလည်း search လုပ်လို့ရပါတယ်။
+- **Command palette** — `Ctrl+K` က table၊ column၊ saved query နဲ့ action တွေဆီ ခုန်သွားပေးပြီး shortcut တွေပါ ပြပေးပါတယ်။
+- **Format** ခလုတ်က SQL ကို format လုပ်ပေးပါတယ် (keyword casing၊ clause layout)။ Explore ထဲက linter က anti-pattern တွေကို ထောက်ပြပေးပါတယ် ([§12](#12-explore) ကို ကြည့်ပါ)။
+- **Destructive guard** — top-level `WHERE` မပါတဲ့ `UPDATE`/`DELETE` ဆိုရင် အနီရောင် သတိပေးချက် ပြပါတယ်။ `DROP`/`TRUNCATE`/`ALTER` ဆိုရင် table နာမည်ကို ရိုက်ထည့်ရပါမယ်။
+
+<a id="explain-and-the-index-advisor"></a>
+### EXPLAIN နှင့် index advisor
+
+- **Explain** က cost bar၊ row ခန့်မှန်းချက်တွေနဲ့ sequential/full scan တွေပေါ်မှာ အဝါရောင် သတိပေးချက်ပါတဲ့ plan tree ကို ပြပေးပါတယ်။ Raw plan toggle လည်း ပါပါတယ်။ **Analyze** (တကယ့်ကြာချိန်) က SELECT-only ဖြစ်ပြီး မ�run ခင် သတိပေးပါတယ်။
+- Scan တစ်ခုကို ပြင်လို့ရမယ်လို့ ထင်ရင် **index advisor** က filter/join/order column တွေကနေ index တစ်ခု အကြံပြုပေးပြီး အကျိုးကျေးဇူးကို ရိုးရိုးသားသား qualitative အနေနဲ့ ပြောပြပါတယ် (မရှိတဲ့ speedup ကိန်းဂဏန်းတွေ တီထွင်မပြောပါဘူး)။ တစ်ချက်နှိပ်ရုံနဲ့ `CREATE INDEX` ကို apply မလုပ်ခင် preview ပြပေးပါမယ်။
+- Table အလိုက် **⚡ Indexes** က ရှိပြီးသား index တွေ၊ duplicate နဲ့ redundant prefix တွေ၊ index မရှိတဲ့ foreign key တွေနဲ့ server က ပြပေးတဲ့နေရာမှာ usage stat တွေကို စာရင်းပြပေးပါတယ် (PostgreSQL `pg_stat_user_indexes`၊ MySQL performance_schema က best-effort၊ SQLite ကတော့ ရိုးရိုးသားသား n/a ပါ)။
+
+<a id="ai-sql-assistant-optional-bring-your-own-key"></a>
+### AI SQL assistant (ရွေးချယ်ခွင့်ရှိပြီး ကိုယ့် key ကိုယ်ယူလာရပါမယ်)
+
+✨ **Ask AI** က local Ollama/LM Studio အပါအဝင် OpenAI-compatible endpoint တိုင်းနဲ့ အလုပ်လုပ်ပါတယ်။ API key က keyring ထဲမှာပဲ ရှိပါတယ်။ **Schema metadata + သင့်မေးခွန်းကိုပဲ ပို့ပါတယ် — row data ကို ဘယ်တော့မှ မပို့ပါဘူး။** Generate လုပ်ထားတဲ့ SQL ကို preview card အဖြစ် ပြပေးပြီး အလိုအလျောက် ဘယ်တော့မှ မမောင်းပါဘူး။ ကိုယ်တိုင် run တဲ့အခါမှာလည်း destructive guard က အလုပ်လုပ်နေပါသေးတယ်။
+
+<a id="code-generation"></a>
+### Code generation
+
+Table တစ်ခုခုကနေ **Laravel Model** (fillable/casts/relation တွေ)၊ **Go struct** ဒါမှမဟုတ် **TypeScript interface** generate လုပ်ပါ — result ကို copy လုပ်ပါ ဒါမှမဟုတ် save လုပ်ပါ။
+
+<a id="7-import-and-export"></a>
+## 7. Import နှင့် export
+
+<a id="import-csv--excel--json"></a>
+### Import (CSV / Excel / JSON)
+
+1. **Import data** ကို ဖွင့်ပါ (grid toolbar ရဲ့ **More** menu၊ ဒါမှမဟုတ် `Ctrl+K`)။
+2. `.csv`၊ `.xlsx` ဒါမှမဟုတ် `.json`/`.ndjson` file တစ်ခု ရွေးပါ။ Delimiter/BOM နဲ့ header တွေကို sniff လုပ်ပေးပါတယ်။ Excel ဆိုရင် ဘယ် sheet လဲ မေးပါမယ်။ JSON nested value တွေက JSON text ဖြစ်သွားပြီး `null` က `NULL` အတိုင်းပဲ ကျန်ပါတယ်။
+3. Preview နဲ့ ခန့်မှန်းထားတဲ့ type တွေကို ပြန်စစ်ပါ။ Column တွေကို ရှိပြီးသား table ထဲ map လုပ်ပါ ဒါမှမဟုတ် အသစ်တစ်ခု ဖန်တီးပါ။
+4. Error row တွေကို **skip လုပ်မလား** ဒါမှမဟုတ် error တွေ့ရင် **abort လုပ်မလား** ရွေးပြီး import လုပ်ပါ။ Progress + cancel ပြပေးပြီး row အလိုက် error report ရပါမယ်။ Import တွေက transactional ဖြစ်လို့ abort လုပ်ရင် rollback ပြန်လုပ်ပါတယ်။
+
+<a id="export"></a>
+### Export
+
+လက်ရှိ page၊ filter လုပ်ထားတဲ့ set၊ ဒါမှမဟုတ် SELECT result တစ်ခုကို **CSV / Excel `.xlsx`** (typed cell တွေ၊ bold လုပ်ထားတဲ့ frozen header) / **JSON array / NDJSON / SQL INSERT** အဖြစ် export လုပ်ပါ။ Export တွေက progress + cancel နဲ့ stream လုပ်ပြီး၊ cancel လုပ်ရင် partial file တွေကို ဖျက်ပစ်ပါတယ်။ CSV/Excel cell တွေအတွက် spreadsheet formula-injection escaping ကို apply လုပ်ထားပါတယ်။
+
+<a id="scheduled-export"></a>
+### Scheduled export
+
+Power tool တွေထဲမှာ schedule တွေ ဖန်တီးပါ — hourly/daily/weekly၊ table ဒါမှမဟုတ် query၊ format (CSV/JSON/XLSX/SQL dump)၊ target folder၊ `{table}_{date}_{time}` လိုမျိုး filename template ပါ။ **Run now**၊ နောက်ဆုံး run အခြေအနေနဲ့ run history လည်း ပါပါတယ်။
+
+> ⚠️ Schedule တွေက **app ပွင့်နေတဲ့အချိန်မှာပဲ** run ပါတယ် — ပိတ်ထားရင် background daemon မရှိပါဘူး။ လွတ်သွားတဲ့ run တစ်ခုက နောက်တစ်ကြိမ် ဖွင့်တဲ့အခါ တစ်ကြိမ် fire လုပ်ပါမယ်။ Password တွေက keyring ထဲမှာပဲ ရှိပါတယ်။
+
+<a id="8-backup-and-restore"></a>
+## 8. Backup နှင့် restore
+
+<a id="backup--dump"></a>
+### Backup / dump
+
+Toolbar ရဲ့ **More** menu ကနေ လုပ်ပါ — SQLite က consistent copy ရပါတယ် (`VACUUM INTO`)။ MySQL/PostgreSQL က DDL + data ကို stream လုပ်ပါတယ် (PostgreSQL မှာ foreign key တွေ ပါပါတယ်)။ Progress + cancel ပါပြီး filename မှာ timestamp ပါပါတယ်။
+
+<a id="restore"></a>
+### Restore
+
+1. **Restore** ကို ဖွင့်ပြီး dump file တစ်ခု ရွေးပါ။ Support လုပ်တာတွေက — app dump တွေ၊ mysqldump (`DELIMITER` အပါအဝင်)၊ pg_dump plain (`COPY … FROM stdin` အပါအဝင်)၊ SQLite `.dump` နဲ့ database file တွေပါ။
+2. **Preview** ကို ပြန်စစ်ပါ — statement အရေအတွက်၊ ထိခိုက်မယ့် table တွေ၊ destructive statement တွေကို highlight လုပ်ပြထားပါတယ်။
+3. Confirm လုပ်ဖို့ **target profile နာမည်**ကို ရိုက်ထည့်ပါ။ Prod label တပ်ထားတဲ့ target တွေဆိုရင် အပို confirmation တစ်ခု ထပ်လိုပြီး **read-only target တွေကိုတော့ ငြင်းပယ်ပါတယ်**။
+4. Progress ကို ကြည့်ပါ။ Cancel လုပ်ရင် လုံလုံခြုံခြုံ ရပ်သွားပါမယ်။ Error ဖြစ်ရင် restore က ရပ်ပြီး statement ဘယ်နှစ်ခု run ပြီးသွားပြီလဲ အတိအကျ report လုပ်ပါမယ်။ အားလုံးကို audit-log လုပ်ထားပါတယ်။
+
+> ⚠️ MySQL DDL က implicit commit လုပ်တာကြောင့် မအောင်မြင်တဲ့ MySQL restore တစ်ခုက **တစ်စိတ်တစ်ပိုင်း apply ဖြစ်သွားနိုင်ပါတယ်**။ Report က ဘယ်လောက်ထိ ရောက်သွားပြီလဲ ပြောပြပါမယ် — ပြန်မကြိုးစားခင် target ကို စစ်ပါ။ Target ကို အမြဲ အရင် backup ယူထားပါ။
+
+<a id="9-table-designer-and-erd"></a>
+## 9. Table designer နှင့် ERD
+
+<a id="table-designer--ddl-editor"></a>
+### Table designer / DDL editor
+
+- **Table ဖန်တီးခြင်း** — dialect အလိုက် type၊ length/precision/scale၊ nullable၊ literal default၊ primary key / autoincrement၊ unique၊ foreign key တွေပါတဲ့ column တွေပါ။
+- **Alter လုပ်ခြင်း** — column ထည့်/ဖြုတ်/နာမည်ပြောင်း၊ table နာမည်ပြောင်း၊ index ထည့်/ဖြုတ်၊ foreign key ထည့်တာတွေပါ။
+- Backend က structured input ကနေ DDL generate လုပ်ပါတယ် (UI က raw DDL ကို ဘယ်တော့မှ မပို့ပါဘူး)၊ **SQL preview** ပြပေးပြီး drop တွေအတွက် ရိုက်ထည့်ရတဲ့ confirmation လိုပါတယ်။ Read-only profile တွေကို ငြင်းပယ်ပြီး အပြောင်းအလဲတွေကို audit-log လုပ်ထားပါတယ်။
+- Support မလုပ်တဲ့ alter တွေကို တိတ်တိတ်လေး rebuild လုပ်မယ့်အစား အကြောင်းရင်းနဲ့တကွ ငြင်းပယ်ပါတယ် — ဥပမာ ရှိပြီးသား SQLite table တစ်ခုထဲ foreign key ထည့်တာမျိုးပါ။
+
+<a id="erd"></a>
+### ERD
+
+ERD view က foreign-key graph ကို SVG အဖြစ် ဆွဲပြပါတယ် — pan/zoom (pinch အပါအဝင်)၊ search highlight၊ table တစ်ခုကို နှိပ်ရင် ဖွင့်ပေးပါတယ်။ **PNG** ဒါမှမဟုတ် **SVG** export လုပ်ပါ၊ ဒါမှမဟုတ် **Copy SVG** လုပ်ပါ။ Export background က လက်ရှိ theme အတိုင်း လိုက်ပါမယ်။
+
+<a id="10-schema-compare-and-migrations"></a>
+## 10. Schema compare နှင့် migration များ
+
+1. **Compare** ကို ဖွင့်ပြီး connection နှစ်ခု ရွေးပါ။
+2. ကွာခြားချက်တွေကို ပြန်စစ်ပါ — table၊ column၊ index၊ foreign key တွေပါ။
+3. Migration SQL ကို preview ကြည့်ပါ — compare က **အလိုအလျောက် ဘယ်တော့မှ apply မလုပ်ပါဘူး**။
+4. **Migration generator** — diff ကို plain SQL၊ **Laravel migration** (PHP up/down)၊ **Goose**၊ ဒါမှမဟုတ် **golang-migrate** up/down file တွေအဖြစ် save လုပ်ပါ။
+
+Down migration တွေက best-effort ပါ — ပြန်လှန်ဖို့ မလုံခြုံတဲ့နေရာတွေမှာ (drop တွေ၊ type အပြောင်းအလဲတွေ) generator က မှန်းဆမယ့်အစား ရိုးသားတဲ့ TODO comment တွေ ထားခဲ့ပါတယ်။
+
+<a id="11-power-tools"></a>
+## 11. Power tool များ
+
+![Power tool များ](images/power.png)
+*UI preview က sample data ပါ။*
+
+- **Data diff + sync** — connection နှစ်ခုကြားက table တစ်ခုတည်းကို primary key နဲ့ နှိုင်းယှဉ်ပါ — ထည့်ထားတဲ့ / ဖျက်ထားတဲ့ / ပြောင်းထားတဲ့ row တွေကို column အလိုက် အဟောင်း → အသစ်၊ summary အရေအတွက်၊ change-type filter၊ diff CSV export နဲ့ ပြပေးပါတယ်။ Scan တွေက တစ်ဘက်ကို row 50,000 မှာ cap လုပ်ပြီး truncation ဖြစ်ရင် report လုပ်ပါတယ်။ ရွေးချယ်ခွင့်ရှိတဲ့ **sync SQL** (INSERT/UPDATE/DELETE) ကို backend မှာ generate လုပ်ပြီး preview ပြကာ one-time preview token + confirm နဲ့မှသာ transaction တစ်ခုတည်းမှာ apply လုပ်ပြီး audit-log လုပ်ထားပါတယ်။ Read-only target တွေကို ငြင်းပယ်ပါတယ်။
+- **Anonymize copy** — column အလိုက် masking လုပ်ပြီး table တစ်ခုကို အခြား connection တစ်ခုဆီ copy လုပ်ပါ — name/email/phone/address တွေက မြန်မာအခြေအနေနဲ့ ကိုက်ညီတဲ့ လက်တွေ့ကျတဲ့ fake တွေ ဖြစ်သွားမယ်၊ ဒါမှမဟုတ် hash / null / keep လုပ်လို့ရပါတယ်။ Before/after preview ပြပေးပါတယ်။ Deterministic seed က source value တစ်ခုတည်းကို fake တစ်ခုတည်းဆီ map လုပ်ပေးတာကြောင့် foreign key တွေ ကိုက်ညီနေပါမယ်။ Read-only target တွေကို ငြင်းပယ်ပြီး audit-log လုပ်ထားပါတယ်။ Production data ကို လုံခြုံတဲ့ test data အဖြစ် ပြောင်းဖို့ အကောင်းဆုံးပါ။
+- **Fake data generator** — 🎲 seed ပါတဲ့ test row တွေ (1–100,000) — မြန်မာနာမည်/မြို့တွေ၊ `09…` ဖုန်းနံပါတ်တွေ၊ email၊ ငွေ၊ ရက်စွဲ၊ UUID၊ ရှိပြီးသား value တွေက enum တွေပါ။ FK column တွေက တကယ့် parent key တွေကို sample ယူပါတယ်။ အရင် preview ကြည့်ပါ။ Transaction တစ်ခုတည်းပါ။ Progress + cancel ပါပါတယ်။
+- **History analytics** — အများဆုံး run တဲ့နဲ့ အနှေးဆုံး query တွေ၊ တစ်ရက်ချင်း run အရေအတွက် chart၊ connection အလိုက် stat တွေ၊ history ရှင်းတာပါ။ Local သာဖြစ်ပြီး telemetry မရှိပါဘူး။
+- **Bookmark များ** — bookmark လုပ်ထားတဲ့ row တွေဆီ ခုန်သွားပါ ([§4](#4-browsing-data) ကို ကြည့်ပါ)။
+- **Scheduled export** — [§7](#7-import-and-export) ကို ကြည့်ပါ။
+
+<a id="12-explore"></a>
+## 12. Explore
+
+![Explore](images/explore.png)
+*UI preview က sample data ပါ။*
+
+Tab တစ်ခုတည်းမှာ section ၁၃ ခု ပါပါတယ်။ ဘာမှ မချိတ်ထားရင် section တိုင်းက connect-first empty state ကို ပြပေးပါတယ်။ Mutation တွေက confirm-gated ဖြစ်ပြီး read-only profile တွေမှာ ပိတ်ထားပါတယ်။
+
+- **Global search** (`Ctrl+Shift+F`) — text value တစ်ခုကို table တိုင်းမှာ ရှာပါ။ View တွေကို ကျော်သွားပါတယ်။ Cap တွေက table 200 / column 50 / hit 500 ပါ။ 60s timeout နဲ့ cancel လုပ်လို့ရပါတယ်။ Hit တစ်ခုကို နှိပ်ရင် search ကို ကြိုဖြည့်ထားပြီး table ကို ဖွင့်ပေးပါမယ်။
+- **Data quality** — table အလိုက် — NULL/empty %၊ duplicate group တွေ၊ orphan foreign-key အရေအတွက်တွေ၊ email/phone pattern မကိုက်တာတွေ (sample ယူထားပြီး နည်းလမ်းကို ဖော်ပြထားပါတယ်)။ JSON/CSV export လုပ်ပါ။
+- **Schema docs** — တစ်ချက်နှိပ်ရုံနဲ့ Markdown ဒါမှမဟုတ် self-contained HTML documentation generate လုပ်ပေးပါတယ် — table၊ column၊ index၊ FK၊ embedded ERD SVG တွေပါ။ Save လုပ်ပါ ဒါမှမဟုတ် copy လုပ်ပါ။
+- **SQL notebook** — markdown + SQL + chart cell တွေပါတဲ့ `.dbqnb` file တွေပါ။ Cell တစ်ခု ဒါမှမဟုတ် cell အားလုံးကို ချိတ်ထားတဲ့ profile နဲ့ run ပါ။ Cell တွေကို အစီအစဉ် ပြန်စီပါ။ HTML export လုပ်ပါ။ Save မလုပ်ရသေးတဲ့ draft တွေက local မှာ အလိုအလျောက် save ဖြစ်ပြီး unsaved အဖြစ် မှတ်သားကာ ပြန်ပေါ်လာပြီး window ပိတ်တဲ့အခါ သတိပေးပါမယ်။
+- **Format & lint** — SQL formatter (string/comment တွေ ထိန်းထားပြီး idempotent ဖြစ်ပါတယ်) နဲ့ heuristic rule ၇ ခုပါတဲ့ linter — `SELECT *`၊ `WHERE` မပါတာ၊ `ON` မပါတဲ့ `JOIN`၊ ရှေ့မှာ `%` ပါတဲ့ `LIKE`၊ `!=`၊ implicit-cast hint တွေ၊ `LIMIT` မပါတာတွေပါ။ Heuristic တွေဖြစ်လို့ သတိပေးချက်တွေကို error မဟုတ်ဘဲ အကြံဉာဏ်အဖြစ် သဘောထားပါ။
+- **Geo map** — WKT/EWKT/GeoJSON geometry (PostGIS `ST_AsText` အပါအဝင်) ကို offline SVG map ပေါ်မှာ ဆွဲပြပါတယ်။ Map tile မရှိဘူး၊ network မရှိပါဘူး။
+- **Vector similarity** — query vector တစ်ခု ဒါမှမဟုတ် reference row တစ်ခုကနေ pgvector ပုံစံ အနီးဆုံး neighbour တွေ (cosine/L2) ကို cap လုပ်ထားတဲ့ row 5,000 scan ပေါ်မှာ Go နဲ့ တွက်ပေးပါတယ်။ နည်းလမ်းကို UI မှာ ဖော်ပြထားပါတယ်။
+- **Saved-query Git sync** — saved query တွေကို Git repo ထဲမှာ `.sql` file တွေအဖြစ် ထားပါ — status၊ init၊ pull `--ff-only`၊ push (**force ဘယ်တော့မှ မလုပ်ပါဘူး**)၊ import က နာမည်နဲ့ upsert လုပ်ပါတယ်။ Dirty tree/conflict တွေဆိုရင် report နဲ့ ရပ်သွားပါမယ်။ စက်ပေါ်မှာ `git` လိုပါတယ်။
+- **Performance dashboard** — database/table အရွယ်အစားတွေ၊ connection တွေ၊ uptime၊ cache ratio၊ server က ပြပေးတဲ့နေရာမှာ slow query တွေပါ။ 15s auto-refresh toggle ပါပါတယ်။ မရနိုင်တဲ့ ကိန်းဂဏန်းတွေက **မှတ်ချက်နဲ့တကွ n/a** ပြပါတယ် — ဘယ်တော့မှ တီထွင်မပြောပါဘူး။
+- **Users & grants** — read-only viewer ပါ — PostgreSQL role တွေ + grant summary၊ MySQL user တွေ + `SHOW GRANTS`၊ SQL Server principal/permission တွေပါ။ SQLite ကတော့ ရိုးရိုးသားသား n/a ပါ။
+- **Redis / MongoDB browser များ** နှင့် **data file များ** — နောက် section တွေမှာ ကြည့်ပါ။
+
+<a id="13-redis-and-mongodb"></a>
+## 13. Redis နှင့် MongoDB
+
+Redis ဒါမှမဟုတ် MongoDB profile တစ်ခုကို အခြား connection တွေလိုပဲ ဖန်တီးပြီး sidebar ကနေ ဖွင့်ပါ — ကိုက်ညီတဲ့ Explore browser က ကြိုရွေးထားပြီး ပွင့်လာပါမယ်။ ဒါတွေက standalone browser တွေပါ — SQL grid/runner မရှိဘူး၊ SSH tunnel မရှိပါဘူး။ TLS က mode က `required` ဖြစ်မှသာ အကျုံးဝင်ပါတယ်။
+
+<a id="redis"></a>
+### Redis
+
+- SCAN paging နဲ့ key တွေကို ကြည့်ပါ။ Key တစ်ခုချင်းစီမှာ type နဲ့ TTL ပြပါတယ်။
+- String / hash / list / set / zset value တွေကို ကြည့်ပါ (cap လုပ်ထားပါတယ်)။
+- Value သတ်မှတ်တာ၊ key ဖျက်တာနဲ့ TTL ပြောင်းတာတွေမှာ တစ်ခုချင်းစီ confirmation လိုပြီး read-only profile တွေမှာ ငြင်းပယ်ကာ audit-log လုပ်ထားပါတယ်။
+
+<a id="mongodb"></a>
+### MongoDB
+
+- ခန့်မှန်းအရေအတွက်ပါတဲ့ collection တွေပါ။
+- Extended-JSON filter နဲ့ find လုပ်ပါ (result cap 200)။
+- Document တွေ insert / update / delete လုပ်ပါ — confirmation လိုပြီး read-only profile တွေက ငြင်းပယ်ကာ audit-log လုပ်ထားပါတယ်။ Auth source က database ဒါမှမဟုတ် `admin` ပါ။
+
+> ⚠️ Redis/MongoDB မှာ SQL editing လိုမျိုး transaction preview မရှိပါဘူး။ Confirm dialog က အစောင့်အရှောက်ပါ — အထူးသဖြင့် delete တွေကို သေချာဖတ်ပါ။
+
+<a id="14-data-files-parquet--csv--json"></a>
+## 14. Data file များ (Parquet / CSV / JSON)
+
+`.parquet`၊ `.csv`၊ `.json` ဒါမှမဟုတ် `.ndjson` file တစ်ခု ဖွင့်ပါ (Explore → Data files၊ ဒါမှမဟုတ် empty-state ခလုတ်)။ File ကို **ယာယီ read-only SQLite profile** တစ်ခုထဲ import လုပ်လိုက်ပါတယ် (cap က row 500,000၊ truncation ဖြစ်ရင် report လုပ်ပါတယ်)။ ပြီးရင် grid + SQL က ပုံမှန်အတိုင်း အလုပ်လုပ်ပါမယ်။
+
+ရိုးရိုးသားသား မှတ်ချက်တစ်ခု — ဒါက import လုပ်တာဖြစ်ပြီး **native DuckDB မဟုတ်ပါဘူး** — DuckDB ရဲ့ Go driver က CGO လိုပြီး ဒီ build က pure Go ပါ။ ယာယီ file တွေကို OS cleanup အတွက် ထားခဲ့ပါတယ်။
+
+<a id="15-themes-and-settings"></a>
+## 15. Theme နှင့် settings
+
+Settings မှာ search နဲ့ section တွေ ပါပါတယ် — **Appearance**၊ **Query & safety**၊ **Updates**၊ **Editor** တို့ပါ။
+
+- **Theme များ** — System / Dark / Light / Dracula / Nord / Solarized Dark / Solarized Light တို့ပါ။ Editor၊ grid နဲ့ ERD က theme အတိုင်း လိုက်ပါတယ်။ Theme တိုင်းက WCAG 4.5:1 body-text contrast ကို ကျော်ပါတယ်။
+- **Query & safety** — page size၊ query timeout၊ result cap၊ font size၊ destructive-guard အပြုအမူတို့ပါ။
+- **Editor** — Vim keybinding toggle ပါ။
+- **Updates** — update check on/off ပါ။ ဖွင့်ထားရင် app က GitHub Releases ကို တစ်ရက်ကို အများဆုံး တစ်ကြိမ် စစ်ပြီး download link ပါတဲ့ ပိတ်လို့ရတဲ့ banner ပြပေးပါတယ် — **အလိုအလျောက် download လုပ်တာဖြစ်စေ install လုပ်တာဖြစ်စေ ဘယ်တော့မှ မလုပ်ပါဘူး**။ Manual check က Settings → About မှာ ရှိပါတယ်။ Unauthenticated request တစ်ခုတည်းဖြစ်ပြီး telemetry မရှိပါဘူး။
+- **Responsive** — ~390px window တွေအထိ သုံးလို့ရပါတယ် — sidebar drawer၊ full-screen modal sheet တွေ၊ priority status bar၊ touch target တွေပါ။
+- **Accessibility** — app တစ်ခုလုံးအတွက် keyboard-only လမ်းကြောင်း၊ focus-visible outline တွေ၊ modal focus trap၊ grid arrow-key navigation၊ aria label တွေ၊ reduced-motion support တို့ပါ။ Shortcut တွေအတွက် [§17](#17-keyboard-shortcuts) ကို ကြည့်ပါ။
+
+<a id="16-command-line-dbqb"></a>
+## 16. Command line (`dbqb`)
+
+`dbqb` က pure-Go CLI companion ပါ။ Desktop app ရဲ့ save လုပ်ထားတဲ့ profile တွေ (OS config directory ထဲက `app.db`)၊ password တွေ (OS keyring / encrypted fallback အတူတူပဲ၊ ဘယ်တော့မှ print မလုပ်ပါဘူး)၊ SSH tunnel တွေနဲ့ safety guard တွေကို မျှဝေသုံးပါတယ်။ `dbqb_<version>_<os>` ကို Releases ကနေ download လုပ်ပြီး `PATH` ထဲ ထည့်ပါ၊ ဒါမှမဟုတ် ကိုယ်တိုင် build လုပ်ပါ —
+`go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`။
+
+```text
+dbqb [--data-dir DIR] <command> [flags] [args]
+```
+
+Data directory — `--data-dir DIR`၊ မဟုတ်ရင် `$DBQB_DATA_DIR`၊ မဟုတ်ရင် `<OS config dir>/db-quick-browser` (desktop app နဲ့ အတူတူပဲ) ပါ။ `--profile` က numeric id ဒါမှမဟုတ် profile နာမည်ကို လက်ခံပါတယ်။
+
+| Command | လုပ်ဆောင်ချက် |
+|---|---|
+| `dbqb profiles list [--format table\|json]` | Profile တွေ စာရင်းပြပါ (id/name/driver/host/database/group/read-only၊ password တွေ ဘယ်တော့မှ မပြပါဘူး) |
+| `dbqb ping --profile <id\|name> [--format table\|json]` | Connection တစ်ခု စမ်းပါ (SQL၊ Redis၊ MongoDB)၊ server version + latency ပြပေးပါတယ် |
+| `dbqb query --profile <id\|name> [--format table\|csv\|json] [--limit N] [--yes] "<SQL>"` | SQL run ပါ၊ `--file query.sql` လည်း ရပါတယ် |
+| `dbqb export --profile <id\|name> --table T [--format csv\|json\|ndjson\|sql\|xlsx] [--out file] [--limit N]` | Table တစ်ခုလုံးကို stream ထုတ်ပါ |
+| `dbqb schema-doc --profile <id\|name> [--format md\|html] [--out file]` | Schema documentation generate လုပ်ပါ |
+| `dbqb diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Profile တွေကြား table တစ်ခုကို နှိုင်းယှဉ်ပါ (အရေအတွက်သာ) |
+| `dbqb search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Table တွေအားလုံးမှာ global text search လုပ်ပါ |
+| `dbqb quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report ပါ |
+| `dbqb version` | Version ပြပါ (desktop app နဲ့ အတူတူပဲ) |
+| `dbqb help [command]` | Help၊ ဒါမှမဟုတ် ဥပမာတွေပါတဲ့ command အလိုက် help ပါ |
+
+ဥပမာများ —
+
+```bash
+dbqb profiles list
+dbqb ping --profile prod-mysql
+dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbqb query --profile 2 --format csv --file report.sql > report.csv
+dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbqb export --profile shop --table users --format csv --out users.csv
+dbqb schema-doc --profile shop --format md --out schema.md
+dbqb diff --profile-a staging --profile-b prod --table users
+dbqb search --profile shop "yangon"
+dbqb quality --profile shop --table users --format json
+dbqb help query
+```
+
+လုံခြုံရေးနှင့် ကန့်သတ်ချက်များ —
+
+- `query` ထဲမှာ statement အများအပြား ပါနိုင်ပါတယ်။ **တစ်ခုမှ မမောင်းခင် အားလုံးကို guard-check လုပ်ပါတယ်**။ Read-only profile တွေက mutation တွေကို ငြင်းပယ်ပါတယ်။ Destructive statement တွေ (`DROP`/`TRUNCATE`/`ALTER`၊ `WHERE` မပါတဲ့ `UPDATE`/`DELETE`) အတွက် `--yes` လိုပါတယ်။
+- Query result တွေက `--limit` မှာ cap လုပ်ပါတယ် (default — app ရဲ့ result-cap setting)။ Truncation ဖြစ်ရင် report လုပ်ပါတယ်။
+- `export` က `--limit` မပေးရင် cap မရှိဘဲ row အလိုက် stream လုပ်ပါတယ်။ Export မအောင်မြင်ရင် partial file ကို ဖျက်ပစ်ပါတယ်။ Default output က stdout ပါ (summary က stderr ဆီ သွားပါတယ်)။
+- `diff` က default အနေနဲ့ တစ်ဘက်ကို row အများဆုံး 50,000 scan လုပ်ပြီး truncation ကို report လုပ်ပါတယ်။ Read-only ဖြစ်လို့ ဘာမှ မရေးပါဘူး။
+- `search` cap များ — table 200၊ table တစ်ခုကို text column 50၊ hit 500 ပါ။ `--limit` က table တစ်ခုချင်းစီအတွက် hit တွေကို cap လုပ်ပါတယ် (default 20၊ အများဆုံး 100)။
+- Redis/MongoDB profile တွေက `ping` ကိုပဲ support လုပ်ပါတယ်။ SQL command တွေဆိုရင် ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပယ်ပါမယ်။
+
+Exit code များ — `0` အောင်မြင် · `1` မအောင်မြင် · `2` usage error · `3` safety-guard က ငြင်းပယ်တာပါ။ ဒါကြောင့် `dbqb` ကို script တွေထဲမှာ လုံလုံခြုံခြုံ သုံးလို့ရပါတယ် — guard ငြင်းပယ်တာနဲ့ တကယ့် failure ကို ခွဲခြားနိုင်ပါတယ်။
+
+<a id="17-keyboard-shortcuts"></a>
+## 17. Keyboard shortcut များ
+
+| Key များ | လုပ်ဆောင်ချက် |
+|---|---|
+| `Ctrl+K` | Command palette (table၊ column၊ saved query၊ action တွေ) |
+| `Ctrl+Shift+F` | Global search — table တိုင်းမှာ value တစ်ခု ရှာပါ (Explore) |
+| `Ctrl+T` / `Ctrl+W` | Query tab အသစ်ဖွင့် / ပိတ် |
+| `Ctrl+Enter` | SQL run ပါ (အားလုံး / ရွေးထားတာ / cursor အောက်က statement) |
+| `Ctrl+S` | လက်ရှိ query ကို save လုပ်ပါ |
+| `Ctrl+Z` | Pending (apply မလုပ်ရသေးတဲ့) cell edit တွေကို undo လုပ်ပါ |
+| `F5` | Schema refresh လုပ်ပါ |
+| `Esc` | အပေါ်ဆုံး modal / drawer / palette ကို ပိတ်ပါ |
+| `?` | Shortcut အကူအညီ |
+| `← ↑ ↓ →` | Grid cell တွေကြား ရွှေ့ပါ၊ `Home`/`End` က row အစ/အဆုံး၊ `PgUp`/`PgDn` က ±10 row |
+| Tab တွေပေါ်မှာ `←` / `→` | Main tab / query tab တွေကြား ရွှေ့ပါ (`Home`/`End` လည်း ရပါတယ်) |
+| `F2` | Focus ရနေတဲ့ query tab ကို နာမည်ပြောင်းပါ |
+| More ▾ ထဲမှာ `↑` / `↓` | Table-tools menu ထဲမှာ ရွှေ့ပါ (`Esc` က ပိတ်ပေးပြီး focus ပြန်သွားပါတယ်) |
+| `Enter` | Focus ရနေတဲ့ grid cell ကို ပြင်ပါ (read-only ဆိုရင် row ကြည့်ပါ) |
+| `i` / `Esc` | Vim insert / normal mode (Vim keybinding ဖွင့်ထားတဲ့အခါ) |
+
+macOS မှာဆိုရင် ဒီ shortcut တွေအတွက် `Ctrl` အစား `Cmd` သုံးလို့ရပါတယ်။
+
+<a id="18-safety-read-only-means-read-only"></a>
+## 18. လုံခြုံရေး — read-only ဆိုတာ တကယ် read-only ပါ
+
+Read-only profile တစ်ခုကို **layer ၃ ခု**မှာ lock လုပ်ထားတာကြောင့် layer တစ်ခုမှာ bug ရှိနေရင်တောင် production database ကို ပြင်လို့ မရပါဘူး —
+
+1. **UI** — အနီရောင် banner၊ mutation ခလုတ်တွေ ပိတ်ထားပါတယ်။
+2. **Backend** — query service က SELECT မဟုတ်တဲ့ statement တွေကို ငြင်းပယ်ပါတယ်။ Apply လမ်းကြောင်းတိုင်း (edit၊ DDL၊ restore၊ data sync၊ anonymize၊ Redis/MongoDB mutation တွေ) က read-only ဟုတ်မဟုတ် server ဘက်မှာ ပြန်စစ်ပါတယ်။
+3. **Database session** — SQLite file တွေက `mode=ro` + `PRAGMA query_only=ON` နဲ့ ပွင့်ပါတယ်။ PostgreSQL session တွေက `default_transaction_read_only=on` နဲ့ စပါတယ်။ Pooled MySQL connection တိုင်းက မသုံးခင် `SET SESSION TRANSACTION READ ONLY` ကို run ပါတယ်။
+
+**SQL Server ရဲ့ ကန့်သတ်ချက် —** T-SQL မှာ session read-only switch မရှိတာကြောင့် အဲဒီမှာ layer 3 က best-effort သာဖြစ်ပြီး (`ApplicationIntent=ReadOnly` က Availability Group တွေအတွက်ပါ) layer 1–2 က အာမခံချက်ကို ထမ်းထားပါတယ်။ SQL Server မှာ မာကျောတဲ့ အာမခံချက် လိုချင်ရင် **SELECT-only login** နဲ့ ချိတ်ပါ။
+
+အခြား လုံခြုံရေးစည်းမျဉ်းများ —
+
+- Mutation တိုင်းမှာ — **structured input → backend က generate လုပ်တဲ့ SQL → preview → ရှင်းလင်းတဲ့ confirm → transaction → audit log** ပါ။ Frontend က edit၊ DDL၊ sync ဒါမှမဟုတ် anonymize အတွက် raw SQL ကို ဘယ်တော့မှ မပို့ပါဘူး။ Generate လုပ်ထားတဲ့ migration/diff တွေက file/preview သာဖြစ်ပါတယ်။
+- Password တွေက OS keyring ထဲမှာရှိပြီး plaintext ဘယ်တော့မှ မဟုတ်ပါဘူး။ Encrypted-file fallback က သင့်ကို သတိပေးပါမယ် ([§3.7](#37-where-passwords-live) ကို ကြည့်ပါ)။
+- Cloud account မရှိဘူး၊ telemetry မရှိပါဘူး။ Network call တွေဆိုတာ သင့်ရဲ့ database တွေ၊ သင် configure လုပ်ထားတဲ့ ရွေးချယ်ခွင့်ရှိ SSH/AI endpoint တွေနဲ့ ရွေးချယ်ခွင့်ရှိ GitHub update check သာ ဖြစ်ပါတယ်။
+- AI assistant က schema metadata + သင့်မေးခွန်းကိုပဲ ပို့ပြီး row data ကို ဘယ်တော့မှ မပို့ပါဘူး ([§6](#6-sql-runner) ကို ကြည့်ပါ)။
+- Connection ပြတ်သွားပြီးရင် write တွေကို အလိုအလျောက် ဘယ်တော့မှ ပြန် retry မလုပ်ပါဘူး ([§2](#2-first-run) ကို ကြည့်ပါ)။
+- App ရဲ့ ကိုယ်ပိုင် `app.db` ကို ဖွင့်တဲ့အခါ integrity-check လုပ်ပြီး rotating backup တွေ (`app.db.bak1…3`) ထားပါတယ်။ Corrupt ဖြစ်တဲ့ file ကို နာမည်ပြောင်းပြီး ထိန်းသိမ်းထားပါတယ် (`app.db.corrupt-<timestamp>`၊ ဘယ်တော့မှ မဖျက်ပါဘူး)၊ အသစ်ဆုံး ကျန်းမာတဲ့ backup ကို restore လုပ်ပြီး ဘာဖြစ်သွားလဲဆိုတာ UI က report လုပ်ပါမယ်။
+
+အလေ့အကျင့်ကောင်းများ —
+
+- Production profile တိုင်းကို **Read-only** + အနီရောင် label + Prod group အဖြစ် မှတ်ထားပါ။ တကယ် လိုအပ်မှသာ သီးခြား writable profile တစ်ခု သုံးပြီး ပြီးရင် ဖျက်ပစ်ပါ ဒါမှမဟုတ် disable လုပ်ထားပါ။
+- Restore၊ DDL drop နဲ့ data sync မလုပ်ခင် backup ယူပါ။
+- SQL preview ကို ဖတ်ပါ။ အကြိမ်တိုင်းပါ။
+
+<a id="19-troubleshooting-and-faq"></a>
+## 19. ပြဿနာဖြေရှင်းခြင်းနှင့် အမေးများသောမေးခွန်းများ
+
+<a id="windows-says-windows-protected-your-pc-smartscreen"></a>
+### Windows က "Windows protected your PC" လို့ ပြောနေတယ် (SmartScreen)
+
+Build က unsigned ပါ။ **More info → Run anyway** ကို နှိပ်ပါ။ သင့်အဖွဲ့အစည်းက unsigned app တွေကို ပိတ်ထားရင် source ကနေ build လုပ်ပါ (README ကို ကြည့်ပါ) ဒါမှမဟုတ် admin ကို မေးပါ။
+
+<a id="macos-says-the-app-cannot-be-opened--unidentified-developer"></a>
+### macOS က app ကို "cannot be opened" / unidentified developer လို့ ပြောနေတယ်
+
+Gatekeeper + unsigned build ပါ။ **App ကို right-click → Open** လုပ်ပြီး confirm လုပ်ပါ။ ပထမဆုံးအကြိမ်ပဲ လိုပါတယ်။
+
+<a id="linux-app-does-not-start--blank-window"></a>
+### Linux — app မစဘူး / window အလွတ်ဖြစ်နေတယ်
+
+GTK 3 + WebKitGTK 4.1 install လုပ်ထားလား စစ်ပါ (Debian/Ubuntu မှာ `libgtk-3-0`၊ `libwebkit2gtk-4.1-0`၊ `.deb` က ကြေညာထားပါတယ်)။ အခြား distro တွေမှာဆိုရင် အလားတူတွေကို install လုပ်ပါ။
+
+<a id="connection-refused--timeout"></a>
+### Connection refused / timeout
+
+- Server က run နေပြီး ရောက်နိုင်လား (host/port/firewall)။
+- Cloud database ဆိုရင် သင့် IP ကို allow-list လုပ်ထားလား။
+- SSH ကနေဆိုရင် bastion ကို ရောက်နိုင်ပြီး သင့် key ကို လက်ခံလား။
+- **Test Connection** ကို စမ်းကြည့်ပါ — version၊ ကြာချိန်နဲ့ အတိအကျ error ကို ပြပေးပါမယ်။ `dbqb ping --profile <name>` က terminal ကနေ အတူတူပဲ ပေးပါမယ်။
+
+<a id="host-key-changed-ssh-error"></a>
+### "Host key changed" SSH error
+
+Server ရဲ့ SSH host key က `~/.ssh/known_hosts` ထဲကဟာနဲ့ မတူပါဘူး။ App က ဒါကို အမြဲ ငြင်းပယ်ပါတယ်။ `known_hosts` ထဲက အဟောင်းလိုင်းကို မဖျက်ခင် key တကယ် ပြောင်းသွားတာလား (rebuild/migration) server admin နဲ့ အတည်ပြုပါ။ ဘယ်သူမှ ဘာမှ မပြောင်းခဲ့ဘူးဆိုရင် man-in-the-middle ဖြစ်နိုင်တယ်လို့ သဘောထားပြီး ရပ်လိုက်ပါ။
+
+<a id="passphrase-protected-ssh-key-error"></a>
+### Passphrase ခံထားတဲ့ SSH key error
+
+အခုထိ support မလုပ်သေးပါဘူး။ Tunnel အတွက် passphrase မပါတဲ့ သီးခြား key တစ်ခု သုံးပါ၊ ဒါမှမဟုတ် SSH password auth သုံးပါ (keyring ထဲမှာ သိမ်းပါတယ်)။
+
+<a id="keyring-warning-in-connections"></a>
+### Connections ထဲက keyring သတိပေးချက်
+
+OS keyring မတွေ့တာကြောင့် password တွေက encrypted-file fallback ကို သုံးနေပါတယ် (အားနည်းပါတယ်)။ Linux မှာ Secret Service provider တစ်ခု (GNOME Keyring / KWallet) install/enable လုပ်ပြီး profile ကို ပြန် save လုပ်ပါ။
+
+<a id="editing-is-disabled--table-is-read-only-in-the-grid"></a>
+### Editing ပိတ်ထားတယ် / table က grid ထဲမှာ read-only ဖြစ်နေတယ်
+
+Profile က read-only ဖြစ်နေတာ (အနီရောင် banner — တမင်လုပ်ထားတာပါ)၊ ဒါမှမဟုတ် table မှာ primary key မရှိတာ / view ဖြစ်နေတာပါ။ Grid က အကြောင်းရင်းကို ပြပေးပါတယ်။ PK မရှိတဲ့ table တွေအတွက် SQL runner ကို သုံးပါ၊ သတိထားပြီး သုံးပါ။
+
+<a id="a-write-failed-when-the-connection-dropped"></a>
+### Connection ပြတ်တဲ့အခါ write တစ်ခု မအောင်မြင်ခဲ့ဘူး
+
+ရလဒ်ကို ဒီဇိုင်းအရကိုက မသိနိုင်ပါဘူး — write တွေကို အလိုအလျောက် ဘယ်တော့မှ ပြန် retry မလုပ်ပါဘူး။ Double insert တွေ မဖြစ်အောင် ပြန်ချိတ်ပြီး ပြန် apply မလုပ်ခင် data ကို စစ်ပါ။
+
+<a id="very-large-tables-feel-slow"></a>
+### Table အကြီးကြီးတွေ နှေးနေတယ်လို့ ခံစားရတယ်
+
+အတိအကျ အရေအတွက်ကို မတောင်းမချင်း row အရေအတွက်တွေက ခန့်မှန်းချက်သာဖြစ်ပါတယ်။ Paging က `LIMIT pageSize+1` ကို သုံးပါတယ်။ Table အကြီးကြီးတွေမှာ quick search ထက် filter ကို ပိုသုံးပါ၊ result cap ကို လျှော့ပါ၊ scroll လုပ်မယ့်အစား export (streaming) ကို သုံးပါ။ Global search နဲ့ diff မှာ ရှင်းလင်းတဲ့ cap တွေ ရှိပြီး truncation ကို report လုပ်ပါတယ်။
+
+<a id="scheduled-export-did-not-run"></a>
+### Scheduled export မ�run ခဲ့ဘူး
+
+Schedule တွေက app ပွင့်နေတဲ့အချိန်မှာပဲ run ပါတယ်။ လွတ်သွားတဲ့ run တစ်ခုက နောက်တစ်ကြိမ် ဖွင့်တဲ့အခါ တစ်ကြိမ် fire လုပ်ပါမယ်။ Error တွေအတွက် run history ကို စစ်ပါ (folder မရှိတာ၊ profile password ပြောင်းသွားတာ)။
+
+<a id="update-banner-never-appears"></a>
+### Update banner ဘယ်တော့မှ မပေါ်ဘူး
+
+Update check က Settings မှာ ပိတ်ထားတာ ဖြစ်နိုင်တယ်၊ ဒါမှမဟုတ် သင်က နောက်ဆုံးဗားရှင်းပေါ်မှာ ရှိနေပြီးသား ဖြစ်နိုင်ပါတယ်။ Manual check — Settings → About ပါ။ Check အတွက် GitHub ဆီ internet လိုပါတယ်။ Offline failure တွေက တိတ်တိတ်လေးပဲ ဖြစ်ပါတယ်။
+
+<a id="where-is-my-data-stored"></a>
+### ကျွန်တော့် data က ဘယ်မှာ သိမ်းထားသလဲ။
+
+Profile၊ history၊ audit log၊ settings၊ schedule နဲ့ bookmark တွေက OS config directory ထဲက `app.db` ထဲမှာ ရှိပါတယ် (`<config>/db-quick-browser/`)၊ rotating backup တွေနဲ့ပါ။ Password တွေက OS keyring ထဲမှာ (ဒါမှမဟုတ် encrypted fallback file ထဲမှာ) ရှိပါတယ်။ Cloud ဆီ ဘာမှ မပို့ပါဘူး။
+
+<a id="does-it-support-oracle--native-duckdb"></a>
+### Oracle / native DuckDB ကို support လုပ်သလား။
+
+အခုထိ မလုပ်သေးပါဘူး — နှစ်ခုလုံးက roadmap item တွေပါ။ Oracle က ship မလုပ်ခင် verify လုပ်ဖို့ test server တစ်ခု လိုပါတယ်။ DuckDB ရဲ့ Go driver က CGO လိုပါတယ်။ Parquet/CSV/JSON file တွေကတော့ file-query mode နဲ့ ဒီနေ့ အလုပ်လုပ်နေပါပြီ ([§14](#14-data-files-parquet--csv--json))။
+
+<a id="20-glossary"></a>
+## 20. ဝေါဟာရ ရှင်းလင်းချက်
+
+| ဝေါဟာရ | အဓိပ္ပာယ် |
+|---|---|
+| Profile | Save လုပ်ထားတဲ့ connection တစ်ခု (driver၊ host၊ database၊ group၊ read-only flag)။ Password တွေကို keyring ထဲမှာ သီးခြား သိမ်းပါတယ်။ |
+| Read-only profile | Data ကို ပြင်လို့မရအောင် UI + backend + database-session layer တွေမှာ lock လုပ်ထားတဲ့ profile တစ်ခုပါ။ |
+| Pending changes | Local မှာ စုထားတဲ့ cell edit တွေ၊ apply မလုပ်ရသေးပါဘူး။ SQL preview + confirm ပြီးမှသာ apply လုပ်ပါတယ်။ |
+| SQL preview | Mutation တစ်ခု apply မလုပ်ခင် ပြပေးတဲ့ generate လုပ်ထားတဲ့ statement အတိအကျတွေပါ။ |
+| Audit log | Apply လုပ်လိုက်တဲ့ အပြောင်းအလဲတွေရဲ့ local မှတ်တမ်းပါ (edit၊ DDL၊ restore၊ sync၊ …)။ |
+| DDL | Data Definition Language — table/index `CREATE`/`ALTER`/`DROP` statement တွေပါ။ |
+| ERD | Table တွေနဲ့ foreign key တွေရဲ့ entity-relationship diagram ပါ။ |
+| FK | Foreign key — အခြား table တစ်ခုရဲ့ key ကို ရည်ညွှန်းထားတဲ့ column တစ်ခုပါ။ |
+| EXPLAIN | Database ရဲ့ query execution plan ပါ (cost၊ scan၊ join တွေ)။ |
+| Seq/full scan | Index သုံးမယ့်အစား table တစ်ခုလုံးကို ဖတ်တာပါ။ Index တစ်ခုနဲ့ မကြာခဏ ပြင်လို့ရပါတယ်။ |
+| Dump | Schema + data ကို SQL အဖြစ် (ဒါမှမဟုတ် SQLite file copy အဖြစ်) သိမ်းထားတဲ့ backup file တစ်ခုပါ။ |
+| Anonymize | Personal field တွေကို လက်တွေ့ကျတဲ့ fake တွေနဲ့ အစားထိုးပြီး data copy လုပ်တာပါ။ |
+| BYOK | Bring your own key — သင့်ရဲ့ AI provider API key ကို သင်ကိုယ်တိုင် ပေးရတာပါ။ |
+| `app.db` | App ရဲ့ ကိုယ်ပိုင် local SQLite store ပါ (profile/history/settings)။ သင့်ရဲ့ database မဟုတ်ပါဘူး။ |
+| `dbqb` | Profile တွေနဲ့ safety guard တွေကို မျှဝေသုံးတဲ့ command-line companion ပါ။ |
+
+---
+
+*DB Quick-Browser v0.7.1 · [README](../README.md) ·
+[English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ၊ license က
+TBD ပါ (license file အခုထိ မရှိသေးပါဘူး)။*

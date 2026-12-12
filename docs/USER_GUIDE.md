@@ -1,0 +1,802 @@
+# DB Quick-Browser — User Guide
+
+**English** | [မြန်မာ](USER_GUIDE.my.md) ·
+[README](../README.md) · [README (မြန်မာ)](../README.my.md)
+
+This guide explains how to use **DB Quick-Browser v0.7.1** day to
+day: connecting to databases, browsing and editing data safely,
+running SQL, importing/exporting, backups, design tools, the Power
+and Explore tabs, the `dbqb` command-line companion, keyboard
+shortcuts, and troubleshooting.
+
+Screenshots in this guide come from the interactive UI preview with
+**sample data** — they show the layout, not a real database.
+
+## Contents
+
+- [1. Install](#1-install)
+- [2. First run](#2-first-run)
+- [3. Connections](#3-connections)
+- [4. Browsing data](#4-browsing-data)
+- [5. Editing data safely](#5-editing-data-safely)
+- [6. SQL runner](#6-sql-runner)
+- [7. Import and export](#7-import-and-export)
+- [8. Backup and restore](#8-backup-and-restore)
+- [9. Table designer and ERD](#9-table-designer-and-erd)
+- [10. Schema compare and migrations](#10-schema-compare-and-migrations)
+- [11. Power tools](#11-power-tools)
+- [12. Explore](#12-explore)
+- [13. Redis and MongoDB](#13-redis-and-mongodb)
+- [14. Data files (Parquet / CSV / JSON)](#14-data-files-parquet--csv--json)
+- [15. Themes and settings](#15-themes-and-settings)
+- [16. Command line (`dbqb`)](#16-command-line-dbqb)
+- [17. Keyboard shortcuts](#17-keyboard-shortcuts)
+- [18. Safety: read-only means read-only](#18-safety-read-only-means-read-only)
+- [19. Troubleshooting and FAQ](#19-troubleshooting-and-faq)
+- [20. Glossary](#20-glossary)
+
+## 1. Install
+
+Download the file for your operating system from
+[GitHub Releases](https://github.com/hidecard/db-quick-browser/releases)
+(latest: **v0.7.1**).
+
+| Platform | File | How to install |
+|---|---|---|
+| Windows | `db-quick-browser_<version>_windows_amd64_installer.exe` | Run the installer |
+| Windows (portable) | `db-quick-browser_<version>_windows_amd64.exe` | Just run it — no install |
+| Linux (Debian/Ubuntu) | `db-quick-browser_<version>_amd64.deb` | `sudo apt install ./db-quick-browser_<version>_amd64.deb` |
+| Linux (other) | `db-quick-browser_<version>_linux_amd64.tar.gz` | Extract and run the binary (needs GTK 3 + WebKitGTK 4.1) |
+| macOS | `db-quick-browser_<version>_macos.dmg` | Open, drag the app to Applications |
+| macOS (zip) | `db-quick-browser_<version>_macos_app.zip` | Unzip and run |
+| CLI (all) | `dbqb_<version>_<os>` | Put it on your `PATH` (see [§16](#16-command-line-dbqb)) |
+
+Requirements:
+
+- **Windows** needs the WebView2 runtime (preinstalled on Windows 11
+  and most Windows 10 machines).
+- **Linux** needs GTK 3 and WebKitGTK 4.1 (the `.deb` declares them).
+- **macOS** build is universal (Apple Silicon + Intel).
+
+> ⚠️ **Builds are unsigned.** On first run Windows SmartScreen may
+> warn — click **More info → Run anyway**. On macOS, Gatekeeper
+> requires **right-click the app → Open** the first time. This is
+> expected for unsigned builds; see
+> [Troubleshooting](#19-troubleshooting-and-faq).
+
+## 2. First run
+
+![Data grid](images/grid.png)
+*Sample data from the UI preview.*
+
+On first launch a short **3-step onboarding** appears:
+
+1. **Connect** a database or data file.
+2. **Browse** tables in the grid.
+3. **Query / Explore** with SQL, search and tools.
+
+Dismiss it when done; reopen it any time from the command palette
+(`Ctrl+K` → "onboarding").
+
+The window layout:
+
+- **Titlebar** — app name, current session (profile · driver ·
+  read-only), sidebar toggle, `Ctrl+K` search button.
+- **Sidebar** — connection profiles (with group filter), pinned
+  tables, table list with row estimates.
+- **Tabs** — Data Grid, SQL Runner, Connections, Power, Explore
+  (plus ERD/Compare views when opened).
+- **Status bar** — connection state, driver/version, read-only
+  indicator (red), table/page/rows/query time, pending changes.
+  On narrow windows secondary items hide first; connection and
+  read-only always stay visible.
+
+Your last session (profile, table, tab, query drafts) restores on
+startup. **Remote databases never auto-connect** — you click to
+connect. Local SQLite files do reopen. Production profiles are
+never auto-connected, by design.
+
+If a connection drops (server restart, network, SSH tunnel), a
+banner offers **Reconnect** and the app retries automatically with
+backoff (1s/2s/4s/8s, max 4 tries), re-establishing the SSH tunnel
+and every read-only layer. Reads refresh after reconnect; **writes
+are never auto-retried** — if a write died with the connection, the
+app tells you the outcome is unknown and to verify manually.
+
+## 3. Connections
+
+![Connections](images/conn.png)
+*Sample data from the UI preview.*
+
+### 3.1 Add a connection
+
+Open **Connections → New connection**, or press `Ctrl+K` and choose
+the new-connection action. The form has **Basic** fields up front
+and **Advanced** (TLS, schema, timeouts, SSH) collapsed.
+
+Supported drivers and default ports:
+
+| Driver | Default port | Notes |
+|---|---|---|
+| SQLite | — | File path, native picker, or drag & drop a `.db` file onto the window |
+| MySQL / MariaDB | 3306 | TLS + SSH tunnel supported |
+| PostgreSQL | 5432 | Schema field, TLS + SSH tunnel; PostGIS/pgvector tools in Explore |
+| SQL Server | 1433 | Default schema `dbo`; read-only note in [§18](#18-safety-read-only-means-read-only) |
+| Redis | 6379 | Standalone browser in Explore; DB index field |
+| MongoDB | 27017 | Standalone browser in Explore; database field |
+
+Steps:
+
+1. Pick the driver.
+2. Fill host/port/database/user (or the SQLite file path).
+3. Enter the password — it is stored in the **OS keyring**
+   (Windows Credential Manager / macOS Keychain / Linux Secret
+   Service), never in the app database or plaintext.
+4. Tick **Read-only** for any production or shared database.
+5. Optionally set a **group** (Local / Staging / Prod / custom) and
+   label color.
+6. **Test Connection** — reports server version, duration and
+   read-only state.
+7. **Save**, then click the profile in the sidebar to connect.
+
+### 3.2 Paste a connection URL
+
+Paste a `postgres://…`, `mysql://…` or `sqlserver://…` URL into the
+URL field and the form fills itself. The password is extracted on
+the backend behind a one-time draft token and is **never sent back
+to the UI**. If the hostname contains `prod`, read-only + a red
+label are suggested automatically — keep them unless you are sure.
+
+### 3.3 Read-only profiles
+
+Ticking **Read-only** locks the profile at three layers (UI,
+backend, database session). Use it for production always. Details
+and the SQL Server caveat: [§18](#18-safety-read-only-means-read-only).
+
+### 3.4 Groups, colors, recent
+
+- Group profiles as **Local / Staging / Prod** or your own names;
+  each group can have a color.
+- Filter the sidebar by group when you have many profiles.
+- Move a profile by editing its group (suggestions are offered).
+- Recent connections sort first; pin frequently used tables in the
+  sidebar.
+
+### 3.5 TLS
+
+For MySQL/PostgreSQL/SQL Server choose TLS **disable / preferred /
+required** and optionally a custom CA file. Redis/MongoDB use TLS
+only when the mode is `required`. With an SSH tunnel, TLS-required
+MySQL still verifies against the real hostname.
+
+### 3.6 SSH tunnel
+
+MySQL, PostgreSQL and SQL Server can connect through a bastion host:
+
+1. In **Advanced → SSH tunnel**, enable the tunnel.
+2. Enter SSH host/port/user and choose **key file** or **password**
+   auth (the SSH password goes to the OS keyring too).
+3. Host keys are verified against `~/.ssh/known_hosts` — strict
+   mode, or accept-new (trust on first use). **A changed host key is
+   always rejected**; if you see that error, stop and verify the
+   server really changed before editing `known_hosts`.
+
+Limits: passphrase-protected SSH keys are not supported yet (you get
+a clear error). Redis/MongoDB profiles have no SSH tunnel.
+
+### 3.7 Where passwords live
+
+Passwords live in the OS keyring. If no keyring is available (some
+Linux setups without Secret Service), the app falls back to an
+AES-256-GCM encrypted file with a `0600` key file and shows a
+warning in the Connections tab. That fallback is weaker than an OS
+keyring — install a Secret Service provider (e.g. GNOME Keyring)
+if you can.
+
+## 4. Browsing data
+
+1. Connect, then click a table or view in the sidebar. Row counts
+   shown are estimates; an exact count is only fetched when you ask.
+2. **Page** with Prev/Next; page size is configurable in Settings.
+3. **Sort** by clicking a column header (a primary-key tie-breaker
+   keeps paging stable).
+4. **Quick search** filters text columns on the current table.
+5. **Filters** opens the filter builder: column + operator
+   (`=`, `!=`, `>`, `LIKE`, `IS NULL`, `IN`, `BETWEEN`, …) rows.
+   Values are bound parameters — you never type raw `WHERE` text.
+6. Cells are typed: `NULL` looks different from empty text, DECIMAL
+   keeps full precision, BLOBs show a preview, JSON is detected.
+7. **Row detail** — open a row to see key-value pairs, pretty JSON,
+   and copy actions: copy value, row as JSON, row as `INSERT`
+   (dialect-correct escaping).
+8. **Foreign keys** — click an FK cell to jump to the parent row;
+   "Referenced by" lists child tables with counts. A back stack
+   returns you.
+9. **Column stats** — from the column header: NULL %, distinct
+   count, min/max, max length (on demand, cached).
+10. **Pin columns** (📍) to freeze them on the left per table;
+    **bookmark rows** (🔖) by primary key and jump back from
+    Power → Bookmarks.
+11. **Chart** — on numeric results, open the chart view, pick X/Y,
+    and download PNG/SVG.
+
+Keyboard: arrow keys move between cells, `Home`/`End` row
+start/end, `PgUp`/`PgDn` ±10 rows, `Enter` edits (or views when
+read-only). See [§17](#17-keyboard-shortcuts).
+
+## 5. Editing data safely
+
+Editing follows one rule everywhere: **change → SQL preview →
+confirm → transaction → audit log**. Nothing is written before you
+confirm the preview.
+
+1. Click a cell and edit it (or press `Enter` on a focused cell).
+   The change becomes a **pending change** — the status bar counts
+   pending changes, and `Ctrl+Z` undoes pending edits.
+2. Insert, duplicate and delete work the same way.
+3. When ready, open the **SQL preview**: generated statements with
+   bound parameters; secret-looking values are masked.
+4. **Confirm** to apply. The backend re-derives the plan from the
+   structured changes (it never executes SQL text from the UI),
+   applies everything in **one transaction**, and verifies
+   affected-row counts — or rolls back.
+5. Every applied change is written to a local **audit log**.
+
+Rules and limits:
+
+- Tables **without a primary key** and **views** are read-only in
+  the grid; the reason is shown. Use the SQL runner if you must
+  change them, with the destructive guard watching.
+- **JSON columns** get a tree editor (add/remove keys, edit leaves)
+  plus raw format/minify/validate with error position and a
+  changed-paths diff. It applies through the same pending →
+  preview → transaction path.
+- On a **read-only profile** all editing is disabled and rejected
+  again on the backend.
+
+> ⚠️ Editing production data is still editing production data. The
+> preview is your last chance to read the SQL — read it.
+
+## 6. SQL runner
+
+![SQL runner](images/sql.png)
+*Sample data from the UI preview.*
+
+- **Editor** — CodeMirror 6 with per-driver dialect and
+  schema-aware autocomplete. Optional **Vim keybindings** in
+  Settings (normal/insert/visual; `Ctrl+Enter` still runs).
+- **Run** — `Ctrl+Enter` runs all / the selection / the statement
+  under the cursor. Multi-statement scripts are split safely per
+  dialect; results show per statement, stopping on error.
+- **Cancel** a running query from the toolbar; telemetry shows
+  milliseconds, rows and statement kind. A configurable result cap
+  protects the UI from huge results.
+- **Tabs** — multi-tab scratchpad bound to a profile, auto-restored;
+  `Ctrl+T`/`Ctrl+W` new/close, `F2` rename. **Saved queries** with
+  search/pin (`Ctrl+S` saves). **History** is searchable.
+- **Command palette** — `Ctrl+K` jumps to tables, columns, saved
+  queries and actions, with shortcuts shown.
+- **Format** button formats SQL (keyword casing, clause layout);
+  the linter in Explore flags anti-patterns (see [§12](#12-explore)).
+- **Destructive guard** — `UPDATE`/`DELETE` without a top-level
+  `WHERE` gets a red warning; `DROP`/`TRUNCATE`/`ALTER` requires
+  typing the table name.
+
+### EXPLAIN and the index advisor
+
+- **Explain** shows the plan tree with cost bars, row estimates and
+  amber warnings on sequential/full scans; raw plan toggle included.
+  **Analyze** (actual times) is SELECT-only and warns before running.
+- When a scan looks fixable, the **index advisor** suggests an index
+  from filter/join/order columns with an honest qualitative benefit
+  (no invented speedup numbers). One click previews `CREATE INDEX`
+  before applying.
+- **⚡ Indexes** per table lists existing indexes, duplicates and
+  redundant prefixes, unindexed foreign keys, and usage stats where
+  the server exposes them (PostgreSQL `pg_stat_user_indexes`, MySQL
+  performance_schema best-effort, SQLite honestly n/a).
+
+### AI SQL assistant (optional, bring your own key)
+
+✨ **Ask AI** works with any OpenAI-compatible endpoint, including
+local Ollama/LM Studio. The API key lives in the keyring only.
+**Only schema metadata + your question are sent — never row data.**
+Generated SQL is shown as a preview card and never auto-runs; the
+destructive guard still applies when you run it.
+
+### Code generation
+
+From any table, generate a **Laravel Model** (fillable/casts/
+relations), **Go struct** or **TypeScript interface** — copy or
+save the result.
+
+
+## 7. Import and export
+
+### Import (CSV / Excel / JSON)
+
+1. Open **Import data** (grid toolbar **More** menu, or `Ctrl+K`).
+2. Pick a `.csv`, `.xlsx` or `.json`/`.ndjson` file. Delimiter/BOM
+   and headers are sniffed; Excel asks which sheet; JSON nested
+   values become JSON text and `null` stays `NULL`.
+3. Review the preview and inferred types; map columns into an
+   existing table or create a new one.
+4. Choose **skip** bad rows or **abort** on error, then import.
+   Progress + cancel are shown; you get a per-row error report.
+   Imports are transactional — an abort rolls back.
+
+### Export
+
+Export the current page, the filtered set, or a SELECT result to
+**CSV / Excel `.xlsx`** (typed cells, bold frozen header) /
+**JSON array / NDJSON / SQL INSERT**. Exports stream with progress
++ cancel; partial files are removed on cancel. Spreadsheet
+formula-injection escaping is applied to CSV/Excel cells.
+
+### Scheduled export
+
+In Power tools, create schedules: hourly/daily/weekly, table or
+query, format (CSV/JSON/XLSX/SQL dump), target folder, filename
+template like `{table}_{date}_{time}`. **Run now**, last-run status
+and run history are included.
+
+> ⚠️ Schedules run **while the app is open** — there is no
+> background daemon when it is closed. A missed run fires once on
+> next launch. Passwords stay in the keyring.
+
+## 8. Backup and restore
+
+### Backup / dump
+
+From the toolbar **More** menu: SQLite gets a consistent copy
+(`VACUUM INTO`); MySQL/PostgreSQL stream DDL + data (PostgreSQL
+includes foreign keys). Progress + cancel; timestamped filename.
+
+### Restore
+
+1. Open **Restore** and pick a dump file. Supported: app dumps,
+   mysqldump (including `DELIMITER`), pg_dump plain (including
+   `COPY … FROM stdin`), SQLite `.dump` and database files.
+2. Review the **preview**: statement count, tables affected,
+   destructive statements highlighted.
+3. Type the **target profile name** to confirm. Prod-labelled
+   targets need an extra confirmation; **read-only targets are
+   refused**.
+4. Watch progress; cancel stops safely. On error, restore stops and
+   reports exactly how many statements ran. Everything is
+   audit-logged.
+
+> ⚠️ MySQL DDL implicitly commits, so a failed MySQL restore can be
+> **partially applied**. The report says how far it got — check the
+> target before retrying. Always back up the target first.
+
+## 9. Table designer and ERD
+
+### Table designer / DDL editor
+
+- **Create table**: columns with per-dialect types,
+  length/precision/scale, nullable, literal defaults, primary key /
+  autoincrement, unique, foreign keys.
+- **Alter**: add/drop/rename column, rename table, add/drop index,
+  add foreign key.
+- The backend generates DDL from structured input (the UI never
+  sends raw DDL), shows a **SQL preview**, and requires a typed
+  confirmation for drops. Read-only profiles are rejected; changes
+  are audit-logged.
+- Unsupported alters are refused with a reason instead of silently
+  rebuilding — e.g. adding a foreign key to an existing SQLite
+  table.
+
+### ERD
+
+The ERD view draws the foreign-key graph as SVG: pan/zoom (pinch
+included), search highlight, click a table to open it. Export
+**PNG** or **SVG**, or **Copy SVG**; the export background follows
+the current theme.
+
+## 10. Schema compare and migrations
+
+1. Open **Compare**, pick two connections.
+2. Review differences: tables, columns, indexes, foreign keys.
+3. Preview the migration SQL — compare **never auto-applies**.
+4. **Migration generator**: save the diff as plain SQL, a **Laravel
+   migration** (PHP up/down), **Goose**, or **golang-migrate**
+   up/down files.
+
+Down migrations are best-effort: where reversal is not safe (drops,
+type changes) the generator leaves honest TODO comments instead of
+guessing.
+
+## 11. Power tools
+
+![Power tools](images/power.png)
+*Sample data from the UI preview.*
+
+- **Data diff + sync** — compare the same table between two
+  connections by primary key: added / removed / changed rows with
+  per-column old → new, summary counts, change-type filter, diff
+  CSV export. Scans cap at 50,000 rows per side with truncation
+  reported. Optional **sync SQL** (INSERT/UPDATE/DELETE) is
+  generated on the backend, previewed, and applied only via a
+  one-time preview token + confirm, in one transaction,
+  audit-logged. Read-only targets are rejected.
+- **Anonymize copy** — copy a table to another connection with
+  per-column masking: name/email/phone/address become realistic
+  Myanmar-aware fakes, or hash / null / keep. Preview before/after;
+  a deterministic seed maps the same source value to the same fake,
+  so foreign keys stay consistent. Read-only targets rejected;
+  audit-logged. Ideal for turning production data into safe test
+  data.
+- **Fake data generator** — 🎲 seeded test rows (1–100,000): Myanmar
+  names/cities, `09…` phones, emails, money, dates, UUIDs, enums
+  from existing values. FK columns sample real parent keys. Preview
+  first; one transaction; progress + cancel.
+- **History analytics** — most-run and slowest queries, runs per
+  day chart, per-connection stats, clear history. Local only, no
+  telemetry.
+- **Bookmarks** — jump to bookmarked rows (see [§4](#4-browsing-data)).
+- **Scheduled export** — see [§7](#7-import-and-export).
+
+## 12. Explore
+
+![Explore](images/explore.png)
+*Sample data from the UI preview.*
+
+One tab, 13 sections. Each shows a connect-first empty state when
+nothing is connected; mutations are confirm-gated and disabled on
+read-only profiles.
+
+- **Global search** (`Ctrl+Shift+F`) — find a text value in every
+  table. Views are skipped; caps are 200 tables / 50 columns / 500
+  hits; cancellable with a 60s timeout. Click a hit to open the
+  table with the search prefilled.
+- **Data quality** — per table: NULL/empty %, duplicate groups,
+  orphan foreign-key counts, email/phone pattern failures (sampled,
+  method stated). Export JSON/CSV.
+- **Schema docs** — one click generates Markdown or self-contained
+  HTML documentation: tables, columns, indexes, FKs, embedded ERD
+  SVG. Save or copy.
+- **SQL notebook** — `.dbqnb` files of markdown + SQL + chart cells.
+  Run a cell or all cells against the connected profile; reorder
+  cells; export HTML. Unsaved drafts auto-save locally and restore
+  marked unsaved, with a close-window warning.
+- **Format & lint** — SQL formatter (strings/comments preserved,
+  idempotent) and a linter with 7 heuristic rules: `SELECT *`,
+  missing `WHERE`, `JOIN` without `ON`, `LIKE` with leading `%`,
+  `!=`, implicit-cast hints, missing `LIMIT`. Heuristics — treat
+  warnings as advice, not errors.
+- **Geo map** — WKT/EWKT/GeoJSON geometry (including PostGIS
+  `ST_AsText`) drawn on an offline SVG map. No map tiles, no
+  network.
+- **Vector similarity** — pgvector-style nearest neighbours
+  (cosine/L2) from a query vector or a reference row, computed in
+  Go over a capped 5,000-row scan; the method is stated in the UI.
+- **Saved-query Git sync** — keep saved queries as `.sql` files in a
+  Git repo: status, init, pull `--ff-only`, push (**never forced**),
+  import upserts by name. Dirty trees/conflicts stop with a report.
+  Requires `git` on the machine.
+- **Performance dashboard** — database/table sizes, connections,
+  uptime, cache ratio, slow queries where the server exposes them;
+  15s auto-refresh toggle. Unavailable numbers show **n/a with a
+  note** — never invented.
+- **Users & grants** — read-only viewer: PostgreSQL roles + grant
+  summary, MySQL users + `SHOW GRANTS`, SQL Server
+  principals/permissions. SQLite is honestly n/a.
+- **Redis / MongoDB browsers** and **data files** — next sections.
+
+## 13. Redis and MongoDB
+
+Create a Redis or MongoDB profile like any other connection, then
+open it from the sidebar — the matching Explore browser opens
+preselected. These are standalone browsers: no SQL grid/runner, no
+SSH tunnel. TLS applies only when the mode is `required`.
+
+### Redis
+
+- Browse keys with SCAN paging; each key shows type and TTL.
+- View string / hash / list / set / zset values (capped).
+- Set value, delete key and change TTL — each needs confirmation,
+  is rejected on read-only profiles, and is audit-logged.
+
+### MongoDB
+
+- Collections with estimated counts.
+- Find with an extended-JSON filter (result cap 200).
+- Insert / update / delete documents — confirmation required,
+  read-only profiles reject, audit-logged. Auth source is the
+  database or `admin`.
+
+> ⚠️ Redis/MongoDB have no transaction preview like SQL editing.
+> The confirm dialog is the guard — read it, especially deletes.
+
+## 14. Data files (Parquet / CSV / JSON)
+
+Open a `.parquet`, `.csv`, `.json` or `.ndjson` file (Explore →
+Data files, or the empty-state button). The file is imported into
+a **temporary read-only SQLite profile** (cap 500,000 rows,
+truncation reported), then grid + SQL work as usual.
+
+Honest note: this is an import, **not native DuckDB** — DuckDB's Go
+driver needs CGO and this build is pure Go. Temporary files are
+left for OS cleanup.
+
+## 15. Themes and settings
+
+Settings has search and sections: **Appearance**, **Query &
+safety**, **Updates**, **Editor**.
+
+- **Themes**: System / Dark / Light / Dracula / Nord / Solarized
+  Dark / Solarized Light. Editor, grid and ERD follow the theme;
+  every theme passes WCAG 4.5:1 body-text contrast.
+- **Query & safety**: page size, query timeout, result cap, font
+  size, destructive-guard behaviour.
+- **Editor**: Vim keybindings toggle.
+- **Updates**: update check on/off. When on, the app checks GitHub
+  Releases at most once a day and shows a dismissible banner with a
+  download link — it **never auto-downloads or installs**. Manual
+  check lives in Settings → About. One unauthenticated request, no
+  telemetry.
+- **Responsive**: usable down to ~390px windows — sidebar drawer,
+  full-screen modal sheets, priority status bar, touch targets.
+- **Accessibility**: keyboard-only path for the whole app,
+  focus-visible outlines, modal focus trap, grid arrow-key
+  navigation, aria labels, reduced-motion support. Shortcuts:
+  [§17](#17-keyboard-shortcuts).
+
+
+## 16. Command line (`dbqb`)
+
+`dbqb` is the pure-Go CLI companion. It shares the desktop app's
+saved profiles (`app.db` in the OS config directory), passwords
+(same OS keyring / encrypted fallback, never printed), SSH tunnels
+and safety guards. Download `dbqb_<version>_<os>` from Releases and
+put it on your `PATH`, or build it:
+`go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`.
+
+```text
+dbqb [--data-dir DIR] <command> [flags] [args]
+```
+
+Data directory: `--data-dir DIR`, else `$DBQB_DATA_DIR`, else
+`<OS config dir>/db-quick-browser` (same as the desktop app).
+`--profile` accepts a numeric id or a profile name.
+
+| Command | What it does |
+|---|---|
+| `dbqb profiles list [--format table\|json]` | List profiles (id/name/driver/host/database/group/read-only; never passwords) |
+| `dbqb ping --profile <id\|name> [--format table\|json]` | Test a connection (SQL, Redis, MongoDB); prints server version + latency |
+| `dbqb query --profile <id\|name> [--format table\|csv\|json] [--limit N] [--yes] "<SQL>"` | Run SQL; `--file query.sql` also works |
+| `dbqb export --profile <id\|name> --table T [--format csv\|json\|ndjson\|sql\|xlsx] [--out file] [--limit N]` | Stream a whole table out |
+| `dbqb schema-doc --profile <id\|name> [--format md\|html] [--out file]` | Generate schema documentation |
+| `dbqb diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Compare a table between profiles (counts only) |
+| `dbqb search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Global text search across tables |
+| `dbqb quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report |
+| `dbqb version` | Print the version (same as the desktop app) |
+| `dbqb help [command]` | Help, or per-command help with examples |
+
+Examples:
+
+```bash
+dbqb profiles list
+dbqb ping --profile prod-mysql
+dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbqb query --profile 2 --format csv --file report.sql > report.csv
+dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbqb export --profile shop --table users --format csv --out users.csv
+dbqb schema-doc --profile shop --format md --out schema.md
+dbqb diff --profile-a staging --profile-b prod --table users
+dbqb search --profile shop "yangon"
+dbqb quality --profile shop --table users --format json
+dbqb help query
+```
+
+Safety and limits:
+
+- `query` may contain several statements; **all are guard-checked
+  before any runs**. Read-only profiles reject mutations;
+  destructive statements (`DROP`/`TRUNCATE`/`ALTER`,
+  `UPDATE`/`DELETE` without `WHERE`) need `--yes`.
+- Query results cap at `--limit` (default: the app result-cap
+  setting); truncation is reported.
+- `export` streams row by row with no cap unless `--limit` is
+  given; a partial file is removed if the export fails. Default
+  output is stdout (summary goes to stderr).
+- `diff` scans at most 50,000 rows per side by default and reports
+  truncation. It is read-only — nothing is written.
+- `search` caps: 200 tables, 50 text columns per table, 500 hits;
+  `--limit` caps hits per table (default 20, max 100).
+- Redis/MongoDB profiles support `ping` only; SQL commands refuse
+  with a clear message.
+
+Exit codes: `0` success · `1` failure · `2` usage error ·
+`3` safety-guard refusal. That makes `dbqb` safe to use in scripts:
+a guard refusal is distinguishable from a real failure.
+
+## 17. Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `Ctrl+K` | Command palette (tables, columns, saved queries, actions) |
+| `Ctrl+Shift+F` | Global search — find a value in every table (Explore) |
+| `Ctrl+T` / `Ctrl+W` | New / close query tab |
+| `Ctrl+Enter` | Run SQL (all / selected / statement under cursor) |
+| `Ctrl+S` | Save current query |
+| `Ctrl+Z` | Undo pending (unapplied) cell edits |
+| `F5` | Refresh schema |
+| `Esc` | Close top modal / drawer / palette |
+| `?` | Shortcuts help |
+| `← ↑ ↓ →` | Move between grid cells; `Home`/`End` row start/end, `PgUp`/`PgDn` ±10 rows |
+| `←` / `→` on tabs | Move between main tabs / query tabs (`Home`/`End` too) |
+| `F2` | Rename focused query tab |
+| `↑` / `↓` in More ▾ | Move in the table-tools menu (`Esc` closes, focus returns) |
+| `Enter` | Edit focused grid cell (or view row when read-only) |
+| `i` / `Esc` | Vim insert / normal mode (when Vim keybindings are on) |
+
+On macOS, `Cmd` works in place of `Ctrl` for these shortcuts.
+
+## 18. Safety: read-only means read-only
+
+A read-only profile is locked at **three layers**, so a production
+database cannot be modified even if one layer has a bug:
+
+1. **UI** — red banner, mutation buttons disabled.
+2. **Backend** — the query service rejects non-SELECT statements;
+   every apply path (edits, DDL, restore, data sync, anonymize,
+   Redis/MongoDB mutations) re-checks read-only server-side.
+3. **Database session** — SQLite files open with `mode=ro` +
+   `PRAGMA query_only=ON`; PostgreSQL sessions start with
+   `default_transaction_read_only=on`; every pooled MySQL connection
+   runs `SET SESSION TRANSACTION READ ONLY` before use.
+
+**SQL Server caveat:** T-SQL has no session read-only switch, so
+layer 3 there is best-effort (`ApplicationIntent=ReadOnly` for
+Availability Groups) and layers 1–2 carry the guarantee. For a hard
+guarantee on SQL Server, connect with a **SELECT-only login**.
+
+Other safety rules:
+
+- Mutations everywhere: **structured input → backend-generated SQL
+  → preview → explicit confirm → transaction → audit log**. The
+  frontend never sends raw SQL for edits, DDL, sync or anonymize.
+  Generated migrations/diffs are files/previews only.
+- Passwords in the OS keyring, never plaintext; the encrypted-file
+  fallback warns you (see [§3.7](#37-where-passwords-live)).
+- No cloud account, no telemetry. Network calls are only your
+  databases, optional SSH/AI endpoints you configure, and the
+  optional GitHub update check.
+- AI assistant sends schema metadata + your question only, never
+  row data (see [§6](#6-sql-runner)).
+- Writes are never auto-retried after a dropped connection
+  (see [§2](#2-first-run)).
+- The app's own `app.db` is integrity-checked on open with rotating
+  backups (`app.db.bak1…3`); a corrupt file is preserved renamed
+  (`app.db.corrupt-<timestamp>`, never deleted) and the newest
+  healthy backup restored, with the UI reporting what happened.
+
+Good habits:
+
+- Mark every production profile **Read-only** + red label + Prod
+  group. Use a separate writable profile only when you truly need
+  it, and delete/disable it afterwards.
+- Back up before restore, DDL drops and data sync.
+- Read the SQL preview. Every time.
+
+## 19. Troubleshooting and FAQ
+
+### Windows says "Windows protected your PC" (SmartScreen)
+
+The build is unsigned. Click **More info → Run anyway**. If your
+organisation blocks unsigned apps, build from source (see README)
+or ask your admin.
+
+### macOS says the app "cannot be opened" / unidentified developer
+
+Gatekeeper + unsigned build. **Right-click the app → Open**, then
+confirm. Only needed the first time.
+
+### Linux: app does not start / blank window
+
+Check GTK 3 + WebKitGTK 4.1 are installed
+(`libgtk-3-0`, `libwebkit2gtk-4.1-0` on Debian/Ubuntu; the `.deb`
+declares them). On other distros install the equivalents.
+
+### Connection refused / timeout
+
+- Is the server running and reachable (host/port/firewall)?
+- For cloud databases, is your IP allow-listed?
+- Through SSH: is the bastion reachable and your key accepted?
+- Try **Test Connection** — it reports version, duration and the
+  exact error. `dbqb ping --profile <name>` gives the same from a
+  terminal.
+
+### "Host key changed" SSH error
+
+The server's SSH host key differs from `~/.ssh/known_hosts`. The
+app always rejects this. Verify with the server admin that the key
+really changed (rebuild/migration) before removing the old line
+from `known_hosts`. If nobody changed anything, treat it as a
+possible man-in-the-middle and stop.
+
+### Passphrase-protected SSH key error
+
+Not supported yet. Use a dedicated key without a passphrase for the
+tunnel, or SSH password auth (stored in the keyring).
+
+### Keyring warning in Connections
+
+No OS keyring was found, so passwords use the encrypted-file
+fallback (weaker). Install/enable a Secret Service provider
+(GNOME Keyring / KWallet) on Linux and re-save the profile.
+
+### Editing is disabled / table is read-only in the grid
+
+Either the profile is read-only (red banner — intended), or the
+table has no primary key / is a view. The grid shows the reason.
+Use the SQL runner for PK-less tables, carefully.
+
+### A write failed when the connection dropped
+
+The outcome is unknown by design — writes are never auto-retried.
+Reconnect and check the data before re-applying, to avoid double
+inserts.
+
+### Very large tables feel slow
+
+Row counts are estimates until you ask for an exact count; paging
+uses `LIMIT pageSize+1`. Prefer filters over quick search on huge
+tables, lower the result cap, and use export (streaming) instead of
+scrolling. Global search and diff have explicit caps and report
+truncation.
+
+### Scheduled export did not run
+
+Schedules only run while the app is open. A missed run fires once
+on next launch. Check the run history for errors (folder missing,
+profile password changed).
+
+### Update banner never appears
+
+Update check may be off in Settings, or you are already on the
+latest version. Manual check: Settings → About. The check needs
+internet access to GitHub; offline failures are silent.
+
+### Where is my data stored?
+
+Profiles, history, audit log, settings, schedules and bookmarks
+live in `app.db` in the OS config directory
+(`<config>/db-quick-browser/`), with rotating backups. Passwords
+live in the OS keyring (or the encrypted fallback file). Nothing is
+sent to a cloud.
+
+### Does it support Oracle / native DuckDB?
+
+Not yet — both are roadmap items. Oracle needs a test server to
+verify against before shipping; DuckDB's Go driver needs CGO.
+Parquet/CSV/JSON files work today via file-query mode
+([§14](#14-data-files-parquet--csv--json)).
+
+## 20. Glossary
+
+| Term | Meaning |
+|---|---|
+| Profile | A saved connection (driver, host, database, group, read-only flag). Passwords are stored separately in the keyring. |
+| Read-only profile | A profile locked at UI + backend + database-session layers so it cannot modify data. |
+| Pending changes | Cell edits collected locally, not yet applied. Applied only after SQL preview + confirm. |
+| SQL preview | The exact generated statements shown before any mutation is applied. |
+| Audit log | Local record of applied changes (edits, DDL, restore, sync, …). |
+| DDL | Data Definition Language — `CREATE`/`ALTER`/`DROP` table/index statements. |
+| ERD | Entity-relationship diagram of tables and foreign keys. |
+| FK | Foreign key — a column referencing another table's key. |
+| EXPLAIN | The database's query execution plan (costs, scans, joins). |
+| Seq/full scan | Reading a whole table instead of using an index; often fixable with an index. |
+| Dump | A backup file of schema + data as SQL (or a SQLite file copy). |
+| Anonymize | Copying data with personal fields replaced by realistic fakes. |
+| BYOK | Bring your own key — you supply your AI provider API key. |
+| `app.db` | The app's own local SQLite store (profiles/history/settings). Not your database. |
+| `dbqb` | The command-line companion sharing profiles and safety guards. |
+
+---
+
+*DB Quick-Browser v0.7.1 · [README](../README.md) ·
+[မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned; license
+TBD (no license file yet).*

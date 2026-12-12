@@ -1,6 +1,11 @@
 # DB Quick-Browser
 
+**English** | [မြန်မာ](README.my.md) ·
+📖 [User Guide (English)](docs/USER_GUIDE.md) ·
+[အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md)
+
 [![Build](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml/badge.svg)](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
 ![Go](https://img.shields.io/badge/Go-%E2%89%A51.26-00ADD8?logo=go&logoColor=white)
 ![Wails](https://img.shields.io/badge/Wails-v2-red)
 ![License](https://img.shields.io/badge/license-TBD-lightgrey)
@@ -20,11 +25,41 @@ out. Not a DBeaver clone.
 > browsers, data files, performance dashboard, users/grants), the
 > SQL Server dialect, the `dbqb` CLI, first-run onboarding, a
 > decluttered toolbar/sidebar (rarely-used actions under **More**)
-> and code-splitting (initial JS 1013 → 829 kB).
+> and code-splitting (initial JS entry chunk 829 → 189 kB after the quality batch).
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
-> Interactive UI preview: [ui-preview.html](ui-preview.html)
+> Interactive UI preview: [ui-preview.html](ui-preview.html) ·
+> Step-by-step help: [User Guide](docs/USER_GUIDE.md) /
+> [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md)
+
+![Data grid with sidebar connections and tables](docs/images/grid.png)
+
+*Screenshot from the interactive UI preview with sample data — not a
+real database. More: [SQL runner](docs/images/sql.png) ·
+[Connections](docs/images/conn.png) · [Power tools](docs/images/power.png) ·
+[Explore](docs/images/explore.png).*
 
 <img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
+
+## Quick start (5 minutes)
+
+1. **Download** the installer for your OS from
+   [Releases](https://github.com/hidecard/db-quick-browser/releases)
+   (see [Download](#download); builds are unsigned — first-run
+   warnings are explained there).
+2. **Connect** — open the app, follow the 3-step onboarding, and add
+   a connection: drag a `.db` file onto the window for SQLite, or
+   paste a `postgres://…` / `mysql://…` / `sqlserver://…` URL, or
+   fill the form. Tick **Read-only** for production databases.
+3. **Browse** — click a table in the sidebar; search, filter, sort
+   and page through rows in the grid.
+4. **Edit safely** — change a cell, review the generated SQL
+   preview, then confirm. Nothing is written before the preview.
+5. **Query** — press `Ctrl+K` to jump anywhere, or open the SQL
+   runner and press `Ctrl+Enter`. Explore and Power tabs hold the
+   advanced tools.
+
+Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
+[အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md).
 
 ## Supported databases & data files
 
@@ -236,7 +271,7 @@ out. Not a DBeaver clone.
   quality) under a **More** menu; duplicate sidebar actions removed;
   **Settings search** with Appearance / Query & safety / Updates /
   Editor sections. Explore, Power, ERD, Compare and the heavy modals
-  load on demand (initial JS 1013 → 829 kB, gzip 319 → 266 kB).
+  load on demand (initial JS entry chunk 189 kB).
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs
   against in-memory sample data for design preview.
 
@@ -285,8 +320,7 @@ backend messages with a next step:
 or `$DBQB_DATA_DIR`), passwords (same OS keyring / encrypted
 fallback, never printed), SSH tunnels and safety guards. CI builds
 it next to the desktop app (`dbqb_<version>_<os>` in the same
-artifacts, and in release assets from v0.7.0 — v0.6.0
-predates the CLI); from source: `go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`.
+artifacts and in release assets since v0.7.0); from source: `go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`.
 
 ```bash
 dbqb profiles list                       # id/name/driver/host/database/group/read-only
@@ -425,7 +459,7 @@ Prebuilt binaries are produced by GitHub Actions for every push to
 | Windows (amd64) | `db-quick-browser_<version>_windows_amd64_installer.exe` (NSIS installer), `db-quick-browser_<version>_windows_amd64.exe` (portable) |
 | Linux (amd64) | `db-quick-browser_<version>_amd64.deb` (Debian/Ubuntu), `db-quick-browser_<version>_linux_amd64.tar.gz` |
 | macOS (universal) | `db-quick-browser_<version>_macos.dmg` (Apple Silicon + Intel), `db-quick-browser_<version>_macos_app.zip` |
-| CLI (all platforms, **from the next release**; in Build artifacts now) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
+| CLI (all platforms) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
 
 Install per OS:
 
@@ -556,6 +590,9 @@ frontend/src/            React UI (App.tsx, components/ incl. lazy
 SPEC.md                  Full design spec (features, flow, build order)
 TODO.md                  Phase checklist
 ui-preview.html          Standalone interactive UI preview (sample data)
+docs/USER_GUIDE.md       User guide (English)
+docs/USER_GUIDE.my.md    User guide (Myanmar / မြန်မာ)
+docs/images/             Screenshots (UI preview, sample data)
 ```
 
 ## Verification status

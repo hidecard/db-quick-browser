@@ -1,0 +1,754 @@
+# DB Quick-Browser
+
+[![Build](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml/badge.svg)](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
+![Go](https://img.shields.io/badge/Go-%E2%89%A51.26-00ADD8?logo=go&logoColor=white)
+![Wails](https://img.shields.io/badge/Wails-v2-red)
+![License](https://img.shields.io/badge/license-TBD-lightgrey)
+
+[English](README.md) | **မြန်မာ**
+
+[User Guide (English)](docs/USER_GUIDE.md) · [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md)
+
+SQLite, MySQL, PostgreSQL နဲ့ SQL Server အတွက် မြန်ပြီး default အနေနဲ့
+လုံခြုံအောင် တည်ဆောက်ထားတဲ့ **local database quick-browser** ပါ။
+Redis နဲ့ MongoDB အတွက် သီးသန့် browser တွေအပြင် Parquet/CSV/JSON
+data file တွေကို query လုပ်နိုင်တဲ့ mode လည်း ပါပါတယ်။ **Go + Wails v2**
+နဲ့ **React + TypeScript** UI (interface က English) ဖြင့် တည်ဆောက်ထားပြီး
+pure-Go `dbqb` command-line companion လည်း ပါဝင်ပါတယ်။ နေ့စဉ် အမြန်
+အသုံးပြုဖို့ ရည်ရွယ်ထားတာပါ — database ဖွင့်၊ table တွေကြည့်၊ query
+တစ်ခု run၊ ပြီးရင် ထွက်။ DBeaver clone မဟုတ်ပါဘူး။
+
+> **အခြေအနေ: v0.7.1 ထုတ်ပြီးပါပြီ — Phase 9.** Phase 9 မှာ
+> **Explore** tab (global search, data quality, schema docs, SQL
+> notebooks, formatter/linter, offline geo map, pgvector similarity,
+> saved-query Git sync, Redis/MongoDB browsers, data files,
+> performance dashboard, users/grants), SQL Server dialect, `dbqb`
+> CLI, first-run onboarding, toolbar/sidebar ကို ရှင်းလင်းအောင်
+> ပြန်စီထားမှု (အသုံးနည်းတဲ့ action တွေကို **More** အောက်မှာ ထားပါတယ်)
+> နဲ့ code-splitting (quality batch ပြီးနောက် initial JS entry chunk 829 → 189 kB) တို့ ပါဝင်ပါတယ်။
+> Design အပြည့်အစုံ: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
+> Interactive UI preview: [ui-preview.html](ui-preview.html) ·
+> အဆင့်ဆင့် အကူအညီ: [User Guide](docs/USER_GUIDE.md) /
+> [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md)
+
+<img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
+
+![DB Quick-Browser data grid](docs/images/grid.png)
+
+*Sidebar connection များနဲ့ table များပါတဲ့ data grid — interactive UI
+preview က screenshot ဖြစ်ပြီး sample data နဲ့ပါ၊ တကယ့် database မဟုတ်ပါ။
+နောက်ထပ်: [SQL runner](docs/images/sql.png) ·
+[Connections](docs/images/conn.png) · [Power tools](docs/images/power.png) ·
+[Explore](docs/images/explore.png)။*
+
+<a id="quick-start-5-minutes"></a>
+
+## အမြန်စတင်ခြင်း (၅ မိနစ်)
+
+1. **Download လုပ်ပါ** — သင့် OS အတွက် installer ကို
+   [Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ
+   ယူပါ ([Download](#download) ကို ကြည့်ပါ; build တွေက unsigned ပါ —
+   ပထမဆုံး run တဲ့အခါ warning တွေကို အဲဒီမှာ ရှင်းပြထားပါတယ်)။
+2. **ချိတ်ဆက်ပါ** — app ကို ဖွင့်ပါ, 3-step onboarding ကို လိုက်နာပြီး
+   connection တစ်ခု ထည့်ပါ: SQLite အတွက် `.db` file ကို window ပေါ်
+   drag လုပ်ပါ, သို့မဟုတ် `postgres://…` / `mysql://…` /
+   `sqlserver://…` URL paste လုပ်ပါ, သို့မဟုတ် form ဖြည့်ပါ။
+   Production database များအတွက် **Read-only** ကို အမှန်ခြစ်ပါ။
+3. **ကြည့်ရှုပါ** — sidebar ထဲက table တစ်ခုကို click လုပ်ပါ; grid
+   ထဲမှာ row တွေကို ရှာပါ, filter လုပ်ပါ, sort လုပ်ပြီး page လှန်ပါ။
+4. **လုံခြုံစွာ ပြင်ပါ** — cell တစ်ခု ပြောင်းပါ, generated SQL preview
+   ကို ပြန်ကြည့်ပါ, ပြီးရင် confirm လုပ်ပါ။ Preview မတိုင်ခင် ဘာမှ
+   မရေးပါ။
+5. **Query လုပ်ပါ** — နေရာတိုင်းကို ခုန်ဖို့ `Ctrl+K` နှိပ်ပါ, သို့မဟုတ်
+   SQL runner ကို ဖွင့်ပြီး `Ctrl+Enter` နှိပ်ပါ။ Explore နဲ့ Power
+   tab တွေမှာ advanced tool တွေ ရှိပါတယ်။
+
+Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
+[အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md)။
+
+<a id="supported-databases--data-files"></a>
+
+## ထောက်ပံ့ထားတဲ့ database နဲ့ data file များ
+
+| Driver | Browse / query | Read-only အာမခံချက် | ရိုးသားစွာ ပြောရမယ့် ကန့်သတ်ချက်များ |
+|---|---|---|---|
+| **SQLite** | အပြည့်အစုံ: grid, SQL, editing, designer, backup/restore | `mode=ro` + `PRAGMA query_only=ON` (session layer) | File တစ်ခုတည်းသာ; alter တချို့ကို အကြောင်းပြချက်နဲ့ ငြင်းပါတယ် (ဥပမာ ရှိပြီးသား table ကို FK ထည့်တာ) |
+| **MySQL / MariaDB** | အပြည့်အစုံ၊ SSH tunnel + TLS အပါအဝင် | pooled connection တိုင်းမှာ `SET SESSION TRANSACTION READ ONLY` | MariaDB 10.11 မှာ live စမ်းပြီးသား; Oracle MySQL ကို မစမ်းရသေးပါ |
+| **PostgreSQL** | အပြည့်အစုံ၊ SSH tunnel, TLS, schema, Explore ထဲက PostGIS geo + pgvector အပါအဝင် | `default_transaction_read_only=on` | PostgreSQL 16.16 မှာ PostGIS + pgvector အပါအဝင် live စမ်းပြီးသား |
+| **SQL Server** | SQL dialect မှတစ်ဆင့် grid, SQL, editing, designer (`[ident]` quoting, `@pN`, OFFSET/FETCH, `sys.*` introspection, default schema `dbo`), SSH tunnel | UI + backend layer များ၊ အပိုအနေနဲ့ best-effort `ApplicationIntent=ReadOnly` — **T-SQL မှာ session read-only switch မရှိပါ**၊ ဒါကြောင့် hard guarantee လိုရင် SELECT-only login သုံးပါ | CI မှာ SQL Server 2022 (service container) နဲ့ live စမ်းထားပါတယ်; backup/restore/EXPLAIN coverage က PG/MySQL ထက် နည်းပါတယ် |
+| **Redis** | Explore ထဲက သီးသန့် browser: type/TTL ပါတဲ့ SCAN page များ၊ cap ထားတဲ့ string/hash/list/set/zset value များ၊ confirm လုပ်ပြီးမှ set/delete/TTL | read-only profile မှာ mutation ငြင်းပါတယ် + confirm + audit log | SQL session မရှိ၊ grid/SQL tab မရှိ၊ SSH tunnel မရှိ; TLS က mode `required` ဖြစ်မှသာ; Redis 7 မှာ live စမ်းပြီးသား |
+| **MongoDB** | Explore ထဲက သီးသန့် browser: collection များ + estimated count များ၊ extended-JSON find (cap 200), confirm လုပ်ပြီးမှ insert/update/delete | Redis နဲ့ အတူတူပါပဲ | SQL session မရှိ၊ SSH tunnel မရှိ; TLS က `required` ဖြစ်မှသာ; authSource = database သို့မဟုတ် `admin`; MongoDB 8 မှာ live စမ်းပြီးသား |
+| **Data file များ** (Parquet / CSV / JSON) | File ဖွင့်လိုက်ရင် temporary read-only SQLite profile ထဲ import လုပ်ပြီး grid + SQL ပုံမှန်အတိုင်း သုံးနိုင်ပါတယ် | Temporary profile က read-only ပါ | ဒါက import ပါ (cap 500,000 rows, truncation ကို အစီရင်ခံပါတယ်)၊ native DuckDB **မဟုတ်ပါ** — DuckDB ရဲ့ Go driver က CGO လိုပြီး ဒီ build က pure Go ပါ; temp file တွေကို OS cleanup အတွက် ထားခဲ့ပါတယ် |
+| Oracle | — | — | **Roadmap, ရွှေ့ဆိုင်းထားပါတယ်:** `go-ora` က pure Go ဖြစ်ပေမယ့် introspection/paging/read-only ကို စမ်းသပ်ဖို့ Oracle server ဒီမှာ မရှိပါ၊ မစမ်းရသေးတဲ့ dialect က safety story ကို ပျက်စီးစေပါလိမ့်မယ် |
+| DuckDB (native) | — | — | **Roadmap, ရွှေ့ဆိုင်းထားပါတယ်:** CGO လိုအပ်ပါတယ်; အထက်က file-query mode က အစားထိုးပါ |
+
+<a id="features"></a>
+
+## လုပ်ဆောင်ချက်များ
+
+<a id="connect"></a>
+
+### ချိတ်ဆက်ခြင်း (Connect)
+
+- **Connection profile များ** — SQLite file များ (native picker သို့မဟုတ်
+  `.db` file ကို window ပေါ် drag & drop), MySQL, PostgreSQL, SQL Server,
+  Redis နဲ့ MongoDB (host/port/database/user၊ driver အလိုက် default port
+  3306/5432/1433/6379/27017၊ PG/SQL Server schema၊ TLS
+  disable/preferred/required + custom CA)။ Form ကို **Basic / Advanced**
+  ခွဲထားပါတယ် (TLS, schema, timeout နဲ့ SSH ကို Advanced အောက်မှာ
+  ခေါက်ထားပါတယ်; Redis မှာ DB-index field၊ MongoDB မှာ သူ့ database
+  ပြပါတယ်)။ မကြာသေးခင်က သုံးခဲ့တဲ့ connection တွေ အရင်ဆုံးစီထားပြီး
+  နောက်ဆုံး session (profile/table/tab) ကို စတင်တဲ့အခါ ပြန်ဖွင့်ပေးပါတယ်
+  — remote database တွေကို ဘယ်တော့မှ auto-connect မလုပ်ပါ၊ local
+  SQLite ကိုတော့ လုပ်ပါတယ်။ Test Connection က server version,
+  ကြာချိန်နဲ့ read-only အခြေအနေကို အစီရင်ခံပါတယ်။
+- **Connection URL paste လုပ်ခြင်း** — `postgres://…` / `mysql://…` /
+  `sqlserver://…` က form ကို အလိုအလျောက် ဖြည့်ပေးပါတယ်; password ကို
+  server ဘက်မှာ one-time draft token နောက်ကွယ်ကနေ ထုတ်ယူပြီး UI ဆီ
+  ဘယ်တော့မှ ပြန်မပို့ပါ။ `prod` hostname ဆိုရင် read-only + အနီရောင်
+  label ကို အလိုအလျောက် အကြံပြုပါတယ်။
+- **Connection group နဲ့ tag များ** — profile တွေကို group ဖွဲ့ပါ
+  (Local / Staging / Prod / custom)၊ group အလိုက် အရောင်နဲ့၊ sidebar ကို
+  group အလိုက် filter လုပ်ပါ၊ profile ရဲ့ group ကို ပြင်ပြီး (suggestion
+  များနဲ့) ရွှေ့ပါ။
+- **SSH tunnel** — MySQL/PostgreSQL/SQL Server ကို bastion host မှတစ်ဆင့်
+  (key file သို့မဟုတ် password auth၊ password က OS keyring ထဲမှာ)၊
+  `~/.ssh/known_hosts` နဲ့ host-key verification (strict, သို့မဟုတ်
+  accept-new TOFU; ပြောင်းသွားတဲ့ key ကို အမြဲ ငြင်းပါတယ်; Redis/MongoDB
+  မှာ SSH tunnel မရှိဘူးလို့ form မှာ ပြောထားပါတယ်)။ TLS-required MySQL
+  ကတောင် တကယ့် hostname နဲ့ verify လုပ်ပါတယ်။ Passphrase ပါတဲ့ key
+  တွေကို မထောက်ပံ့သေးပါ (ရှင်းလင်းတဲ့ error ပြပါတယ်)။
+- **Password များ OS keyring ထဲမှာ** — Windows Credential Manager /
+  macOS Keychain / Linux Secret Service၊ `app.db` ထဲမှာဖြစ်စေ plaintext
+  အနေနဲ့ဖြစ်စေ ဘယ်တော့မှ မထားပါ
+  ([Safety](#safety-read-only-means-read-only) ကို ကြည့်ပါ)။
+
+<a id="browse--edit"></a>
+
+### ကြည့်ရှုခြင်းနဲ့ ပြင်ဆင်ခြင်း (Browse & edit)
+
+- **Schema explorer** — row estimate ပါတဲ့ table/view များ (စာရင်းပြနေစဉ်
+  exact `COUNT(*)` ဘယ်တော့မှ မလုပ်ပါ)၊ per-session cache နဲ့ lazy
+  column/index/FK metadata၊ pin/recent table များ၊ table filter။
+- **Data grid** — structured pagination (`LIMIT pageSize+1` → hasMore)၊
+  PK tie-breaker နဲ့ stable sort၊ quick search၊ typed cell များ
+  (NULL ≠ empty, DECIMAL ကို string အနေနဲ့, BLOB က preview-only, JSON
+  ကို detect လုပ်ပါတယ်)။ Identifier တွေကို whitelist + quote လုပ်ပြီး
+  value တွေကို အမြဲ bound လုပ်ပါတယ်။
+- **Filter builder** — column + operator (`=`, `!=`, `>`, `LIKE`,
+  `IS NULL`, `IN`, `BETWEEN`, …) row များ၊ bound parameter များနဲ့
+  structured ဖြစ်ပါတယ် (raw WHERE text ဘယ်တော့မှ မဟုတ်ပါ)။
+- **Safe editing** — inline cell edit က **pending change** တွေကို
+  စုဆောင်းပါတယ် (`Ctrl+Z` က pending ကို undo လုပ်ပါတယ်); **generated
+  SQL preview** (bound parameter များ၊ secret ဆန်တဲ့ value တွေကို
+  mask လုပ်ထားပါတယ်) ကို ပြန်ကြည့်ပြီး confirm မလုပ်မချင်း ဘာမှ
+  မရေးပါ။ Insert/duplicate/delete ကလည်း preview အတူတူပဲ သုံးပါတယ်။
+  Backend က structured change တွေကနေ plan ကို ပြန်ထုတ်ပါတယ် — UI က
+  SQL text ကို ဘယ်တော့မှ execute မလုပ်ပါ — **transaction တစ်ခုတည်း**မှာ
+  apply လုပ်ပြီး affected-row count ကို verify လုပ်ပါတယ်၊ မဟုတ်ရင်
+  rollback လုပ်ပါတယ်။ PK မရှိတဲ့ table နဲ့ view တွေက grid ထဲမှာ
+  read-only အဖြစ်ပဲ ရှိနေပြီး အကြောင်းပြချက်ကို ပြထားပါတယ်။ Apply
+  လုပ်လိုက်တဲ့ change တိုင်း local **audit log** ထဲ ဝင်ပါတယ်။
+- **JSON column editor** — tree edit (key ထည့်/ဖယ်၊ leaf ပြင်), error
+  position ပါတဲ့ raw format/minify/validate, changed-paths diff;
+  pending → preview → transaction လမ်းကြောင်း အတူတူကနေပဲ apply
+  လုပ်ပါတယ်။
+- **FK navigation** — FK cell တွေက parent row ဆီ ခုန်သွားပါတယ်;
+  "Referenced by" က live count နဲ့ child table တွေကို စာရင်းပြပါတယ်;
+  back stack လည်း ပါပါတယ်။
+- **Row detail drawer** — key-value view, JSON pretty-print, value /
+  row ကို JSON အနေနဲ့ / row ကို INSERT အနေနဲ့ copy (dialect မှန်တဲ့
+  escaping နဲ့)။
+- **Column stats** — grid header ကနေ NULL %, distinct, min/max, max
+  length (on-demand, cached)။
+- **Column pin (freeze) + row bookmark များ** — 📍 table အလိုက် column
+  တွေကို ဘယ်ဘက်မှာ pin လုပ်ပါ (persisted); 🔖 PK နဲ့ row တွေကို
+  bookmark လုပ်ပြီး Power tools → Bookmarks ကနေ ပြန်ခုန်ပါ။
+- **Query result chart** — numeric result တွေပေါ်မှာ bar/line, X/Y
+  picker များ၊ hand-rolled SVG, PNG/SVG download။
+
+<a id="sql"></a>
+
+### SQL
+
+- **SQL runner** — CodeMirror 6 (driver အလိုက် dialect, schema-aware
+  autocomplete), `Ctrl+Enter` နဲ့ အားလုံး / ရွေးထားတာ / cursor အောက်က
+  statement ကို run, dialect-safe multi-statement splitting,
+  stop-on-error နဲ့ per-statement result များ၊ **query cancellation**,
+  telemetry (ms, rows, kind), ပြင်ဆင်နိုင်တဲ့ result cap, ရှာဖွေနိုင်တဲ့
+  history။
+- **Multi-tab scratchpad** — profile တစ်ခုနဲ့ ချိတ်ထားတဲ့ tab များ,
+  auto-restore, search/pin ပါတဲ့ saved query များ, **Ctrl+K command
+  palette**။
+- **Vim keybinding များ** — ရွေးချယ်နိုင်ပါတယ် (Settings), တကယ့်
+  CodeMirror Vim extension (normal/insert/visual); `Ctrl+Enter` က
+  run ဆက်လုပ်ပါတယ်။
+- **EXPLAIN plan view** — cost bar, row estimate, actual time
+  (ANALYZE, SELECT-only) ပါတဲ့ plan tree, amber seq/full-scan warning
+  များ, raw toggle။ SQLite `EXPLAIN QUERY PLAN`, MySQL `FORMAT=JSON`
+  (tabular fallback), PostgreSQL `FORMAT JSON`။
+- **Index advisor** — EXPLAIN seq/full scan တွေက filter/join/order
+  column တွေကနေ index တစ်ခု အကြံပြုပါတယ် (ရိုးသားတဲ့ qualitative
+  benefit, တီထွင်ထားတဲ့ speedup မပါပါ); တစ်ချက်နှိပ်ရုံနဲ့ apply
+  မလုပ်ခင် `CREATE INDEX` ကို preview ပြပါတယ်။ ⚡ Table အလိုက်
+  index များ: ရှိပြီးသား/duplicate/redundant-prefix, unindexed-FK
+  အကြံပြုချက်များ, ရနိုင်တဲ့နေရာမှာ usage stats (PG
+  `pg_stat_user_indexes`, MySQL performance_schema best-effort,
+  SQLite က ရိုးသားစွာ n/a)။
+- **Destructive-statement guard** — top-level `WHERE` မပါတဲ့
+  `UPDATE`/`DELETE` က အနီရောင် warning ရပါတယ်; `DROP`/`TRUNCATE`/`ALTER`
+  က table နာမည်ကို ရိုက်ထည့်ဖို့ လိုအပ်ပါတယ်။
+- **AI SQL assistant (BYOK, opt-in)** — ✨ Ask AI ကို OpenAI-compatible
+  endpoint မည်သည့်ဟာမဆို (local Ollama/LM Studio အပါအဝင်) မှတစ်ဆင့်
+  သုံးနိုင်ပါတယ်။ Key က keyring ထဲမှာပဲ ရှိပါတယ်။ **Schema metadata +
+  သင့်မေးခွန်းကိုပဲ ပို့ပါတယ် — row data ဘယ်တော့မှ မပို့ပါ။** SQL ကို
+  preview ပြပြီး ဘယ်တော့မှ auto-run မလုပ်ပါ။
+- **Code generation** — table မည်သည့်ဟာကမဆို Laravel Model
+  (fillable/casts/relations), Go struct, TypeScript interface။
+
+<a id="import--export"></a>
+
+### Import / export
+
+- **Import wizard (CSV / Excel / JSON)** — delimiter/BOM sniffing,
+  header detection, type inference, preview, ရှိပြီးသား သို့မဟုတ် table
+  အသစ်ထဲ column mapping, Excel sheet picker, JSON array/NDJSON
+  (nested → JSON text, `null` က NULL အဖြစ် ကျန်ပါတယ်), skip/abort
+  mode များ, progress + cancel, per-row error report, transactional
+  rollback။
+- **Export** — streaming CSV / Excel `.xlsx` (typed cell များ, bold
+  frozen header) / JSON array / NDJSON / SQL INSERT (page, filtered,
+  သို့မဟုတ် SELECT result) ကို progress + cancel နဲ့ spreadsheet
+  formula-injection escaping ပါပြီး ထုတ်ပါတယ်။ Cancel လုပ်ရင် partial
+  file တွေကို ဖယ်ရှားပါတယ်။
+- **Scheduled export** — hourly/daily/weekly schedule များ (table သို့မဟုတ်
+  query, CSV/JSON/XLSX/SQL dump, folder, `{table}_{date}_{time}`
+  filename များ), run-now, last-run status + run history။ **App
+  ဖွင့်ထားစဉ်ပဲ run ပါတယ်** — ပိတ်ထားရင် background daemon မရှိပါ;
+  လွတ်သွားတဲ့ run က နောက်တစ်ခါ launch လုပ်တဲ့အခါ တစ်ကြိမ် fire
+  လုပ်ပါတယ်။ Password တွေက keyring ထဲမှာပဲ ရှိပါတယ်။
+
+<a id="backup--restore"></a>
+
+### Backup / restore
+
+- **Backup / dump** — SQLite consistent copy (`VACUUM INTO`), MySQL
+  `SHOW CREATE TABLE` + data, PostgreSQL ပြန်တည်ဆောက်ထားတဲ့ DDL + data
+  + FK များ; streaming, progress + cancel, timestamp ပါတဲ့ filename။
+- **Restore** — အရင် preview (statement count, table များ, destructive
+  statement တွေကို highlight လုပ်ထားပါတယ်), confirm လုပ်ဖို့ target
+  profile နာမည်ကို ရိုက်ထည့်ပါ (prod label တပ်ထားတဲ့ target အတွက်
+  အပို confirmation; read-only ကို ငြင်းပါတယ်)။ App dump များ,
+  mysqldump (`DELIMITER` အပါအဝင်), pg_dump plain (`COPY … FROM stdin`
+  အပါအဝင်), SQLite `.dump` / database file။ Progress + cancel,
+  stop-on-error report, audit log။ MySQL DDL က implicitly commit
+  လုပ်တာမို့ မအောင်မြင်တဲ့ MySQL restore က တစ်စိတ်တစ်ပိုင်း apply
+  ဖြစ်သွားနိုင်ပါတယ် — report မှာ ဘယ်လောက်အထိ ရောက်သွားလဲဆိုတာ
+  အတိအကျ ပြောထားပါတယ်။
+
+<a id="design--compare"></a>
+
+### Design / compare
+
+- **Table designer / DDL editor** — table များ ဖန်တီးပါ (dialect အလိုက်
+  type များ, length/precision, nullable, literal default များ,
+  PK/autoincrement, unique, FK များ); column add/drop/rename, table
+  rename, index add/drop, FK add။ Structured backend သက်သက်ပါ
+  (frontend က raw DDL ဘယ်တော့မှ မပေးပါ), apply မလုပ်ခင် SQL preview,
+  drop တွေအတွက် typed confirm, read-only ကို ငြင်းပါတယ်,
+  audit-logged; မထောက်ပံ့တဲ့ alter များ (ဥပမာ ရှိပြီးသား SQLite
+  table ကို FK ထည့်တာ) ကို အကြောင်းပြချက်နဲ့ ငြင်းပါတယ်။
+- **ERD view + export** — FK graph (SVG, pinch အပါအဝင် pan/zoom,
+  search highlight, table ကို click လုပ်ရင် ဖွင့်ပါတယ်) ကို **PNG /
+  SVG export** နဲ့ **Copy SVG** ပါပြီး; export background က လက်ရှိ
+  theme အတိုင်း လိုက်ပါတယ်။
+- **Schema compare** — connection နှစ်ခုကို diff လုပ်ပါ
+  (table/column/index/FK များ) migration-SQL preview သက်သက်နဲ့ပါ။
+- **Migration generator** — schema compare ကနေ **plain SQL**,
+  **Laravel migration** (PHP up/down), **Goose** သို့မဟုတ်
+  **golang-migrate** up/down file များ ထုတ်ပါ။ Preview + save;
+  ဘယ်တော့မှ auto-apply မလုပ်ပါ။ Down migration တွေက best-effort
+  ဖြစ်ပြီး reversal မလုံခြုံတဲ့နေရာမှာ TODO comment များ ပါပါတယ်
+  (drop/type change တွေက compare မှာလိုပဲ up ထဲမှာ comment အဖြစ်
+  ကျန်ပါတယ်)။
+
+<a id="power-tools"></a>
+
+### Power tools
+
+- **Data diff + sync** — connection နှစ်ခုကြားက table အတူတူရဲ့ PK-based
+  row diff (added/removed/changed ကို column အလိုက် old → new နဲ့,
+  summary count များ, change-type filter, diff CSV export)။ တစ်ဖက်စီ
+  row 50,000 အထိ scan လုပ်ပြီး truncation ကို ရိုးသားစွာ
+  အစီရင်ခံပါတယ်။ ရွေးချယ်နိုင်တဲ့ **sync SQL** (INSERT/UPDATE/DELETE) ကို
+  server ဘက်မှာ ထုတ်ပြီး preview ပြကာ one-time preview token +
+  confirm မှတစ်ဆင့်ပဲ apply လုပ်ပါတယ်၊ transaction တစ်ခုတည်းမှာ,
+  audit-logged; read-only target တွေကို ငြင်းပါတယ်။
+- **Anonymize copy** — column အလိုက် masking rule များနဲ့ table တစ်ခုကို
+  အခြား connection ဆီ copy လုပ်ပါ (name/email/phone/address →
+  လက်တွေ့ကျတဲ့ မြန်မာအခြေပြု fake များ, hash, null, keep), before/after
+  preview, source value အတူတူက fake အတူတူဆီပဲ အမြဲ map ဖြစ်အောင်
+  deterministic seed (FK consistency), progress + cancel, read-only
+  target ကို ငြင်းပါတယ်, audit log။
+- **Fake data generator** — 🎲 seeded test row များ (1–100,000):
+  မြန်မာအမည်များ/မြို့များ, `09…` ဖုန်းများ, email, money, date များ,
+  UUID, ရှိပြီးသား value တွေက enum; FK column တွေက တကယ့် parent key
+  တွေကို sample လုပ်ပါတယ်; preview, transaction တစ်ခုတည်း, progress
+  + cancel။
+- **History analytics** — အများဆုံး run ထားတဲ့နဲ့ အနှေးဆုံး query များ,
+  runs-per-day chart, connection အလိုက် stats, history ရှင်းလင်းခြင်း။
+  Local သက်သက်ပါ, telemetry မရှိပါ။
+- **Theme များ** — System / Dark / Light / **Dracula** / **Nord** /
+  **Solarized Dark** / **Solarized Light**; editor, grid နဲ့ ERD က
+  theme token တွေအတိုင်း လိုက်ပါတယ်; ရွေးချယ်မှုက persist ဖြစ်ပါတယ်။
+- **Update check** — တစ်နေ့ကို အများဆုံး တစ်ကြိမ် (Settings မှာ ပိတ်ပါ)
+  အပြင် Settings → About မှာ manual check။ Unauthenticated GitHub
+  Releases request တစ်ခုတည်း, telemetry မရှိ, download link ပါတဲ့
+  dismissible banner, ဘယ်တော့မှ auto-download/install မလုပ်ပါ။
+- **Responsive + accessible** — ~390px window အထိ သုံးနိုင်ပါတယ်
+  (sidebar drawer, full-screen modal sheet များ, priority status bar),
+  focus-visible outline များ, modal focus trap, grid arrow-key
+  navigation, aria label များ, reduced-motion support, toast များ။
+- **Onboarding + declutter** — first-run 3-step guide (Connect →
+  Browse → Query/Explore, dismissible, `Ctrl+K` ကနေ ပြန်ဖွင့်နိုင်ပါတယ်);
+  grid toolbar က နေ့စဉ်သုံး action တွေကို မြင်သာအောင် ထားပြီး ကျန်တာ
+  (code gen, index များ, designer, import, fake data, backup/restore,
+  quality) ကို **More** menu အောက်ကို ရွှေ့ထားပါတယ်; ထပ်နေတဲ့ sidebar
+  action တွေ ဖယ်ရှားထားပါတယ်; Appearance / Query & safety / Updates /
+  Editor section များနဲ့ **Settings search**။ Explore, Power, ERD,
+  Compare နဲ့ heavy modal တွေက on demand load လုပ်ပါတယ် (initial JS
+  entry chunk 189 kB)။
+- **Browser mock** — Wails အပြင်မှာ (`npm run dev`) UI က design preview
+  အတွက် in-memory sample data နဲ့ run ပါတယ်။
+
+<a id="explore"></a>
+
+### Explore
+
+Tab တစ်ခု, section 13 ခု, တစ်ခုစီမှာ connect-first empty state,
+confirm-gated mutation များ, read-only disabling နဲ့ နောက်တစ်ဆင့်ပါ
+plain-language backend message များ ပါပါတယ်:
+
+- **Global search** (`Ctrl+Shift+F`) — table တိုင်းမှာ text value တစ်ခု
+  ရှာပါ (view တွေကို ကျော်ပါတယ်; cap 200 table / 50 column / 500 hit,
+  cancellable, 60s timeout); hit ကို click လုပ်ရင် table ကို
+  ဖွင့်ပါတယ်။
+- **Data quality** — table အလိုက် NULL/empty %, duplicate group များ,
+  orphan-FK count များ, email/phone pattern sample; JSON/CSV export။
+- **Schema docs** — တစ်ချက်နှိပ်ရုံနဲ့ Markdown သို့မဟုတ်
+  self-contained HTML documentation (table များ, column များ, index
+  များ, FK များ, embedded ERD SVG)။
+- **SQL notebook** — markdown + SQL cell များပါတဲ့ `.dbqnb` file များ;
+  ချိတ်ထားတဲ့ profile နဲ့ cell တွေကို run ပါ, HTML export လုပ်ပါ။
+  မသိမ်းရသေးတဲ့ draft တွေက ဒီ machine မှာ auto-save ဖြစ်ပြီး
+  ပြန်ဖွင့်တဲ့အခါ restore ဖြစ်ပါတယ် (file အဖြစ် မသိမ်းမချင်း unsaved
+  လို့ မှတ်ထားပါတယ်), close-window warning နဲ့ပါ။
+- **Format & lint** — SQL formatter (keyword casing, clause layout;
+  SQL runner ထဲမှာ Format button လည်း ပါပါတယ်) + linter (rule 7 ခု)။
+- **Geo map** — WKT/EWKT/GeoJSON geometry (PostGIS `ST_AsText`
+  အပါအဝင်) ကို offline SVG map ပေါ်မှာ ဆွဲပြပါတယ် — map tile မရှိ,
+  network မရှိ။
+- **Vector similarity** — pgvector ပုံစံ nearest neighbour များ
+  (cap 5,000-row scan ပေါ်မှာ Go ဖြင့် cosine/L2 တွက်ပါတယ်) ကို query
+  vector သို့မဟုတ် reference row ကနေ ရှာပါ။
+- **Saved-query Git sync** — saved query တွေကို Git repo ထဲမှာ `.sql`
+  file များအဖြစ် ထားပါ: status, init, pull `--ff-only`, push
+  (ဘယ်တော့မှ forced မလုပ်ပါ), import က နာမည်ဖြင့် upsert လုပ်ပါတယ်။
+- **Redis / MongoDB browser များ** နဲ့ **data file များ**
+  (Parquet/CSV/JSON) — scope နဲ့ ကန့်သတ်ချက်များအတွက်
+  [driver table](#supported-databases--data-files) ကို ကြည့်ပါ။
+- **Performance dashboard** — server က ထုတ်ပြတဲ့နေရာမှာ database/table
+  size များ, connection များ, uptime, cache နဲ့ slow query များ;
+  မရနိုင်တဲ့ ကိန်းဂဏန်းတွေက note နဲ့အတူ n/a အဖြစ် ပြပါတယ်,
+  ဘယ်တော့မှ တီထွင်မထားပါ။
+- **Users & grants** — read-only viewer (PG role များ + grant summary,
+  MySQL user များ + `SHOW GRANTS`, SQL Server principal/permission များ;
+  SQLite က ရိုးသားစွာ n/a)။
+
+<a id="command-line-companion-dbqb"></a>
+
+## Command-line companion (`dbqb`)
+
+`dbqb` က desktop app ရဲ့ သိမ်းထားတဲ့ profile များ (OS config directory
+ထဲက `app.db`; `--data-dir DIR` သို့မဟုတ် `$DBQB_DATA_DIR` ဖြင့် override
+လုပ်ပါ), password များ (OS keyring / encrypted fallback အတူတူ,
+ဘယ်တော့မှ print မလုပ်ပါ), SSH tunnel များနဲ့ safety guard များကို
+မျှဝေသုံးတဲ့ pure-Go CLI ပါ။ CI က desktop app ဘေးမှာ build လုပ်ပါတယ်
+(artifact အတူတူထဲမှာ `dbqb_<version>_<os>`, v0.7.0 ကစပြီး release asset
+များထဲမှာ ပါပါတယ် — v0.6.0 က CLI မတိုင်ခင်ကပါ); source ကနေ:
+`go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`။
+
+```bash
+dbqb profiles list                       # id/name/driver/host/database/group/read-only
+dbqb ping --profile prod-mysql           # SQL, Redis and MongoDB profiles
+dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbqb query --profile 2 --format csv --file report.sql > report.csv
+dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbqb export --profile shop --table users --format csv --out users.csv
+dbqb schema-doc --profile shop --format md --out schema.md   # or html
+dbqb diff --profile-a staging --profile-b prod --table users # counts only
+dbqb search --profile shop "yangon"      # global text search
+dbqb quality --profile shop --table users --format json
+dbqb help query                          # per-command help + examples
+```
+
+`--profile` က numeric id သို့မဟုတ် profile နာမည်ကို ယူပါတယ်။ `query` က
+statement အများအပြားကို လက်ခံပါတယ် (argument သို့မဟုတ် `--file`);
+တစ်ခုမှ မပြေးခင် အားလုံးကို guard-check လုပ်ပါတယ် — read-only profile
+တွေက mutation တွေကို ငြင်းပြီး destructive statement များ
+(`DROP`/`TRUNCATE`/`ALTER`, `WHERE` မပါတဲ့ `UPDATE`/`DELETE`) က `--yes`
+လိုအပ်ပါတယ်။ `export` က row တွေကို stream လုပ်ပါတယ်
+(CSV/JSON/NDJSON/SQL/XLSX, `--limit` မရှိရင် cap မရှိ); `diff` က default
+အနေနဲ့ တစ်ဖက်စီ row 50,000 အထိပဲ scan လုပ်ပြီး truncation ကို
+အစီရင်ခံပါတယ်။ Redis/MongoDB profile တွေက `ping` ကိုပဲ ထောက်ပံ့ပါတယ်
+— SQL command တွေကို ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပါတယ်။ Exit code
+များ: `0` အောင်မြင်, `1` မအောင်မြင်, `2` usage error, `3` safety-guard
+ငြင်းဆိုမှု။
+
+<a id="keyboard-shortcuts"></a>
+
+## Keyboard shortcut များ
+
+| Keys | လုပ်ဆောင်ချက် |
+|---|---|
+| `Ctrl+K` | Command palette (table များ, column များ, saved query များ, action များ) |
+| `Ctrl+Shift+F` | Global search — table တိုင်းမှာ value တစ်ခု ရှာပါ (Explore) |
+| `Ctrl+T` / `Ctrl+W` | Query tab အသစ် / ပိတ်ပါ |
+| `Ctrl+Enter` | SQL run ပါ (အားလုံး / ရွေးထားတာ / cursor အောက်က statement) |
+| `Ctrl+S` | လက်ရှိ query ကို သိမ်းပါ |
+| `Ctrl+Z` | Pending (မထည့်ရသေးတဲ့) cell edit တွေကို undo လုပ်ပါ |
+| `F5` | Schema refresh လုပ်ပါ |
+| `Esc` | အပေါ်ဆုံး modal / drawer / palette ကို ပိတ်ပါ |
+| `?` | Shortcut အကူအညီ |
+| `← ↑ ↓ →` | Grid cell တွေကြား ရွှေ့ပါ (cell focused); `Home`/`End` row အစ/အဆုံး, `PgUp`/`PgDn` ±10 rows |
+| `←` / `→` tab များပေါ်မှာ | Main tab / query tab တွေကြား ရွှေ့ပါ (`Home`/`End` လည်း) |
+| `F2` | Focus လုပ်ထားတဲ့ query tab ကို နာမည်ပြောင်းပါ |
+| `↑` / `↓` More ▾ ထဲမှာ | Table-tools menu ထဲမှာ ရွှေ့ပါ (`Esc` က ပိတ်ပြီး focus ပြန်သွားပါတယ်) |
+| `Enter` | Focus လုပ်ထားတဲ့ grid cell ကို ပြင်ပါ (သို့မဟုတ် read-only ဖြစ်ရင် row ကြည့်ပါ) |
+| `i` / `Esc` | Vim insert / normal mode (Vim keybinding ဖွင့်ထားတဲ့အခါ) |
+
+<a id="safety-read-only-means-read-only"></a>
+
+## Safety: read-only ဆိုတာ တကယ် read-only ပါ
+
+Read-only profile တစ်ခုကို **layer သုံးခု**နဲ့ lock လုပ်ထားတာမို့ layer
+တစ်ခုမှာ bug ရှိနေရင်တောင် production database ကို ပြင်၍ မရပါ:
+
+1. **UI** — အနီရောင် banner, mutation button များ disable လုပ်ထားပါတယ်။
+2. **Backend** — query service က SELECT မဟုတ်တဲ့ statement တွေကို
+   ငြင်းပါတယ်; apply လမ်းကြောင်းတိုင်း (edit များ, DDL, restore, data
+   sync, anonymize) က read-only ကို server ဘက်မှာ ပြန်စစ်ပါတယ်။
+3. **Database session** — SQLite file တွေက `mode=ro` +
+   `PRAGMA query_only=ON` နဲ့ ဖွင့်ပါတယ်; PostgreSQL session တွေက
+   `default_transaction_read_only=on` နဲ့ စပါတယ်; pooled MySQL
+   connection တိုင်းက သုံး၍မရခင် `SET SESSION TRANSACTION READ ONLY`
+   ကို run ပါတယ်။ SQL Server မှာ session read-only switch မရှိတာမို့
+   အဲဒီမှာ layer 3 က best-effort သက်သက်ပါ (Availability Group များ
+   အတွက် `ApplicationIntent=ReadOnly`) နဲ့ layer 1–2 က အာမခံချက်ကို
+   ထမ်းထားပါတယ်။ Redis/MongoDB mutation တွေက explicit confirm
+   လိုအပ်ပြီး read-only profile တွေမှာ လုံးဝ ငြင်းပါတယ်။
+
+Mutation တွေက နေရာတိုင်းမှာ စည်းမျဉ်းတစ်ခုတည်း လိုက်နာပါတယ်:
+**structured input → backend generated SQL → preview → explicit confirm
+→ transaction → audit log**။ Frontend က edit များ, DDL, sync သို့မဟုတ်
+anonymize အတွက် raw SQL ဘယ်တော့မှ မပို့ပါ၊ ထုတ်ထားတဲ့ migration/diff
+တွေက file/preview သက်သက်ပါ — ဘယ်တော့မှ auto-apply မလုပ်ပါ။
+
+Password တွေက OS keyring — Windows Credential Manager / macOS Keychain /
+Linux Secret Service — ထဲမှာ ရှိပါတယ်၊ `app.db` ထဲမှာဖြစ်စေ plaintext
+အနေနဲ့ဖြစ်စေ ဘယ်တော့မှ မထားပါ။ Keyring မရနိုင်ရင် (Linux setup
+တချို့), app က `0600` key file ပါတဲ့ AES-256-GCM encrypted file ဆီ
+fallback လုပ်ပြီး Connections tab မှာ warning ပြပါတယ်; အဲဒီ fallback
+က OS keyring ထက် အားနည်းပါတယ်။ Cloud account မရှိ၊ telemetry မရှိပါ;
+အားလုံး local ပါ (network call တွေက သင့် database များ, သင် configure
+လုပ်ထားတဲ့ optional SSH/AI endpoint များ, နဲ့ optional GitHub update
+check ပဲ ဖြစ်ပါတယ်)။
+
+<a id="accessibility"></a>
+
+### Accessibility
+
+- App တစ်ခုလုံးအတွက် **keyboard-only လမ်းကြောင်း**: skip-to-content
+  link, တကယ့် button များအဖြစ် sidebar connection/table များ,
+  arrow-key main tab နဲ့ query tab များ, Enter-to-edit ပါတဲ့ grid
+  arrow/Home/End/Page navigation, command palette (combobox + listbox
+  semantics), More-menu arrow များ, နဲ့ `Esc`/close မှာ focus ပြန်ပေးတဲ့
+  focus-trapped modal/drawer များ။
+- **ARIA**: label တပ်ထားတဲ့ grid (caption, `aria-sort`, sort button
+  များ), dialog များ, toast များ (`aria-live`), status bar, progress
+  bar များ, icon-only button များ, နဲ့ form label/error များ
+  (`aria-invalid` + described-by)။
+- **Contrast**: theme တိုင်း (system/dark/light/Dracula/Nord/Solarized
+  Dark/Light) က body text pair များအတွက် WCAG 4.5:1 ကို ကျော်ပါတယ် —
+  CSS token တွေကနေ `scripts/contrast-check.py` ဖြင့် audit လုပ်ထားပြီး
+  — theme အားလုံးမှာ focus က မြင်သာပါတယ်။ `prefers-reduced-motion`,
+  `prefers-contrast: more` နဲ့ forced-colors mode ကို လေးစားပါတယ်။
+- Mock app ရဲ့ grid/SQL/Connections/Explore/Power/palette/settings screen
+  များပေါ်မှာ **axe-core** (headless Chromium) ဖြင့် စမ်းသပ်ထားပါတယ်:
+  **violation 0 ခု**, အပြင် scripted keyboard-only drive-through
+  တစ်ခုပါ။
+
+<a id="error-recovery"></a>
+
+### Error recovery
+
+- **Connection ပြတ်သွားခြင်း** (server restart, network, SSH tunnel):
+  banner က **Reconnect** ကို ကမ်းလှမ်းပြီး session က backoff နဲ့
+  အလိုအလျောက် ပြန်တည်ဆောက်ပါတယ် (1s/2s/4s/8s, အများဆုံး 4 ကြိမ်) —
+  SSH tunnel နဲ့ read-only layer တိုင်း အပါအဝင်ပါ။ Remote session
+  တွေကို 30s တိုင်း ping လုပ်တာမို့ ပြတ်သွားတာက သင့်နောက် click
+  မတိုင်ခင် ပေါ်လာပါတယ်။
+- **Write တွေကို ဘယ်တော့မှ auto-retry မလုပ်ပါ။** Connection နဲ့အတူ
+  သေသွားတဲ့ write ရဲ့ ရလဒ်က မသိရပါ; app က အဲဒါကို ပြောပြီး တိတ်တိတ်
+  replay လုပ်မယ့်အစား reconnect လုပ်ပြီး verify လုပ်ဖို့ ပြောပါတယ်။
+  Reconnect ပြီးနောက် read တွေပဲ အလိုအလျောက် refresh ဖြစ်ပါတယ်။
+- **Session restore**: ဖွင့်ထားတဲ့ query tab များ + SQL draft များ,
+  active profile/table/tab, Explore section နဲ့ sidebar state က launch
+  လုပ်တဲ့အခါ restore ဖြစ်ပါတယ်; notebook draft တွေက unsaved လို့
+  မှတ်ပြီး restore ဖြစ်ပါတယ်။ Remote/prod profile တွေက
+  auto-connect မလုပ်တာ ဆက်ဖြစ်နေပါတယ်။
+- **`app.db` integrity**: ဖွင့်တိုင်း `PRAGMA integrity_check`, migration
+  များမတိုင်ခင်နဲ့ အောင်မြင်စွာ ဖွင့်ပြီးတိုင်း ယူထားတဲ့ rotating backup
+  (နောက်ဆုံး 3 ခု, `app.db.bak1…3`)။ File က corrupt ဖြစ်ရင် နာမည်ပြောင်းပြီး
+  သိမ်းထားပါတယ် (`app.db.corrupt-<timestamp>`, ဘယ်တော့မှ မဖျက်ပါ),
+  အသစ်ဆုံး ကျန်းမာတဲ့ backup ကို restore လုပ်ပါတယ် (သို့မဟုတ်
+  သုံးနိုင်တာ မရှိရင် database အသစ် စပါတယ်), နဲ့ UI က ဘာဖြစ်သွားလဲ
+  အတိအကျ အစီရင်ခံပါတယ်။
+
+<a id="download"></a>
+
+## Download
+
+Prebuilt binary တွေကို `main` သို့ push တိုင်းအတွက် GitHub Actions က
+ထုတ်လုပ်ပြီး `v*` tag တိုင်းအတွက် GitHub Release မှာ ပူးတွဲထားပါတယ်။
+
+- **Release များ** (tagged version များ, နောက်ဆုံး **v0.7.1**):
+  https://github.com/hidecard/db-quick-browser/releases
+- **နောက်ဆုံး build artifact များ** (push မည်သည့်ဟာမဆို):
+  [Build workflow](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
+  ကို ဖွင့်ပါ, အောင်မြင်တဲ့ run တစ်ခု ရွေးပါ, သင့် OS အတွက် artifact
+  ကို download လုပ်ပါ။
+
+| Platform | File များ |
+|---|---|
+| Windows (amd64) | `db-quick-browser_<version>_windows_amd64_installer.exe` (NSIS installer), `db-quick-browser_<version>_windows_amd64.exe` (portable) |
+| Linux (amd64) | `db-quick-browser_<version>_amd64.deb` (Debian/Ubuntu), `db-quick-browser_<version>_linux_amd64.tar.gz` |
+| macOS (universal) | `db-quick-browser_<version>_macos.dmg` (Apple Silicon + Intel), `db-quick-browser_<version>_macos_app.zip` |
+| CLI (platform အားလုံး, **v0.7.0 ကစပြီး release asset များထဲမှာ ပါပါတယ်**) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
+
+OS အလိုက် install လုပ်ပါ:
+
+- **Windows** — installer ကို run ပါ, သို့မဟုတ် portable `.exe` ကိုပဲ
+  run ပါ။
+  [WebView2 runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+  လိုအပ်ပါတယ် (Windows 11 နဲ့ Windows 10 machine အများစုမှာ ကြိုတင်
+  install လုပ်ထားပါတယ်)။
+- **Linux (Debian/Ubuntu)** —
+  `sudo apt install ./db-quick-browser_<version>_amd64.deb`
+  (GTK 3 + WebKitGTK 4.1 dependency များကို ကြေညာထားပါတယ်)။ အခြား
+  distro များ: `.tar.gz` ကို extract လုပ်ပြီး binary ကို run ပါ
+  (`libgtk-3-0`, `libwebkit2gtk-4.1-0` နှင့် ညီမျှတာများ လိုအပ်ပါတယ်)။
+- **macOS** — `.dmg` ကို ဖွင့်ပြီး app ကို Applications ဆီ drag လုပ်ပါ,
+  သို့မဟုတ် app zip ကို unzip လုပ်ပါ။ Universal binary (Apple Silicon
+  + Intel)။
+
+> ⚠️ **Build တွေက unsigned ပါ။** Windows SmartScreen က ပထမဆုံး run
+> မှာ သတိပေးနိုင်ပြီး ("More info" → "Run anyway"), macOS Gatekeeper က
+> ပထမအကြိမ်မှာ **right-click → Open** လိုအပ်ပါတယ်။
+
+<a id="build-from-source"></a>
+
+## Source ကနေ build လုပ်ခြင်း
+
+Platform တိုင်းမှာ ကြိုတင်လိုအပ်ချက်များ: **Go ≥ 1.26**, **Node ≥ 20**, နဲ့
+[Wails v2 CLI](https://wails.io/docs/gettingstarted/installation):
+
+```bash
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
+wails doctor   # checks platform dependencies
+```
+
+Platform အပိုများ:
+
+- **Windows** — WebView2 runtime; installer (`-nsis` flag) လိုချင်မှသာ
+  NSIS (`choco install nsis`)။
+- **Linux** — `sudo apt install libgtk-3-dev libwebkit2gtk-4.1-dev`
+  (Debian/Ubuntu; အခြားနေရာမှာ distro ညီမျှတာများ) နဲ့ `webkit2_41`
+  tag ဖြင့် build လုပ်ပါ။
+- **macOS** — Xcode command line tool များ (`xcode-select --install`)။
+
+```bash
+# Desktop app, dev mode with hot reload
+wails dev
+
+# Production builds (output in build/bin/)
+wails build -platform windows/amd64 -nsis -trimpath          # Windows .exe + installer
+wails build -platform linux/amd64 -tags webkit2_41 -trimpath # Linux binary
+wails build -platform darwin/universal -trimpath             # macOS .app (universal)
+
+# Packaging helpers (same scripts CI uses)
+./scripts/package-deb.sh build/bin/db-quick-browser 0.7.1 dist-artifacts
+./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.7.1 dist-artifacts
+
+# Frontend only, in a browser with mock data
+cd frontend && npm ci && npm run dev
+```
+
+<a id="development"></a>
+
+## Development
+
+```bash
+go vet ./...
+go test ./...                       # Go unit tests
+DBQB_LIVE_PG=1 DBQB_LIVE_MYSQL=1 go test ./internal/... -run Live -v
+                                    # live-server tests (throwaway dbqb_test DB)
+cd frontend && npm ci && npm run build   # tsc --noEmit && vite build
+```
+
+CI ([.github/workflows/build.yml](.github/workflows/build.yml)) က
+push/PR တိုင်းမှာ test suite ကို run ပါတယ်, တကယ့် PostgreSQL 16 /
+MariaDB 10.11 / Redis 7 / MongoDB 8 / SQL Server 2022 service container
+များနဲ့ **live-test job** တစ်ခု, ပြီးတော့ Windows, Linux နဲ့ macOS
+package တွေကို build လုပ်ပါတယ်။ `v*` tag push လုပ်ရင် installer
+အားလုံး ပူးတွဲထားတဲ့ GitHub Release ကို အပိုထုတ်ဝေပါတယ်။
+
+<a id="architecture"></a>
+
+## Architecture
+
+```text
+Frontend (React + TypeScript)
+   │  Wails JS bindings (typed DTOs only)
+   ▼
+internal/app        Wails bound methods, session registry, error mapping,
+                    preview-token applies, export scheduler ticker
+   ├── internal/drivers   Dialect interface + SQLite/MySQL/PostgreSQL/SQL Server
+   ├── internal/connect   Shared profile -> connection plumbing (SSH open/validate)
+   ├── internal/phase9    Global search, data quality, schema docs, notebooks,
+   │                      SQL format/lint, geo parsing, pgvector, Git sync
+   ├── internal/nosql     Redis + MongoDB standalone browsers (stateless)
+   ├── internal/filequery Parquet/CSV/JSON -> temp SQLite file-query mode
+   ├── internal/perfstats Performance dashboard + user/grants viewer
+   ├── internal/cli       dbqb command-line companion (cmd/dbqb entry)
+   ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
+   ├── internal/schema    Lazy introspection + per-session cache
+   ├── internal/query     Grid query builder, SQL runner, typed cells
+   ├── internal/recovery  Connection-loss classification + retry policy
+   │                      (reads may retry; writes never auto-retry)
+   ├── internal/mutate    Structured changes -> preview/apply (transaction)
+   ├── internal/ddl       Table designer DDL generation (structured)
+   ├── internal/export    Streaming CSV/JSON/SQL/XLSX writers + escaping
+   ├── internal/csvimport CSV/XLSX/JSON preview, inference, import
+   ├── internal/backup    SQLite copy, MySQL/PG streaming SQL dump
+   ├── internal/restore   Dump preview + guarded restore
+   ├── internal/compare   ERD data + schema diff + migration preview
+   ├── internal/power     Data diff/sync SQL, migration files, anonymize
+   │                      masking, schedule math, analytics, ERD SVG
+   ├── internal/advisor   Index suggestions + usage analysis
+   ├── internal/explain   EXPLAIN plan parsing per dialect
+   ├── internal/fakedata  Seeded fake-row generation
+   ├── internal/aiassist  BYOK AI SQL (schema metadata only)
+   ├── internal/codegen   Laravel Model / Go struct / TypeScript
+   ├── internal/sshtunnel SSH tunnel + host-key verification
+   ├── internal/updatecheck GitHub Releases update check (throttled)
+   ├── internal/storage   app.db: profiles, history, audit, settings,
+   │                      schedules, bookmarks (schema v6)
+   ├── internal/jsonutil  Shared JSON helpers
+   ├── internal/version   Single version constant (0.7.1)
+   └── internal/model     DTOs + AppError (the binding contract)
+```
+
+```text
+main.go                  Wails entry, embeds frontend/dist
+cmd/dbqb/                dbqb CLI entry point
+wails.json               Wails project config
+build/appicon.png        App icon (1024×1024)
+build/linux/             .desktop entry for the .deb package
+scripts/                 package-deb.sh / package-dmg.sh /
+                         contrast-check.py (theme WCAG audit)
+frontend/src/            React UI (App.tsx, components/ incl. lazy
+                         phase6/7/8/9 chunks, lib/api.ts binding +
+                         browser mock, styles.css themes)
+SPEC.md                  Full design spec (features, flow, build order)
+TODO.md                  Phase checklist
+ui-preview.html          Standalone interactive UI preview (sample data)
+docs/USER_GUIDE.md       User guide (English)
+docs/USER_GUIDE.my.md    User guide (Myanmar / မြန်မာ)
+docs/images/             Screenshots (UI preview, sample data)
+```
+
+<a id="verification-status"></a>
+
+## စမ်းသပ်အတည်ပြုထားတဲ့ အခြေအနေ
+
+Build environment မှာ စမ်းသပ်အတည်ပြုထားပါတယ် (Go 1.27.5, Node 24):
+
+- `gofmt` / `go vet ./...` — clean ဖြစ်ပါတယ်။
+- `go test ./...` — **package 27 ခုမှာ top-level test 211 ခု pass,
+  failure 0 ခု** (quality batch နောက်ဆုံး စစ်ဆေးမှု), recovery
+  classification/backoff, app.db backup/corruption-restore, session
+  persist/restore နဲ့ reconnect test များ အပါအဝင်, အပြင် Phase 1–9
+  coverage အပြည့်အစုံ (safe-editing transaction များ, dialect အလိုက်
+  DDL, XLSX/JSON round-trip များ, restore, index advisor, EXPLAIN,
+  fake data, AI privacy assertion များ, SSH, CSV import, ERD/compare,
+  cancellation, streaming export, codegen, data diff/sync, anonymize,
+  schedule များ, global search/quality/docs/notebook/format-lint/geo/
+  vector/Git sync, SQL Server dialect golden များ,
+  Redis/MongoDB/file-query, CLI)။
+- **Live server များ — live test 20 ခု pass** တကယ့် **PostgreSQL 16.16
+  + PostGIS + pgvector**, **MariaDB 10.11**, **Redis 7** နဲ့ **MongoDB
+  8** များနဲ့ local မှာ (`docker-compose.test.yml`), Phase 7–9 flow
+  များကို လွှမ်းခြုံထားပါတယ် (DDL, import, restore round-trip, diff,
+  anonymize, scheduled export, geo/vector, Redis/Mongo browser များ)
+  အပြင် connect/introspection/grid/runner/layer-3 read-only ငြင်းဆိုမှု/
+  rollback ပါတဲ့ mutation များ/dump များ။ **SQL Server** live test
+  တွေက CI ရဲ့ live-test job မှာ run ပါတယ် (SQL Server 2022 service
+  container; local VM က run လို့ မရပါ)။ Oracle MySQL ကို မစမ်းရသေးပါ
+  (MariaDB က MySQL-compatible အစားထိုးပါ)။
+- **အရွယ်အစား** (တိုင်းတာထားပါတယ်): `dbqb` CLI stripped (`-trimpath
+  -ldflags "-s -w"`) က **Linux မှာ 25.6 MB**; Windows အတွက်
+  cross-compile လုပ်ထားတဲ့ GUI က **41 MB**။ UPX ကို တမင် **မသုံးပါ**:
+  unsigned binary တွေမှာ antivirus heuristic တွေကို ထိခိုက်စေပါတယ်,
+  macOS code signing/notarization ကို ပျက်စီးစေပါတယ်, နဲ့ startup
+  decompression ကုန်ကျစရိတ် ထပ်တိုးပါတယ် — strip/trimpath +
+  vendor-chunk split က အနိုင်ကို လုံခြုံစွာ ယူပြီးပါပြီ။
+- **Performance** (benchmark လုပ်ထားပါတယ်): filtered export streaming
+  က **4.1× ပိုမြန်ပါတယ်**, data-diff allocation များ **−48%**, global
+  search **−24%** (single scan)။ Frontend initial JS ကို vendor chunk
+  များအဖြစ် ခွဲထားပါတယ် (React/CodeMirror ကို app code ကနေ သီးသန့်
+  cache လုပ်ထားပါတယ်) Explore/Power/ERD/Compare/modal များကို ပထမဆုံး
+  ဖွင့်တဲ့အခါ lazy-load လုပ်ပါတယ်။
+- `npm run build` — TypeScript clean, Vite production build အောင်မြင်ပါတယ်။
+- **Accessibility**: browser mock ထဲက grid/SQL/Connections/Explore/
+  Power/palette/settings များပေါ်မှာ axe-core (headless Chromium) —
+  **violation 0 ခု**; named theme 6 ခုလုံးမှာ color-contrast clean
+  (system = dark/light); `scripts/contrast-check.py` က body-text token
+  pair တိုင်းကို ≥4.5:1 ဖြင့် pass ပါတယ်; scripted keyboard-only
+  drive-through (skip link, sidebar Enter, tab arrow များ, grid arrow
+  များ, More menu, palette, dialog trap/focus-return) pass ပါတယ်;
+  390px သို့မဟုတ် 1280px မှာ horizontal overflow မရှိပါ။
+- `dbqb` smoke: `dbqb version` → `dbqb 0.7.1`; `dbqb help` ကို ဒီ
+  README ရဲ့ CLI section နဲ့ တိုက်ဆိုင် စမ်းသပ်ထားပါတယ်။
+
+**မစမ်းသပ်ရသေးပါ:** တကယ့် Wails desktop window ကို launch လုပ်ခြင်း
+(build VM မှာ display မရှိ) နဲ့ live shell ထဲက JS bridge, တကယ့်
+window ထဲက native file/folder/save dialog များနဲ့ progress event များ,
+တကယ့် machine များပေါ်က Windows/macOS packaged build + installer များ
+(unsigned; SmartScreen/Gatekeeper warning များ မျှော်လင့်ရပါတယ်),
+desktop ပေါ်က တကယ့် OS keyring (VM မှာ Secret Service မရှိ; encrypted-file
+fallback run ခဲ့ပါတယ်), TLS-enabled server များနဲ့ TLS handshake များ,
+တကယ့် SSH host end-to-end, Oracle MySQL, Oracle driver ကိုယ်တိုင်
+(ရွှေ့ဆိုင်းထားပါတယ် — စမ်းသပ်ဖို့ server မရှိ), desktop ပေါ်မှာ
+scheduled-export အချိန်နဲ့အမျှ fire လုပ်ခြင်း, WebView ထဲက ERD PNG
+rendering, နဲ့ တကယ့် editor ထဲက Vim mode။ ဒါတွေအတွက် ပထမဆုံး
+real-machine run က စစ်ဆေးမှုပါ — ပျက်တာရှိရင် screenshot နဲ့
+အစီရင်ခံပေးပါ။
+
+<a id="license"></a>
+
+## License
+
+License မရှိသေးပါ — license TBD ပါ။ License file မထည့်မချင်း အခွင့်အရေး
+အားလုံး လက်ဝယ်ထားပါတယ်။
