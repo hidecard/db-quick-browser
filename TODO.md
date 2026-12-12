@@ -45,7 +45,7 @@
 - [x] CodeMirror 6 editor + schema autocomplete; query cancellation button (+ run selected/statement, multi-statement)
 - [x] Export CSV/JSON/SQL streaming with progress + cancel (page/filtered/query scopes)
 - [x] Code generation (Laravel Model / Go struct / TS type)
-- [x] Column stats popover; backup/dump (no restore); query result chart (SVG/PNG)
+- [x] Column stats popover; backup/dump (restore added in Phase 7); query result chart (SVG/PNG)
 - [x] Settings (theme dark/light/system, page size, timeouts, result cap, font size); keyboard shortcuts + help
 - [ ] Phase 4 UX in the real Wails window (palette, editor, save dialogs, progress events) — needs a desktop machine
 
@@ -65,3 +65,12 @@
 - [x] Fake data generator (seeded, Myanmar names/cities, FK parent sampling, enum from existing values, preview, progress/cancel, read-only rejected, cap 100k)
 - [x] AI SQL assistant BYOK (OpenAI-compatible incl. local Ollama/LM Studio; key in keyring only; schema metadata + question sent, never row data; preview card, never auto-run, destructive guard on Run)
 - [ ] Phase 6 UX in the real Wails window (explain trees per dialect, fake progress events, AI provider round-trip); live PG/MySQL EXPLAIN (servers down during verification; env-gated live tests written); fake insert live on PG/MySQL
+
+## Phase 7 — Top 5 features
+
+- [x] Table designer / DDL editor (create table, add/drop/rename column, rename table, add/drop index, add FK; per-dialect types, structured backend, SQL preview + typed confirm for drops, read-only rejected, audit log; SQLite add-FK-to-existing refused with reason)
+- [x] Excel (.xlsx) + JSON import/export (typed XLSX cells + frozen header, JSON array + NDJSON; import reuses CSV pipeline: mapping, type inference, sheet picker, skip/abort, progress/cancel, error report; nested JSON -> JSON text)
+- [x] Restore from backup (preview summary + destructive highlighting, typed profile-name confirm, prod extra confirm, read-only refused, progress/cancel, stop-on-error report, audit log; app dumps, mysqldump DELIMITER, pg_dump COPY, SQLite .dump + .db file)
+- [x] Index advisor (EXPLAIN seq/full-scan suggestions with honest benefit, apply via DDL preview path; per-table existing/duplicate/redundant/unused where stats exist, unindexed-FK suggestions, SQLite stats n/a)
+- [x] Auto-update check (startup throttled once/day + Settings toggle + manual check, GitHub Releases API, semver compare, banner + download link, no auto-download/install, silent offline)
+- [ ] Phase 7 UX in the real Wails window; live PG/MySQL DDL apply, XLSX/JSON import, restore round-trip and index-usage stats (unit/mock/SQLite-live verified; servers not exercised for Phase 7); real GitHub update check from the desktop app

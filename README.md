@@ -10,10 +10,11 @@ MySQL and PostgreSQL — built with **Go + Wails v2** and a
 **React + TypeScript** UI (English interface). Made for daily quick use: open a database,
 browse tables, run a query, get out. Not a DBeaver clone.
 
-> **Status: Phases 1–4 + v1.5 + Phase 6 extras are done**
+> **Status: Phases 1–4 + v1.5 + Phase 6 + Phase 7 (Top 5) are done**
 > (SQLite/MySQL/PostgreSQL, safe editing, daily-driver polish, SSH
-> tunnel, CSV import, ERD, schema compare, EXPLAIN plans, JSON editor,
-> fake-data generator, BYOK AI SQL assistant).
+> tunnel, CSV/Excel/JSON import, ERD, schema compare, EXPLAIN plans,
+> JSON editor, fake-data generator, BYOK AI SQL assistant, table
+> designer/DDL, restore from backup, index advisor, update check).
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -21,7 +22,7 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 ## Features
 
-### ✅ Phases 1–4 + v1.5 + Phase 6 — done (SQLite, MySQL, PostgreSQL)
+### ✅ Phases 1–4 + v1.5 + Phase 6 + Phase 7 — done (SQLite, MySQL, PostgreSQL)
 
 - **Connection profiles** — SQLite files (native file picker, or drag &
   drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
@@ -109,10 +110,16 @@ browse tables, run a query, get out. Not a DBeaver clone.
   key is always rejected), tunnel lifecycle tied to the session.
   TLS-required MySQL still verifies against the real hostname.
   Passphrase-protected keys are not supported yet (clear error).
-- **CSV import wizard** — file pick, delimiter/BOM sniffing, header
-  detection, type inference, preview, column mapping into an existing
-  table or a newly created one, skip/abort conflict modes, progress +
-  cancel, per-row error report; transactional (cancel/abort rolls back).
+- **Import wizard (CSV / Excel / JSON)** — file pick, delimiter/BOM
+  sniffing, header detection, type inference, preview, column mapping
+  into an existing table or a newly created one, skip/abort conflict
+  modes, progress + cancel, per-row error report; transactional
+  (cancel/abort rolls back). Excel `.xlsx` import supports sheet
+  selection; JSON import accepts an array of objects or JSON Lines
+  (nested values become JSON text, `null` stays NULL).
+- **Export** — CSV, Excel `.xlsx` (typed cells, bold frozen header),
+  JSON array, JSON Lines (`.ndjson`) and SQL INSERT, streamed with
+  progress + cancel and spreadsheet formula-injection escaping.
 - **ERD view** — read-only foreign-key graph (SVG, layered layout,
   pan/zoom, search highlight, click a table to open its grid).
 - **Schema compare** — diff two connections (tables/columns/indexes/
@@ -145,6 +152,40 @@ browse tables, run a query, get out. Not a DBeaver clone.
   sent — never row data.** Generated SQL is shown in a preview card
   and is never auto-run; Run goes through the same
   destructive-statement guard as hand-written SQL.
+- **Table designer / DDL editor** — 🛠 Designer creates tables
+  (per-dialect column types, length/precision, nullable, literal
+  defaults, PK/autoincrement, unique, foreign keys) and alters existing
+  ones (add/drop/rename column, rename table, add/drop index, add FK).
+  Structured backend generation only — the frontend never supplies raw
+  DDL. Generated SQL is previewed before apply, destructive drops
+  require typing the column/index name, read-only connections are
+  rejected, everything is audit-logged, and unsupported alters (e.g.
+  adding an FK to an existing SQLite table) are refused with a reason
+  instead of silently rebuilding.
+- **Restore from backup** — ↩ Restore previews a dump before anything
+  runs (statement count, tables affected, destructive statements
+  highlighted), then requires typing the target profile name (extra
+  confirmation for production-labelled targets; read-only targets are
+  refused). Supports app backups, generic mysqldump (incl. `DELIMITER`
+  blocks), pg_dump plain format (incl. `COPY … FROM stdin`) and SQLite
+  `.dump` / database-file backups. Progress + cancel, stop-on-error
+  with an executed-count report, audit-logged. MySQL DDL implicitly
+  commits, so a failed MySQL restore can be partially applied — the
+  report says exactly how far it got.
+- **Index advisor** — EXPLAIN results flag sequential/full scans and
+  suggest an index from the filter/join/order columns, with an honest
+  qualitative benefit (planner row estimate, no invented speedup).
+  One click previews the `CREATE INDEX` through the designer path
+  before applying. ⚡ Indexes per table lists existing indexes with
+  usage stats where available (PostgreSQL `pg_stat_user_indexes`,
+  MySQL performance_schema best-effort, SQLite honestly n/a),
+  duplicate/redundant-prefix detection, and unindexed-FK suggestions.
+- **Update check** — on startup at most once a day (can be disabled in
+  Settings) plus a manual **Check for updates** in Settings → About.
+  One unauthenticated request to the GitHub Releases API, no telemetry;
+  shows a dismissible banner with a release/download link and never
+  downloads or installs anything automatically. Offline/rate-limit
+  failures are silent for automatic checks.
 - **Accessibility** — focus-visible outlines, modal focus trap, grid
   arrow-key navigation, aria labels, reduced-motion support, toasts.
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs against
@@ -309,7 +350,7 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
 
 - `go vet ./...` — clean
-- `go test ./...` — all packages pass, 169 test runs incl. subtests (Phase 6 adds EXPLAIN parsing, JSON validation, fake-data determinism/FK sampling, AI mock-provider privacy assertions) (v1.5 adds in-process SSH server tests, CSV import, ERD/compare; Phase 4 added: dialect-safe
+- `go test ./...` — all packages pass, 197 test runs incl. subtests (Phase 7 adds DDL generation per dialect + SQLite live apply, XLSX round-trip, JSON/NDJSON import/export, restore preview/destructive detection + SQLite restore round-trip, index-advisor suggestions, semver + mocked GitHub release API; Phase 6 adds EXPLAIN parsing, JSON validation, fake-data determinism/FK sampling, AI mock-provider privacy assertions) (v1.5 adds in-process SSH server tests, CSV import, ERD/compare; Phase 4 added: dialect-safe
   statement splitting, deterministic query/export cancellation, 10k-row
   streaming export in 3 formats + formula escaping + SQL round-trip,
   codegen goldens, column stats, SQLite backup round-trip incl.

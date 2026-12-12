@@ -86,12 +86,17 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
 @container (max-width:640px){.row2{grid-template-columns:1fr}.main{padding:12px}.card{padding:14px}.tab{padding:8px 11px}.btn-label{display:none}}
 @container (max-width:520px){.status-p2{display:none}}
 @media(max-width:700px){body{padding:8px}}
+.warn{background:#451a03;border:1px solid #b45309;color:#fde68a;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.6;margin-bottom:12px}
+.update{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#052e22;border:1px solid #0d9488;color:#a7f3d0;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
+.update a{color:#5eead4;font-weight:700}
+.checks{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#cbd5e1;margin-top:8px}
+.section-h{font-size:11px;letter-spacing:.12em;color:#7d8ea8;margin:16px 0 8px;font-weight:700}
 </style></head><body>
 <div class="device-bar"><span class="lbl">Responsive demo — window width:</span>
 <button class="dev-btn on" data-w="1280">1280 Desktop</button>
 <button class="dev-btn" data-w="768">768 Tablet / split</button>
 <button class="dev-btn" data-w="390">390 Phone</button></div>
-<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections</b>. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
+<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections / Phase 7</b> (table designer, Excel/JSON import-export, restore, index advisor, update check). Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
 <div class="frame-wrap"><div class="win" id="win">
   <div class="titlebar">
     <button class="burger" id="burger" aria-label="Toggle sidebar">☰</button>
@@ -104,6 +109,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
     <button class="tab on" data-v="grid" role="tab">Data Grid</button>
     <button class="tab" data-v="sql" role="tab">SQL Runner</button>
     <button class="tab" data-v="conn" role="tab">Connections</button>
+    <button class="tab" data-v="phase7" role="tab">Phase 7</button>
     <button class="tab" data-v="empty" role="tab">Empty state</button>
   </nav>
   <div class="body">
@@ -128,7 +134,9 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
           <span class="meta">SQLite 3.4x · page 1 · 4 rows</span>
           <input class="search" placeholder="Quick search…" aria-label="Quick search in table">
           <button class="btn">Filters</button>
-          <button class="btn" id="addbtn">+ Row</button><button class="btn">Export</button></div>
+          <button class="btn" id="addbtn">+ Row</button><button class="btn">Export</button>
+          <button class="btn">🛠 Designer</button><button class="btn">⚡ Indexes</button>
+          <button class="btn">↩ Restore</button><button class="btn">⬆ Import data</button></div>
         <div class="gridwrap"><table id="grid"></table></div>
         <div class="foot"><button class="btn">‹ Prev</button><span>Page 1</span><button class="btn">Next ›</button>
           <span class="sp"></span><span>12 ms · more available</span><button class="btn">Exact count</button></div>
@@ -172,6 +180,76 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
         <div class="card"><h3>Color labels</h3>
           <p><span class="pill local">LOCAL</span> green &nbsp; <span class="pill" style="background:#451a03;color:#fcd34d">STAGING</span> yellow &nbsp;
           <span class="pill prod">PROD · RO</span> red — so you can tell at a glance which database you are in.</p></div>
+      </section>
+
+      <section class="view" id="v-phase7">
+        <div class="update"><span>⬆ <b>DB Quick-Browser 0.5.0</b> is available (you have 0.4.2).</span>
+          <a href="#">View release &amp; download</a><span style="flex:1"></span><button class="btn">✕</button></div>
+
+        <div class="card"><h3>🛠 Table designer</h3>
+          <p>Create tables and alter columns, indexes and foreign keys. Generated SQL is previewed before anything applies; destructive drops need typed confirmation.</p>
+          <div class="row2">
+            <div class="field"><label>Operation</label><select><option>Create table</option><option>Add column</option><option>Drop column</option><option>Add index</option><option>Add foreign key</option></select></div>
+            <div class="field"><label>New table name</label><input value="payments"></div>
+            <div class="field"><label>Column</label><input value="id"></div>
+            <div class="field"><label>Type (SQLite)</label><select><option>INTEGER</option><option>TEXT</option><option>REAL</option><option>BLOB</option></select></div>
+          </div>
+          <div class="checks"><label><input type="checkbox" checked> Primary key</label>
+            <label><input type="checkbox" checked> Auto-increment</label>
+            <label><input type="checkbox"> Nullable</label>
+            <label><input type="checkbox"> Unique</label></div>
+          <p class="section-h">SQL PREVIEW (TRANSACTIONAL)</p>
+          <pre class="sql"><span class="kw">CREATE TABLE</span> "payments" (
+  "id" <span class="kw">INTEGER PRIMARY KEY AUTOINCREMENT</span>,
+  "order_id" <span class="kw">INTEGER NOT NULL REFERENCES</span> "orders"("id"),
+  "amount" <span class="kw">INTEGER NOT NULL</span>
+);</pre>
+          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Preview SQL</button>
+            <button class="btn primary">Apply change</button></div>
+        </div>
+
+        <div class="card"><h3>⬆⬇ Excel + JSON import / export</h3>
+          <p>Export CSV, Excel (.xlsx, typed cells + frozen header), JSON array, JSON Lines or SQL INSERT.
+             Import CSV, Excel (with sheet picker) or JSON through the same mapping / type-inference wizard.</p>
+          <div class="row2">
+            <div class="field"><label>Export format</label><select><option>Excel (.xlsx)</option><option>JSON (array)</option><option>JSON Lines (.ndjson)</option><option>CSV</option><option>SQL INSERT</option></select></div>
+            <div class="field"><label>Excel sheet</label><select><option>Orders</option><option>Summary</option></select></div>
+          </div>
+          <p class="meta">12,408 rows · 6 columns · XLSX — nested JSON values import as JSON text, null stays NULL.</p>
+        </div>
+
+        <div class="card"><h3>↩ Restore — atuthin-local</h3>
+          <div class="warn">⚠ Restore <b>overwrites</b> data in <b>atuthin-local</b>. Preview first — nothing runs until you type the profile name and confirm.</div>
+          <p class="meta">242.7 KB · 42 statement(s) · ddl: 6 · insert: 33 · other: 3</p>
+          <p class="meta">Tables affected: users, orders, products</p>
+          <div class="warn">⚠ 2 destructive statement(s) — DROP TABLE "users"; DELETE FROM "orders";</div>
+          <div class="field"><label>Type atuthin-local to confirm</label><input placeholder="atuthin-local"></div>
+          <div class="toolbar" style="margin:0"><button class="btn">Preview</button>
+            <button class="btn" disabled>Restore now</button></div>
+        </div>
+
+        <div class="card"><h3>⚡ Index advisor — orders</h3>
+          <p>Sequential scan on <b>orders</b> (planner estimate ≈ 48,291 rows). Filtering on status + created_at has no supporting index.</p>
+          <pre class="sql"><span class="kw">CREATE INDEX</span> "idx_orders_status_created_at"
+  <span class="kw">ON</span> "orders" ("status", "created_at");</pre>
+          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Copy SQL</button>
+            <button class="btn">Preview</button><button class="btn primary">Create index</button></div>
+          <p class="section-h">EXISTING INDEXES (2)</p>
+          <div class="gridwrap"><table>
+            <thead><tr><th>Name</th><th>Columns</th><th>Unique</th><th>Scans</th><th>Notes</th></tr></thead>
+            <tbody>
+            <tr><td>idx_orders_user</td><td>user_id</td><td>no</td><td class="num">1,204</td><td></td></tr>
+            <tr><td>idx_orders_user2</td><td>user_id</td><td>no</td><td class="num">0</td><td>duplicate of idx_orders_user · unused</td></tr>
+            </tbody></table></div>
+          <p class="meta" style="margin-top:8px">SQLite does not track per-index usage statistics, so unused-index detection is unavailable there. (Sample numbers shown are PostgreSQL-style.)</p>
+        </div>
+
+        <div class="card"><h3>About &amp; updates</h3>
+          <p>DB Quick-Browser 0.4.2 · English interface</p>
+          <div class="checks"><label><input type="checkbox" checked> Check for updates automatically (at most once a day)</label></div>
+          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Check for updates</button></div>
+          <p class="meta">Update checks ask GitHub for the latest release at most once a day. Nothing is downloaded or installed automatically, and no telemetry is sent.</p>
+        </div>
       </section>
 
       <section class="view" id="v-empty">
