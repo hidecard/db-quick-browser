@@ -11,6 +11,9 @@ package compare
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
@@ -108,7 +111,88 @@ func Compare(ctx context.Context, sourceSvc, targetSvc *schema.Service,
 	if err != nil {
 		return model.SchemaDiff{}, err
 	}
+	return diffSnapshots(source, target, targetDialect), nil
+}
 
+// Capture loads every table/view detail of one session, sorted by
+// name — the payload stored in a schema snapshot. Metadata only.
+func Capture(ctx context.Context, svc *schema.Service) ([]model.TableDetail, error) {
+	snap, err := loadSnapshot(ctx, svc)
+	if err != nil {
+		return nil, err
+	}
+	details := make([]model.TableDetail, 0, len(snap.names))
+	for _, name := range snap.names {
+		details = append(details, snap.details[strings.ToLower(name)])
+	}
+	return details, nil
+}
+
+// DiffDetails diffs two captured schemas with the same direction and
+// migration preview as Compare (source A = desired, target B = what
+// changes). Stored snapshots reuse it, so a snapshot diff and a live
+// compare of the same schemas agree exactly.
+func DiffDetails(sourceDetails, targetDetails []model.TableDetail,
+	targetDialect drivers.Dialect) model.SchemaDiff {
+	return diffSnapshots(detailsSnapshot(sourceDetails),
+		detailsSnapshot(targetDetails), targetDialect)
+}
+
+func detailsSnapshot(details []model.TableDetail) snapshot {
+	snap := snapshot{details: map[string]model.TableDetail{}}
+	for _, detail := range details {
+		snap.details[strings.ToLower(detail.Table.Name)] = detail
+		snap.names = append(snap.names, detail.Table.Name)
+	}
+	sort.Strings(snap.names)
+	return snap
+}
+
+// HashDetails is the SHA-256 of the canonical schema JSON: tables
+// sorted by name, indexes/FKs sorted by signature, row estimates and
+// editability excluded (they are not schema). Identical schemas hash
+// identically regardless of capture order; any column/index/FK change
+// changes the hash.
+func HashDetails(details []model.TableDetail) string {
+	type canonTable struct {
+		Name    string             `json:"name"`
+		Type    string             `json:"type"`
+		SQL     string             `json:"sql,omitempty"`
+		Columns []model.ColumnInfo `json:"columns"`
+		Indexes []model.IndexInfo  `json:"indexes"`
+		FKs     []model.FKInfo     `json:"foreignKeys"`
+	}
+	sorted := append([]model.TableDetail{}, details...)
+	sort.Slice(sorted, func(i, j int) bool {
+		return strings.ToLower(sorted[i].Table.Name) < strings.ToLower(sorted[j].Table.Name)
+	})
+	canon := make([]canonTable, 0, len(sorted))
+	for _, d := range sorted {
+		indexes := append([]model.IndexInfo{}, d.Indexes...)
+		sort.Slice(indexes, func(i, j int) bool { return indexSignature(indexes[i]) < indexSignature(indexes[j]) })
+		fks := append([]model.FKInfo{}, d.ForeignKeys...)
+		sort.Slice(fks, func(i, j int) bool { return fkSignature(fks[i]) < fkSignature(fks[j]) })
+		cols := d.Columns
+		if cols == nil {
+			cols = []model.ColumnInfo{}
+		}
+		if indexes == nil {
+			indexes = []model.IndexInfo{}
+		}
+		if fks == nil {
+			fks = []model.FKInfo{}
+		}
+		canon = append(canon, canonTable{
+			Name: d.Table.Name, Type: d.Table.Type, SQL: d.Table.SQL,
+			Columns: cols, Indexes: indexes, FKs: fks,
+		})
+	}
+	encoded, _ := json.Marshal(canon)
+	sum := sha256.Sum256(encoded)
+	return hex.EncodeToString(sum[:])
+}
+
+func diffSnapshots(source, target snapshot, targetDialect drivers.Dialect) model.SchemaDiff {
 	diff := model.SchemaDiff{
 		SourceTables:  len(source.names),
 		TargetTables:  len(target.names),
@@ -137,7 +221,7 @@ func Compare(ctx context.Context, sourceSvc, targetSvc *schema.Service,
 		}
 	}
 	diff.MigrationSQL = migrationSQL(diff, source, targetDialect)
-	return diff, nil
+	return diff
 }
 
 // diffTable returns nil when the two definitions match.

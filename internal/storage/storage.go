@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 8
+const schemaVersion = 9
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -324,6 +324,38 @@ func (s *Store) migrate() error {
 			tables_json TEXT NOT NULL DEFAULT '[]'
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_size_snapshots_profile ON size_snapshots(profile_id, id DESC)`,
+		// v9: schema snapshots + query presets (hardening Group C).
+		// Snapshots store schema metadata JSON only, never row data;
+		// presets store SQL text + tags/parameter metadata, never
+		// prompted values.
+		`CREATE TABLE IF NOT EXISTS schema_snapshots (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			profile_name TEXT NOT NULL DEFAULT '',
+			name TEXT NOT NULL,
+			driver TEXT NOT NULL DEFAULT '',
+			database_name TEXT NOT NULL DEFAULT '',
+			hash TEXT NOT NULL DEFAULT '',
+			table_count INTEGER NOT NULL DEFAULT 0,
+			column_count INTEGER NOT NULL DEFAULT 0,
+			schema_json TEXT NOT NULL DEFAULT '[]',
+			imported_from TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_schema_snapshots_profile ON schema_snapshots(profile_id, id DESC)`,
+		`CREATE TABLE IF NOT EXISTS query_presets (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			sql_text TEXT NOT NULL,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			tags_json TEXT NOT NULL DEFAULT '[]',
+			params_json TEXT NOT NULL DEFAULT '[]',
+			bookmarked INTEGER NOT NULL DEFAULT 0,
+			is_template INTEGER NOT NULL DEFAULT 0,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_query_presets_bookmark ON query_presets(bookmarked DESC, updated_at DESC)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
 	}
