@@ -284,7 +284,7 @@ or `$DBQB_DATA_DIR`), passwords (same OS keyring / encrypted
 fallback, never printed), SSH tunnels and safety guards. CI builds
 it next to the desktop app (`dbqb_<version>_<os>` in the same
 artifacts, and in release assets from v0.7.0 — v0.6.0
-predates the CLI); from source: `go build -o dbqb ./cmd/dbqb`.
+predates the CLI); from source: `go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`.
 
 ```bash
 dbqb profiles list                       # id/name/driver/host/database/group/read-only
@@ -423,9 +423,9 @@ Platform extras:
 wails dev
 
 # Production builds (output in build/bin/)
-wails build -platform windows/amd64 -nsis          # Windows .exe + installer
-wails build -platform linux/amd64 -tags webkit2_41 # Linux binary
-wails build -platform darwin/universal             # macOS .app (universal)
+wails build -platform windows/amd64 -nsis -trimpath          # Windows .exe + installer
+wails build -platform linux/amd64 -tags webkit2_41 -trimpath # Linux binary
+wails build -platform darwin/universal -trimpath             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
 ./scripts/package-deb.sh build/bin/db-quick-browser 0.7.0 dist-artifacts

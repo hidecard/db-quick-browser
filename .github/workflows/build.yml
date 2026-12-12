@@ -48,12 +48,14 @@ jobs:
         run: go test ./...
 
       - name: Build dbqb CLI (smoke)
-        run: go build -o /tmp/dbqb ./cmd/dbqb && /tmp/dbqb version
+        run: go build -trimpath -buildvcs=false -ldflags="-s -w" -o /tmp/dbqb ./cmd/dbqb && /tmp/dbqb version
 
   build:
     name: Build (${{ matrix.os }})
     needs: test
     runs-on: ${{ matrix.os }}
+    env:
+      GOFLAGS: -buildvcs=false
     strategy:
       fail-fast: false
       matrix:
@@ -105,11 +107,17 @@ jobs:
 
       # wails build runs the frontend build itself (frontend:build in
       # wails.json), which embeds frontend/dist into the binary.
+      # Size: wails production builds already pass -ldflags "-w -s";
+      # -trimpath is added explicitly. GOFLAGS=-buildvcs=false keeps
+      # VCS stamps out of both the GUI and dbqb binaries. UPX is
+      # deliberately not used: measured 10-50x CLI startup cost on
+      # dbqb, plus antivirus false positives (Windows) and signing
+      # breakage (macOS) for the GUI.
       - name: Build Windows (.exe + NSIS installer)
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          wails build -platform windows/amd64 -nsis
+          wails build -platform windows/amd64 -nsis -trimpath
           mkdir -p dist-artifacts
           cp build/bin/db-quick-browser.exe \
             "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_windows_amd64.exe"
@@ -124,7 +132,7 @@ jobs:
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          wails build -platform linux/amd64 -tags webkit2_41
+          wails build -platform linux/amd64 -tags webkit2_41 -trimpath
           mkdir -p dist-artifacts
           tar -czf "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_linux_amd64.tar.gz" \
             -C build/bin db-quick-browser
@@ -137,7 +145,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          wails build -platform darwin/universal
+          wails build -platform darwin/universal -trimpath
           mkdir -p dist-artifacts
           ./scripts/package-dmg.sh build/bin/db-quick-browser.app \
             "${{ steps.version.outputs.version }}" dist-artifacts
@@ -158,16 +166,16 @@ jobs:
           mkdir -p dist-artifacts
           case "$RUNNER_OS" in
             Windows)
-              GOOS=windows GOARCH=amd64 go build -trimpath \
+              GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
                 -o "dist-artifacts/dbqb_${VERSION}_windows_amd64.exe" ./cmd/dbqb
               ;;
             Linux)
-              GOOS=linux GOARCH=amd64 go build -trimpath \
+              GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
                 -o "dist-artifacts/dbqb_${VERSION}_linux_amd64" ./cmd/dbqb
               ;;
             macOS)
-              GOOS=darwin GOARCH=amd64 go build -trimpath -o /tmp/dbqb-amd64 ./cmd/dbqb
-              GOOS=darwin GOARCH=arm64 go build -trimpath -o /tmp/dbqb-arm64 ./cmd/dbqb
+              GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /tmp/dbqb-amd64 ./cmd/dbqb
+              GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o /tmp/dbqb-arm64 ./cmd/dbqb
               lipo -create /tmp/dbqb-amd64 /tmp/dbqb-arm64 \
                 -output "dist-artifacts/dbqb_${VERSION}_macos_universal"
               ;;
