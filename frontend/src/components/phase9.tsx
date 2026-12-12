@@ -1369,17 +1369,70 @@ function FilesSection(props: ExploreProps) {
   );
 }
 
-// --- Performance ---
+// --- Performance + monitoring + health ---
+
+/** Inline SVG line chart for size history (no chart library, theme
+ * tokens only, scales to the card width at 390px). */
+function SizeChart({ points, label }: {
+  points: { at: string; bytes: number }[]; label: string;
+}) {
+  const valid = points.filter((p) => p.bytes >= 0);
+  if (valid.length < 2) {
+    return <p className="hint">Not enough size snapshots yet — viewing this
+      dashboard records one (throttled to every 10 minutes), and scheduled
+      snapshots run for connected sessions while the app is open.</p>;
+  }
+  const w = 640; const h = 160; const pad = 8;
+  const min = Math.min(...valid.map((p) => p.bytes));
+  const max = Math.max(...valid.map((p) => p.bytes));
+  const span = Math.max(1, max - min);
+  const xy = valid.map((p, i) => [
+    pad + (i / (valid.length - 1)) * (w - pad * 2),
+    h - pad - ((p.bytes - min) / span) * (h - pad * 2),
+  ] as const);
+  const first = valid[0]; const last = valid[valid.length - 1];
+  const delta = last.bytes - first.bytes;
+  const pct = first.bytes > 0 ? (delta / first.bytes) * 100 : 0;
+  return (
+    <div className="size-chart">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" className="size-chart-svg"
+        aria-label={`${label}: ${fmtBytes(first.bytes)} to ${fmtBytes(last.bytes)} across ${valid.length} snapshots`}>
+        <polyline fill="none" stroke="var(--accent)" strokeWidth="2.5"
+          points={xy.map(([x, y]) => `${x},${y}`).join(' ')} />
+        {xy.map(([x, y], i) => (
+          <circle key={i} cx={x} cy={y} r="3.5" fill="var(--accent)">
+            <title>{valid[i].at}: {fmtBytes(valid[i].bytes)}</title>
+          </circle>
+        ))}
+      </svg>
+      <div className="toolbar wrap" style={{ margin: 0 }}>
+        <span className="meta">{first.at.slice(0, 10)} · {fmtBytes(first.bytes)}</span>
+        <span className="sp" />
+        <span className="meta">
+          {delta >= 0 ? '+' : ''}{fmtBytes(delta)} ({pct >= 0 ? '+' : ''}{pct.toFixed(1)}%)
+          {' '}over {valid.length} snapshots
+        </span>
+        <span className="sp" />
+        <span className="meta">{last.at.slice(0, 10)} · {fmtBytes(last.bytes)}</span>
+      </div>
+    </div>
+  );
+}
 
 function PerfSection(props: ExploreProps) {
-  const { session, onGoConnections } = props;
+  const { session, onGoConnections, onNotice } = props;
   const { busy, error, run } = useRun();
   const [stats, setStats] = useState<PerfStats | null>(null);
   const [auto, setAuto] = useState(false);
+  const [threshold, setThreshold] = useState('');
+  const [growthTable, setGrowthTable] = useState('');
   const load = useCallback(() => {
     if (!session) return;
-    void run(async () => setStats(await api.GetPerfStats(session.id)),
-      'check the connection is still live');
+    void run(async () => {
+      const next = await api.GetPerfStats(session.id);
+      setStats(next);
+      setThreshold(String(next.longQueryThresholdSec));
+    }, 'check the connection is still live');
   }, [session, run]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -1389,10 +1442,26 @@ function PerfSection(props: ExploreProps) {
   }, [auto, load]);
   if (!session) return <ConnectFirst what="The performance dashboard" onGoConnections={onGoConnections} />;
   const maxSize = Math.max(1, ...(stats?.tableSizes.map((t) => Math.max(0, t.sizeBytes)) ?? [1]));
+  const overThreshold = (stats?.longRunning ?? [])
+    .filter((q) => q.durationSec >= (stats?.longQueryThresholdSec ?? 30));
+  const historyTables = [...new Set(
+    (stats?.sizeHistory ?? []).flatMap((p) => p.tables.map((t) => t.table)))].sort();
+  const activeGrowthTable = historyTables.includes(growthTable)
+    ? growthTable : (historyTables[0] ?? '');
+  const saveThreshold = () => run(async () => {
+    const value = Math.max(1, Math.min(86400, Math.round(Number(threshold)) || 30));
+    const settings = await api.GetSettings();
+    await api.SaveSettings({ ...settings, longQueryThresholdSec: value });
+    onNotice(`Long-query warning threshold saved: ${value}s`);
+    load();
+  }, 'saving the threshold needs app storage');
   return (
     <section className="card">
-      <h3>Performance dashboard</h3>
-      <p className="muted">Server size, connections, cache and slowest queries. Anything the server does not report shows as n/a — never guessed.</p>
+      <h3><Icon name="chart-line" size={16} /> Performance, monitoring &amp; health</h3>
+      <p className="muted">Server size, connections, cache, slowest and currently
+        running queries, size history and a transparent health score. Anything
+        the server does not report shows as n/a — never guessed. Read-only:
+        nothing here changes the server.</p>
       <div className="toolbar wrap">
         <button className="btn primary" disabled={busy} onClick={load}>
           {busy ? 'Loading…' : <><Icon name="refresh" size={14} /> Refresh</>}</button>
@@ -1400,19 +1469,114 @@ function PerfSection(props: ExploreProps) {
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           Auto-refresh every 15s
         </label>
+        <label className="field inline-field">
+          <span className="meta">Warn after (seconds)</span>
+          <input type="number" min={1} max={86400} value={threshold}
+            aria-label="Long-query warning threshold in seconds"
+            onChange={(e) => setThreshold(e.target.value)} />
+        </label>
+        <button className="btn" disabled={busy || !threshold} onClick={saveThreshold}>
+          <Icon name="save" size={14} /> Save threshold</button>
         {stats && <span className="meta">{stats.driver} {stats.serverVersion} · {stats.database} · {stats.durationMs} ms</span>}
       </div>
       <ErrBox error={error} />
       <BusyNote busy={busy && !stats} label="Collecting stats…" />
       {stats && (
         <>
+          {overThreshold.length > 0 && (
+            <div className="warn-banner" role="alert">
+              <Icon name="warn" size={15} /> {overThreshold.length}{' '}
+              {overThreshold.length === 1 ? 'query has' : 'queries have'} been
+              running longer than the {stats.longQueryThresholdSec}s threshold
+              (longest {Math.round(Math.max(...overThreshold.map((q) => q.durationSec)))}s).
+              This view is read-only — it never kills queries.
+            </div>
+          )}
           <div className="stat-cards">
             <div className="stat-card"><span className="stat-num">{fmtBytes(stats.databaseSizeBytes)}</span><span className="meta">database size</span></div>
-            <div className="stat-card"><span className="stat-num">{stats.activeConnections < 0 ? 'n/a' : stats.activeConnections}</span><span className="meta">active connections</span></div>
+            <div className="stat-card"><span className="stat-num">{stats.activeConnections < 0 ? 'n/a' : stats.activeConnections}</span><span className="meta">active connections{stats.pool.serverMaxConns > 0 ? ` of ${stats.pool.serverMaxConns} max` : ''}</span></div>
             <div className="stat-card"><span className="stat-num">{fmtUptime(stats.uptimeSec)}</span><span className="meta">server uptime</span></div>
             <div className="stat-card"><span className="stat-num">{stats.cacheHitRatio < 0 ? 'n/a' : `${Math.round(stats.cacheHitRatio * 1000) / 10}%`}</span><span className="meta">cache hit ratio</span></div>
+            <div className="stat-card">
+              <span className="stat-num">{stats.pool.open} open · {stats.pool.inUse} in use · {stats.pool.idle} idle</span>
+              <span className="meta">this app&apos;s pool{stats.pool.waitCount > 0 ? ` · waited ${stats.pool.waitCount}× (${stats.pool.waitDurationMs} ms)` : ' · no waits'}</span>
+            </div>
+            <div className="stat-card">
+              <span className="stat-num">{stats.deadlocks.available ? stats.deadlocks.count : 'n/a'}</span>
+              <span className="meta">deadlocks{stats.deadlocks.available ? ` (${stats.deadlocks.source})` : ''}</span>
+            </div>
           </div>
+          {stats.pool.note && <p className="muted">{stats.pool.note}</p>}
+          {stats.deadlocks.note && <p className="muted">{stats.deadlocks.note}</p>}
           {stats.notes.map((n) => <p key={n} className="muted">{n}</p>)}
+
+          <h4 className="section-h">HEALTH{stats.health.score >= 0 ? ` — ${stats.health.score}/100` : ' — NOT ENOUGH MEASURED DATA'}</h4>
+          <div className="health-grid">
+            {stats.health.categories.map((c) => (
+              <div key={c.id} className={`health-card health-${c.status}`}>
+                <div className="toolbar wrap" style={{ margin: 0 }}>
+                  <strong>{c.label}</strong>
+                  <span className="sp" />
+                  <span className="health-score">{c.score < 0 ? 'n/a' : `${c.score}/100`}</span>
+                </div>
+                <ul className="health-evidence">
+                  {c.evidence.map((e) => <li key={e}>{e}</li>)}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <details className="advanced-box">
+            <summary>How the health score is calculated</summary>
+            <p className="muted">{stats.health.formula}</p>
+          </details>
+
+          <h4 className="section-h">RUNNING QUERIES</h4>
+          {stats.longRunning.length === 0 && (
+            <p className="hint">No other queries are running on this database
+              right now (or this server does not expose them — see notes above).</p>
+          )}
+          {stats.longRunning.length > 0 && (
+            <div className="table-scroll"><table className="mini-table">
+              <thead><tr><th>Running</th><th>User</th><th>State</th><th>Query</th><th>Wait</th></tr></thead>
+              <tbody>
+                {stats.longRunning.map((q) => (
+                  <tr key={q.id} className={q.durationSec >= stats.longQueryThresholdSec ? 'row-warn' : ''}>
+                    <td>{q.durationSec >= stats.longQueryThresholdSec
+                      ? <><Icon name="warn" size={13} /> {Math.round(q.durationSec)}s</>
+                      : `${Math.round(q.durationSec)}s`}</td>
+                    <td>{q.user || '—'}</td>
+                    <td>{q.state || '—'}</td>
+                    <td className="mono wrap-cell">{q.sql || '—'}</td>
+                    <td>{q.waitEvent || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table></div>
+          )}
+
+          <h4 className="section-h">SIZE HISTORY</h4>
+          {stats.snapshotNote && <p className="muted">{stats.snapshotNote}</p>}
+          <SizeChart label="Database size history"
+            points={stats.sizeHistory.map((p) => ({ at: p.capturedAt, bytes: p.databaseSizeBytes }))} />
+          {historyTables.length > 0 && (
+            <>
+              <div className="toolbar wrap">
+                <label className="field inline-field">
+                  <span className="meta">Table growth</span>
+                  <select aria-label="Table for growth chart" value={activeGrowthTable}
+                    onChange={(e) => setGrowthTable(e.target.value)}>
+                    {historyTables.map((t) => <option key={t} value={t}>{t}</option>)}
+                  </select>
+                </label>
+              </div>
+              <SizeChart label={`Table ${activeGrowthTable} size history`}
+                points={stats.sizeHistory.map((p) => ({
+                  at: p.capturedAt,
+                  bytes: p.tables.find((t) => t.table === activeGrowthTable)?.sizeBytes ?? -1,
+                }))} />
+            </>
+          )}
+
           <h4 className="section-h">LARGEST TABLES</h4>
           {stats.tableSizes.length === 0 && <p className="hint">No table sizes reported by this server.</p>}
           {stats.tableSizes.length > 0 && (

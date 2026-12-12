@@ -280,8 +280,8 @@ export interface TestResult {
 export interface StatementResult { index:number; sql:string; result:QueryResult|null; error:string }
 export interface SplitSpan { sql:string; start:number; end:number } // rune offsets
 export interface SavedQuery { id:number; name:string; sql:string; profileId:number; createdAt:string; pinned?:boolean }
-export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; pinnedTables:string[]; recentTables:string[]; vimMode:boolean; pinnedColumns:Record<string,string[]>; groupColors:Record<string,string> }
-export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,pinnedTables:[],recentTables:[],vimMode:false,pinnedColumns:{},groupColors:{}});
+export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; longQueryThresholdSec:number; sizeSnapshotHours:number; pinnedTables:string[]; recentTables:string[]; vimMode:boolean; pinnedColumns:Record<string,string[]>; groupColors:Record<string,string> }
+export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,longQueryThresholdSec:30,sizeSnapshotHours:24,pinnedTables:[],recentTables:[],vimMode:false,pinnedColumns:{},groupColors:{}});
 export interface QueryTab { id:string; title:string; sql:string; profileId:number }
 export interface ExportRequest { jobId:string; format:string; scope:string; table:string; page?:PageRequest; sql:string; filePath:string }
 export interface ExportResult { filePath:string; rows:number; bytes:number; format:string }
@@ -413,7 +413,13 @@ export interface DataFileColumn { name:string; type:string }
 export interface DataFileResult { profileId:number; profile:Profile; sourcePath:string; tempDbPath:string; table:string; rowCount:number; columns:DataFileColumn[]; format:string; truncated:boolean; note:string }
 export interface PerfTableSize { table:string; rows:number; sizeBytes:number }
 export interface PerfSlowQuery { sql:string; calls:number; avgMs:number; totalMs:number; source:string }
-export interface PerfStats { driver:string; serverVersion:string; database:string; databaseSizeBytes:number; tableSizes:PerfTableSize[]; activeConnections:number; uptimeSec:number; cacheHitRatio:number; slowQueries:PerfSlowQuery[]; notes:string[]; durationMs:number }
+export interface PerfLongQuery { id:string; user:string; database:string; state:string; sql:string; durationSec:number; waitEvent:string }
+export interface PerfPoolStatus { open:number; inUse:number; idle:number; waitCount:number; waitDurationMs:number; maxOpen:number; serverMaxConns:number; note:string }
+export interface PerfDeadlocks { available:boolean; count:number; source:string; note:string }
+export interface PerfSizePoint { capturedAt:string; databaseSizeBytes:number; tables:PerfTableSize[] }
+export interface PerfHealthCategory { id:string; label:string; status:string; score:number; evidence:string[] }
+export interface PerfHealth { score:number; formula:string; categories:PerfHealthCategory[] }
+export interface PerfStats { driver:string; serverVersion:string; database:string; databaseSizeBytes:number; tableSizes:PerfTableSize[]; activeConnections:number; uptimeSec:number; cacheHitRatio:number; slowQueries:PerfSlowQuery[]; notes:string[]; durationMs:number; longRunning:PerfLongQuery[]; longQueryThresholdSec:number; pool:PerfPoolStatus; deadlocks:PerfDeadlocks; sizeHistory:PerfSizePoint[]; snapshotNote:string; health:PerfHealth }
 export interface UserGrants { name:string; host:string; roles:string[]; grants:string[] }
 export interface UsersGrantsResult { supported:boolean; driver:string; note:string; users:UserGrants[] }
 
@@ -2528,23 +2534,71 @@ const mockApi: Api = {
   },
   async GetPerfStats(_sessionId) {
     const driver = mockSessionProfile?.driver ?? 'sqlite';
+    const sqlite = driver === 'sqlite';
+    const threshold = mockSettings.longQueryThresholdSec || 30;
+    const tableSizes = Object.entries(mockTables).map(([table, t]) => ({
+      table, rows: t.rows.length, sizeBytes: t.rows.length * 4096,
+    })).sort((a, b) => b.sizeBytes - a.sizeBytes);
+    const now = Date.now();
+    const sizeHistory = [30, 21, 14, 7, 0].map((daysAgo, i) => ({
+      capturedAt: new Date(now - daysAgo * 86400000).toISOString(),
+      databaseSizeBytes: Math.round(48 * 1024 * 1024 * (0.82 + i * 0.045)),
+      tables: tableSizes.map((t) => ({
+        ...t, sizeBytes: Math.round(t.sizeBytes * (0.82 + i * 0.045)),
+        rows: Math.round(t.rows * (0.82 + i * 0.045)),
+      })),
+    }));
     return { driver, serverVersion: `${mockVersions[driver] ?? '0.0.0'} (mock)`,
       database: mockSessionProfile?.database || mockSessionProfile?.path || 'atuthin.db',
       databaseSizeBytes: 48 * 1024 * 1024,
-      tableSizes: Object.entries(mockTables).map(([table, t]) => ({
-        table, rows: t.rows.length, sizeBytes: t.rows.length * 4096,
-      })).sort((a, b) => b.sizeBytes - a.sizeBytes),
-      activeConnections: driver === 'sqlite' ? -1 : 7,
-      uptimeSec: driver === 'sqlite' ? -1 : 86400 * 3 + 3600,
-      cacheHitRatio: driver === 'sqlite' ? -1 : 0.982,
+      tableSizes,
+      activeConnections: sqlite ? -1 : 7,
+      uptimeSec: sqlite ? -1 : 86400 * 3 + 3600,
+      cacheHitRatio: sqlite ? -1 : 0.982,
       slowQueries: [
         { sql: 'SELECT * FROM orders JOIN users ON users.id = orders.user_id WHERE orders.total > 100000', calls: 42, avgMs: 640, totalMs: 26880, source: 'local history' },
         { sql: 'SELECT city, COUNT(*) FROM users GROUP BY city', calls: 128, avgMs: 85, totalMs: 10880, source: 'local history' },
       ],
-      notes: driver === 'sqlite'
+      notes: sqlite
         ? ['SQLite has no server connections, uptime or cache ratio — shown as n/a.', 'Slow queries come from local history on this machine. (mock sample data)']
         : ['Slow queries come from local history on this machine. (mock sample data)'],
-      durationMs: 11 };
+      durationMs: 11,
+      longRunning: sqlite ? [] : [
+        { id: '8123', user: 'app_user', database: 'shop', state: 'active',
+          sql: 'SELECT * FROM orders WHERE total > 100000 ORDER BY created_at',
+          durationSec: threshold + 42, waitEvent: 'IO: DataFileRead' },
+        { id: '8124', user: 'report_ro', database: 'shop', state: 'active',
+          sql: 'SELECT city, COUNT(*) FROM users GROUP BY city',
+          durationSec: 3, waitEvent: '' },
+      ],
+      longQueryThresholdSec: threshold,
+      pool: { open: 4, inUse: 1, idle: 3, waitCount: 0, waitDurationMs: 0,
+        maxOpen: 0, serverMaxConns: sqlite ? -1 : 100,
+        note: "This app's connection pool to the server. (mock sample data)" },
+      deadlocks: sqlite
+        ? { available: false, count: -1, source: '', note: 'Deadlocks are n/a for a local SQLite file. (mock)' }
+        : { available: true, count: 2, source: driver === 'mysql' ? 'Innodb_deadlocks status' : driver === 'sqlserver' ? 'sys.dm_os_performance_counters' : 'pg_stat_database',
+            note: 'Cumulative since the last statistics reset. (mock sample data)' },
+      sizeHistory,
+      snapshotNote: 'Size snapshot recorded (view); history keeps the newest 200 points per profile in app.db (sizes only, never row data). (mock sample data)',
+      health: { score: sqlite ? 72 : 68,
+        formula: 'Overall = mean of the measured category scores (n/a categories are excluded, never guessed). Connection: 100 at <=70% of the server connection limit, falling linearly to 0 at 100%. Index: 100 - 40*(tables without a primary key / tables) - 30*(unused indexes / indexes, when usage stats exist). Data quality: 100 with no orphan foreign-key rows, else 100 - 10 per foreign key with orphans - orphan rows (capped deduction 50). Slow queries: 100/80/60/40/20 for a worst average of <=100ms/<=500ms/<=1s/<=5s/>5s, minus 10 per query currently running past the long-query threshold (max -30). Size: 100 at <=10% database growth across the stored snapshots, falling linearly to 0 at 100% growth.',
+        categories: [
+          { id: 'connection', label: 'Connection', status: sqlite ? 'na' : 'ok',
+            score: sqlite ? -1 : 100,
+            evidence: sqlite ? ['local file: no server connection limit (mock)']
+              : ['7 active connections', 'server limit 100 connections', '7% of the connection limit in use (mock)'] },
+          { id: 'index', label: 'Index', status: 'warn', score: 63,
+            evidence: ['12 tables, 2 without a primary key', '18 indexes', '3 unused non-unique indexes (usage stats) (mock)'] },
+          { id: 'dataQuality', label: 'Data quality', status: 'ok', score: 100,
+            evidence: ['0 orphan rows across 9 of 9 foreign keys checked (cap 20, first column each) (mock)'] },
+          { id: 'slow', label: 'Slow queries', status: 'warn', score: 50,
+            evidence: ['worst average 640 ms over 42 calls (local history)',
+              `1 queries currently running past the ${threshold}s threshold (mock)`] },
+          { id: 'size', label: 'Size growth', status: 'ok', score: 86,
+            evidence: ['database size grew about 22% across 5 snapshots (mock)'] },
+        ] },
+    };
   },
   async ListUsersGrants(_sessionId) {
     const driver = mockSessionProfile?.driver ?? 'sqlite';

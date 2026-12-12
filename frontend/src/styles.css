@@ -975,3 +975,21 @@ input.search { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
   .qb-cond select, .qb-cond input { flex-basis:100%; }
   .qb-save, .qb-save input { flex:1; }
 }
+
+/* --- Monitoring + health (hardening Group B) --- */
+.health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 10px 0; }
+.health-card { border: 1px solid var(--border); border-left: 4px solid var(--muted); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); min-width: 0; }
+.health-card.health-ok { border-left-color: var(--ok); }
+.health-card.health-warn { border-left-color: var(--warn); }
+.health-card.health-bad { border-left-color: var(--danger); }
+.health-card.health-na { border-left-color: var(--border); opacity: .85; }
+.health-score { font-weight: 700; color: var(--accent-bright); }
+.health-evidence { margin: 6px 0 0; padding-left: 16px; font-size: 12.5px; color: var(--muted-2); line-height: 1.55; overflow-wrap: anywhere; }
+.size-chart { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); margin: 10px 0; min-width: 0; }
+.size-chart-svg { display: block; width: 100%; height: auto; }
+.inline-field { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+.inline-field input[type="number"] { width: 84px; }
+.row-warn td { background: var(--warn-bg); }
+@media (max-width: 640px) {
+  .health-grid { grid-template-columns: 1fr; }
+}

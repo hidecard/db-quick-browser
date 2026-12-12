@@ -459,6 +459,32 @@ export function SettingsModal({
         </span>
       </label>
       )}
+      {show('monitoring long query threshold snapshot health performance') && <h4 className="settings-section-h">Monitoring</h4>}
+      <div className="form-grid">
+        {show('long query threshold seconds warning monitoring performance') && (
+        <div className="field">
+          <label htmlFor="fld-long-query-threshold">Long-query warning threshold (seconds)</label>
+          <input id="fld-long-query-threshold" type="number" min={1} max={86400}
+            value={draft.longQueryThresholdSec ?? 30}
+            onChange={(e) => set({ longQueryThresholdSec: num(e.target.value, draft.longQueryThresholdSec ?? 30) })} />
+          <span className="meta">Performance dashboard warns when a query runs longer than this</span>
+        </div>
+        )}
+        {show('size snapshot schedule interval hours monitoring history') && (
+        <div className="field">
+          <label htmlFor="fld-size-snapshot-hours">Scheduled size snapshots</label>
+          <select id="fld-size-snapshot-hours" value={draft.sizeSnapshotHours ?? 24}
+            onChange={(e) => set({ sizeSnapshotHours: Number(e.target.value) })}>
+            <option value={-1}>Off (only when viewing the dashboard)</option>
+            <option value={1}>Every hour</option>
+            <option value={6}>Every 6 hours</option>
+            <option value={24}>Daily</option>
+            <option value={168}>Weekly</option>
+          </select>
+          <span className="meta">For connected sessions while the app is open; sizes only, stored in app.db</span>
+        </div>
+        )}
+      </div>
       {show('updates check automatically about') && <h4 className="settings-section-h">Updates</h4>}
       {show('check for updates automatically') && (
       <label className="switch">
@@ -477,7 +503,7 @@ export function SettingsModal({
         <span className="meta">Normal/insert/visual modes via CodeMirror Vim; Ctrl+Enter still runs</span>
       </label>
       )}
-      {q && !['theme','page','timeout','cap','font','delete','update','vim','appearance','query','editor','safety']
+      {q && !['theme','page','timeout','cap','font','delete','update','vim','appearance','query','editor','safety','monitoring','long','snapshot','health','performance']
         .some((k) => k.includes(q) || q.includes(k)) && (
         <p className="hint">No settings match “{query}” — try “theme”, “timeout” or “vim”.</p>
       )}
