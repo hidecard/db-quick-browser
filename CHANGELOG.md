@@ -1,0 +1,220 @@
+# Changelog
+
+All notable changes to DB Quick-Browser are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+Release dates below are the dates of the corresponding `v*` git tags
+(verified with `git tag -l --format='%(refname:short) %(creatordate:iso)'`).
+Summaries are taken from the tag messages and the commit history between
+tags; nothing is listed that did not ship in that range.
+
+## [Unreleased] — v0.8.0 in preparation
+
+Not tagged or released yet. The version in `wails.json` still reads
+0.7.2 until the release bump.
+
+### Added
+
+- **Passphrase-protected SSH keys** — choosing an encrypted private key
+  in the connection form reveals an SSH key passphrase field. The
+  passphrase is stored only in the OS keyring (or the encrypted-file
+  fallback), is never returned to the UI, and can be removed with
+  **Clear passphrase**. Unencrypted keys show no extra field.
+- **Inline FK hover preview** — hovering or focusing a foreign-key cell
+  in the data grid (or in the row-detail drawer) shows a parent-row
+  popover from one cached single-row fetch; `Esc` closes it and the
+  arrow still jumps to the parent table.
+- **Visual Query Builder** — a Builder tab where tables are added to a
+  canvas, columns ticked, joins suggested from foreign keys, and
+  WHERE / GROUP BY / HAVING / ORDER BY / LIMIT built from controls.
+  Generated SQL is shown live (dialect-correct quoting) and can be run
+  read-only, opened in the SQL Runner, copied, or saved.
+- **Query-result diff** — compare two SELECT results by key columns:
+  added (source only), removed (target only) and changed cells
+  (target → source), with CSV/JSON export. Entry points in Power,
+  Explore and the SQL Runner (**Diff results**).
+- **`dbqb` Redis/MongoDB read-only CLI** — `dbqb redis get|scan|export`
+  and `dbqb mongo find|export` with `--limit`, `--pattern` (Redis) and
+  `--filter` extended JSON (MongoDB). There is deliberately no
+  set/delete/insert/update verb, so read-only profiles work and
+  nothing mutates. Truncation is always reported.
+- **Packaging drafts + changelog** — Homebrew tap (cask + `dbqb`
+  formula), Scoop, Winget, AUR and Flatpak manifests under
+  `packaging/`, an `scripts/update-packaging.sh` filler, owner steps in
+  [docs/PACKAGING.md](docs/PACKAGING.md), and this changelog. Nothing
+  has been submitted to any package registry yet.
+- **Demo GIFs** — short SQL-preview → confirm and anonymize flows in
+  `docs/images/` (sample data from the UI preview).
+
+## [0.7.2] - 2026-12-12
+
+### Added
+
+- Complete bilingual documentation: README and user guide in English
+  and Myanmar (`README.my.md`, `docs/USER_GUIDE.md`,
+  `docs/USER_GUIDE.my.md`, `docs/README.md` index, preview
+  screenshots).
+- MIT License.
+
+### Changed
+
+- All emoji UI icons replaced with an inline SVG icon set.
+
+## [0.7.1] - 2026-12-12
+
+### Added
+
+- Accessibility pass: keyboard-only path (skip link, arrow-key tabs /
+  grid / menus, focus-trapped dialogs with focus return), ARIA roles
+  and labels, contrast fixes in all themes,
+  `prefers-reduced-motion` / `prefers-reduced-contrast` /
+  forced-colors support.
+- Error recovery: connection-loss classification with backoff,
+  reconnect banner + auto-reconnect (session/SSH/read-only re-applied,
+  30s heartbeat), writes never auto-retried, extended session restore,
+  `app.db` integrity check with rotating backups and corruption
+  restore.
+- Live tests for Phase 7–9 against real PostgreSQL 16 (+ PostGIS /
+  pgvector), MariaDB 10.11, Redis 7 and MongoDB 8, plus a CI live-test
+  job including SQL Server 2022.
+
+### Changed
+
+- Performance: streamed filtered exports, single-scan global search,
+  reduced diff allocations.
+- Size: `go-redis` replaced by a minimal RESP2 client (−10 MiB),
+  stripped/trimpath release builds, frontend vendor-chunk splitting.
+
+## [0.7.0] - 2026-12-12
+
+### Added
+
+- **Explore tab** (13 sections): global search (`Ctrl+Shift+F`), data
+  quality report, schema documentation (Markdown/HTML), SQL notebooks
+  (`.dbqnb`), SQL formatter + linter, offline geo map, pgvector
+  similarity, saved-query Git sync, Redis and MongoDB browsers,
+  Parquet/CSV/JSON data-file query mode, performance dashboard, and
+  users & grants viewer.
+- **SQL Server dialect** — grid/SQL/editing/designer via the SQL
+  dialect (`[ident]` quoting, `@pN` placeholders, OFFSET/FETCH paging,
+  `sys.*` introspection, default schema `dbo`, SSH tunnel).
+- **`dbqb` CLI companion** — pure-Go command line sharing the desktop
+  profiles, keyring secrets and safety guards: `profiles list`,
+  `ping`, `query`, `export`, `schema-doc`, `diff`, `search`,
+  `quality`, `version`/`help` (Redis/MongoDB profiles: `ping` only in
+  this release).
+- First-run 3-step onboarding, decluttered toolbar/sidebar (rarely
+  used actions under **More**), settings search, and frontend
+  code-splitting.
+
+## [0.6.0] - 2026-12-12
+
+### Added
+
+- **Power tools**: PK-based data diff with sync-SQL preview/apply,
+  migration generator (plain SQL, Laravel, Goose, golang-migrate),
+  anonymize copy with deterministic Myanmar-aware masking, scheduled
+  export (while the app is open), query-history analytics, and ERD
+  export (PNG/SVG/Copy SVG).
+- Themes (Dracula, Nord, Solarized Dark/Light), Vim keybindings,
+  column pin/freeze, row bookmarks, and connection groups with colors.
+
+## [0.5.0] - 2026-12-12
+
+### Added
+
+- Table designer / DDL editor (create table, add/drop/rename column,
+  rename table, add/drop index, add FK) with SQL preview and typed
+  confirmation for drops.
+- Excel (`.xlsx`) and JSON import/export through the existing import
+  pipeline.
+- Restore from backup (preview, typed profile-name confirmation,
+  destructive highlighting; app dumps, mysqldump, pg_dump, SQLite).
+- Index advisor (EXPLAIN scan suggestions, duplicate/redundant/unused
+  index reporting where stats exist).
+- Auto-update check against GitHub Releases (at most once a day,
+  never auto-downloads or installs).
+
+## [0.4.2] - 2026-12-12
+
+### Changed
+
+- Responsive UI/UX pass: drawer sidebar, sheet modals, sticky grid,
+  larger touch targets; usable down to ~390px windows.
+
+## [0.4.1] - 2026-12-12
+
+### Changed
+
+- UI/UX polish and a fully English interface.
+- Removed leftover traffic-light window-dot styles.
+
+## [0.4.0] - 2026-12-11
+
+### Added
+
+- EXPLAIN plan view (SQLite/MySQL/PostgreSQL, ANALYZE SELECT-only,
+  seq/full-scan warnings, cost bars).
+- JSON column editor (tree edit + raw format/minify/validate, diff
+  summary) applying through the pending-changes preview path.
+- Seeded fake-data generator (Myanmar names/cities, FK parent
+  sampling, enum from existing values, preview, cap 100k).
+- BYOK AI SQL assistant (OpenAI-compatible incl. local Ollama/LM
+  Studio; key in keyring only; schema metadata + question sent, never
+  row data; preview only, never auto-run).
+
+## [0.3.0] - 2026-12-11
+
+### Added
+
+- SSH tunnel for MySQL/PostgreSQL (key/password auth,
+  `known_hosts` strict/accept-new verification). Passphrase-protected
+  keys were not supported in this release (added in Unreleased above).
+- CSV import wizard (preview, mapping, create/existing table,
+  skip/abort, progress).
+- Read-only ERD view (SVG FK graph, pan/zoom, search).
+- Schema compare with migration-SQL preview.
+- Accessibility/quality pass.
+
+## [0.2.0] - 2026-12-11
+
+### Added
+
+- MySQL and PostgreSQL dialects (TLS modes + custom CA, per-session
+  read-only enforcement), passwords in the OS keyring with an
+  AES-GCM encrypted-file fallback, and connection-URL paste.
+- Safe editing: inline cell edit with pending changes, generated SQL
+  preview, one transaction with affected-row verification and
+  rollback; insert/delete/duplicate row; filter builder; FK quick
+  jump; row detail drawer; destructive-statement confirmations; audit
+  log.
+- Daily-driver polish: `Ctrl+K` command palette, multi-tab SQL
+  scratchpad, CodeMirror 6 editor with schema autocomplete, query
+  cancellation, streaming export, code generation (Laravel/Go/TS),
+  column stats, backup/dump, query-result chart, and settings.
+
+## [0.1.0] - 2026-12-11
+
+### Added
+
+- Phase 1 SQLite vertical slice: Go + Wails v2 desktop app with a
+  React/TypeScript UI — connection profiles, schema explorer, data
+  grid with structured paging, SQL runner with history, read-only
+  banner with disabled mutation buttons, and a browser mock fallback
+  with sample data.
+- README, CI workflow and packaging (.exe/.deb/.dmg).
+
+[Unreleased]: https://github.com/hidecard/db-quick-browser/compare/v0.7.2...HEAD
+[0.7.2]: https://github.com/hidecard/db-quick-browser/compare/v0.7.1...v0.7.2
+[0.7.1]: https://github.com/hidecard/db-quick-browser/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/hidecard/db-quick-browser/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/hidecard/db-quick-browser/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/hidecard/db-quick-browser/compare/v0.4.2...v0.5.0
+[0.4.2]: https://github.com/hidecard/db-quick-browser/compare/v0.4.1...v0.4.2
+[0.4.1]: https://github.com/hidecard/db-quick-browser/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/hidecard/db-quick-browser/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/hidecard/db-quick-browser/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/hidecard/db-quick-browser/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/hidecard/db-quick-browser/releases/tag/v0.1.0

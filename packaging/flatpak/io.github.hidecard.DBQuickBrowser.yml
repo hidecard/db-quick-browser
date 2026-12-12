@@ -1,0 +1,52 @@
+# Flatpak manifest DRAFT for DB Quick-Browser.
+#
+# Status: draft only — NOT submitted to Flathub and not yet verified
+# with flatpak-builder. PLACEHOLDERS: __VERSION__ and
+# __SHA256_LINUX_TAR_GZ__ / __SHA256_DBQB_LINUX__ are filled by
+# scripts/update-packaging.sh from the GitHub release assets.
+#
+# This draft repacks the prebuilt Linux release tarball. Flathub
+# strongly prefers building from source; a source build needs Go +
+# Node + Wails in the sandbox (org.freedesktop.Sdk.Extension.golang
+# and .node) and WebKitGTK from the GNOME runtime — expect reviewer
+# feedback on that point. Owner steps: docs/PACKAGING.md.
+#
+# The app is a Wails (WebKitGTK) binary: it needs network access for
+# remote databases/SSH tunnels and access to user-chosen SQLite/data
+# files, hence the finish-args below. Tighten before submitting
+# (portal file access instead of --filesystem=home if possible).
+app-id: io.github.hidecard.DBQuickBrowser
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: db-quick-browser
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --share=network
+  - --filesystem=home
+  - --talk-name=org.freedesktop.secrets
+modules:
+  - name: db-quick-browser
+    buildsystem: simple
+    build-commands:
+      - install -Dm755 db-quick-browser /app/bin/db-quick-browser
+      - install -Dm755 dbqb___VERSION___linux_amd64 /app/bin/dbqb
+      - install -Dm644 db-quick-browser.desktop /app/share/applications/io.github.hidecard.DBQuickBrowser.desktop
+      - install -Dm644 db-quick-browser.png /app/share/icons/hicolor/512x512/apps/io.github.hidecard.DBQuickBrowser.png
+    sources:
+      - type: archive
+        url: https://github.com/hidecard/db-quick-browser/releases/download/v__VERSION__/db-quick-browser___VERSION___linux_amd64.tar.gz
+        sha256: __SHA256_LINUX_TAR_GZ__
+      - type: file
+        url: https://github.com/hidecard/db-quick-browser/releases/download/v__VERSION__/dbqb___VERSION___linux_amd64
+        sha256: __SHA256_DBQB_LINUX__
+        dest-filename: dbqb___VERSION___linux_amd64
+      # TODO(owner): desktop file + icon + AppStream metainfo must be
+      # added (from build/linux/ and build/appicon.png in the repo,
+      # renamed to the app-id) before this can build or be submitted.
+      - type: file
+        path: db-quick-browser.desktop
+      - type: file
+        path: db-quick-browser.png

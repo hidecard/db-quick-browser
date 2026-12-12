@@ -1,0 +1,53 @@
+# AUR package for DB Quick-Browser (binary release tarball).
+#
+# PLACEHOLDERS: __VERSION__, __SHA256_LINUX_TAR_GZ__ and
+# __SHA256_DBQB_LINUX__ are filled by scripts/update-packaging.sh from
+# the GitHub release assets. Do not publish to the AUR with
+# placeholders still in it. Owner steps: docs/PACKAGING.md.
+#
+# Suggested AUR name: db-quick-browser-bin (prebuilt binary, so the
+# -bin suffix is required by AUR naming rules).
+pkgname=db-quick-browser-bin
+pkgver=__VERSION__
+pkgrel=1
+pkgdesc="Fast, safe-by-default local database quick-browser (SQLite, MySQL, PostgreSQL, SQL Server, Redis, MongoDB) with dbqb CLI"
+arch=('x86_64')
+url="https://github.com/hidecard/db-quick-browser"
+license=('MIT')
+depends=('gtk3' 'webkit2gtk-4.1')
+provides=('db-quick-browser' 'dbqb')
+conflicts=('db-quick-browser')
+source=(
+  "db-quick-browser_${pkgver}_linux_amd64.tar.gz::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/db-quick-browser_${pkgver}_linux_amd64.tar.gz"
+  "dbqb_${pkgver}_linux_amd64::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/dbqb_${pkgver}_linux_amd64"
+)
+sha256sums=(
+  '__SHA256_LINUX_TAR_GZ__'
+  '__SHA256_DBQB_LINUX__'
+)
+
+package() {
+  # The release tarball contains the GUI binary named db-quick-browser
+  # (see .github/workflows/build.yml, "Build Linux (tar.gz + .deb)").
+  install -Dm755 "${srcdir}/db-quick-browser" "${pkgdir}/usr/bin/db-quick-browser"
+  install -Dm755 "${srcdir}/dbqb_${pkgver}_linux_amd64" "${pkgdir}/usr/bin/dbqb"
+
+  # Desktop entry + icon are in the source repo (build/linux/,
+  # build/appicon.png). When submitting to the AUR, either add them as
+  # extra sources from the tagged source tarball or generate them here:
+  install -Dm644 /dev/stdin "${pkgdir}/usr/share/applications/db-quick-browser.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=DB Quick-Browser
+Comment=Local database quick-browser for SQLite, MySQL, PostgreSQL, SQL Server, Redis and MongoDB
+Exec=db-quick-browser
+Icon=db-quick-browser
+Terminal=false
+Categories=Development;Database;
+StartupWMClass=db-quick-browser
+EOF
+  # TODO(owner): install the icon from the tagged source, e.g.
+  #   install -Dm644 build/appicon.png \
+  #     "${pkgdir}/usr/share/icons/hicolor/512x512/apps/db-quick-browser.png"
+  # after adding the source tarball to source=() above.
+}
