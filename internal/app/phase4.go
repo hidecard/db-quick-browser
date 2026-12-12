@@ -362,10 +362,10 @@ func (a *App) ExportData(sessionID string, req model.ExportRequest) (model.Expor
 	req.Format = strings.ToLower(strings.TrimSpace(req.Format))
 	req.Scope = strings.ToLower(strings.TrimSpace(req.Scope))
 	switch req.Format {
-	case "csv", "json", "sql":
+	case "csv", "json", "ndjson", "sql", "xlsx":
 	default:
 		return model.ExportResult{}, model.NewError("invalid_export",
-			"Unknown export format: "+req.Format, "expected csv, json or sql", false)
+			"Unknown export format: "+req.Format, "expected csv, json, ndjson, sql or xlsx", false)
 	}
 	switch req.Scope {
 	case "page", "filtered", "query":
@@ -654,7 +654,7 @@ func scanRawRowsCount(rows *sql.Rows, limit int, emit func(raw []any) error) (in
 // <database>-YYYYMMDD-HHMMSS.sql, or .db for SQLite). Progress is
 // emitted on "backup:progress"; CancelJob(jobID) aborts and the
 // partial file is removed. Cancelling the dialog returns an empty
-// result and no error. There is no restore.
+// result and no error. RestoreDatabase (phase7.go) loads dumps back.
 func (a *App) BackupDatabase(sessionID, jobID string) (model.BackupResult, error) {
 	s, err := a.getSession(sessionID)
 	if err != nil {

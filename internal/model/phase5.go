@@ -16,6 +16,8 @@ type CSVPreview struct {
 	Rows          [][]string `json:"rows"`
 	InferredTypes []string   `json:"inferredTypes"`
 	HasHeader     bool       `json:"hasHeader"`
+	Format        string     `json:"format"` // csv | xlsx | json
+	SheetNames    []string   `json:"sheetNames"`
 	TotalRows     int64      `json:"totalRows"`
 }
 
@@ -48,6 +50,8 @@ type CSVImportRequest struct {
 	Mapping      []CSVColumnMapping `json:"mapping"`
 	ConflictMode string             `json:"conflictMode"` // skip | abort
 	EmptyAsNull  bool               `json:"emptyAsNull"`
+	Format       string             `json:"format"` // csv | xlsx | json (empty = infer from extension)
+	Sheet        string             `json:"sheet"`  // XLSX sheet name (empty = first sheet)
 }
 
 // CSVRowError is one failed row. Row is the 1-based record number in

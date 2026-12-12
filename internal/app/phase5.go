@@ -16,17 +16,20 @@ import (
 // v1.5 bound methods: CSV import (pick/preview/import), read-only ERD
 // and schema compare. SSH tunnel wiring lives in ssh.go + app.go.
 
-// PickCSVFile opens the native file picker for a CSV file. Returns ""
-// when the user cancels.
-func (a *App) PickCSVFile() (string, error) {
+// PickCSVFile is the legacy name for PickImportFile.
+func (a *App) PickCSVFile() (string, error) { return a.PickImportFile() }
+
+// PickImportFile opens the native file picker for a CSV, XLSX or JSON
+// import file. Returns "" when the user cancels.
+func (a *App) PickImportFile() (string, error) {
 	if a.ctx == nil {
 		return "", model.NewError("unavailable",
 			"File picker is only available in the desktop window", "", true)
 	}
 	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
-		Title: "Import CSV file",
+		Title: "Import data file",
 		Filters: []runtime.FileFilter{
-			{DisplayName: "CSV files (*.csv;*.tsv)", Pattern: "*.csv;*.tsv"},
+			{DisplayName: "Data files (*.csv;*.tsv;*.xlsx;*.json;*.ndjson)", Pattern: "*.csv;*.tsv;*.xlsx;*.json;*.ndjson"},
 			{DisplayName: "All files (*.*)", Pattern: "*.*"},
 		},
 	})
@@ -36,22 +39,34 @@ func (a *App) PickCSVFile() (string, error) {
 	return path, nil // "" on cancel
 }
 
-// PreviewCSV streams a CSV file once and returns headers (or
-// generated column names), the first 20 data rows, inferred column
-// types and the total data-row count. HasHeader is a guess the user
-// can override in the import request.
+// PreviewCSV is the legacy name for PreviewImport.
 func (a *App) PreviewCSV(filePath string) (model.CSVPreview, error) {
-	preview, err := csvimport.Preview(filePath)
+	return a.PreviewImport(filePath, "", "")
+}
+
+// PreviewImport streams a CSV/XLSX/JSON file once and returns headers
+// (or generated column names / JSON keys), the first 20 data rows,
+// inferred column types, sheet names (XLSX) and total data-row count.
+func (a *App) PreviewImport(filePath, format, sheet string) (model.CSVPreview, error) {
+	preview, err := csvimport.PreviewWithOptions(filePath, format, sheet)
 	if err != nil {
 		return model.CSVPreview{}, mapError(err)
 	}
 	if preview.Rows == nil {
 		preview.Rows = [][]string{}
 	}
+	if preview.SheetNames == nil {
+		preview.SheetNames = []string{}
+	}
 	return preview, nil
 }
 
-// ImportCSV imports a CSV file into a session table in one
+// ImportData is the generic name for ImportCSV (CSV/XLSX/JSON).
+func (a *App) ImportData(sessionID string, req model.CSVImportRequest) (model.CSVImportResult, error) {
+	return a.ImportCSV(sessionID, req)
+}
+
+// ImportCSV imports a CSV/XLSX/JSON file into a session table in one
 // transaction. Read-only sessions are rejected before anything runs.
 // Progress is emitted on "import:progress" (same ProgressEvent shape
 // as export/backup); CancelJob(req.JobID) aborts and rolls back. In
@@ -66,11 +81,11 @@ func (a *App) ImportCSV(sessionID string, req model.CSVImportRequest) (model.CSV
 	}
 	if s.profile.ReadOnly {
 		return model.CSVImportResult{}, model.NewError("read_only",
-			"This connection is read-only — CSV import is disabled", "", false)
+			"This connection is read-only — import is disabled", "", false)
 	}
 	if strings.TrimSpace(req.FilePath) == "" {
-		return model.CSVImportResult{}, model.NewError("invalid_csv",
-			"CSV file path is required — pick a file first", "", false)
+		return model.CSVImportResult{}, model.NewError("invalid_import",
+			"Import file path is required — pick a file first", "", false)
 	}
 	if req.JobID == "" {
 		req.JobID = fmt.Sprintf("import-%d", a.counter.Add(1))
@@ -99,7 +114,8 @@ func (a *App) ImportCSV(sessionID string, req model.CSVImportRequest) (model.CSV
 				Table:       req.Table,
 				Kind:        "insert",
 				Affected:    result.RowsInserted,
-				SQLPreview: fmt.Sprintf("CSV import into %s (%d inserted, %d skipped)",
+				SQLPreview: fmt.Sprintf("Import (%s) into %s (%d inserted, %d skipped)",
+					previewFormat(req),
 					req.Table, result.RowsInserted, result.RowsSkipped),
 			})
 		}
@@ -137,4 +153,12 @@ func (a *App) CompareSchemas(sessionA, sessionB string) (model.SchemaDiff, error
 	defer cancel()
 	diff, err := compare.Compare(ctx, source.schema, target.schema, target.dialect)
 	return diff, mapError(err)
+}
+
+func previewFormat(req model.CSVImportRequest) string {
+	format, err := csvimport.DetectFormat(req.FilePath, req.Format)
+	if err != nil {
+		return "csv"
+	}
+	return format
 }

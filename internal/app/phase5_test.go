@@ -188,7 +188,7 @@ func TestAppCSVImportPreviewAndReadOnly(t *testing.T) {
 	}
 	// Audit entry written.
 	audit, err := a.ListAudit(10)
-	if err != nil || len(audit) == 0 || !strings.Contains(audit[0].SQLPreview, "CSV import") {
+	if err != nil || len(audit) == 0 || !strings.Contains(audit[0].SQLPreview, "Import (csv)") {
 		t.Fatalf("audit = %+v err=%v", audit, err)
 	}
 

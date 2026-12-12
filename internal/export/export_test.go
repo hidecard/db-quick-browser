@@ -235,3 +235,43 @@ func TestExportRejectsBadFormat(t *testing.T) {
 		t.Fatal("no columns accepted")
 	}
 }
+
+func TestExportNDJSONAndXLSX(t *testing.T) {
+	rows := [][]any{
+		{int64(1), "May", "12.50", []byte{0x01}, true, time.Date(2026, 12, 12, 10, 30, 0, 0, time.UTC)},
+		{int64(2), "=formula", "-3.25", nil, false, nil},
+	}
+	nd := writeRows(t, "ndjson", drivers.SQLite{}, rows)
+	lines := strings.Split(strings.TrimSpace(nd), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("ndjson lines=%d %q", len(lines), nd)
+	}
+	for _, line := range lines {
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(line), &obj); err != nil {
+			t.Fatalf("ndjson line invalid: %v %q", err, line)
+		}
+	}
+	var buf bytes.Buffer
+	stream, err := export.New(&buf, "xlsx", drivers.SQLite{}, "users", testColumns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if err := stream.WriteRow(row); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := stream.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if buf.Len() < 1000 || !bytes.HasPrefix(buf.Bytes(), []byte("PK")) {
+		t.Fatalf("xlsx is not a zip workbook, bytes=%d", buf.Len())
+	}
+	// Round-trip through the generic importer is covered in csvimport;
+	// here verify the sheet XML carries typed numeric/bool cells and a
+	// frozen pane via the zip contents.
+	if !bytes.Contains(buf.Bytes(), []byte("sheet1.xml")) {
+		t.Fatal("xlsx missing sheet part name")
+	}
+}

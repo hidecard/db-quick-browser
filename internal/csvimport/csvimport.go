@@ -1,4 +1,4 @@
-// Package csvimport previews and imports CSV files into a session
+// Package csvimport previews and imports CSV, XLSX and JSON files into a session
 // database. Preview streams the file once (header guess, first 20
 // rows, per-column type inference, total row count); Import streams
 // it again inside one transaction:
@@ -252,37 +252,56 @@ func padRow(row []string, width int) []string {
 	return out
 }
 
-// Preview streams the file once: header guess, first 20 data rows,
-// inferred types (sampled over up to 10k data rows) and total
-// data-row count.
+// Preview streams a CSV file once. Kept for existing callers/tests.
 func Preview(path string) (model.CSVPreview, error) {
+	return PreviewWithOptions(path, "", "")
+}
+
+// PreviewWithOptions previews CSV, XLSX or JSON: headers (or generated
+// names), first 20 data rows, inferred types and total data-row count.
+// JSON headers are the union of object keys in first-seen order; nested
+// values preview/import as compact JSON text and JSON null stays NULL.
+func PreviewWithOptions(path, format, sheet string) (model.CSVPreview, error) {
 	if strings.TrimSpace(path) == "" {
-		return model.CSVPreview{}, model.NewError("invalid_csv",
-			"CSV file path is required", "", false)
+		return model.CSVPreview{}, model.NewError("invalid_import",
+			"Import file path is required", "", false)
 	}
-	file, reader, err := openCSV(path)
+	format, err := DetectFormat(path, format)
 	if err != nil {
 		return model.CSVPreview{}, err
 	}
-	defer file.Close()
-
-	first, err := readRecord(reader, true)
+	if format == "json" {
+		return previewJSON(path)
+	}
+	src, sheets, err := openSource(path, format, sheet, nil)
+	if err != nil {
+		return model.CSVPreview{}, err
+	}
+	defer src.close()
+	firstCells, err := src.next()
 	if err == io.EOF {
-		return model.CSVPreview{}, model.NewError("invalid_csv",
-			"The CSV file is empty", path, false)
+		return model.CSVPreview{}, model.NewError("invalid_import",
+			"The import file is empty", path, false)
 	}
 	if err != nil {
-		return model.CSVPreview{}, csvParseError(err)
+		return model.CSVPreview{}, importParseError(format, err)
 	}
-	second, err := readRecord(reader, false)
+	secondCells, err := src.next()
 	if err != nil && err != io.EOF {
-		return model.CSVPreview{}, csvParseError(err)
+		return model.CSVPreview{}, importParseError(format, err)
+	}
+	first := stringsFromCells(firstCells)
+	var second []string
+	if secondCells != nil {
+		second = stringsFromCells(secondCells)
 	}
 	hasHeader := guessHeader(first, second)
-
 	preview := model.CSVPreview{
-		HasHeader: hasHeader,
-		Rows:      [][]string{},
+		HasHeader: hasHeader, Rows: [][]string{}, Format: format,
+		SheetNames: sheets,
+	}
+	if preview.SheetNames == nil {
+		preview.SheetNames = []string{}
 	}
 	var sample [][]string
 	width := len(first)
@@ -294,20 +313,20 @@ func Preview(path string) (model.CSVPreview, error) {
 		preview.Rows = append(preview.Rows, padRow(first, width))
 		sample = append(sample, first)
 	}
-	// second is already consumed; then stream the rest for the count.
 	pending := second
 	for {
 		var record []string
 		if pending != nil {
 			record, pending = pending, nil
 		} else {
-			record, err = readRecord(reader, false)
+			cells, err := src.next()
 			if err == io.EOF {
 				break
 			}
 			if err != nil {
-				return model.CSVPreview{}, csvParseError(err)
+				return model.CSVPreview{}, importParseError(format, err)
 			}
+			record = stringsFromCells(cells)
 		}
 		preview.TotalRows++
 		if len(record) > width {
@@ -320,7 +339,6 @@ func Preview(path string) (model.CSVPreview, error) {
 			sample = append(sample, record)
 		}
 	}
-	// Normalise widths after seeing ragged rows.
 	if len(preview.Headers) < width {
 		if hasHeader {
 			for len(preview.Headers) < width {
@@ -336,6 +354,74 @@ func Preview(path string) (model.CSVPreview, error) {
 	}
 	preview.InferredTypes = InferTypes(sample, width)
 	return preview, nil
+}
+
+func previewJSON(path string) (model.CSVPreview, error) {
+	src, err := openJSONSource(path, nil)
+	if err != nil {
+		return model.CSVPreview{}, err
+	}
+	defer src.close()
+	preview := model.CSVPreview{
+		HasHeader: true, Rows: [][]string{}, Format: "json", SheetNames: []string{},
+	}
+	var firstObjects []jsonObject
+	inferredByKey := map[string]string{}
+	for {
+		obj, err := src.nextObject()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return model.CSVPreview{}, importParseError("json", err)
+		}
+		preview.TotalRows++
+		for _, key := range obj.keys {
+			if _, ok := inferredByKey[key]; !ok {
+				preview.Headers = append(preview.Headers, key)
+				inferredByKey[key] = ""
+			}
+			if preview.TotalRows <= inferenceLimit {
+				cell := obj.values[key]
+				if !cell.isNull {
+					inferredByKey[key] = widen(inferredByKey[key], classifyValue(cell.text))
+				}
+			}
+		}
+		if len(firstObjects) < previewRows {
+			firstObjects = append(firstObjects, obj)
+		}
+	}
+	if preview.TotalRows == 0 {
+		return model.CSVPreview{}, model.NewError("invalid_import",
+			"The JSON file contains no objects to import", path, false)
+	}
+	for _, obj := range firstObjects {
+		row := make([]string, len(preview.Headers))
+		for i, h := range preview.Headers {
+			if cell, ok := obj.values[h]; ok && !cell.isNull {
+				row[i] = cell.text
+			}
+		}
+		preview.Rows = append(preview.Rows, row)
+	}
+	preview.InferredTypes = make([]string, len(preview.Headers))
+	for i, h := range preview.Headers {
+		preview.InferredTypes[i] = inferredByKey[h]
+		if preview.InferredTypes[i] == "" {
+			preview.InferredTypes[i] = TypeText
+		}
+	}
+	return preview, nil
+}
+
+func importParseError(format string, err error) error {
+	if format == "csv" {
+		return csvParseError(err)
+	}
+	return model.NewError("invalid_import",
+		"The "+strings.ToUpper(format)+" file could not be parsed",
+		err.Error(), false)
 }
 
 func csvParseError(err error) error {
@@ -382,6 +468,13 @@ func ddlType(dialectName, typ string) string {
 
 // convertValue converts one cell to a bind parameter. Empty cells are
 // NULL for typed columns always, and for text when emptyAsNull.
+func convertCell(cell sourceCell, typ, dialectName string, emptyAsNull bool) (any, error) {
+	if cell.isNull {
+		return nil, nil
+	}
+	return convertValue(cell.text, typ, dialectName, emptyAsNull)
+}
+
 func convertValue(raw, typ, dialectName string, emptyAsNull bool) (any, error) {
 	v := strings.TrimSpace(raw)
 	if v == "" {
@@ -525,7 +618,7 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	// Preview first for headers + inferred types (also validates the
 	// file parses). Import re-reads the file for the actual rows, so
 	// memory stays flat on huge files.
-	preview, err := Preview(req.FilePath)
+	preview, err := PreviewWithOptions(req.FilePath, req.Format, req.Sheet)
 	if err != nil {
 		return result, err
 	}
@@ -533,9 +626,12 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	// from the preview guess: re-derive source names accordingly.
 	headers := preview.Headers
 	inferred := preview.InferredTypes
+	if preview.Format == "json" {
+		req.HasHeader = true // JSON keys are the headers; no header row exists
+	}
 	if req.HasHeader != preview.HasHeader {
 		// Recompute from the file head with the chosen interpretation.
-		headers, inferred, err = headersFor(req.FilePath, req.HasHeader)
+		headers, inferred, err = headersFor(req.FilePath, preview.Format, req.Sheet, req.HasHeader)
 		if err != nil {
 			return result, err
 		}
@@ -585,11 +681,11 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		}
 	}
 
-	file, reader, err := openCSV(req.FilePath)
+	src, _, err := openSource(req.FilePath, preview.Format, req.Sheet, headers)
 	if err != nil {
 		return result, err
 	}
-	defer file.Close()
+	defer src.close()
 
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -631,20 +727,18 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	defer stmt.Close()
 
 	var recordNo int64 // 1-based file record number (header = 1)
-	first := true
 	var processed int64
 	for {
 		if err := ctx.Err(); err != nil {
 			return result, err // deferred rollback discards partial work
 		}
-		record, err := readRecord(reader, first)
-		first = false
+		record, err := src.next()
 		if err == io.EOF {
 			break
 		}
 		recordNo++
 		if err != nil {
-			rowErr := model.CSVRowError{Row: recordNo, Message: "CSV parse error: " + err.Error()}
+			rowErr := model.CSVRowError{Row: recordNo, Message: "Parse error: " + err.Error()}
 			if mode == "abort" {
 				result.Errors = append(result.Errors, rowErr)
 				result.RowsInserted = 0
@@ -654,7 +748,7 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			result.Errors = appendCapped(result.Errors, rowErr)
 			continue
 		}
-		if req.HasHeader && recordNo == 1 {
+		if preview.Format != "json" && req.HasHeader && recordNo == 1 {
 			continue
 		}
 		if len(record) > len(headers) {
@@ -669,12 +763,14 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			result.Errors = appendCapped(result.Errors, rowErr)
 			continue
 		}
-		record = padRow(record, len(headers))
+		for len(record) < len(headers) {
+			record = append(record, sourceCell{})
+		}
 
 		args := make([]any, len(columns))
 		var convErr error
 		for i, col := range columns {
-			args[i], convErr = convertValue(record[col.sourceIndex], col.typ, d.Name(), req.EmptyAsNull)
+			args[i], convErr = convertCell(record[col.sourceIndex], col.typ, d.Name(), req.EmptyAsNull)
 			if convErr != nil {
 				convErr = fmt.Errorf("column %s: %w", col.target, convErr)
 				break
@@ -775,19 +871,20 @@ func friendlyRowError(err error) string {
 
 // headersFor re-derives source names + inferred types under a forced
 // header interpretation (when the user overrode the preview guess).
-func headersFor(path string, hasHeader bool) ([]string, []string, error) {
-	file, reader, err := openCSV(path)
+func headersFor(path, format, sheet string, hasHeader bool) ([]string, []string, error) {
+	src, _, err := openSource(path, format, sheet, nil)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer file.Close()
-	first, err := readRecord(reader, true)
+	defer src.close()
+	firstCells, err := src.next()
 	if err == io.EOF {
-		return nil, nil, model.NewError("invalid_csv", "The CSV file is empty", path, false)
+		return nil, nil, model.NewError("invalid_import", "The import file is empty", path, false)
 	}
 	if err != nil {
-		return nil, nil, csvParseError(err)
+		return nil, nil, importParseError(format, err)
 	}
+	first := stringsFromCells(firstCells)
 	width := len(first)
 	var headers []string
 	var sample [][]string
@@ -798,13 +895,14 @@ func headersFor(path string, hasHeader bool) ([]string, []string, error) {
 		sample = append(sample, first)
 	}
 	for len(sample) < inferenceLimit {
-		record, err := readRecord(reader, false)
+		cells, err := src.next()
 		if err == io.EOF {
 			break
 		}
 		if err != nil {
-			return nil, nil, csvParseError(err)
+			return nil, nil, importParseError(format, err)
 		}
+		record := stringsFromCells(cells)
 		if len(record) > width {
 			width = len(record)
 		}

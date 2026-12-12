@@ -1,4 +1,4 @@
-// Package export streams query/table rows to CSV, JSON or SQL INSERT
+// Package export streams query/table rows to CSV, JSON, NDJSON, XLSX or SQL INSERT
 // files without loading the result into memory: callers feed raw driver
 // values row by row (WriteRow) and Close flushes the trailer. The same
 // literal escaping backs the SQL format and the backup dump
@@ -36,6 +36,7 @@ import (
 	"dbquickbrowser/internal/model"
 
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/xuri/excelize/v2"
 )
 
 // InsertBatchSize is the number of rows per INSERT statement in the
@@ -53,6 +54,10 @@ type Stream struct {
 	counting *countingWriter
 	buf      *bufio.Writer
 	csvw     *csv.Writer
+	xlsx     *excelize.File
+	xlsxSW   *excelize.StreamWriter
+	xlsxDate int
+	xlsxHead int
 
 	rows    int64
 	started bool     // header / opening bracket written
@@ -71,16 +76,16 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// New starts an export stream over w. format is csv|json|sql; table is
+// New starts an export stream over w. format is csv|json|ndjson|sql|xlsx; table is
 // the INSERT target for the sql format (ignored otherwise). columns
 // carries names and, when known, declared types for value rendering.
 func New(w io.Writer, format string, d drivers.Dialect, table string, columns []model.ColumnInfo) (*Stream, error) {
 	format = strings.ToLower(strings.TrimSpace(format))
 	switch format {
-	case "csv", "json", "sql":
+	case "csv", "json", "ndjson", "sql", "xlsx":
 	default:
 		return nil, model.NewError("invalid_export",
-			"Unknown export format: "+format, "expected csv, json or sql", false)
+			"Unknown export format: "+format, "expected csv, json, ndjson, sql or xlsx", false)
 	}
 	if len(columns) == 0 {
 		return nil, model.NewError("invalid_export",
@@ -97,6 +102,11 @@ func New(w io.Writer, format string, d drivers.Dialect, table string, columns []
 	s.keys = dedupeKeys(columns)
 	if format == "csv" {
 		s.csvw = csv.NewWriter(s.buf)
+	}
+	if format == "xlsx" {
+		if err := s.initXLSX(); err != nil {
+			return nil, err
+		}
 	}
 	return s, nil
 }
@@ -149,8 +159,86 @@ func (s *Stream) writeHeader() error {
 	case "json":
 		_, err := s.buf.WriteString("[\n")
 		return err
+	case "xlsx":
+		values := make([]any, len(s.columns))
+		for i, c := range s.columns {
+			values[i] = excelize.Cell{StyleID: s.xlsxHead, Value: c.Name}
+		}
+		return s.xlsxSW.SetRow("A1", values)
 	}
 	return nil
+}
+
+func (s *Stream) initXLSX() error {
+	f := excelize.NewFile()
+	sheet := "Data"
+	if err := f.SetSheetName("Sheet1", sheet); err != nil {
+		return err
+	}
+	// Freeze the header row.
+	if err := f.SetPanes(sheet, &excelize.Panes{
+		Freeze: true, Split: false, XSplit: 0, YSplit: 1,
+		TopLeftCell: "A2", ActivePane: "bottomLeft",
+		Selection: []excelize.Selection{{SQRef: "A2", ActiveCell: "A2", Pane: "bottomLeft"}},
+	}); err != nil {
+		return err
+	}
+	head, err := f.NewStyle(&excelize.Style{Font: &excelize.Font{Bold: true}})
+	if err != nil {
+		return err
+	}
+	date, err := f.NewStyle(&excelize.Style{NumFmt: 22}) // m/d/yy h:mm
+	if err != nil {
+		return err
+	}
+	sw, err := f.NewStreamWriter(sheet)
+	if err != nil {
+		return err
+	}
+	s.xlsx, s.xlsxSW, s.xlsxHead, s.xlsxDate = f, sw, head, date
+	return nil
+}
+
+func (s *Stream) xlsxValue(col model.ColumnInfo, v any) any {
+	v = unwrap(v)
+	switch val := v.(type) {
+	case nil:
+		return nil
+	case bool, int64, int32:
+		return val
+	case float64:
+		if math.IsNaN(val) || math.IsInf(val, 0) {
+			return nil
+		}
+		return val
+	case float32:
+		f := float64(val)
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			return nil
+		}
+		return f
+	case time.Time:
+		return excelize.Cell{StyleID: s.xlsxDate, Value: val}
+	case string:
+		if isDecimalType(col) && decimalText(strings.TrimSpace(val)) {
+			if f, err := strconv.ParseFloat(strings.TrimSpace(val), 64); err == nil {
+				return f
+			}
+		}
+		if declaredHas(col, "INT", "FLOAT", "DOUBLE", "REAL") && decimalText(strings.TrimSpace(val)) {
+			if f, err := strconv.ParseFloat(strings.TrimSpace(val), 64); err == nil {
+				return f
+			}
+		}
+		return escapeFormula(val)
+	case []byte:
+		if bytesAsText(col, val) {
+			return s.xlsxValue(col, string(val))
+		}
+		return "0x" + hex.EncodeToString(val)
+	default:
+		return escapeFormula(textForm(col, val))
+	}
 }
 
 // WriteRow streams one row of raw driver values aligned with the
@@ -172,13 +260,27 @@ func (s *Stream) WriteRow(raw []any) error {
 		if err := s.csvw.Write(record); err != nil {
 			return err
 		}
-	case "json":
-		if s.rows > 0 {
+	case "json", "ndjson":
+		if s.format == "json" && s.rows > 0 {
 			if _, err := s.buf.WriteString(",\n"); err != nil {
 				return err
 			}
 		}
 		if err := s.writeJSONObject(raw); err != nil {
+			return err
+		}
+		if s.format == "ndjson" {
+			if _, err := s.buf.WriteString("\n"); err != nil {
+				return err
+			}
+		}
+	case "xlsx":
+		values := make([]any, len(s.columns))
+		for i, col := range s.columns {
+			values[i] = s.xlsxValue(col, valueAt(raw, i))
+		}
+		cellRef := "A" + strconv.FormatInt(s.rows+2, 10)
+		if err := s.xlsxSW.SetRow(cellRef, values); err != nil {
 			return err
 		}
 	case "sql":
@@ -270,6 +372,14 @@ func (s *Stream) Close() error {
 		if err := s.flushBatch(); err != nil {
 			return err
 		}
+	case "xlsx":
+		if err := s.xlsxSW.Flush(); err != nil {
+			return err
+		}
+		if err := s.xlsx.Write(s.buf); err != nil {
+			return err
+		}
+		_ = s.xlsx.Close()
 	}
 	return s.Flush()
 }
