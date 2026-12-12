@@ -19,7 +19,7 @@ import { ClassifyModal } from './editing';
 import { AIPanel, ExplainPanel } from './phase6';
 
 const DEFAULT_SQL =
-  "-- နေ့အလိုက် order အရေအတွက်\nSELECT date(created_at) AS day, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;";
+  "-- Orders per day\nSELECT date(created_at) AS day, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;";
 
 let tabSeq = 0;
 const newTab = (profileId: number, sql = ''): QueryTab => ({
@@ -300,7 +300,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     if (!sess || (tab.profileId !== 0 && sess.profileId !== tab.profileId)) {
       const targetId = tab.profileId || sess?.profileId || 0;
       if (!targetId) {
-        propsRef.current.onError('အရင် connection တစ်ခု ချိတ်ပါ (Connections tab)');
+        propsRef.current.onError('Connect to a database first (Connections tab).');
         return null;
       }
       sess = await propsRef.current.onEnsureSession(targetId);

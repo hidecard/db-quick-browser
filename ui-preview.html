@@ -1,173 +1,197 @@
 <!DOCTYPE html>
-<html lang="my"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DB Quick-Browser — UI Preview</title>
 <style>
 *{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-body{background:#0d1117;color:#e6edf3;padding:14px}
-.note{max-width:980px;margin:0 auto 12px;font-size:14px;color:#9fb0c3;line-height:1.6}
-.note b{color:#e6edf3}
-.win{max-width:980px;margin:0 auto;background:#11161d;border:1px solid #2a3442;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
-.titlebar{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#161c26;border-bottom:1px solid #2a3442}
-.dot{width:11px;height:11px;border-radius:50%}
-.titlebar .t{font-size:13px;color:#9fb0c3;margin-left:6px}
-.titlebar .kbd{margin-left:auto;font-size:12px;color:#7d8ea3;border:1px solid #2a3442;border-radius:6px;padding:3px 8px}
-.tabs{display:flex;gap:6px;padding:10px 12px 0;flex-wrap:wrap}
-.tab{border:1px solid #2a3442;background:#161c26;color:#9fb0c3;border-radius:8px 8px 0 0;padding:8px 14px;font-size:14px;cursor:pointer}
-.tab.on{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:600}
-.body{display:flex;min-height:480px;border-top:1px solid #2a3442}
-.side{width:225px;flex:none;background:#131922;border-right:1px solid #2a3442;padding:12px}
-.side h4{font-size:11px;letter-spacing:.12em;color:#7d8ea3;margin:12px 0 7px}
+body{background:#020617;color:#e5edf7;padding:14px}
+.note{max-width:980px;margin:0 auto 12px;font-size:14px;color:#9fb0c7;line-height:1.65}
+.note b{color:#e5edf7}
+.win{max-width:980px;margin:0 auto;background:#0f172a;border:1px solid #2b3d5c;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.titlebar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#16233c;border-bottom:1px solid #2b3d5c}
+.app-mark{color:#2dd4bf;display:inline-flex}
+.titlebar .t{font-size:14px;font-weight:700}
+.title-session{font-size:13px;font-weight:600;color:#cbd5e1;border-left:1px solid #2b3d5c;padding-left:12px}
+.title-session span{font-size:12px;font-weight:500;color:#7d8ea8}
+.titlebar .kbd{margin-left:auto;font-size:12px;color:#9fb0c7;border:1px solid #2b3d5c;border-radius:6px;padding:3px 8px;background:none}
+.tabs{display:flex;gap:4px;padding:10px 14px 0;flex-wrap:wrap;background:#16233c}
+.tab{border:1px solid #2b3d5c;background:#16233c;color:#9fb0c7;border-radius:8px 8px 0 0;padding:8px 16px;font-size:13.5px;font-weight:500;cursor:pointer}
+.tab.on{background:#0d9488;border-color:#0d9488;color:#fff;font-weight:600;box-shadow:inset 0 -2px 0 #2dd4bf}
+.body{display:flex;min-height:470px;border-top:1px solid #2b3d5c}
+.side{width:252px;flex:none;background:#111c30;border-right:1px solid #2b3d5c;padding:14px 12px}
+.side h4{font-size:11px;letter-spacing:.12em;color:#7d8ea8;margin:18px 4px 8px;font-weight:700}
 .side h4:first-child{margin-top:0}
-.conn{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:8px;font-size:13.5px;cursor:pointer;border:1px solid transparent}
-.conn:hover{background:#1a222e}.conn.on{background:#1a222e;border-color:#2a3442}
-.pill{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:auto}
-.local{background:#14532d;color:#86efac}.prod{background:#7f1d1d;color:#fca5a5}.stage{background:#713f12;color:#fde68a}
-.tbl{padding:7px 9px;border-radius:8px;font-size:13.5px;cursor:pointer;color:#c7d2e0;display:flex;justify-content:space-between}
-.tbl:hover{background:#1a222e}.tbl.on{background:#0f766e;color:#fff}
-.tbl span{color:#7d8ea3;font-size:12px}.tbl.on span{color:#ccfbf1}
-.main{flex:1;min-width:0;padding:14px}
-.banner{display:none;background:#450a0a;border:1px solid #b91c1c;color:#fecaca;border-radius:10px;padding:9px 12px;font-size:13.5px;margin-bottom:12px}
+.conn{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:13.5px;cursor:pointer;border:1px solid transparent}
+.conn:hover{background:#1c2c47}.conn.on{background:#0b2f2c;border-color:#0d9488}
+.pill{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:auto;white-space:nowrap}
+.local{background:#052e22;color:#6ee7b7}.prod{background:#450a0a;color:#fca5a5}.driver{background:#172554;color:#2dd4bf}
+.tbl{padding:8px 10px;border-radius:8px;font-size:13.5px;cursor:pointer;color:#aebdd2;display:flex;justify-content:space-between}
+.tbl:hover{background:#1c2c47}.tbl.on{background:#0d9488;color:#fff;font-weight:600}
+.tbl span{color:#7d8ea8;font-size:12px}.tbl.on span{color:#ccfbf1}
+.main{flex:1;min-width:0;padding:18px}
+.banner{display:none;background:#2b0a0a;border:1px solid #b91c1c;color:#fecaca;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
 .banner.show{display:block}
 .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.toolbar .name{font-size:17px;font-weight:700}
-.toolbar .meta{font-size:12.5px;color:#7d8ea3}
-.search{flex:1;min-width:140px;background:#161c26;border:1px solid #2a3442;border-radius:8px;color:#e6edf3;padding:8px 11px;font-size:14px}
-.btn{background:#1a222e;border:1px solid #2a3442;color:#e6edf3;border-radius:8px;padding:8px 13px;font-size:13.5px;cursor:pointer}
-.btn.primary{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:600}
+.toolbar .name{font-size:18px;font-weight:700}
+.meta{font-size:12.5px;color:#7d8ea8}
+.search{flex:1;min-width:140px;background:#16233c;border:1px solid #2b3d5c;border-radius:8px;color:#e5edf7;padding:8px 11px;font-size:14px}
+.btn{background:#1c2c47;border:1px solid #2b3d5c;color:#e5edf7;border-radius:8px;padding:8px 13px;font-size:13.5px;font-weight:500;cursor:pointer}
+.btn.primary{background:#0d9488;border-color:#0d9488;color:#fff;font-weight:600}
 .btn:disabled{opacity:.4;cursor:not-allowed}
-.gridwrap{overflow-x:auto;border:1px solid #2a3442;border-radius:10px}
+.gridwrap{overflow:auto;border:1px solid #2b3d5c;border-radius:10px;max-height:340px}
 table{border-collapse:collapse;width:100%;font-size:13.5px;white-space:nowrap}
-th{background:#161c26;color:#9fb0c3;text-align:left;padding:9px 12px;font-size:12px;letter-spacing:.04em;border-bottom:1px solid #2a3442}
-td{padding:9px 12px;border-bottom:1px solid #1e2733;color:#dbe4ef}
-tr:hover td{background:#161e29}
+thead th{position:sticky;top:0;background:#16233c;color:#aebdd2;text-align:left;padding:9px 12px;font-size:12.5px;font-weight:700;box-shadow:inset 0 -1px 0 #2b3d5c}
+td{padding:8px 12px;border-bottom:1px solid #1e2c44;color:#cbd5e1}
+tbody tr:nth-child(even) td{background:rgba(22,35,60,.45)}
+tbody tr:hover td{background:#16233c}
 .pk{color:#fbbf24;font-weight:700}.fk{color:#38bdf8}.null{color:#64748b;font-style:italic}
-.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:#14532d;color:#86efac}
-.badge.pend{background:#713f12;color:#fde68a}
-.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#9fb0c3}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:#052e22;color:#6ee7b7}
+.badge.pend{background:#451a03;color:#fcd34d}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#9fb0c7}
 .foot .sp{flex:1}
-pre.sql{background:#0b0f14;border:1px solid #2a3442;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.65;overflow-x:auto;color:#dbe4ef;font-family:ui-monospace,Consolas,monospace}
-.kw{color:#c084fc;font-weight:600}.str{color:#86efac}.num{color:#fbbf24}.cm{color:#64748b}
-.telemetry{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-size:13px;color:#9fb0c3}
-.telemetry b{color:#5eead4}
-.card{border:1px solid #2a3442;border-radius:12px;padding:14px;margin-bottom:12px;background:#131922}
-.card h3{font-size:15px;margin-bottom:6px}.card p{font-size:13.5px;color:#9fb0c3;line-height:1.6}
-.field{margin:10px 0}.field label{display:block;font-size:12.5px;color:#9fb0c3;margin-bottom:5px}
-.field input,.field select{width:100%;background:#161c26;border:1px solid #2a3442;border-radius:8px;color:#e6edf3;padding:9px 11px;font-size:14px}
+.statusbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 14px;background:#16233c;border-top:1px solid #2b3d5c;font-size:12.5px;color:#9fb0c7;min-height:32px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.25)}
+.status-sep{border-left:1px solid #2b3d5c;padding-left:10px}
+.status-ro{color:#fca5a5;font-weight:700;border-left:1px solid #2b3d5c;padding-left:10px;display:none}
+pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.65;overflow-x:auto;color:#cbd5e1;font-family:ui-monospace,Consolas,monospace}
+.kw{color:#c084fc;font-weight:600}.str{color:#86efac}.num2{color:#fbbf24}.cm{color:#64748b}
+.telemetry{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-size:13px;color:#9fb0c7}
+.telemetry b{color:#2dd4bf}
+.card{border:1px solid #2b3d5c;border-radius:10px;padding:18px;margin-bottom:12px;background:#111c30}
+.card h3{font-size:16px;margin-bottom:6px}.card p{font-size:13.5px;color:#9fb0c7;line-height:1.6}
+.field{margin:10px 0}.field label{display:block;font-size:12.5px;color:#9fb0c7;margin-bottom:5px}
+.field input,.field select{width:100%;background:#16233c;border:1px solid #2b3d5c;border-radius:8px;color:#e5edf7;padding:9px 11px;font-size:14px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.switch{display:flex;align-items:center;gap:10px;font-size:14px;margin:12px 0}
 .view{display:none}.view.on{display:block}
-.palette{border:1px solid #0f766e;border-radius:12px;padding:12px;background:#0b1512;margin-bottom:12px}
-.palette input{width:100%;background:transparent;border:0;outline:0;color:#e6edf3;font-size:16px}
-.palette .hit{padding:8px 6px;font-size:14px;color:#c7d2e0;border-top:1px solid #1e3a34}
-.palette .hit b{color:#5eead4}
-@media(max-width:640px){.side{display:none}.body{min-height:0}body{padding:8px}.row2{grid-template-columns:1fr}}
+.empty{max-width:520px;margin:36px auto;text-align:center;padding:32px 26px;border:1px dashed #2b3d5c;border-radius:16px;background:#111c30}
+.empty h2{font-size:19px;margin:12px 0 8px}.empty p{color:#9fb0c7;line-height:1.65;font-size:14px}
+@media(max-width:700px){.side{display:none}.body{min-height:0}body{padding:8px}.row2{grid-template-columns:1fr}.title-session{display:none}}
 </style></head><body>
-<p class="note"><b>UI Preview (sample data)</b> — Desktop app window ပုံစံပါ။ Tab ၃ ခု နှိပ်ကြည့်ပါ: <b>Data Grid / SQL Runner / Connections</b>။ Sidebar က table နှိပ်ရင် grid ပြောင်းတယ်၊ <b>easyzay-prod</b> နှိပ်ရင် Read-Only banner ပေါ်လာမယ်။</p>
+<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections</b>. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
 <div class="win">
-  <div class="titlebar"><span class="dot" style="background:#f87171"></span><span class="dot" style="background:#fbbf24"></span><span class="dot" style="background:#34d399"></span>
-  <span class="t">DB Quick-Browser</span><span class="kbd">Ctrl+K  ရှာရန်</span></div>
-  <div class="tabs">
-    <button class="tab on" data-v="grid">▦ Data Grid</button>
-    <button class="tab" data-v="sql">&lt;/&gt; SQL Runner</button>
-    <button class="tab" data-v="conn">⚡ Connections</button>
+  <div class="titlebar">
+    <span class="app-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" stroke-width="1.8"/></svg></span>
+    <span class="t">DB Quick-Browser</span>
+    <span class="title-session" id="tsession">atuthin-local <span>SQLite</span></span>
+    <button class="kbd">Search Ctrl+K</button>
   </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab on" data-v="grid" role="tab">Data Grid</button>
+    <button class="tab" data-v="sql" role="tab">SQL Runner</button>
+    <button class="tab" data-v="conn" role="tab">Connections</button>
+    <button class="tab" data-v="empty" role="tab">Empty state</button>
+  </nav>
   <div class="body">
     <aside class="side">
       <h4>CONNECTIONS</h4>
-      <div class="conn on" data-prod="0">🗄 atuthin-local <span class="pill local">LOCAL</span></div>
-      <div class="conn" data-prod="0">🐘 easyzay-dev <span class="pill local">PG</span></div>
-      <div class="conn" data-prod="1">🐬 easyzay-prod <span class="pill prod">PROD · RO</span></div>
-      <h4>TABLES</h4>
+      <div class="conn on" data-prod="0" data-name="atuthin-local" data-driver="SQLite">atuthin-local <span class="pill local">LOCAL</span></div>
+      <div class="conn" data-prod="0" data-name="easyzay-dev" data-driver="PostgreSQL">easyzay-dev <span class="pill driver">PG</span></div>
+      <div class="conn" data-prod="1" data-name="easyzay-prod" data-driver="MySQL">easyzay-prod <span class="pill prod">PROD · RO</span></div>
+      <h4>PINNED</h4>
+      <div class="tbl" data-t="orders">orders <span>48,291</span></div>
+      <h4>TABLES (4)</h4>
       <div class="tbl on" data-t="users">users <span>12,408</span></div>
       <div class="tbl" data-t="orders">orders <span>48,291</span></div>
       <div class="tbl" data-t="products">products <span>1,862</span></div>
       <div class="tbl" data-t="courses">courses <span>347</span></div>
-      <h4>VIEWS</h4>
-      <div class="tbl" data-t="users">daily_sales <span>view</span></div>
     </aside>
     <main class="main">
-      <div class="banner" id="banner">🔒 <b>Read-Only — Production</b> · ဒီ connection မှာ ပြင်/ဖျက် လုံးဝ လုပ်လို့မရပါ (DB session level lock)</div>
+      <div class="banner" id="banner">🔒 <b>Read-only — easyzay-prod</b> · Editing and deleting are disabled on this connection (locked at the database session level).</div>
 
       <section class="view on" id="v-grid">
-        <div class="palette"><input value="ord" readonly>
-          <div class="hit">▦ <b>orders</b> — table · 48,291 rows</div>
-          <div class="hit">▦ <b>order_items</b> — table · 96,540 rows</div>
-        </div>
-        <div class="toolbar"><span class="name" id="tname">users</span><span class="meta" id="tmeta">SQLite · page 1 · 100 rows</span>
-          <input class="search" placeholder="🔍 Quick search…">
-          <button class="btn" id="addbtn">＋ Row</button><button class="btn">⬇ Export</button><button class="btn">{ } Code</button></div>
-        <div class="foot" style="margin:0 0 10px"><span>Column stats: <b style="color:#5eead4">phone</b> · NULL 2.1% · distinct 12,140 · max length 13</span></div>
+        <div class="toolbar"><span class="name" id="tname">users</span><span class="badge">editable · key: id</span>
+          <span class="meta">SQLite 3.4x · page 1 · 4 rows</span>
+          <input class="search" placeholder="Quick search…" aria-label="Quick search in table">
+          <button class="btn">Filters</button>
+          <button class="btn" id="addbtn">+ Row</button><button class="btn">Export</button></div>
         <div class="gridwrap"><table id="grid"></table></div>
         <div class="foot"><button class="btn">‹ Prev</button><span>Page 1</span><button class="btn">Next ›</button>
-          <span class="sp"></span><span>12 ms · hasMore ✓</span><button class="btn">Count အတိအကျ</button></div>
+          <span class="sp"></span><span>12 ms · more available</span><button class="btn">Exact count</button></div>
       </section>
 
       <section class="view" id="v-sql">
         <div class="toolbar"><span class="name">Query 1</span><span class="meta">atuthin-local · SQLite</span><span class="sp" style="flex:1"></span>
-          <button class="btn">💾 Save</button><button class="btn primary">▶ Run&nbsp; Ctrl+Enter</button></div>
-        <pre class="sql"><span class="cm">-- နေ့အလိုက် order အရေအတွက်</span>
+          <button class="btn">Explain</button><button class="btn">Save</button><button class="btn primary">▶ Run&nbsp; Ctrl+Enter</button></div>
+        <pre class="sql"><span class="cm">-- Orders per day</span>
 <span class="kw">SELECT</span> date(created_at) <span class="kw">AS</span> day, <span class="kw">COUNT</span>(*) <span class="kw">AS</span> orders,
        <span class="kw">SUM</span>(total) <span class="kw">AS</span> revenue
 <span class="kw">FROM</span> orders
 <span class="kw">WHERE</span> status = <span class="str">'completed'</span>
-<span class="kw">GROUP BY</span> day <span class="kw">ORDER BY</span> day <span class="kw">DESC LIMIT</span> <span class="num">7</span>;</pre>
-        <div class="telemetry"><span>⏱ <b>18 ms</b></span><span>Rows <b>7</b></span><span>Status <b>✓ success</b></span><span>History ထဲ သိမ်းပြီး</span></div>
+<span class="kw">GROUP BY</span> day <span class="kw">ORDER BY</span> day <span class="kw">DESC LIMIT</span> <span class="num2">7</span>;</pre>
+        <div class="telemetry"><span>Time <b>18 ms</b></span><span>Rows <b>7</b></span><span>Status <b>✓ success</b></span></div>
         <div class="gridwrap"><table>
-          <tr><th>day</th><th>orders</th><th>revenue</th></tr>
-          <tr><td>2026-12-11</td><td>1,284</td><td>18,420,000</td></tr>
-          <tr><td>2026-12-10</td><td>1,102</td><td>15,930,500</td></tr>
-          <tr><td>2026-12-09</td><td>986</td><td>13,204,000</td></tr>
-        </table></div>
-        <div class="toolbar" style="margin-top:12px"><button class="btn">▦ Grid</button><button class="btn primary">📊 Chart</button><span class="meta">revenue by day</span></div>
-        <div style="display:flex;align-items:flex-end;gap:14px;height:110px;padding:10px 6px 0;border:1px solid #2a3442;border-radius:10px">
-          <div style="flex:1;text-align:center"><div style="background:#0f766e;border-radius:6px 6px 0 0;height:62px"></div><small style="color:#7d8ea3">12-09</small></div>
-          <div style="flex:1;text-align:center"><div style="background:#0f766e;border-radius:6px 6px 0 0;height:78px"></div><small style="color:#7d8ea3">12-10</small></div>
-          <div style="flex:1;text-align:center"><div style="background:#14b8a6;border-radius:6px 6px 0 0;height:92px"></div><small style="color:#7d8ea3">12-11</small></div>
-        </div>
-        <div class="foot"><span>⚠ WHERE မပါတဲ့ DELETE ဆိုရင် ဒီနေရာမှာ အနီရောင် warning + confirm ပေါ်မယ်</span></div>
+          <thead><tr><th>day</th><th>orders</th><th>revenue</th></tr></thead>
+          <tbody>
+          <tr><td>2026-12-11</td><td class="num">1,284</td><td class="num">18,420,000</td></tr>
+          <tr><td>2026-12-10</td><td class="num">1,102</td><td class="num">15,930,500</td></tr>
+          <tr><td>2026-12-09</td><td class="num">986</td><td class="num">13,204,000</td></tr>
+          </tbody></table></div>
       </section>
 
       <section class="view" id="v-conn">
-        <div class="card"><h3>Connection အသစ်</h3><p>Password ကို OS keyring ထဲမှာပဲ သိမ်းတယ် — profile file ထဲ လုံးဝ မပါဘူး။</p>
+        <div class="card"><h3>New connection (MySQL)</h3>
+          <p>Connect to a SQLite file or a MySQL / PostgreSQL server. Passwords are stored only in the OS keyring — never inside the profile.</p>
+          <div class="field"><label>Paste a connection URL (mysql://… · postgres://…)</label>
+            <input placeholder="mysql://user:password@host:3306/database"></div>
           <div class="row2">
-            <div class="field"><label>နာမည်</label><input value="easyzay-prod"></div>
+            <div class="field"><label>Name</label><input value="easyzay-prod"></div>
             <div class="field"><label>Driver</label><select><option>MySQL</option><option>PostgreSQL</option><option>SQLite file</option></select></div>
             <div class="field"><label>Host</label><input value="db.example.com"></div>
             <div class="field"><label>Database</label><input value="easyzay"></div>
+            <div class="field"><label>Color label</label><select><option>Production (red)</option><option>Staging (yellow)</option><option>Local (green)</option></select></div>
+            <div class="field"><label>Read-only</label><select><option>On — writes completely blocked</option><option>Off</option></select></div>
           </div>
-          <div class="switch">🔒 <b>Read-Only</b> <span style="color:#9fb0c3">(Production ဆိုရင် default ON, ပိတ်လို့မရ)</span></div>
-          <div class="toolbar" style="margin:0"><button class="btn">✓ Test Connection</button><button class="btn primary">သိမ်းမယ်</button>
+          <div class="toolbar" style="margin:8px 0 0"><button class="btn">Test connection</button><button class="btn primary">Save profile</button>
           <span class="meta">MySQL 8.4 · 42 ms · read-only ✓</span></div>
         </div>
-        <div class="card"><h3>Connection URL ကူးထည့်ရန်</h3><p><code style="color:#5eead4">postgres://user:•••@host:5432/db</code> ထည့်လိုက်တာနဲ့ field တွေ အလိုအလျောက် ဖြည့်ပေးမယ်။ Password က keyring ထဲ တန်းသွားမယ်။</p>
-          <div class="field"><input placeholder="mysql://user:password@host:3306/database"></div>
-          <div class="toolbar" style="margin:0"><button class="btn">URL ကနေ ဖြည့်မယ်</button><button class="btn">⬇ Backup / Dump</button><span class="meta">timestamp ပါ file · progress ပြ</span></div></div>
-        <div class="card"><h3>အရောင် label</h3><p><span class="pill local">LOCAL</span> အစိမ်း &nbsp; <span class="pill stage">STAGING</span> အဝါ &nbsp; <span class="pill prod">PROD · RO</span> အနီ — ဘယ် DB ထဲရောက်နေလဲ တစ်ချက်ကြည့်ရုံနဲ့ သိအောင်။</p></div>
+        <div class="card"><h3>Color labels</h3>
+          <p><span class="pill local">LOCAL</span> green &nbsp; <span class="pill" style="background:#451a03;color:#fcd34d">STAGING</span> yellow &nbsp;
+          <span class="pill prod">PROD · RO</span> red — so you can tell at a glance which database you are in.</p></div>
+      </section>
+
+      <section class="view" id="v-empty">
+        <div class="empty">
+          <div style="color:#2dd4bf;display:flex;justify-content:center">
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" stroke-width="1.5"/></svg>
+          </div>
+          <h2>No database connected</h2>
+          <p>Connect to a SQLite file or a MySQL / PostgreSQL server to start browsing. You can also drop a .db file onto this window.</p>
+          <div style="display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap">
+            <button class="btn primary">New connection</button><button class="btn">Search (Ctrl+K)</button>
+          </div>
+        </div>
       </section>
     </main>
   </div>
+  <footer class="statusbar">
+    <span class="status-dot"></span><span id="sname">atuthin-local</span>
+    <span class="status-sep" id="sdriver">SQLite</span>
+    <span class="status-ro" id="sro">Read-only</span>
+    <span class="status-sep" id="stable">users · Page 1 · 4 rows · 12 ms</span>
+    <span style="flex:1"></span><span class="status-sep">3 profiles</span>
+  </footer>
 </div>
 <script>
 const DATA={
- users:{meta:"SQLite · page 1 · 100 rows",cols:["id 🔑","name","phone","city","status","created_at"],rows:[
+ users:{cols:["id","name","phone","city","status","created_at"],rows:[
   [1,"Arkar Yan","09-777-123456","Yangon",'<span class="badge">active</span>',"2026-11-02"],
   [2,"Thiri Nanda","09-420-987654","Mandalay",'<span class="badge">active</span>',"2026-11-05"],
   [3,"Ko Zaw","09-250-111222","Naypyidaw",'<span class="badge pend">pending</span>',"2026-12-01"],
   [4,"May Thu",'<span class="null">NULL</span>',"Yangon",'<span class="badge">active</span>',"2026-12-08"]]},
- orders:{meta:"SQLite · page 1 · 100 rows",cols:["id 🔑","user_id ↗","total (Ks)","status","created_at"],rows:[
+ orders:{cols:["id","user_id","total (Ks)","status","created_at"],rows:[
   [10241,'<span class="fk">1 ↗</span>',"45,000",'<span class="badge">completed</span>',"2026-12-11 09:14"],
   [10242,'<span class="fk">2 ↗</span>',"128,500",'<span class="badge pend">pending</span>',"2026-12-11 10:02"],
   [10243,'<span class="fk">1 ↗</span>',"12,000",'<span class="badge">completed</span>',"2026-12-11 11:37"]]},
- products:{meta:"SQLite · page 1 · 100 rows",cols:["id 🔑","name","price (Ks)","stock"],rows:[
+ products:{cols:["id","name","price (Ks)","stock"],rows:[
   [501,"Wireless Earbuds","35,000",142],[502,"Phone Case","8,500",0],[503,"USB-C Cable","6,000",890]]},
- courses:{meta:"SQLite · page 1 · 100 rows",cols:["id 🔑","title","lessons","category"],rows:[
+ courses:{cols:["id","title","lessons","category"],rows:[
   [1,"Python Basics",210,"Programming"],[2,"GED Math",202,"Education & Teaching"],[3,"Korean Foundations",82,"Language"]]}
 };
 function render(t){const d=DATA[t];document.getElementById('tname').textContent=t;
- document.getElementById('tmeta').textContent=d.meta;
- document.getElementById('grid').innerHTML="<tr>"+d.cols.map(c=>"<th>"+c+"</th>").join("")+"</tr>"+
-  d.rows.map(r=>"<tr>"+r.map((c,i)=>"<td"+(i===0?' class="pk"':"")+">"+c+"</td>").join("")+"</tr>").join("");}
+ document.getElementById('stable').textContent=t+" · Page 1 · "+d.rows.length+" rows · 12 ms";
+ document.getElementById('grid').innerHTML="<thead><tr>"+d.cols.map(c=>"<th>"+c+"</th>").join("")+"</tr></thead><tbody>"+
+  d.rows.map(r=>"<tr>"+r.map((c,i)=>"<td"+(i===0?' class="pk"':(typeof c==="number"?' class="num"':""))+">"+c+"</td>").join("")+"</tr>").join("")+"</tbody>";}
 render('users');
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
@@ -178,5 +202,9 @@ document.querySelectorAll('.conn').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.conn').forEach(x=>x.classList.toggle('on',x===b));
  const prod=b.dataset.prod==='1';
  document.getElementById('banner').classList.toggle('show',prod);
- document.getElementById('addbtn').disabled=prod;});
+ document.getElementById('addbtn').disabled=prod;
+ document.getElementById('sname').textContent=b.dataset.name;
+ document.getElementById('sdriver').textContent=b.dataset.driver;
+ document.getElementById('sro').style.display=prod?'inline':'none';
+ document.getElementById('tsession').innerHTML=b.dataset.name+" <span>"+b.dataset.driver+(prod?" · read-only":"")+"</span>";});
 </script></body></html>

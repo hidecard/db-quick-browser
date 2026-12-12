@@ -111,6 +111,8 @@ function CellView({ cell, isFK }: { cell: Cell; isFK: boolean }) {
   }
   const text = cell.preview ?? cell.value;
   if (isFK) return <span className="fk" title="Foreign key">{text} ↗</span>;
+  if (cell.kind === 'json') return <span className="json-cell" title={cell.value}>{text}</span>;
+  if (cell.kind === 'bool') return <span className="badge bool-badge">{text}</span>;
   return <span title={cell.preview ? cell.value : undefined}>{text}</span>;
 }
 
@@ -198,6 +200,7 @@ export default function App() {
   const [tableCap, setTableCap] = useState(200);
   const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
+  const [sideCollapsed, setSideCollapsed] = useState(false);
 
   const pendingCount = Object.keys(pending).length;
   const selectedCount = Object.keys(selected).length;
@@ -925,12 +928,12 @@ export default function App() {
       }));
       setUrlNote(
         draft.passwordSet
-          ? '🔑 URL ထဲက password ကို Save လုပ်ရင် OS keyring ထဲ သိမ်းမယ်'
-          : 'URL ထဲမှာ password မပါဘူး — လိုရင် အောက်မှာ ရိုက်ထည့်ပါ',
+          ? 'The password from this URL will be stored in the OS keyring when you save.'
+          : 'No password in this URL — enter one below if needed.',
       );
       setUrlInput(''); // the pasted URL contains the password; don't keep it
     } catch (e) {
-      setError(`Connection URL ဖတ်မရဘူး: ${errorMessage(e)}`);
+      setError(`Could not parse the connection URL: ${errorMessage(e)}`);
     } finally {
       setBusy(false);
     }
@@ -1109,29 +1112,50 @@ export default function App() {
   return (
     <div className="win">
       <header className="titlebar">
-        <span className="dot" style={{ background: '#f87171' }} />
-        <span className="dot" style={{ background: '#fbbf24' }} />
-        <span className="dot" style={{ background: '#34d399' }} />
+        <button
+          className="icon-btn" onClick={() => setSideCollapsed((v) => !v)}
+          title={sideCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+          aria-label={sideCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+          aria-expanded={!sideCollapsed}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="2" stroke="currentColor" />
+            <path d="M5.5 2.5v11" stroke="currentColor" />
+          </svg>
+        </button>
+        <span className="app-mark" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
+        </span>
         <span className="t">DB Quick-Browser</span>
+        {session && (
+          <span className="title-session" title={profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)}>
+            {session.profileName}
+            <span className="title-session-driver">{driverLabel(session.driver)}{readOnly ? ' · read-only' : ''}</span>
+          </span>
+        )}
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
         <span className="sp" />
         <button className="btn small" onClick={() => setShowSettings(true)} title="Settings">⚙ Settings</button>
         <button className="btn small" onClick={() => setShowShortcuts(true)} title="Keyboard shortcuts (?)">? Shortcuts</button>
-        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette">Ctrl+K ရှာရန်</button>
+        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Open command palette">Search <span className="kbd-key">Ctrl+K</span></button>
       </header>
 
-      <nav className="tabs">
-        <button className={tab === 'grid' ? 'tab on' : 'tab'} onClick={() => changeTab('grid')}>▦ Data Grid</button>
-        <button className={tab === 'sql' ? 'tab on' : 'tab'} onClick={() => changeTab('sql')}>&lt;/&gt; SQL Runner</button>
-        <button className={tab === 'erd' ? 'tab on' : 'tab'} onClick={() => changeTab('erd')}>⬡ ERD</button>
-        <button className={tab === 'compare' ? 'tab on' : 'tab'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
-        <button className={tab === 'conn' ? 'tab on' : 'tab'} onClick={() => changeTab('conn')}>⚡ Connections</button>
+      <nav className="tabs" role="tablist" aria-label="Main views">
+        <button className={tab === 'grid' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'grid'} onClick={() => changeTab('grid')}>▦ Data Grid</button>
+        <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'} onClick={() => changeTab('sql')}>&lt;/&gt; SQL Runner</button>
+        <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'} onClick={() => changeTab('erd')}>⬡ ERD</button>
+        <button className={tab === 'compare' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'compare'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
+        <button className={tab === 'conn' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'conn'} onClick={() => changeTab('conn')}>⚡ Connections</button>
       </nav>
 
       <div className="body">
-        <aside className="side">
+        <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
           <h4>CONNECTIONS</h4>
-          {profiles.length === 0 && <p className="hint">Profile မရှိသေးဘူး — Connections tab မှာ ထည့်ပါ</p>}
+          {profiles.length === 0 && <p className="hint">No profiles yet — add one in the Connections tab.</p>}
           {profiles.map((p) => (
             <div
               key={p.id}
@@ -1179,7 +1203,7 @@ export default function App() {
             </>
           )}
           <h4>TABLES{tables.length > 0 ? ` (${tables.length})` : ''}</h4>
-          {!session && <p className="hint">Connection ရွေးပြီး ချိတ်ပါ</p>}
+          {!session && <p className="hint">Select a connection above to see its tables.</p>}
           {session && tables.length > 12 && (
             <input
               className="search side-search" placeholder="🔍 Filter tables…"
@@ -1209,7 +1233,7 @@ export default function App() {
         <main className="main">
           {readOnly && (
             <div className="banner">
-              🔒 <b>Read-Only — {session?.profileName}</b> · ဒီ connection မှာ ပြင်/ဖျက် လုံးဝ လုပ်လို့မရပါ (DB session level lock)
+              🔒 <b>Read-only — {session?.profileName}</b> · Editing and deleting are disabled on this connection (locked at the database session level).
             </div>
           )}
           {(error || notice) && (
@@ -1232,9 +1256,38 @@ export default function App() {
           {tab === 'grid' && (
             <section>
               {!detail || !page ? (
-                <p className="hint big">
-                  {session ? 'ဘယ်ဘက်က table တစ်ခု ရွေးပါ' : 'အရင် connection တစ်ခု ချိတ်ပါ — sidebar က profile ကို နှိပ်ပါ၊ ဒါမှမဟုတ် .db file ကို ဒီ window ထဲ drop လုပ်ပါ'}
-                </p>
+                busy ? (
+                  <div className="skeleton-wrap" role="status" aria-label="Loading">
+                    <div className="skeleton skeleton-title" />
+                    <div className="skeleton skeleton-toolbar" />
+                    {Array.from({ length: 8 }).map((_, i) => (
+                      <div key={i} className="skeleton skeleton-row" style={{ width: `${92 - (i % 4) * 9}%` }} />
+                    ))}
+                    <p className="hint">Loading…</p>
+                  </div>
+                ) : (
+                  <div className="empty-state">
+                    <div className="empty-icon" aria-hidden="true">
+                      <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+                        <ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" stroke="currentColor" strokeWidth="1.5" />
+                        <path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" strokeWidth="1.5" />
+                      </svg>
+                    </div>
+                    <h2>{session ? 'Pick a table to browse' : 'No database connected'}</h2>
+                    <p>
+                      {session
+                        ? 'Choose a table from the sidebar, or press Ctrl+K to search tables and columns.'
+                        : 'Connect to a SQLite file or a MySQL / PostgreSQL server to start browsing. You can also drop a .db file onto this window.'}
+                    </p>
+                    {!session && (
+                      <div className="empty-actions">
+                        <button className="btn primary" onClick={() => changeTab('conn')}>New connection</button>
+                        <button className="btn" onClick={() => setShowPalette(true)}>Search (Ctrl+K)</button>
+                      </div>
+                    )}
+                  </div>
+                )
               ) : (
                 <>
                   <div className="toolbar">
@@ -1360,7 +1413,7 @@ export default function App() {
                           )}
                           <th className="row-actions" title="Row actions"> </th>
                           {page.columns.map((c) => (
-                            <th key={c.name} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — sort လုပ်ရန် နှိပ်ပါ`}>
+                            <th key={c.name} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
                               {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
                               {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
                               <button
@@ -1462,6 +1515,7 @@ export default function App() {
                                     className={[
                                       col.pk ? 'pk' : '',
                                       pend ? 'pending' : '',
+                                      ['int', 'float', 'decimal'].includes(display.kind) ? 'cell-num' : '',
                                       canEdit && !col.pk && cell.kind !== 'bytes' ? 'editable-cell' : '',
                                     ].join(' ').trim()}
                                     title={cellTitle}
@@ -1506,7 +1560,7 @@ export default function App() {
                         {page.rows.length === 0 && (
                           <tr>
                             <td colSpan={page.columns.length + (canEdit ? 2 : 1)} className="hint">
-                              Row မရှိဘူး{filters.length > 0 || search ? ' (filter/search ကြောင့် ဖြစ်နိုင်တယ်)' : ''}
+                              No rows{filters.length > 0 || search ? ' — try clearing the filter or search' : ' in this table yet'}
                             </td>
                           </tr>
                         )}
@@ -1611,20 +1665,20 @@ export default function App() {
                 <div className="warn-banner">
                   ⚠ <b>Password storage: {secretInfo.backend}</b>
                   {' — '}
-                  {secretInfo.warning ?? 'OS keyring မရလို့ password တွေကို keyring ထဲ သိမ်းလို့မရသေးဘူး။'}
+                  {secretInfo.warning ?? 'The OS keyring is unavailable, so passwords cannot be stored in it right now.'}
                 </div>
               )}
 
               <div className="card">
-                <h3>{form.id ? 'Profile ပြင်ရန်' : 'Connection အသစ်'} ({driverLabel(form.driver)})</h3>
+                <h3>{form.id ? 'Edit profile' : 'New connection'} ({driverLabel(form.driver)})</h3>
                 <p>
-                  SQLite file ဒါမှမဟုတ် MySQL / PostgreSQL server ချိတ်လို့ရတယ်။
-                  Password ကို OS keyring ထဲမှာပဲ သိမ်းတယ် — profile ထဲမှာ မသိမ်းဘူး။
-                  .db file ကို window ထဲ drop လုပ်ရင်လည်း တန်းဖွင့်ပေးမယ်။
+                  Connect to a SQLite file or a MySQL / PostgreSQL server.
+                  Passwords are stored only in the OS keyring — never inside the profile.
+                  You can also drop a .db file onto the window to open it right away.
                 </p>
 
                 <div className="field">
-                  <label>Connection URL paste ရန် (mysql://… · postgres://…)</label>
+                  <label>Paste a connection URL (mysql://… · postgres://…)</label>
                   <div className="url-row">
                     <input
                       value={urlInput} placeholder="mysql://user:password@host:3306/database"
@@ -1643,7 +1697,7 @@ export default function App() {
 
                 <div className="form-grid">
                   <div className="field">
-                    <label>နာမည်</label>
+                    <label>Name</label>
                     <input value={form.name} placeholder="atuthin-local"
                       onChange={(e) => setForm({ ...form, name: e.target.value })} />
                   </div>
@@ -1737,7 +1791,7 @@ export default function App() {
                         onChange={(e) => setForm({ ...form, sshEnabled: e.target.checked })}
                       />
                       🔐 <b>SSH tunnel</b>
-                      <span className="meta">DB ကို SSH server ကနေတဆင့် ချိတ်မယ် (bastion / jump host)</span>
+                      <span className="meta">Reach the database through an SSH server (bastion / jump host)</span>
                     </label>
                     {form.sshEnabled && (
                       <div className="ssh-box">
@@ -1781,8 +1835,8 @@ export default function App() {
                             <label htmlFor="ssh-hostkey">Host-key policy</label>
                             <select id="ssh-hostkey" value={form.sshHostKeyPolicy || 'strict'}
                               onChange={(e) => setForm({ ...form, sshHostKeyPolicy: e.target.value as Profile['sshHostKeyPolicy'] })}>
-                              <option value="strict">Strict — known_hosts နဲ့ တိုက်စစ် (recommended)</option>
-                              <option value="accept-new">Accept new — ပထမအကြိမ် key ကို လက်ခံ၊ နောက် ပြောင်းရင် ငြင်း</option>
+                              <option value="strict">Strict — verify against known_hosts (recommended)</option>
+                              <option value="accept-new">Accept new — trust the key on first use, reject if it changes later</option>
                             </select>
                           </div>
                         </div>
@@ -1790,7 +1844,7 @@ export default function App() {
                           {form.sshHostKeyPolicy === 'accept-new'
                             ? '⚠ Accept-new: first connection trusts whatever key the server presents (TOFU) — a changed key later is rejected. Use strict with a known_hosts entry for production bastions.'
                             : 'Strict: the server key must already be in ~/.ssh/known_hosts; unknown or changed keys fail the connection.'}
-                          {' '}SSH password ကို OS keyring ထဲမှာပဲ သိမ်းတယ်။ DB host/port က tunnel အတွင်းကနေ ချိတ်မယ့် လိပ်စာ ဖြစ်ရမယ်။
+                          {' '}The SSH password is stored only in the OS keyring. The database host/port must be the address as reached from inside the tunnel.
                         </p>
                         {sshProblems().length > 0 && (
                           <div className="warn-banner" role="alert">
@@ -1809,7 +1863,7 @@ export default function App() {
                       onChange={(e) => setForm({ ...form, group: e.target.value })} />
                   </div>
                   <div className="field">
-                    <label>အရောင် label</label>
+                    <label>Color label</label>
                     <select value={form.color} onChange={(e) => setColor(e.target.value)}>
                       <option value="local">🟢 Local</option>
                       <option value="staging">🟡 Staging</option>
@@ -1828,21 +1882,21 @@ export default function App() {
                   <span className="meta">
                     {form.color === 'prod'
                       ? 'Production = read-only'
-                      : 'ON ဆိုရင် write လုံးဝ မရပါ (DB session level lock)'}
+                      : 'When ON, writes are completely blocked (database session-level lock)'}
                   </span>
                 </label>
                 <div className="toolbar">
                   <button className="btn" disabled={busy} onClick={() => void testConnection()}>✓ Test Connection</button>
-                  <button className="btn primary" disabled={busy} onClick={() => void saveProfile()}>သိမ်းမယ်</button>
+                  <button className="btn primary" disabled={busy} onClick={() => void saveProfile()}>Save profile</button>
                   {form.id !== 0 && (
-                    <button className="btn" onClick={resetForm}>အသစ်</button>
+                    <button className="btn" onClick={resetForm}>New</button>
                   )}
                 </div>
               </div>
 
               <div className="card">
                 <h3>Saved profiles</h3>
-                {profiles.length === 0 && <p className="hint">Profile မရှိသေးဘူး</p>}
+                {profiles.length === 0 && <p className="hint">No profiles yet. Fill in the form above to create your first connection.</p>}
                 {profiles.map((p) => (
                   <div key={p.id} className="profile-row">
                     <span className="profile-main">
@@ -1860,9 +1914,9 @@ export default function App() {
                   </div>
                 ))}
                 <p className="hint" style={{ marginTop: 10 }}>
-                  အရောင် label: <span className="pill local">LOCAL</span> အစိမ်း{' '}
-                  <span className="pill stage">STAGING</span> အဝါ{' '}
-                  <span className="pill prod">PROD · RO</span> အနီ — ဘယ် DB ထဲရောက်နေလဲ တစ်ချက်ကြည့်ရုံနဲ့ သိအောင်။
+                  Color labels: <span className="pill local">LOCAL</span> green{' '}
+                  <span className="pill stage">STAGING</span> yellow{' '}
+                  <span className="pill prod">PROD · RO</span> red — so you can tell at a glance which database you are in.
                 </p>
               </div>
 
@@ -1871,6 +1925,28 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <footer className="statusbar" aria-label="Status">
+        <span className={session ? 'status-dot on' : 'status-dot'} aria-hidden="true" />
+        <span>{session ? session.profileName : 'Not connected'}</span>
+        {session && <span className="status-sep">{driverLabel(session.driver)} {session.serverVersion}</span>}
+        {session && (
+          <span className={readOnly ? 'status-ro' : 'status-sep'}>
+            {readOnly ? 'Read-only' : 'Read-write'}
+          </span>
+        )}
+        {detail && tab === 'grid' && <span className="status-sep">{detail.table.name}</span>}
+        {page && tab === 'grid' && (
+          <span className="status-sep">
+            Page {page.page} · {page.rows.length} rows{page.hasMore ? ' · more available' : ''}
+            {typeof page.durationMs === 'number' ? ` · ${page.durationMs} ms` : ''}
+          </span>
+        )}
+        <span className="sp" />
+        {busy && <span className="status-busy" role="status">Working…</span>}
+        {pendingCount > 0 && <span className="status-pending">{pendingCount} pending change{pendingCount === 1 ? '' : 's'}</span>}
+        <span className="status-sep">{profiles.length} profile{profiles.length === 1 ? '' : 's'}</span>
+      </footer>
 
       {longEdit && (longEdit.isJson ? (
         <JsonEditDrawer

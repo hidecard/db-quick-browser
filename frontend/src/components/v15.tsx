@@ -149,7 +149,7 @@ export function CsvImportModal({
       </div>
       {readOnly && <div className="warn-banner">🔒 Read-only connection — you can preview, but importing is disabled.</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
-      {!preview && <p className="hint">CSV file ရွေးပါ — preview, column mapping နဲ့ target table ကို ဒီမှာ စစ်ပြီးမှ import လုပ်မယ်။</p>}
+      {!preview && <p className="hint">Choose a CSV file — you will review the preview, column mapping, and target table here before importing.</p>}
 
       {preview && (
         <>
@@ -416,7 +416,7 @@ export function ErdView({
   const matches = (name: string) => !q || name.toLowerCase().includes(q);
   const zoom = (factor: number) => setView((v) => ({ ...v, k: Math.min(2.5, Math.max(0.15, v.k * factor)) }));
 
-  if (!session) return <p className="hint big">အရင် connection တစ်ခု ချိတ်ပါ — ERD က ချိတ်ထားတဲ့ DB ရဲ့ table / foreign-key graph ကို ပြမယ်။</p>;
+  if (!session) return <p className="hint big">Connect to a database first — the ERD shows the table and foreign-key graph of the connected database.</p>;
   return (
     <section aria-label="Entity relationship diagram">
       <div className="toolbar">
@@ -615,7 +615,7 @@ export function CompareView({
         Review it, then run it yourself in the SQL tab if you decide to.
         Destructive drops are comments only.
       </div>
-      {profiles.length === 0 && <p className="hint">Profile အရင် ထည့်ပါ — compare လုပ်ဖို့ connection နှစ်ခု လိုတယ်။</p>}
+      {profiles.length === 0 && <p className="hint">Add profiles first — comparing schemas needs two connections.</p>}
       <div className="toolbar" style={{ alignItems: 'flex-end' }}>
         {profileSelect('A — source (desired schema)', aId, setAId)}
         <span aria-hidden="true" style={{ paddingBottom: 10 }}>→</span>

@@ -7,7 +7,7 @@
 
 A fast, safe-by-default **local database quick-browser** for SQLite,
 MySQL and PostgreSQL — built with **Go + Wails v2** and a
-**React + TypeScript** UI. Made for daily quick use: open a database,
+**React + TypeScript** UI (English interface). Made for daily quick use: open a database,
 browse tables, run a query, get out. Not a DBeaver clone.
 
 > **Status: Phases 1–4 + v1.5 + Phase 6 extras are done**
