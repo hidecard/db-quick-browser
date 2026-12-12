@@ -1,6 +1,6 @@
 # Homebrew formula for the dbqb CLI companion (tap-ready).
 #
-# PLACEHOLDERS: 0.8.0 and 2757a0e06a6387e79f051792ae1173948b73ed4cde7d1dff18717ed5decab81c are
+# PLACEHOLDERS: 0.9.0 and 361720812d8bd52d8dab776b90938c45e9b524b18f89be656d242ebbcb4fb4cb are
 # filled by scripts/update-packaging.sh from the GitHub release assets.
 # Do not publish this file with placeholders still in it.
 #
@@ -10,9 +10,9 @@
 class Dbqb < Formula
   desc "Command-line companion for DB Quick-Browser (shares profiles, keyring secrets and safety guards)"
   homepage "https://github.com/hidecard/db-quick-browser"
-  version "0.8.0"
+  version "0.9.0"
   url "https://github.com/hidecard/db-quick-browser/releases/download/v#{version}/dbqb_#{version}_macos_universal"
-  sha256 "2757a0e06a6387e79f051792ae1173948b73ed4cde7d1dff18717ed5decab81c"
+  sha256 "361720812d8bd52d8dab776b90938c45e9b524b18f89be656d242ebbcb4fb4cb"
   license "MIT"
 
   def install

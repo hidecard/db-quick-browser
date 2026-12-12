@@ -1,10 +1,10 @@
 # Winget installer manifest.
-# PLACEHOLDERS: 0.8.0 and cabf0265a9c0d6343a1b59e89df963ab5a03517734a475070e9a02ea42593d67 are
+# PLACEHOLDERS: 0.9.0 and 52d5756a07952cbba39e0b7afc11f7870fce7163d8ec1a26924433e0a321888d are
 # filled by scripts/update-packaging.sh from the GitHub release
 # assets. The release installer is an NSIS installer (silent: /S).
 # Builds are currently unsigned, so SmartScreen may warn on first run.
 PackageIdentifier: hidecard.DBQuickBrowser
-PackageVersion: 0.8.0
+PackageVersion: 0.9.0
 InstallerType: nullsoft
 Scope: user
 InstallModes:
@@ -16,7 +16,7 @@ InstallerSwitches:
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/hidecard/db-quick-browser/releases/download/v0.8.0/db-quick-browser_0.8.0_windows_amd64_installer.exe
-    InstallerSha256: cabf0265a9c0d6343a1b59e89df963ab5a03517734a475070e9a02ea42593d67
+    InstallerUrl: https://github.com/hidecard/db-quick-browser/releases/download/v0.9.0/db-quick-browser_0.9.0_windows_amd64_installer.exe
+    InstallerSha256: 52d5756a07952cbba39e0b7afc11f7870fce7163d8ec1a26924433e0a321888d
 ManifestType: installer
 ManifestVersion: 1.6.0

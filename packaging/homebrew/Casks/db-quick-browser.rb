@@ -1,6 +1,6 @@
 # Homebrew Cask for the DB Quick-Browser desktop app (tap-ready).
 #
-# PLACEHOLDERS: 0.8.0 and 1714af68a353ce867d8f7a105c9ec0b604048f916db84d15a40f4aa339dc6756 are filled by
+# PLACEHOLDERS: 0.9.0 and ed9272d5a3405ea074e6f067b17f93bf73235b8429cbd0207103b81992ae77d1 are filled by
 # scripts/update-packaging.sh from the GitHub release assets. Do not
 # publish this file with placeholders still in it.
 #
@@ -13,8 +13,8 @@
 # still needs right-click -> Open (see docs/PACKAGING.md for the
 # Developer ID + notarization steps only the owner can do).
 cask "db-quick-browser" do
-  version "0.8.0"
-  sha256 "1714af68a353ce867d8f7a105c9ec0b604048f916db84d15a40f4aa339dc6756"
+  version "0.9.0"
+  sha256 "ed9272d5a3405ea074e6f067b17f93bf73235b8429cbd0207103b81992ae77d1"
 
   url "https://github.com/hidecard/db-quick-browser/releases/download/v#{version}/db-quick-browser_#{version}_macos_app.zip"
   name "DB Quick-Browser"
