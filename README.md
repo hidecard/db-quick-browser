@@ -6,30 +6,54 @@
 ![License](https://img.shields.io/badge/license-TBD-lightgrey)
 
 A fast, safe-by-default **local database quick-browser** for SQLite,
-MySQL, PostgreSQL and SQL Server (plus Redis/MongoDB browsers and
-Parquet/CSV/JSON file-query mode in the backend, frontend wiring
-pending) — built with **Go + Wails v2** and a
-**React + TypeScript** UI (English interface). Made for daily quick
-use: open a database, browse tables, run a query, get out. Not a
-DBeaver clone.
+MySQL, PostgreSQL and SQL Server, with standalone Redis and MongoDB
+browsers and a Parquet/CSV/JSON data-file query mode — built with
+**Go + Wails v2** and a **React + TypeScript** UI (English
+interface), plus a pure-Go `dbqb` command-line companion. Made for
+daily quick use: open a database, browse tables, run a query, get
+out. Not a DBeaver clone.
 
-> **Status: v0.6.0 released — Phase 8 power tools** (data
-> diff + sync, migration generator, ERD PNG/SVG export, anonymize
-> copy, scheduled export, history analytics, column pin + row
-> bookmarks, connection groups, extra themes, Vim keybindings).
+> **Status: v0.6.0 is the latest release; Phase 9 is on `main`,
+> unreleased** (version stays 0.6.0 in code until the next release
+> bump). Phase 9 adds the **Explore** tab (global search, data
+> quality, schema docs, SQL notebooks, formatter/linter, offline
+> geo map, pgvector similarity, saved-query Git sync, Redis/MongoDB
+> browsers, data files, performance dashboard, users/grants), the
+> SQL Server dialect, the `dbqb` CLI, first-run onboarding, a
+> decluttered toolbar/sidebar (rarely-used actions under **More**)
+> and code-splitting (initial JS 1013 → 829 kB). Grab it from the
+> latest [Build artifacts](#download) until the next tagged release.
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
 <img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
+
+## Supported databases & data files
+
+| Driver | Browse / query | Read-only guarantee | Honest limits |
+|---|---|---|---|
+| **SQLite** | Full: grid, SQL, editing, designer, backup/restore | `mode=ro` + `PRAGMA query_only=ON` (session layer) | Single file; some alters refused with a reason (e.g. add FK to existing table) |
+| **MySQL / MariaDB** | Full, incl. SSH tunnel + TLS | `SET SESSION TRANSACTION READ ONLY` on every pooled connection | Verified live on MariaDB 10.11; Oracle MySQL not yet exercised |
+| **PostgreSQL** | Full, incl. SSH tunnel, TLS, schema, PostGIS geo + pgvector in Explore | `default_transaction_read_only=on` | Verified live on PostgreSQL 16.16 (earlier phases) |
+| **SQL Server** | Grid, SQL, editing, designer via the SQL dialect (`[ident]` quoting, `@pN`, OFFSET/FETCH, `sys.*` introspection, default schema `dbo`), SSH tunnel | UI + backend layers, plus best-effort `ApplicationIntent=ReadOnly` — **T-SQL has no session read-only switch**, so use a SELECT-only login for a hard guarantee | No live SQL Server in the build VM yet (env-gated tests written); backup/restore/EXPLAIN coverage is thinner than PG/MySQL |
+| **Redis** | Standalone browser in Explore: SCAN pages with type/TTL, capped string/hash/list/set/zset values, confirmed set/delete/TTL | Mutations rejected on read-only profiles + confirm + audit log | No SQL session, no grid/SQL tabs, no SSH tunnel; TLS only when mode is `required`; no live server verified yet |
+| **MongoDB** | Standalone browser in Explore: collections + estimated counts, extended-JSON find (cap 200), confirmed insert/update/delete | Same as Redis | No SQL session, no SSH tunnel; TLS only when `required`; authSource = database or `admin`; no live server verified yet |
+| **Data files** (Parquet / CSV / JSON) | Open a file → imported into a temporary read-only SQLite profile, then grid + SQL as usual | Temporary profile is read-only | This is an import (cap 500,000 rows, truncation reported), **not** native DuckDB — DuckDB's Go driver needs CGO and this build is pure Go; temp files are left for OS cleanup |
+| Oracle | — | — | **Roadmap, deferred:** `go-ora` is pure Go, but there is no Oracle server here to verify introspection/paging/read-only against, and an unverified dialect would break the safety story |
+| DuckDB (native) | — | — | **Roadmap, deferred:** needs CGO; file-query mode above is the substitute |
 
 ## Features
 
 ### Connect
 
 - **Connection profiles** — SQLite files (native picker or drag &
-  drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
-  database/user, PG schema, TLS disable/preferred/required + custom
-  CA). Recent connections sort first; the last session
+  drop a `.db` onto the window), MySQL, PostgreSQL, SQL Server,
+  Redis and MongoDB (host/port/database/user with per-driver default
+  ports 3306/5432/1433/6379/27017, PG/SQL Server schema, TLS
+  disable/preferred/required + custom CA). The form splits into
+  **Basic / Advanced** (TLS, schema, timeouts and SSH collapsed under
+  Advanced; Redis shows a DB-index field, MongoDB its database).
+  Recent connections sort first; the last session
   (profile/table/tab) restores on startup — remote databases never
   auto-connect, local SQLite does. Test Connection reports server
   version, duration and read-only state.
@@ -41,10 +65,12 @@ DBeaver clone.
 - **Connection groups & tags** — group profiles (Local / Staging /
   Prod / custom) with a per-group color, filter the sidebar by
   group, move a profile by editing its group (with suggestions).
-- **SSH tunnel** — MySQL/PostgreSQL through a bastion host (key file
+- **SSH tunnel** — MySQL/PostgreSQL/SQL Server through a bastion host
+  (key file
   or password auth, password in the OS keyring), host-key verification
   against `~/.ssh/known_hosts` (strict, or accept-new TOFU; a changed
-  key is always rejected). TLS-required MySQL still verifies against
+  key is always rejected; Redis/MongoDB have no SSH tunnel and the
+  form says so). TLS-required MySQL still verifies against
   the real hostname. Passphrase-protected keys are not supported yet
   (clear error).
 - **Passwords in the OS keyring** — Windows Credential Manager /
@@ -205,28 +231,52 @@ DBeaver clone.
   (sidebar drawer, full-screen modal sheets, priority status bar),
   focus-visible outlines, modal focus trap, grid arrow-key
   navigation, aria labels, reduced-motion support, toasts.
-- **Explore tab + more databases (Phase 9)** — one tab for global
-  search (Ctrl+Shift+F), data quality, schema docs, SQL notebooks
-  (.dbqnb), format & lint, offline geo map, vector similarity,
-  saved-query Git sync, Redis/MongoDB browsers, Parquet/CSV/JSON
-  data files, performance dashboard and users/grants. SQL
-  Server dialect (bracket quoting, `@pN` placeholders, OFFSET/FETCH
-  paging, `sys.*` introspection, schema default `dbo`; T-SQL has no
-  session read-only switch, so read-only relies on the UI + backend
-  layers plus `ApplicationIntent=ReadOnly` — use a SELECT-only login
-  for a hard guarantee); standalone **Redis** browser (SCAN pages
-  with type/TTL, capped string/hash/list/set/zset values, confirmed
-  set/delete/TTL) and **MongoDB** browser (collections, extended-JSON
-  find capped at 200, confirmed insert/update/delete) — both
-  profile-based and stateless, read-only profiles rejected,
-  mutations audit-logged; **file-query mode** imports
-  Parquet/CSV/JSON into a temporary read-only SQLite profile (cap
-  500,000 rows) — the honest DuckDB substitute, since DuckDB's Go
-  driver needs CGO and this build is pure Go; **performance
-  dashboard** + **user/grants viewer** bindings (SELECT-only catalog
-  reads, unavailable numbers reported as n/a with notes).
+- **Onboarding + declutter** — first-run 3-step guide (Connect →
+  Browse → Query/Explore, dismissible, reopenable from `Ctrl+K`);
+  grid toolbar keeps the daily actions visible and moves the rest
+  (code gen, indexes, designer, import, fake data, backup/restore,
+  quality) under a **More** menu; duplicate sidebar actions removed;
+  **Settings search** with Appearance / Query & safety / Updates /
+  Editor sections. Explore, Power, ERD, Compare and the heavy modals
+  load on demand (initial JS 1013 → 829 kB, gzip 319 → 266 kB).
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs
   against in-memory sample data for design preview.
+
+### Explore
+
+One tab, 13 sections, each with a connect-first empty state,
+confirm-gated mutations, read-only disabling and plain-language
+backend messages with a next step:
+
+- **Global search** (`Ctrl+Shift+F`) — find a text value in every
+  table (views skipped; caps 200 tables / 50 columns / 500 hits,
+  cancellable, 60s timeout); click a hit to open the table.
+- **Data quality** — per-table NULL/empty %, duplicate groups,
+  orphan-FK counts, email/phone pattern sample; JSON/CSV export.
+- **Schema docs** — one-click Markdown or self-contained HTML
+  documentation (tables, columns, indexes, FKs, embedded ERD SVG).
+- **SQL notebook** — `.dbqnb` files of markdown + SQL cells; run
+  cells against the connected profile, export HTML.
+- **Format & lint** — SQL formatter (keyword casing, clause layout;
+  also a Format button in the SQL runner) + linter (7 rules).
+- **Geo map** — WKT/EWKT/GeoJSON geometry (incl. PostGIS
+  `ST_AsText`) drawn on an offline SVG map — no map tiles, no
+  network.
+- **Vector similarity** — pgvector-style nearest neighbours
+  (cosine/L2 computed in Go over a capped 5,000-row scan) from a
+  query vector or a reference row.
+- **Saved-query Git sync** — keep saved queries as `.sql` files in a
+  Git repo: status, init, pull `--ff-only`, push (never forced),
+  import upserts by name.
+- **Redis / MongoDB browsers** and **data files** (Parquet/CSV/JSON)
+  — see the [drivers table](#supported-databases--data-files) for
+  scope and limits.
+- **Performance dashboard** — database/table sizes, connections,
+  uptime, cache and slow queries where the server exposes them;
+  unavailable numbers show as n/a with a note, never invented.
+- **Users & grants** — read-only viewer (PG roles + grant summary,
+  MySQL users + `SHOW GRANTS`, SQL Server principals/permissions;
+  SQLite honestly n/a).
 
 ## Command-line companion (`dbqb`)
 
@@ -235,8 +285,8 @@ DBeaver clone.
 or `$DBQB_DATA_DIR`), passwords (same OS keyring / encrypted
 fallback, never printed), SSH tunnels and safety guards. CI builds
 it next to the desktop app (`dbqb_<version>_<os>` in the same
-artifacts/release assets); from
-source: `go build -o dbqb ./cmd/dbqb`.
+artifacts, and in release assets **from the next release** — v0.6.0
+predates the CLI); from source: `go build -o dbqb ./cmd/dbqb`.
 
 ```bash
 dbqb profiles list                       # id/name/driver/host/database/group/read-only
@@ -321,7 +371,8 @@ Prebuilt binaries are produced by GitHub Actions for every push to
 
 - **Releases** (tagged versions, latest **v0.6.0**):
   https://github.com/hidecard/db-quick-browser/releases
-- **Latest build artifacts** (any push, incl. Phase 8 power tools):
+- **Latest build artifacts** (any push, incl. unreleased Phase 9 +
+  the `dbqb` CLI):
   open the
   [Build workflow](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml),
   pick a successful run, download the artifact for your OS.
@@ -331,7 +382,7 @@ Prebuilt binaries are produced by GitHub Actions for every push to
 | Windows (amd64) | `db-quick-browser_<version>_windows_amd64_installer.exe` (NSIS installer), `db-quick-browser_<version>_windows_amd64.exe` (portable) |
 | Linux (amd64) | `db-quick-browser_<version>_amd64.deb` (Debian/Ubuntu), `db-quick-browser_<version>_linux_amd64.tar.gz` |
 | macOS (universal) | `db-quick-browser_<version>_macos.dmg` (Apple Silicon + Intel), `db-quick-browser_<version>_macos_app.zip` |
-| CLI (all platforms) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
+| CLI (all platforms, **from the next release**; in Build artifacts now) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
 
 Install per OS:
 
@@ -411,9 +462,13 @@ Frontend (React + TypeScript)
 internal/app        Wails bound methods, session registry, error mapping,
                     preview-token applies, export scheduler ticker
    ├── internal/drivers   Dialect interface + SQLite/MySQL/PostgreSQL/SQL Server
+   ├── internal/connect   Shared profile -> connection plumbing (SSH open/validate)
+   ├── internal/phase9    Global search, data quality, schema docs, notebooks,
+   │                      SQL format/lint, geo parsing, pgvector, Git sync
    ├── internal/nosql     Redis + MongoDB standalone browsers (stateless)
    ├── internal/filequery Parquet/CSV/JSON -> temp SQLite file-query mode
    ├── internal/perfstats Performance dashboard + user/grants viewer
+   ├── internal/cli       dbqb command-line companion (cmd/dbqb entry)
    ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
@@ -435,17 +490,21 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/updatecheck GitHub Releases update check (throttled)
    ├── internal/storage   app.db: profiles, history, audit, settings,
    │                      schedules, bookmarks (schema v6)
+   ├── internal/jsonutil  Shared JSON helpers
+   ├── internal/version   Single version constant (0.6.0 until release bump)
    └── internal/model     DTOs + AppError (the binding contract)
 ```
 
 ```text
 main.go                  Wails entry, embeds frontend/dist
+cmd/dbqb/                dbqb CLI entry point
 wails.json               Wails project config
 build/appicon.png        App icon (1024×1024)
 build/linux/             .desktop entry for the .deb package
 scripts/                 package-deb.sh / package-dmg.sh
-frontend/src/            React UI (App.tsx, components/, lib/api.ts
-                         binding + browser mock, styles.css themes)
+frontend/src/            React UI (App.tsx, components/ incl. lazy
+                         phase6/7/8/9 chunks, lib/api.ts binding +
+                         browser mock, styles.css themes)
 SPEC.md                  Full design spec (features, flow, build order)
 TODO.md                  Phase checklist
 ui-preview.html          Standalone interactive UI preview (sample data)
@@ -456,7 +515,12 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 Verified in the build environment (Go 1.27.5, Node 24):
 
 - `gofmt` / `go vet ./...` — clean
-- `go test ./...` — all packages pass. Phase 8 adds data-diff +
+- `go test ./...` — **228 tests pass across 26 packages, 0 failures**
+  (Phase 9 final check). Phase 9 adds global-search/quality/docs/
+  notebook/format-lint/geo/vector/Git-sync unit tests, SQL Server
+  dialect golden tests, Redis/MongoDB/file-query/perf/grants tests
+  with fakes + temp SQLite, CLI tests against a temp data dir, and
+  app-level Explore flows on SQLite. Phase 8 adds data-diff +
   sync-SQL generation, migration generation (SQL/Laravel/Goose/
   golang-migrate), anonymize masking consistency, schedule next-run
   math, history analytics aggregation, ERD SVG generation, and an
@@ -472,21 +536,30 @@ Verified in the build environment (Go 1.27.5, Node 24):
   (MySQL-compatible; Oracle MySQL not yet exercised) — connect,
   introspection, grid, SQL runner, layer-3 read-only refusal,
   mutations with rollback, dumps content-checked.
-- `npm run build` — TypeScript clean, Vite production build succeeds.
+- `npm run build` — TypeScript clean, Vite production build succeeds:
+  initial JS **828.8 kB** (gzip 266.0 kB) + lazy Explore chunk
+  53.0 kB (gzip 14.2 kB) and Power/ERD/Compare/modal chunks on demand.
+- `dbqb` smoke: `dbqb version` → `dbqb 0.6.0`; `dbqb help` /
+  `dbqb help query` verified against this README's CLI section.
 - Headless Chromium drive-through of the browser mock at 390px and
-  1280px: grid + all Power tools sections, no horizontal overflow.
+  1280px: grid + all Power tools sections, no horizontal overflow;
+  `ui-preview.html` spot-checked at 390px for the Phase 9 tab.
 
 **Not verified yet:** launching the actual Wails desktop window (no
 display in the build VM) and the JS bridge in a live shell, native
 file/folder/save dialogs and progress events, a real OS keyring (VM
 has no Secret Service; encrypted-file fallback ran), TLS handshakes
-against a TLS-enabled server, Oracle MySQL, Phase 7/8 features live
-on PostgreSQL/MySQL (SQLite-live + unit/mock verified), scheduled
-export firing from the desktop app over time, ERD PNG rendering in
-WebView, Vim mode in the real editor, and Windows/macOS packaged
-builds on real machines (unsigned; SmartScreen/Gatekeeper warnings
-expected). First real-machine run is the check for all of these —
-please report anything that breaks with a screenshot.
+against a TLS-enabled server, Oracle MySQL, Phase 7/8/9 features live
+on PostgreSQL/MySQL (SQLite-live + unit/mock verified), **live SQL
+Server / Redis / MongoDB** (no servers in the build VM; env-gated
+tests `DBQB_TEST_MSSQL_DSN` / `DBQB_TEST_REDIS_ADDR` /
+`DBQB_TEST_MONGO_URI` are written and ready), PostGIS/pgvector
+against a real extension install, scheduled export firing from the
+desktop app over time, ERD PNG rendering in WebView, Vim mode in the
+real editor, and Windows/macOS packaged builds (incl. `dbqb`
+binaries) on real machines (unsigned; SmartScreen/Gatekeeper
+warnings expected). First real-machine run is the check for all of
+these — please report anything that breaks with a screenshot.
 
 ## License
 

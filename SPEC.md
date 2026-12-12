@@ -213,3 +213,24 @@ changes), seeded fake-data generator (FK sampling, Myanmar lists),
 BYOK AI SQL assistant (OpenAI-compatible incl. local endpoints; key in
 secret store only; schema metadata + question sent, never row data;
 generated SQL previewed, never auto-run).
+
+## Phase 9 note (2026-12-12)
+
+Explore tab (13 sections): global search (Ctrl+Shift+F), data-quality
+report, schema docs (Markdown/HTML + ERD), SQL notebooks (.dbqnb),
+SQL formatter/linter, offline geo SVG map (WKT/GeoJSON/PostGIS),
+pgvector similarity (Go-side cosine/L2, capped scan), saved-query
+Git sync (ff-only pull, never forced). New drivers: SQL Server
+dialect (read-only layers 1-2 + best-effort ApplicationIntent —
+T-SQL has no session read-only switch), standalone Redis and MongoDB
+browsers (stateless, no SQL session/SSH, confirm + audit mutations),
+Parquet/CSV/JSON file-query into a temp read-only SQLite profile
+(honest DuckDB substitute; DuckDB needs CGO, build is pure Go).
+Performance dashboard + users/grants viewer (n/a reported, never
+invented). `dbqb` CLI companion shares profiles/keyring/guards with
+the desktop app; CI builds it per OS. Onboarding, decluttered
+toolbar (More menu), settings search, code-splitting (initial JS
+1013 -> 829 kB). Oracle deferred: pure-Go go-ora exists but no
+server to verify against. Live SQL Server/Redis/MongoDB unverified
+(env-gated tests written). Version stays 0.6.0 until the next
+release bump (v0.7.0 decision pending).

@@ -134,3 +134,18 @@
 
 - Oracle: deferred. `sijms/go-ora/v2` is a pure-Go driver (no CGO / no Oracle Instant Client), so it is technically addable, but it is a large third-party protocol implementation with its own type/TNS/wallet surface and this project has no Oracle server to verify introspection, paging, read-only behaviour or error mapping against. Adding an unverified dialect would break the safety story; revisit when a test Oracle instance (e.g. Oracle XE/Free in Docker) is available to run env-gated live tests like the other drivers.
 - DuckDB: not added — its Go driver requires CGO; file-query mode above is the pure-Go substitute.
+
+## Phase 9 — Group E docs, preview, full verification
+
+- [x] README full Phase 9 update (Explore/Power/CLI feature areas, supported-drivers table with honest per-driver limits, Ctrl+Shift+F shortcut, `dbqb` binaries noted as from-the-next-release, architecture packages incl. phase9/cli/connect, verification + unverified status; version examples stay 0.6.0 — no bump, no tag/release)
+- [x] ui-preview.html Explore tab (search, quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding, decluttered toolbar; sample data labeled, 1280/768/390 toggle kept)
+- [x] SPEC.md Phase 9 addendum (brief; original spec untouched)
+- [x] Full verification: `gofmt -l` clean, `go vet ./...` clean, `go test ./...` 228 tests / 26 packages pass, `npm run build` clean (initial JS 828.8 kB, gzip 266.0 kB; Explore chunk 53.0 kB lazy), `dbqb version`/`help` smoke, preview 390px overflow spot-check
+- [ ] Release v0.7.0 (version bump + `v0.7.0` tag) — Smith decides; not tagged in Phase 9
+- [ ] Phase 9 UX in the real Wails window on a desktop machine (all tabs incl. Explore, onboarding, More menu, settings search)
+
+## Roadmap — deferred / unverified (Phase 9 close-out)
+
+- Oracle driver: deferred (see above — pure-Go `go-ora` exists, no server to verify against; revisit with Oracle XE/Free test instance).
+- Native DuckDB: deferred (CGO); Parquet/CSV/JSON file-query into temp SQLite is the substitute.
+- Live-server verification still owed: SQL Server, Redis, MongoDB (env-gated tests written), PostGIS/pgvector extensions, Oracle MySQL, TLS-enabled server, real SSH host, real OS keyring, Windows/macOS packaged builds + `dbqb` binaries on real machines.
