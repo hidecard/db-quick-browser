@@ -102,6 +102,7 @@ export interface SqlWorkspaceProps {
   columnsByTable: Record<string, string[]>;
   savedQueries: SavedQuery[];
   dark: boolean;
+  vimMode?: boolean;
   onEnsureSession(profileId: number): Promise<SessionInfo | null>;
   onSavedChanged(): void;
   onSchemaChanged(sess: SessionInfo): void;
@@ -112,7 +113,7 @@ export interface SqlWorkspaceProps {
 }
 
 export default function SqlWorkspace(props: SqlWorkspaceProps) {
-  const { session, profiles, tables, columnsByTable, savedQueries, dark } = props;
+  const { session, profiles, tables, columnsByTable, savedQueries, dark, vimMode } = props;
   const [tabs, setTabs] = useState<QueryTab[]>([]);
   const [activeId, setActiveId] = useState('');
   const [results, setResults] = useState<Record<string, StatementResult[]>>({});
@@ -521,6 +522,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         onRun={() => void runStatementUnderCursor()}
         driver={driver}
         dark={dark}
+        vimMode={vimMode}
         schema={columnsByTable}
         tables={tables.map((t) => t.name)}
       />

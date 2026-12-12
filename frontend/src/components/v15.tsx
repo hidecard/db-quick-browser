@@ -456,6 +456,43 @@ export function ErdView({
         <button className="btn" aria-label="Zoom in" onClick={() => zoom(1.25)}>＋</button>
         <button className="btn" onClick={() => setView({ x: 0, y: 0, k: 1 })}>Reset view</button>
         <button className="btn" disabled={loading} onClick={load}>{loading ? 'Loading…' : '↻ Reload'}</button>
+        <button className="btn" disabled={!erd} title="Export ERD as SVG file" onClick={() => {
+          const dark = document.documentElement.dataset.theme !== 'light'
+            && document.documentElement.dataset.theme !== 'solarized-light';
+          void api.ExportERD(session.id, dark)
+            .then((r) => api.SaveTextFile(r.filename, r.svg))
+            .catch((e) => setError(errorMessage(e)));
+        }}>⬇ SVG</button>
+        <button className="btn" disabled={!erd} title="Copy ERD SVG to clipboard" onClick={() => {
+          const dark = document.documentElement.dataset.theme !== 'light'
+            && document.documentElement.dataset.theme !== 'solarized-light';
+          void api.ExportERD(session.id, dark)
+            .then((r) => navigator.clipboard.writeText(r.svg))
+            .catch((e) => setError(errorMessage(e)));
+        }}>Copy SVG</button>
+        <button className="btn" disabled={!erd} title="Export ERD as PNG image" onClick={() => {
+          const dark = document.documentElement.dataset.theme !== 'light'
+            && document.documentElement.dataset.theme !== 'solarized-light';
+          void api.ExportERD(session.id, dark).then((r) => {
+            const img = new Image();
+            img.onload = () => {
+              const canvas = document.createElement('canvas');
+              canvas.width = r.width * 2; canvas.height = r.height * 2;
+              const ctx = canvas.getContext('2d');
+              if (!ctx) return;
+              ctx.scale(2, 2); ctx.drawImage(img, 0, 0);
+              canvas.toBlob((blob) => {
+                if (!blob) return;
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'erd-diagram.png';
+                a.click();
+                URL.revokeObjectURL(a.href);
+              }, 'image/png');
+            };
+            img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.svg);
+          }).catch((e) => setError(errorMessage(e)));
+        }}>⬇ PNG</button>
       </div>
       {error && <div className="error-box" role="alert">{error}</div>}
       {erd && (erd.truncated || erd.tables.length > MAX_NODES) && (

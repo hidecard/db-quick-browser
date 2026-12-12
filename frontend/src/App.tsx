@@ -24,6 +24,7 @@ import { AISettingsSection, FakeDataModal, JsonEditDrawer } from './components/p
 import {
   DesignerModal, IndexAdvisorModal, RestoreModal, UpdateBanner, UpdateSettingsSection,
 } from './components/phase7';
+import { PowerView } from './components/phase8';
 
 interface NavEntry {
   table: string;
@@ -36,7 +37,7 @@ interface NavEntry {
 
 type PreviewSource = 'pending' | 'delete' | 'insert';
 
-type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare';
+type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power';
 
 const emptyProfile = (): Profile => ({
   id: 0, name: '', driver: 'sqlite', path: '', host: '', port: 0,
@@ -204,6 +205,7 @@ export default function App() {
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [compareOpened, setCompareOpened] = useState(false);
   const [tableSearch, setTableSearch] = useState('');
+  const [groupFilter, setGroupFilter] = useState('');
   const [tableCap, setTableCap] = useState(200);
   const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
@@ -271,7 +273,9 @@ export default function App() {
     }
   }, []);
 
-  const dark = settings.theme === 'dark' || (settings.theme !== 'light' && systemDark);
+  const darkThemes = ['dark', 'dracula', 'nord', 'solarized-dark'];
+  const dark = darkThemes.includes(settings.theme)
+    || (settings.theme === 'system' && systemDark);
   const sessionProfile = profiles.find((p) => p.id === session?.profileId);
   const isProd = sessionProfile?.color === 'prod';
 
@@ -283,9 +287,10 @@ export default function App() {
 
   // Theme + grid font apply.
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.dataset.theme =
+      settings.theme === 'system' ? (dark ? 'dark' : 'light') : settings.theme;
     document.documentElement.style.setProperty('--grid-font', `${settings.gridFontSize}px`);
-  }, [dark, settings.gridFontSize]);
+  }, [dark, settings.gridFontSize, settings.theme]);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -1106,6 +1111,7 @@ export default function App() {
       else setError('Open a table first to generate fake data');
     } else if (id === 'erd') changeTab('erd');
     else if (id === 'compare') { setCompareOpened(true); changeTab('compare'); }
+    else if (id === 'power') changeTab('power');
     else if (id === 'settings') setShowSettings(true);
     else if (id === 'shortcuts') setShowShortcuts(true);
     else if (id === 'refresh') void refreshSchema();
@@ -1176,6 +1182,7 @@ export default function App() {
         <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'} onClick={() => changeTab('sql')}>&lt;/&gt; SQL Runner</button>
         <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'} onClick={() => changeTab('erd')}>⬡ ERD</button>
         <button className={tab === 'compare' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'compare'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
+        <button className={tab === 'power' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'power'} onClick={() => changeTab('power')}>🚀 Power tools</button>
         <button className={tab === 'conn' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'conn'} onClick={() => changeTab('conn')}>⚡ Connections</button>
       </nav>
 
@@ -1183,8 +1190,17 @@ export default function App() {
         {!sideCollapsed && <div className="side-backdrop" aria-hidden="true" onClick={() => setSideCollapsed(true)} />}
         <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
           <h4>CONNECTIONS</h4>
+          {[...new Set(profiles.map((p) => p.group).filter(Boolean))].length > 0 && (
+            <select className="search side-search" aria-label="Filter by group" value={groupFilter}
+              onChange={(e) => setGroupFilter(e.target.value)}>
+              <option value="">All groups</option>
+              {[...new Set(profiles.map((p) => p.group).filter(Boolean))].map((g) => (
+                <option key={g} value={g}>{g}</option>
+              ))}
+            </select>
+          )}
           {profiles.length === 0 && <p className="hint">No profiles yet — add one in the Connections tab.</p>}
-          {profiles.map((p) => (
+          {profiles.filter((p) => !groupFilter || p.group === groupFilter).map((p) => (
             <div
               key={p.id}
               className={
@@ -1200,7 +1216,7 @@ export default function App() {
               <span>{driverIcon(p.driver)}</span>
               <span className="conn-name">
                 {p.name}
-                {p.group && <span className="conn-group">{p.group}</span>}
+                {p.group && <span className="conn-group" style={settings.groupColors?.[p.group] ? { borderColor: settings.groupColors[p.group], color: settings.groupColors[p.group] } : undefined}>{p.group}</span>}
               </span>
               <span className="conn-pills">
                 <DriverPill driver={p.driver} />
@@ -1458,13 +1474,24 @@ export default function App() {
                           )}
                           <th className="row-actions" title="Row actions"> </th>
                           {page.columns.map((c, ci) => (
-                            <th key={c.name} className={ci === 0 ? 'col-first' : undefined} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
+                            <th key={c.name} className={[ci === 0 ? 'col-first' : '', (settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? 'col-pinned' : ''].join(' ')} onClick={() => onSort(c.name)} title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
                               {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
                               {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
                               <button
                                 className="col-info" title={`Column stats for ${c.name}`} aria-label={`Column stats for ${c.name}`}
                                 onClick={(e) => { e.stopPropagation(); setStatsColumn(c.name); }}
                               >ⓘ</button>
+                              <button
+                                className="col-info" aria-label={`Pin column ${c.name}`}
+                                title={(settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? 'Unpin column' : 'Pin (freeze) column left'}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const key = `${session?.profileId}:${detail.table.name}`;
+                                  const cur = settings.pinnedColumns?.[key] ?? [];
+                                  const next = cur.includes(c.name) ? cur.filter((x) => x !== c.name) : [...cur, c.name];
+                                  saveSettings({ ...settings, pinnedColumns: { ...settings.pinnedColumns, [key]: next } });
+                                }}
+                              >{(settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? '📌' : '📍'}</button>
                             </th>
                           ))}
                         </tr>
@@ -1530,6 +1557,19 @@ export default function App() {
                                 >
                                   🔗
                                 </button>
+                                <button
+                                  className="btn" disabled={detail.keyColumns.length === 0 || !session}
+                                  aria-label="Bookmark row" title="Bookmark this row (Power tools → Bookmarks)"
+                                  onClick={() => {
+                                    if (!session) return;
+                                    void api.AddBookmark({
+                                      id: 0, profileId: session.profileId, table: detail.table.name,
+                                      key: rowKey, label: rowKey.map((k) => `${k.column}=${k.value.value}`).join(', '),
+                                      createdAt: '',
+                                    }).then(() => setNotice('Row bookmarked — see Power tools → Bookmarks.'))
+                                      .catch((e) => setError(errorMessage(e)));
+                                  }}
+                                >🔖</button>
                               </td>
                               {row.map((cell, j) => {
                                 const col = page.columns[j];
@@ -1559,6 +1599,7 @@ export default function App() {
                                     onFocus={() => setFocusCell({ r: i, c: j })}
                                     className={[
                                       j === 0 ? 'col-first' : '',
+                                      (settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(col.name) ? 'col-pinned' : '',
                                       col.pk ? 'pk' : '',
                                       pend ? 'pending' : '',
                                       ['int', 'float', 'decimal'].includes(display.kind) ? 'cell-num' : '',
@@ -1681,6 +1722,7 @@ export default function App() {
               columnsByTable={columnsByTable}
               savedQueries={savedQueries}
               dark={dark}
+              vimMode={settings.vimMode}
               onEnsureSession={ensureSession}
               onSavedChanged={() => void refreshSaved()}
               onSchemaChanged={(sess) => {
@@ -1703,6 +1745,12 @@ export default function App() {
             <div style={{ display: tab === 'compare' ? 'block' : 'none' }}>
               <CompareView profiles={profiles} session={session} onError={setError} />
             </div>
+          )}
+
+          {tab === 'power' && (
+            <PowerView profiles={profiles} session={session} tables={tables}
+              currentTable={detail?.table.name ?? ''} dark={dark} onError={setError}
+              onOpenTable={(t) => { changeTab('grid'); openTableFromSidebar(t); }} />
           )}
 
           {tab === 'conn' && (
@@ -1905,8 +1953,21 @@ export default function App() {
                 <div className="form-grid">
                   <div className="field">
                     <label>Group</label>
-                    <input value={form.group} placeholder="EasyZay / AtuThin…"
-                      onChange={(e) => setForm({ ...form, group: e.target.value })} />
+                    <div className="inline-fields">
+                      <input value={form.group} placeholder="Local / Staging / Prod / custom…"
+                        list="conn-groups"
+                        onChange={(e) => setForm({ ...form, group: e.target.value })} />
+                      <datalist id="conn-groups">
+                        <option value="Local" /><option value="Staging" /><option value="Prod" />
+                        {[...new Set(profiles.map((p) => p.group).filter(Boolean))].map((g) => (
+                          <option key={g} value={g} />
+                        ))}
+                      </datalist>
+                      <input type="color" aria-label="Group color" title="Group color"
+                        value={settings.groupColors?.[form.group] ?? '#0f766e'}
+                        disabled={!form.group}
+                        onChange={(e) => saveSettings({ ...settings, groupColors: { ...settings.groupColors, [form.group]: e.target.value } })} />
+                    </div>
                   </div>
                   <div className="field">
                     <label>Color label</label>
@@ -1943,7 +2004,7 @@ export default function App() {
               <div className="card">
                 <h3>Saved profiles</h3>
                 {profiles.length === 0 && <p className="hint">No profiles yet. Fill in the form above to create your first connection.</p>}
-                {profiles.map((p) => (
+                {profiles.filter((p) => !groupFilter || p.group === groupFilter).map((p) => (
                   <div key={p.id} className="profile-row">
                     <span className="profile-main">
                       {driverIcon(p.driver)} <b>{p.name}</b>
@@ -2093,6 +2154,7 @@ export default function App() {
             { id: 'import', label: 'Import data…', hint: 'CSV / Excel / JSON wizard' },
             { id: 'erd', label: 'Open ERD diagram', hint: 'foreign-key graph' },
             { id: 'compare', label: 'Compare schemas…', hint: 'diff + migration SQL preview' },
+            { id: 'power', label: 'Power tools…', hint: 'data diff, migration, anonymize, schedules, analytics' },
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
             { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
             { id: 'settings', label: 'Settings…', hint: 'theme, page size, timeouts' },

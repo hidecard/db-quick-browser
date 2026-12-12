@@ -271,8 +271,8 @@ export interface TestResult {
 export interface StatementResult { index:number; sql:string; result:QueryResult|null; error:string }
 export interface SplitSpan { sql:string; start:number; end:number } // rune offsets
 export interface SavedQuery { id:number; name:string; sql:string; profileId:number; createdAt:string; pinned?:boolean }
-export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; pinnedTables:string[]; recentTables:string[] }
-export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,pinnedTables:[],recentTables:[]});
+export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; pinnedTables:string[]; recentTables:string[]; vimMode:boolean; pinnedColumns:Record<string,string[]>; groupColors:Record<string,string> }
+export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,pinnedTables:[],recentTables:[],vimMode:false,pinnedColumns:{},groupColors:{}});
 export interface QueryTab { id:string; title:string; sql:string; profileId:number }
 export interface ExportRequest { jobId:string; format:string; scope:string; table:string; page?:PageRequest; sql:string; filePath:string }
 export interface ExportResult { filePath:string; rows:number; bytes:number; format:string }
@@ -351,6 +351,21 @@ export interface ExplainAdvice { explain:ExplainResult; suggestions:IndexSuggest
 export interface UpdateInfo { currentVersion:string; latestVersion:string; updateAvailable:boolean; releaseUrl:string; downloadUrl:string; releaseName:string; publishedAt:string; checked:boolean; message:string }
 
 
+
+// --- Phase 8 power tools ---
+export interface DataDiffRequest { sourceSession:string; sourceTable:string; targetSession:string; targetTable:string; limit:number }
+export interface DiffRow { kind:string; key:KeyValue[]; changes?:{column:string;old:Cell;new:Cell}[]; row?:Cell[] }
+export interface DataDiffResult { columns:string[]; keyColumns:string[]; added:number; removed:number; changed:number; unchanged:number; sourceScanned:number; targetScanned:number; truncated:boolean; rows:DiffRow[]; durationMs:number }
+export interface SyncPreview { token:string; statements:string[]; inserts:number; updates:number; deletes:number }
+export interface MigrationResult { files:{filename:string;content:string}[]; notes:string[] }
+export interface MaskRule { column:string; rule:string }
+export interface AnonymizeRequest { sourceSession:string; sourceTable:string; targetSession:string; targetTable:string; createTable:boolean; rules:MaskRule[]; seed:number; limit:number; jobId:string }
+export interface AnonymizePreview { columns:string[]; before:Cell[][]; after:string[][]; rules:MaskRule[] }
+export interface ExportSchedule { id:number; name:string; profileId:number; table:string; query:string; format:string; folder:string; frequency:string; timeOfDay:string; weekday:number; enabled:boolean; lastRunAt:string; lastStatus:string; nextRunAt:string; createdAt:string }
+export interface ScheduleRun { id:number; scheduleId:number; startedAt:string; status:string; detail:string; path:string }
+export interface HistoryAnalytics { totalRuns:number; totalErrors:number; mostRun:{sql:string;runs:number;avgMs:number;maxMs:number;lastRunAt:string;profileId:number}[]; slowest:{sql:string;runs:number;avgMs:number;maxMs:number;lastRunAt:string;profileId:number}[]; perDay:{day:string;runs:number}[]; perProfile:{profileId:number;runs:number;avgMs:number;errors:number}[] }
+export interface RowBookmark { id:number; profileId:number; table:string; key:KeyValue[]; label:string; createdAt:string }
+
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
   SaveProfile(p: Profile): Promise<Profile>;
@@ -416,6 +431,25 @@ export interface Api {
   ExplainWithAdvice(sessionId:string,sql:string,analyze:boolean):Promise<ExplainAdvice>;
   CheckForUpdates(manual:boolean):Promise<UpdateInfo>;
   GetAppVersion():Promise<string>;
+  DataDiff(req:DataDiffRequest):Promise<DataDiffResult>;
+  PreviewDataSync(req:DataDiffRequest):Promise<SyncPreview>;
+  ApplyDataSync(token:string):Promise<{applied:number}>;
+  GenerateMigration(req:{sessionA:string;sessionB:string;format:string;name:string}):Promise<MigrationResult>;
+  SaveTextFile(filename:string,content:string):Promise<string>;
+  ExportERD(sessionId:string,dark:boolean):Promise<{svg:string;width:number;height:number;filename:string}>;
+  PreviewAnonymize(req:AnonymizeRequest):Promise<AnonymizePreview>;
+  ApplyAnonymize(req:AnonymizeRequest):Promise<{copied:number}>;
+  ListSchedules():Promise<ExportSchedule[]>;
+  SaveSchedule(sc:ExportSchedule):Promise<ExportSchedule>;
+  DeleteSchedule(id:number):Promise<void>;
+  ListScheduleRuns(id:number):Promise<ScheduleRun[]>;
+  RunScheduleNow(id:number):Promise<ScheduleRun>;
+  PickExportFolder():Promise<string>;
+  HistoryAnalytics():Promise<HistoryAnalytics>;
+  ClearHistory():Promise<void>;
+  ListBookmarks(profileId:number):Promise<RowBookmark[]>;
+  AddBookmark(b:RowBookmark):Promise<RowBookmark>;
+  DeleteBookmark(id:number):Promise<void>;
 }
 
 declare global {
@@ -1053,6 +1087,8 @@ function mockExplain(sql: string, analyze: boolean): ExplainResult {
   };
 }
 
+let mockSchedules: ExportSchedule[] = [{ id:1, name:'Nightly users export', profileId:1, table:'users', query:'', format:'csv', folder:'/mock/exports', frequency:'daily', timeOfDay:'02:00', weekday:1, enabled:true, lastRunAt:'2026-12-12T02:00:00Z', lastStatus:'ok', nextRunAt:'2026-12-13T02:00:00Z', createdAt:'2026-12-01T00:00:00Z' }];
+let mockBookmarks: RowBookmark[] = [{ id:1, profileId:1, table:'users', key:[{column:'id',value:{isNull:false,value:'1'}}], label:'First user', createdAt:'2026-12-12T00:00:00Z' }];
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -1751,7 +1787,53 @@ const mockApi: Api = {
       checked: true, message: 'Version 0.6.0 is available (you have 0.5.0). (mock)',
     };
   },
-  async GetAppVersion() { return '0.5.0'; }
+  async GetAppVersion() { return '0.5.0'; },
+  async DataDiff(_req) {
+    return { columns:['id','name','city'], keyColumns:['id'], added:1, removed:1, changed:1, unchanged:42,
+      sourceScanned:44, targetScanned:44, truncated:false, durationMs:12,
+      rows:[
+        { kind:'added', key:[{column:'id',value:{isNull:false,value:'45'}}], row:[cell('45','int'),cell('Nilar Win'),cell('Bago')] },
+        { kind:'changed', key:[{column:'id',value:{isNull:false,value:'2'}}], changes:[{column:'city',old:cell('Yangon'),new:cell('Mandalay')}] },
+        { kind:'removed', key:[{column:'id',value:{isNull:false,value:'9'}}], row:[cell('9','int'),cell('Old User'),cell('Yangon')] },
+      ] };
+  },
+  async PreviewDataSync() { return { token:'mock', statements:["INSERT INTO users (id, name) VALUES (45, 'Nilar Win');","UPDATE users SET city = 'Mandalay' WHERE id = 2;","DELETE FROM users WHERE id = 9;"], inserts:1, updates:1, deletes:1 }; },
+  async ApplyDataSync() { return { applied:3 }; },
+  async GenerateMigration(req) {
+    const name = (req.name || 'schema_sync').replace(/[^a-z0-9]+/gi,'_').toLowerCase();
+    if (req.format === 'laravel') return { notes:['Mock preview'], files:[{ filename:'20261212180000_'+name+'.php', content:"<?php\n// Mock Laravel migration\nreturn new class extends Migration { public function up(): void { DB::statement('ALTER TABLE users ADD COLUMN phone TEXT;'); } public function down(): void { DB::statement('ALTER TABLE users DROP COLUMN phone;'); } };\n" }] };
+    if (req.format === 'golang-migrate') return { notes:['Mock preview'], files:[{filename:name+'.up.sql',content:'ALTER TABLE users ADD COLUMN phone TEXT;\n'},{filename:name+'.down.sql',content:'ALTER TABLE users DROP COLUMN phone;\n'}] };
+    return { notes:['Mock preview'], files:[{ filename:name+'.sql', content:'-- Mock migration\nALTER TABLE users ADD COLUMN phone TEXT;\n-- Down: ALTER TABLE users DROP COLUMN phone;\n' }] };
+  },
+  async SaveTextFile(filename) { return '/mock/'+filename; },
+  async ExportERD(_id, dark) {
+    const bg = dark ? '#11161d' : '#ffffff'; const fg = dark ? '#e2e8f0' : '#0f172a';
+    return { width:640, height:300, filename:'erd-diagram.svg', svg:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300"><rect width="640" height="300" fill="'+bg+'"/><text x="30" y="50" fill="'+fg+'" font-size="16" font-weight="700">users</text><text x="330" y="50" fill="'+fg+'" font-size="16" font-weight="700">orders</text></svg>' };
+  },
+  async PreviewAnonymize(_req) {
+    return { columns:['id','name','phone','city'],
+      before:[[cell('1','int'),cell('Arkar Yan'),cell('09-777-123456'),cell('Yangon')],[cell('2','int'),cell('Thiri May'),cell('09-555-987654'),cell('Mandalay')]],
+      after:[['1','Aung Chan','09012345678','Yangon'],['2','May Aye','09987654321','Bago']],
+      rules:[{column:'id',rule:'keep'},{column:'name',rule:'name'},{column:'phone',rule:'phone'},{column:'city',rule:'address'}] };
+  },
+  async ApplyAnonymize() { return { copied:44 }; },
+  async ListSchedules() { return mockSchedules; },
+  async SaveSchedule(sc) { const saved={...sc,id:sc.id||Date.now(),nextRunAt:new Date(Date.now()+86400000).toISOString()}; const i=mockSchedules.findIndex(x=>x.id===saved.id); if(i>=0)mockSchedules[i]=saved; else mockSchedules.push(saved); return saved; },
+  async DeleteSchedule(id) { mockSchedules = mockSchedules.filter(x=>x.id!==id); },
+  async ListScheduleRuns(id) { return [{id:1,scheduleId:id,startedAt:new Date().toISOString(),status:'ok',detail:'Exported (mock)',path:'/mock/users.csv'}]; },
+  async RunScheduleNow(id) { return {id:2,scheduleId:id,startedAt:new Date().toISOString(),status:'ok',detail:'Exported (mock)',path:'/mock/users.csv'}; },
+  async PickExportFolder() { return '/mock/exports'; },
+  async HistoryAnalytics() {
+    return { totalRuns:128, totalErrors:3,
+      mostRun:[{sql:'SELECT * FROM users LIMIT 100',runs:42,avgMs:12,maxMs:80,lastRunAt:'2026-12-12T10:00:00Z',profileId:1},{sql:'SELECT count(*) FROM orders',runs:18,avgMs:30,maxMs:120,lastRunAt:'2026-12-12T09:00:00Z',profileId:1}],
+      slowest:[{sql:'SELECT * FROM orders JOIN users ON users.id=orders.user_id',runs:4,avgMs:640,maxMs:1200,lastRunAt:'2026-12-11T09:00:00Z',profileId:1}],
+      perDay:[{day:'2026-12-10',runs:30},{day:'2026-12-11',runs:45},{day:'2026-12-12',runs:53}],
+      perProfile:[{profileId:1,runs:128,avgMs:25,errors:3}] };
+  },
+  async ClearHistory() {},
+  async ListBookmarks() { return mockBookmarks; },
+  async AddBookmark(b) { const saved={...b,id:Date.now(),createdAt:new Date().toISOString()}; mockBookmarks.unshift(saved); return saved; },
+  async DeleteBookmark(id) { mockBookmarks = mockBookmarks.filter(x=>x.id!==id); },
 };
 
 export const api: Api = new Proxy({} as Api, {

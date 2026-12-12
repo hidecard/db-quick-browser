@@ -415,6 +415,10 @@ export function SettingsModal({
             <option value="system">System</option>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
+            <option value="dracula">Dracula</option>
+            <option value="nord">Nord</option>
+            <option value="solarized-dark">Solarized Dark</option>
+            <option value="solarized-light">Solarized Light</option>
           </select>
         </div>
         <div className="field">
@@ -461,6 +465,12 @@ export function SettingsModal({
         Check for updates automatically (at most once a day)
         <span className="meta">Asks GitHub for the latest release; never downloads or installs automatically</span>
       </label>
+      <label className="switch">
+        <input type="checkbox" checked={draft.vimMode ?? false}
+          onChange={(e) => set({ vimMode: e.target.checked })} />
+        Vim keybindings in SQL editor
+        <span className="meta">Normal/insert/visual modes via CodeMirror Vim; Ctrl+Enter still runs</span>
+      </label>
       <p className="hint">
         History and saved queries are stored locally only (app.db on this machine).
         Avoid pasting secrets into SQL — history keeps what you ran.
@@ -485,6 +495,7 @@ const SHORTCUTS: [string, string][] = [
   ['?', 'This shortcuts help'],
   ['← ↑ ↓ →', 'Move between grid cells (when a cell is focused)'],
   ['Enter', 'Edit focused grid cell (or view row when read-only)'],
+  ['i / Esc (Vim mode)', 'Insert / normal mode in SQL editor (Settings → Vim keybindings)'],
 ];
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {

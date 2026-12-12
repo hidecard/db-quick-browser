@@ -11,6 +11,7 @@ import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } 
 import { bracketMatching, indentOnInput, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
 import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { tags } from '@lezer/highlight';
+import { vim } from '@replit/codemirror-vim';
 
 export interface SqlEditorHandle {
   /** Selected text, or '' when nothing is selected. */
@@ -123,16 +124,18 @@ export interface SqlEditorProps {
   /** table -> column names, for schema-aware autocomplete */
   schema: Record<string, string[]>;
   tables: string[];
+  vimMode?: boolean;
 }
 
 const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor(
-  { value, onChange, onRun, driver, dark, schema, tables },
+  { value, onChange, onRun, driver, dark, schema, tables, vimMode },
   ref,
 ) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const langCompartment = useRef(new Compartment());
   const themeCompartment = useRef(new Compartment());
+  const vimCompartment = useRef(new Compartment());
   // Latest callbacks/props for extensions created once.
   const cbRef = useRef({ onChange, onRun });
   cbRef.current = { onChange, onRun };
@@ -200,6 +203,7 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor
           sqlExtension(driver, schema, tables),
         ),
         themeCompartment.current.of(themeExt(dark)),
+        vimCompartment.current.of(vimMode ? vim() : []),
         EditorView.updateListener.of((u) => {
           if (u.docChanged) cbRef.current.onChange(u.state.doc.toString());
         }),
@@ -257,6 +261,12 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor
     if (!view) return;
     view.dispatch({ effects: themeCompartment.current.reconfigure(themeExt(dark)) });
   }, [dark]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({ effects: vimCompartment.current.reconfigure(vimMode ? vim() : []) });
+  }, [vimMode]);
 
   return <div ref={hostRef} className="cm-host" />;
 });
