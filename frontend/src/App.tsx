@@ -5,7 +5,7 @@ import {
   type ChangeSet, type ColumnInfo, type Filter,
   type KeyValue, type Page, type Profile,
   type ReferencedBy, type SavedQuery, type SecretStoreInfo,
-  type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState,
+  type SessionInfo, type Settings, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
 } from './lib/api';
 import SqlWorkspace from './components/SqlWorkspace';
 import { CompareView, CsvImportModal, ErdView } from './components/v15';
@@ -21,6 +21,9 @@ import {
   pendingId, valuesEqual, type PendingEntry,
 } from './components/editing';
 import { AISettingsSection, FakeDataModal, JsonEditDrawer } from './components/phase6';
+import {
+  DesignerModal, IndexAdvisorModal, RestoreModal, UpdateBanner, UpdateSettingsSection,
+} from './components/phase7';
 
 interface NavEntry {
   table: string;
@@ -195,6 +198,10 @@ export default function App() {
   // v1.5 state
   const [showImport, setShowImport] = useState(false);
   const [showFake, setShowFake] = useState(false);
+  const [showDesigner, setShowDesigner] = useState(false);
+  const [showRestore, setShowRestore] = useState(false);
+  const [showAdvisor, setShowAdvisor] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [compareOpened, setCompareOpened] = useState(false);
   const [tableSearch, setTableSearch] = useState('');
   const [tableCap, setTableCap] = useState(200);
@@ -301,6 +308,11 @@ export default function App() {
         // older backend without settings: defaults apply
       }
       void refreshSaved();
+      // Automatic update check: backend throttles to once/day, respects
+      // the Settings toggle, and fails silently offline.
+      void api.CheckForUpdates(false)
+        .then((info) => { if (info.updateAvailable) setUpdateInfo(info); })
+        .catch(() => { /* silent */ });
     })();
   }, [refreshSaved]);
 
@@ -662,7 +674,10 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        if (showFake) setShowFake(false);
+        if (showDesigner) setShowDesigner(false);
+        else if (showRestore) setShowRestore(false);
+        else if (showAdvisor) setShowAdvisor(false);
+        else if (showFake) setShowFake(false);
         else if (showImport) setShowImport(false);
         else if (showPalette) setShowPalette(false);
         else if (exportCtx) setExportCtx(null);
@@ -682,7 +697,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [undoPending, refreshSchema, tab, showFake, showImport, showPalette, exportCtx, showBackup, codegenTable,
+  }, [undoPending, refreshSchema, tab, showDesigner, showRestore, showAdvisor, showFake, showImport, showPalette, exportCtx, showBackup, codegenTable,
     statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy,
     rowDetail, longEdit, insertState, editingId, sideCollapsed]);
 
@@ -1070,7 +1085,16 @@ export default function App() {
       else setError('Open a table first to generate code');
     } else if (id === 'import') {
       if (session) setShowImport(true);
-      else setError('Connect first to import CSV');
+      else setError('Connect first to import data');
+    } else if (id === 'designer') {
+      if (session) setShowDesigner(true);
+      else setError('Connect first to use the table designer');
+    } else if (id === 'restore') {
+      if (session) setShowRestore(true);
+      else setError('Connect first to restore a backup');
+    } else if (id === 'advisor') {
+      if (detail && session) setShowAdvisor(true);
+      else setError('Open a table first for the index advisor');
     } else if (id === 'explain') {
       changeTab('sql');
       window.dispatchEvent(new CustomEvent('dbqb:explain-query'));
@@ -1188,8 +1212,10 @@ export default function App() {
           {session && (
             <div className="side-actions">
               <button className="btn small" onClick={() => setShowBackup(true)} title="Backup / dump this database">💾 Backup</button>
+              <button className="btn small" onClick={() => setShowRestore(true)} title="Restore from a backup dump">↩ Restore</button>
               <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)">↻ Schema</button>
-              <button className="btn small" onClick={() => setShowImport(true)} title="Import a CSV file">⬆ Import CSV</button>
+              <button className="btn small" onClick={() => setShowDesigner(true)} title="Create or alter tables, columns, indexes and foreign keys">🛠 Designer</button>
+              <button className="btn small" onClick={() => setShowImport(true)} title="Import CSV, Excel or JSON">⬆ Import data</button>
               <button className="btn small" onClick={() => changeTab('erd')} title="Entity-relationship diagram">⬡ ERD</button>
               <button className="btn small" onClick={() => { setCompareOpened(true); changeTab('compare'); }} title="Compare schemas">⇄ Compare</button>
             </div>
@@ -1235,6 +1261,9 @@ export default function App() {
         </aside>
 
         <main className="main">
+          {updateInfo && (
+            <UpdateBanner info={updateInfo} onDismiss={() => setUpdateInfo(null)} />
+          )}
           {readOnly && (
             <div className="banner">
               🔒 <b>Read-only — {session?.profileName}</b> · Editing and deleting are disabled on this connection (locked at the database session level).
@@ -1284,6 +1313,15 @@ export default function App() {
                         ? 'Choose a table from the sidebar, or press Ctrl+K to search tables and columns.'
                         : 'Connect to a SQLite file or a MySQL / PostgreSQL server to start browsing. You can also drop a .db file onto this window.'}
                     </p>
+                    {session && (
+                      <div className="empty-actions">
+                        <button className="btn primary" disabled={readOnly}
+                          title={readOnly ? 'Read-only connection' : 'Create a table'}
+                          onClick={() => setShowDesigner(true)}>＋ New table</button>
+                        <button className="btn" onClick={() => setShowImport(true)}>Import data</button>
+                        <button className="btn" onClick={() => setShowRestore(true)}>Restore backup</button>
+                      </div>
+                    )}
                     {!session && (
                       <div className="empty-actions">
                         <button className="btn primary" onClick={() => changeTab('conn')}>New connection</button>
@@ -1344,13 +1382,16 @@ export default function App() {
                       {'</>'} Code
                     </button>
                     <button className="btn" onClick={() => setShowBackup(true)} title="Backup / dump this database">💾 Backup</button>
+                    <button className="btn" onClick={() => setShowRestore(true)} title="Restore from a backup dump (preview + typed confirm)">↩ Restore</button>
+                    <button className="btn" onClick={() => setShowDesigner(true)} title="Table designer: create/alter tables, columns, indexes, foreign keys">🛠 Designer</button>
+                    <button className="btn" onClick={() => setShowAdvisor(true)} title="Index advisor: existing indexes, usage, duplicates, suggestions">⚡ Indexes</button>
                     <button className="btn" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}>
                       ⬇ Export
                     </button>
                     <button className="btn" disabled={readOnly}
-                      title={readOnly ? 'Read-only connection — import disabled' : 'Import a CSV file into a table'}
+                      title={readOnly ? 'Read-only connection — import disabled' : 'Import CSV, Excel or JSON into a table'}
                       onClick={() => setShowImport(true)}>
-                      ⬆ Import CSV
+                      ⬆ Import data
                     </button>
                     <button className="btn" disabled={readOnly || detail.table.type === 'view'}
                       title={readOnly
@@ -2044,9 +2085,12 @@ export default function App() {
             { id: 'explain', label: 'Explain current query', hint: 'plan tree, no execution' },
             { id: 'fake-data', label: 'Generate fake data…', hint: 'seeded rows for current table' },
             { id: 'ask-ai', label: 'Ask AI…', hint: 'SQL from a question (schema only)' },
-            { id: 'export', label: 'Export current table…', hint: 'CSV / JSON / SQL' },
-            { id: 'backup', label: 'Backup database…', hint: 'dump, no restore' },
-            { id: 'import', label: 'Import CSV…', hint: 'wizard: preview, mapping, progress' },
+            { id: 'export', label: 'Export current table…', hint: 'CSV / Excel / JSON / NDJSON / SQL' },
+            { id: 'backup', label: 'Backup database…', hint: 'SQL dump / SQLite copy' },
+            { id: 'restore', label: 'Restore from backup…', hint: 'preview + typed confirm' },
+            { id: 'designer', label: 'Table designer…', hint: 'create/alter tables, columns, indexes, FKs' },
+            { id: 'advisor', label: 'Index advisor…', hint: 'usage, duplicates, suggestions' },
+            { id: 'import', label: 'Import data…', hint: 'CSV / Excel / JSON wizard' },
             { id: 'erd', label: 'Open ERD diagram', hint: 'foreign-key graph' },
             { id: 'compare', label: 'Compare schemas…', hint: 'diff + migration SQL preview' },
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
@@ -2087,7 +2131,7 @@ export default function App() {
           onClose={() => setShowImport(false)}
           onImported={(table) => {
             void api.ListTables(session.id).then(setTables).catch(() => { /* refresh best-effort */ });
-            setNotice(`CSV import finished into ${table}`);
+            setNotice(`Import finished into ${table}`);
           }}
         />
       )}
@@ -2105,11 +2149,64 @@ export default function App() {
           }}
         />
       )}
+      {showDesigner && session && (
+        <DesignerModal
+          sessionId={session.id} driver={session.driver} tables={tables}
+          detail={detail} readOnly={readOnly}
+          onClose={() => setShowDesigner(false)}
+          onApplied={(table) => {
+            void (async () => {
+              try {
+                const list = await api.ListTables(session.id);
+                setTables(list);
+                if (list.some((t) => t.name === table)) {
+                  await openTable(session, table);
+                  changeTab('grid');
+                } else if (detail) {
+                  setDetail(await api.DescribeTable(session.id, detail.table.name));
+                }
+              } catch (e) { setError(errorMessage(e)); }
+            })();
+          }}
+        />
+      )}
+      {showRestore && session && (
+        <RestoreModal
+          sessionId={session.id} profileName={session.profileName}
+          readOnly={readOnly} isProd={isProd}
+          onClose={() => setShowRestore(false)}
+          onRestored={() => {
+            void (async () => {
+              try {
+                const list = await api.ListTables(session.id);
+                setTables(list);
+                setColumnsByTable({});
+                if (detail && list.some((t) => t.name === detail.table.name)) {
+                  await openTable(session, detail.table.name);
+                } else if (list[0]) {
+                  await openTable(session, list[0].name);
+                } else {
+                  setDetail(null); setPage(null);
+                }
+                setNotice('Restore complete — schema refreshed');
+              } catch (e) { setError(errorMessage(e)); }
+            })();
+          }}
+        />
+      )}
+      {showAdvisor && session && detail && (
+        <IndexAdvisorModal
+          sessionId={session.id} table={detail.table.name} readOnly={readOnly}
+          onClose={() => setShowAdvisor(false)}
+          onApplied={() => void refreshSchema()}
+        />
+      )}
       {showSettings && (
         <SettingsModal
           settings={settings}
           isProd={isProd}
           aiSection={<AISettingsSection />}
+          updateSection={<UpdateSettingsSection />}
           onSave={(next) => {
             saveSettings(next);
             if ([100, 500, 1000].includes(next.defaultPageSize)) {

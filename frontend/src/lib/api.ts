@@ -271,8 +271,8 @@ export interface TestResult {
 export interface StatementResult { index:number; sql:string; result:QueryResult|null; error:string }
 export interface SplitSpan { sql:string; start:number; end:number } // rune offsets
 export interface SavedQuery { id:number; name:string; sql:string; profileId:number; createdAt:string; pinned?:boolean }
-export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; pinnedTables:string[]; recentTables:string[] }
-export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,pinnedTables:[],recentTables:[]});
+export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; pinnedTables:string[]; recentTables:string[] }
+export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,pinnedTables:[],recentTables:[]});
 export interface QueryTab { id:string; title:string; sql:string; profileId:number }
 export interface ExportRequest { jobId:string; format:string; scope:string; table:string; page?:PageRequest; sql:string; filePath:string }
 export interface ExportResult { filePath:string; rows:number; bytes:number; format:string }
@@ -282,7 +282,7 @@ export interface ProgressEvent { jobId:string; rows:number; bytes:number; done:b
 /** Subscribe to backend progress events; no-op unsubscribe in browser mock
  *  (mock jobs emit through the local emitter below instead). */
 const mockProgressListeners:Record<string,Set<(e:ProgressEvent)=>void>>={};
-export function onProgress(event:'export:progress'|'backup:progress'|'import:progress',cb:(e:ProgressEvent)=>void):()=>void{
+export function onProgress(event:'export:progress'|'backup:progress'|'import:progress'|'restore:progress',cb:(e:ProgressEvent)=>void):()=>void{
   const off=window.runtime?.EventsOn?.(event,(...data:unknown[])=>{ const d=data[0] as ProgressEvent; if(d) cb(d); });
   if(!isWails()){ (mockProgressListeners[event]??=new Set()).add(cb); }
   return ()=>{ if(typeof off==='function') off(); mockProgressListeners[event]?.delete(cb); };
@@ -290,9 +290,9 @@ export function onProgress(event:'export:progress'|'backup:progress'|'import:pro
 function emitMockProgress(event:string,e:ProgressEvent){ mockProgressListeners[event]?.forEach(cb=>cb(e)); }
 
 // --- v1.5 contract: CSV import, ERD, schema compare ---
-export interface CSVPreview { headers:string[]; rows:string[][]; inferredTypes:string[]; hasHeader:boolean; totalRows:number }
+export interface CSVPreview { headers:string[]; rows:string[][]; inferredTypes:string[]; hasHeader:boolean; format:string; sheetNames:string[]; totalRows:number }
 export interface CSVColumnMapping { source:string; target:string; type:string }
-export interface ImportCSVRequest { jobId:string; filePath:string; table:string; createTable:boolean; hasHeader:boolean; mapping:CSVColumnMapping[]; conflictMode:'skip'|'abort'; emptyAsNull:boolean }
+export interface ImportCSVRequest { jobId:string; filePath:string; table:string; createTable:boolean; hasHeader:boolean; mapping:CSVColumnMapping[]; conflictMode:'skip'|'abort'; emptyAsNull:boolean; format?:string; sheet?:string }
 export interface ImportRowError { row:number; message:string }
 export interface ImportCSVResult { rowsInserted:number; rowsSkipped:number; errors:ImportRowError[] }
 export interface ERDTable { name:string; type:string; columns:ColumnInfo[]; foreignKeys:FKInfo[] }
@@ -328,6 +328,28 @@ export interface SaveAISettingsRequest { baseUrl:string; model:string; apiKey:st
 export interface AIRequest { sessionId:string; question:string }
 export interface AIResponse { sql:string; explanation:string; model:string }
 export interface ValidateJSONResult { valid:boolean; error:string; position:number; formatted:string; minified:string; size:number }
+
+// --- Phase 7 contract: designer/DDL, restore, index advisor, updates ---
+export interface DesignerColumn { name:string; type:string; length:number; precision:number; scale:number; nullable:boolean; defaultValue:string; hasDefault:boolean; primaryKey:boolean; autoIncrement:boolean; unique:boolean; refTable:string; refColumn:string; onDelete:string; onUpdate:string }
+export interface DesignerForeignKey { name:string; column:string; refTable:string; refColumn:string; onDelete:string; onUpdate:string }
+export interface DDLRequest { action:string; table:string; newName:string; columns:DesignerColumn[]; column:DesignerColumn; indexName:string; indexColumns:string[]; unique:boolean; foreignKey:DesignerForeignKey; confirmText:string }
+export interface DDLPreview { statements:string[]; warnings:string[]; destructive:boolean; confirmText:string; transactional:boolean; table:string }
+export interface DDLResult { table:string; statements:number; durationMs:number }
+export const DESIGNER_TYPES: Record<string,string[]> = {
+  sqlite:['INTEGER','REAL','TEXT','BLOB','NUMERIC','BOOLEAN','DATE','DATETIME','JSON'],
+  mysql:['BIGINT','INT','SMALLINT','TINYINT','BOOLEAN','TEXT','VARCHAR','CHAR','DECIMAL','DOUBLE','FLOAT','DATE','DATETIME','TIMESTAMP','JSON','BLOB'],
+  postgres:['BIGINT','INTEGER','SMALLINT','BOOLEAN','TEXT','VARCHAR','CHAR','NUMERIC','DOUBLE PRECISION','REAL','DATE','TIMESTAMP','TIMESTAMPTZ','JSONB','JSON','UUID','BYTEA'],
+};
+export const emptyDesignerColumn = ():DesignerColumn=>({name:'',type:'TEXT',length:0,precision:0,scale:0,nullable:true,defaultValue:'',hasDefault:false,primaryKey:false,autoIncrement:false,unique:false,refTable:'',refColumn:'',onDelete:'',onUpdate:''});
+export interface RestorePreview { filePath:string; bytes:number; statementCount:number; tables:string[]; destructiveCount:number; destructivePreview:string[]; kinds:string[]; warnings:string[]; targetProfile:string; targetReadOnly:boolean; targetProduction:boolean; requiresExtraConfirm:boolean }
+export interface RestoreRequest { jobId:string; filePath:string; confirmText:string; extraConfirm:boolean }
+export interface RestoreResult { filePath:string; executed:number; total:number; durationMs:number; error?:string }
+export interface IndexSuggestion { table:string; columns:string[]; indexName:string; reason:string; benefit:string; sql:string; existing:boolean; scanRows:number; planWarning:boolean }
+export interface IndexUsage { name:string; unique:boolean; columns:string[]; scans:number; hasScans:boolean; unused:boolean; duplicate:boolean; note:string }
+export interface IndexAnalysis { table:string; indexes:IndexUsage[]; suggestions:IndexSuggestion[]; notes:string[] }
+export interface ExplainAdvice { explain:ExplainResult; suggestions:IndexSuggestion[] }
+export interface UpdateInfo { currentVersion:string; latestVersion:string; updateAvailable:boolean; releaseUrl:string; downloadUrl:string; releaseName:string; publishedAt:string; checked:boolean; message:string }
+
 
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
@@ -382,6 +404,18 @@ export interface Api {
   SaveAISettings(req:SaveAISettingsRequest):Promise<AISettings>;
   AskAI(req:AIRequest):Promise<AIResponse>;
   ValidateJSON(text:string):Promise<ValidateJSONResult>;
+  PreviewDDL(sessionId:string,req:DDLRequest):Promise<DDLPreview>;
+  ApplyDDL(sessionId:string,req:DDLRequest):Promise<DDLResult>;
+  PickImportFile():Promise<string>;
+  PreviewImport(filePath:string,format:string,sheet:string):Promise<CSVPreview>;
+  ImportData(sessionId:string,req:ImportCSVRequest):Promise<ImportCSVResult>;
+  PickRestoreFile():Promise<string>;
+  PreviewRestore(sessionId:string,filePath:string):Promise<RestorePreview>;
+  RestoreDatabase(sessionId:string,req:RestoreRequest):Promise<RestoreResult>;
+  AnalyzeIndexes(sessionId:string,table:string):Promise<IndexAnalysis>;
+  ExplainWithAdvice(sessionId:string,sql:string,analyze:boolean):Promise<ExplainAdvice>;
+  CheckForUpdates(manual:boolean):Promise<UpdateInfo>;
+  GetAppVersion():Promise<string>;
 }
 
 declare global {
@@ -1341,7 +1375,7 @@ const mockApi: Api = {
   async ExportData(_sessionId,req){
     const rows=req.scope==='page'?(req.page?.pageSize??100):req.scope==='query'?2:(mockTables[req.table]?.rows.length??0)*40;
     await mockJob('export:progress',req.jobId,rows);
-    const ext=req.format==='json'?'json':req.format==='sql'?'sql':'csv';
+    const ext=req.format;
     return {filePath:req.filePath||`~/Downloads/${req.table||'query'}-export.${ext}`,rows,bytes:rows*64,format:req.format};
   },
   async CancelJob(jobId){ mockCancelledJobs.add(jobId); },
@@ -1377,7 +1411,7 @@ const mockApi: Api = {
         ['106','Moe Moe','09-666-777888','Yangon','45000','2026-04-25'],
       ],
       inferredTypes:['int','text','text','text','int','date'],
-      hasHeader:true,totalRows:1240,
+      hasHeader:true,format:'csv',sheetNames:[],totalRows:1240,
     };
   },
   async ImportCSV(_sessionId,req){
@@ -1550,6 +1584,174 @@ const mockApi: Api = {
       };
     }
   },
+  async PreviewDDL(_sessionId, req) {
+    const q = quoteIdent;
+    const colSql = (c: DesignerColumn) => `${q(c.name)} ${c.type}${c.length ? `(${c.length})` : ''}${c.primaryKey ? ' PRIMARY KEY' : ''}${c.autoIncrement ? ' AUTOINCREMENT' : ''}${!c.nullable || c.primaryKey ? ' NOT NULL' : ''}${c.hasDefault ? ` DEFAULT ${c.defaultValue}` : ''}${c.unique && !c.primaryKey ? ' UNIQUE' : ''}${c.refTable ? ` REFERENCES ${q(c.refTable)} (${q(c.refColumn)})` : ''}`;
+    let statements: string[] = [];
+    let destructive = false; let confirmText = '';
+    switch (req.action) {
+      case 'create_table':
+        if (mockTables[req.table]) throw new Error('invalid_ddl: Table already exists: ' + req.table);
+        statements = [`CREATE TABLE ${q(req.table)} (\n${req.columns.map((c) => '    ' + colSql(c)).join(',\n')}\n);`];
+        break;
+      case 'add_column': statements = [`ALTER TABLE ${q(req.table)} ADD COLUMN ${colSql(req.column)};`]; break;
+      case 'drop_column':
+        destructive = true; confirmText = req.column.name;
+        statements = [`ALTER TABLE ${q(req.table)} DROP COLUMN ${q(req.column.name)};`]; break;
+      case 'rename_column': statements = [`ALTER TABLE ${q(req.table)} RENAME COLUMN ${q(req.column.name)} TO ${q(req.newName)};`]; break;
+      case 'rename_table': statements = [`ALTER TABLE ${q(req.table)} RENAME TO ${q(req.newName)};`]; break;
+      case 'add_index': {
+        const name = req.indexName || `idx_${req.table}_${req.indexColumns.join('_')}`;
+        statements = [`CREATE ${req.unique ? 'UNIQUE ' : ''}INDEX ${q(name)} ON ${q(req.table)} (${req.indexColumns.map(q).join(', ')});`];
+        break;
+      }
+      case 'drop_index':
+        destructive = true; confirmText = req.indexName;
+        statements = [`DROP INDEX ${q(req.indexName)};`]; break;
+      case 'add_foreign_key':
+        if ((mockSessionProfile?.driver ?? 'sqlite') === 'sqlite') {
+          throw new Error('invalid_ddl: SQLite cannot add a foreign key to an existing table without rebuilding it');
+        }
+        statements = [`ALTER TABLE ${q(req.table)} ADD CONSTRAINT ${q(req.foreignKey.name || `fk_${req.table}_${req.foreignKey.column}`)} FOREIGN KEY (${q(req.foreignKey.column)}) REFERENCES ${q(req.foreignKey.refTable)} (${q(req.foreignKey.refColumn)});`];
+        break;
+      default: throw new Error('invalid_ddl: Unknown designer action: ' + req.action);
+    }
+    return {
+      statements, destructive, confirmText, transactional: true,
+      table: req.action === 'rename_table' ? req.newName : req.table,
+      warnings: destructive ? ['This change is destructive. Type the name to confirm.'] : [],
+    };
+  },
+  async ApplyDDL(sessionId, req) {
+    if (mockSessionProfile?.readOnly) throw new Error('read_only: This connection is read-only — table designer changes are disabled');
+    const preview = await mockApi.PreviewDDL(sessionId, req);
+    if (preview.confirmText && req.confirmText !== preview.confirmText) {
+      throw new Error(`confirm_required: Type ${preview.confirmText} to confirm`);
+    }
+    const t = mockTables[req.table];
+    if (req.action === 'create_table') {
+      mockTables[req.table] = {
+        columns: req.columns.map((c) => ({ name: c.name, type: c.type, notNull: !c.nullable, hasDefault: c.hasDefault, defaultValue: c.defaultValue, pk: c.primaryKey })),
+        rows: [],
+      };
+      mockForeignKeys[req.table] = req.columns.filter((c) => c.refTable).map((c, i) => ({
+        id: i, fromColumn: c.name, toTable: c.refTable, toColumn: c.refColumn, onUpdate: c.onUpdate || 'NO ACTION', onDelete: c.onDelete || 'NO ACTION',
+      }));
+    } else if (t && req.action === 'add_column') {
+      t.columns.push({ name: req.column.name, type: req.column.type, notNull: !req.column.nullable, hasDefault: req.column.hasDefault, defaultValue: req.column.defaultValue, pk: false });
+      t.rows.forEach((row) => row.push({ kind: 'null', value: '' }));
+    } else if (t && req.action === 'drop_column') {
+      const i = t.columns.findIndex((c) => c.name === req.column.name);
+      if (i >= 0) { t.columns.splice(i, 1); t.rows.forEach((row) => row.splice(i, 1)); }
+    } else if (t && req.action === 'rename_column') {
+      const col = t.columns.find((c) => c.name === req.column.name);
+      if (col) col.name = req.newName;
+    } else if (t && req.action === 'rename_table') {
+      mockTables[req.newName] = t; delete mockTables[req.table];
+      mockForeignKeys[req.newName] = mockForeignKeys[req.table] ?? []; delete mockForeignKeys[req.table];
+      mockIndexes[req.newName] = mockIndexes[req.table] ?? []; delete mockIndexes[req.table];
+    } else if (req.action === 'add_index') {
+      const name = req.indexName || `idx_${req.table}_${req.indexColumns.join('_')}`;
+      mockIndexes[req.table] = [...(mockIndexes[req.table] ?? []), { name, unique: req.unique, columns: req.indexColumns }];
+    } else if (req.action === 'drop_index') {
+      mockIndexes[req.table] = (mockIndexes[req.table] ?? []).filter((ix) => ix.name !== req.indexName);
+    }
+    mockAuditSeq += 1;
+    mockAudit = [{ id: mockAuditSeq, profileId: mockSessionProfile?.id ?? 0, profileName: mockSessionProfile?.name ?? '(mock)', table: preview.table, kind: 'ddl', affected: preview.statements.length, sqlPreview: preview.statements.join('\n'), createdAt: new Date().toISOString() }, ...mockAudit];
+    return { table: preview.table, statements: preview.statements.length, durationMs: 2 };
+  },
+  async PickImportFile() { return '~/Downloads/customers.xlsx'; },
+  async PreviewImport(filePath, _format, sheet) {
+    const base = await mockApi.PreviewCSV(filePath);
+    const isXlsx = /\.xlsx$/i.test(filePath);
+    const isJson = /\.(json|ndjson|jsonl)$/i.test(filePath);
+    return {
+      ...base,
+      format: isXlsx ? 'xlsx' : isJson ? 'json' : 'csv',
+      sheetNames: isXlsx ? ['Customers', 'Orders'] : [],
+      ...(sheet && sheet !== 'Customers' ? { totalRows: 320 } : {}),
+    };
+  },
+  async ImportData(sessionId, req) { return mockApi.ImportCSV(sessionId, req); },
+  async PickRestoreFile() { return '~/Downloads/atuthin-backup.sql'; },
+  async PreviewRestore(_sessionId, filePath) {
+    const prod = mockSessionProfile?.color === 'prod';
+    const ro = Boolean(mockSessionProfile?.readOnly);
+    return {
+      filePath, bytes: 248_512, statementCount: 42,
+      tables: ['courses', 'orders', 'users'], destructiveCount: 3,
+      destructivePreview: ['DROP TABLE IF EXISTS "users" CASCADE', 'DROP TABLE IF EXISTS "orders" CASCADE', 'DROP TABLE IF EXISTS "courses" CASCADE'],
+      kinds: ['ddl: 6', 'insert: 33', 'other: 3'],
+      warnings: ['3 destructive statement(s) (DROP/TRUNCATE/unfiltered DELETE or UPDATE) will run. (mock preview)'],
+      targetProfile: mockSessionProfile?.name ?? 'atuthin-local',
+      targetReadOnly: ro, targetProduction: prod, requiresExtraConfirm: ro || prod,
+    };
+  },
+  async RestoreDatabase(_sessionId, req) {
+    const profileName = mockSessionProfile?.name ?? 'atuthin-local';
+    if (req.confirmText !== profileName) {
+      return { filePath: req.filePath, executed: 0, total: 42, durationMs: 0, error: `confirm_required: Type the target profile name (${profileName}) to confirm the restore` };
+    }
+    if (mockSessionProfile?.readOnly) {
+      return { filePath: req.filePath, executed: 0, total: 42, durationMs: 0, error: 'read_only: This connection is read-only — restore is disabled' };
+    }
+    await mockJob('restore:progress', req.jobId, 42);
+    mockAuditSeq += 1;
+    mockAudit = [{ id: mockAuditSeq, profileId: mockSessionProfile?.id ?? 0, profileName, table: '(restore)', kind: 'restore', affected: 42, sqlPreview: `Restored ${req.filePath} (42 statements)`, createdAt: new Date().toISOString() }, ...mockAudit];
+    return { filePath: req.filePath, executed: 42, total: 42, durationMs: 1200 };
+  },
+  async AnalyzeIndexes(_sessionId, table) {
+    const t = mockTables[table];
+    if (!t) throw new Error('unknown_table: Table not found: ' + table);
+    const indexes = (mockIndexes[table] ?? []).map((ix) => ({
+      name: ix.name, unique: ix.unique, columns: ix.columns,
+      scans: 0, hasScans: false, unused: false, duplicate: false, note: '',
+    }));
+    const suggestions: IndexSuggestion[] = (mockForeignKeys[table] ?? [])
+      .filter((fk) => !indexes.some((ix) => ix.columns[0] === fk.fromColumn))
+      .map((fk) => ({
+        table, columns: [fk.fromColumn], indexName: `idx_${table}_${fk.fromColumn}`,
+        reason: `Foreign key ${fk.fromColumn} -> ${fk.toTable}(${fk.toColumn}) has no index.`,
+        benefit: 'Usually worthwhile on tables that grow beyond a few thousand rows; verify with EXPLAIN.',
+        sql: `CREATE INDEX "idx_${table}_${fk.fromColumn}" ON "${table}" ("${fk.fromColumn}");`,
+        existing: false, scanRows: 0, planWarning: false,
+      }));
+    return {
+      table, indexes, suggestions,
+      notes: ['SQLite does not track per-index usage statistics, so unused-index detection is unavailable here. (mock)'],
+    };
+  },
+  async ExplainWithAdvice(sessionId, sql, analyze) {
+    const explain = await mockApi.ExplainQuery(sessionId, sql, analyze);
+    const suggestions: IndexSuggestion[] = [];
+    const walk = (node: ExplainNode | null) => {
+      if (!node) return;
+      if (node.warning && node.table) {
+        const colMatch = sql.match(new RegExp(`(?:where|and|or)\\s+(?:\\w+\\.)?["\`']?(\\w+)`, 'i'));
+        const column = colMatch?.[1] ?? 'id';
+        suggestions.push({
+          table: node.table, columns: [column], indexName: `idx_${node.table}_${column}`,
+          reason: `The plan does a full/sequential scan on ${node.table} while filtering by ${column}. (mock)`,
+          benefit: 'Moderate potential: benefit depends on filter selectivity; verify with EXPLAIN after creating it.',
+          sql: `CREATE INDEX "idx_${node.table}_${column}" ON "${node.table}" ("${column}");`,
+          existing: false, scanRows: node.rows, planWarning: true,
+        });
+      }
+      node.children.forEach(walk);
+    };
+    walk(explain.root);
+    return { explain, suggestions };
+  },
+  async CheckForUpdates(_manual) {
+    return {
+      currentVersion: '0.4.2', latestVersion: '0.5.0', updateAvailable: true,
+      releaseUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.5.0',
+      downloadUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.5.0',
+      releaseName: 'DB Quick-Browser v0.5.0 (mock)', publishedAt: '2026-12-20T00:00:00Z',
+      checked: true, message: 'Version 0.5.0 is available (you have 0.4.2). (mock)',
+    };
+  },
+  async GetAppVersion() { return '0.4.2'; }
 };
 
 export const api: Api = new Proxy({} as Api, {

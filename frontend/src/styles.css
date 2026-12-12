@@ -671,3 +671,31 @@ td.pending.col-first { background: var(--warn-bg) !important; }
 .sql-panels { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .sql-panels > *, .card { min-width: 0; }
 @media (max-width: 900px) { .sql-panels { grid-template-columns: minmax(0, 1fr); } }
+
+/* Phase 7: designer, restore, advisor, updates */
+.designer-col { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 10px; background: var(--surface-2); }
+.designer-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.designer-checks { flex-wrap: wrap; }
+.inline-fields { display: flex; gap: 8px; min-width: 0; }
+.inline-fields > input { flex: 1; min-width: 0; }
+.phase7-preview { margin-top: 14px; min-width: 0; }
+.phase7-preview .stmt-sql { overflow-x: auto; }
+.suggestion-card { margin-bottom: 12px; }
+.suggestion-card p { margin: 6px 0; }
+.update-banner {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: var(--accent-soft-bg); border: 1px solid var(--accent);
+  color: var(--accent-soft-text); border-radius: 10px;
+  padding: 9px 12px; font-size: 13.5px; margin-bottom: 12px;
+}
+.update-banner a { color: inherit; font-weight: 700; }
+.update-banner .btn { margin-left: auto; }
+.phase7-settings { margin-top: 8px; }
+@media (max-width: 640px) {
+  .designer-grid { grid-template-columns: 1fr; }
+  .designer-checks .switch { flex: 1 1 42%; }
+  .inline-fields { flex-wrap: wrap; }
+  .inline-fields > .btn { flex: 1 1 100%; }
+  .update-banner .btn { margin-left: 0; }
+  .suggestion-card .toolbar .btn { flex: 1 1 auto; }
+}

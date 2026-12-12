@@ -10,13 +10,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   api, errorMessage,
-  type ClassifyResult, type ExplainResult, type HistoryEntry, type Profile, type QueryTab,
+  type ClassifyResult, type ExplainResult, type IndexSuggestion, type HistoryEntry, type Profile, type QueryTab,
   type SavedQuery, type SessionInfo, type StatementResult, type TableInfo,
 } from '../lib/api';
 import SqlEditor, { jsIndexToRuneOffset, type SqlEditorHandle } from './SqlEditor';
 import { ResultChart, numericColumns } from './Chart';
 import { ClassifyModal } from './editing';
 import { AIPanel, ExplainPanel } from './phase6';
+import { SuggestionCard } from './phase7';
 
 const DEFAULT_SQL =
   "-- Orders per day\nSELECT date(created_at) AS day, COUNT(*) AS orders, SUM(total) AS revenue\nFROM orders\nGROUP BY day ORDER BY day DESC LIMIT 7;";
@@ -125,6 +126,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
   const [explainState, setExplainState] = useState<{
     tabId: string; sql: string; analyze: boolean; busy: boolean;
     result: ExplainResult | null; error: string;
+    suggestions: IndexSuggestion[]; sessionId: string; readOnly: boolean;
   } | null>(null);
   const [showAI, setShowAI] = useState(false);
   const editorRef = useRef<SqlEditorHandle | null>(null);
@@ -384,17 +386,22 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     setExplainState((cur) => ({
       tabId: tab.id, sql: sqlText, analyze, busy: true,
       result: cur?.tabId === tab.id ? cur.result : null, error: '',
+      suggestions: cur?.tabId === tab.id ? cur.suggestions : [],
+      sessionId: sess.id, readOnly: sess.readOnly,
     }));
     try {
-      const result = await api.ExplainQuery(sess.id, sqlText, analyze);
+      const advice = await api.ExplainWithAdvice(sess.id, sqlText, analyze);
       setExplainState({
         tabId: tab.id, sql: sqlText, analyze, busy: false,
-        result: { ...result, warnings: result.warnings ?? [] }, error: '',
+        result: { ...advice.explain, warnings: advice.explain.warnings ?? [] },
+        suggestions: advice.suggestions ?? [],
+        sessionId: sess.id, readOnly: sess.readOnly, error: '',
       });
     } catch (e) {
       setExplainState({
         tabId: tab.id, sql: sqlText, analyze, busy: false,
-        result: null, error: errorMessage(e),
+        result: null, suggestions: [], sessionId: sess.id,
+        readOnly: sess.readOnly, error: errorMessage(e),
       });
     }
   }, [tabs, activeId, currentStatement, ensureSessionForTab]);
@@ -556,6 +563,16 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
               onToggleAnalyze={(next) => void explainCurrent(next, explainState.sql)}
               onClose={() => setExplainState(null)}
             />
+          )}
+          {explainState.result && explainState.suggestions.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <h4 className="section-h">INDEX ADVISOR</h4>
+              {explainState.suggestions.map((suggestion) => (
+                <SuggestionCard key={suggestion.indexName} suggestion={suggestion}
+                  sessionId={explainState.sessionId} readOnly={explainState.readOnly}
+                  onApplied={() => propsRef.current.onNotice(`Index ${suggestion.indexName} created`)} />
+              ))}
+            </div>
           )}
         </div>
       )}

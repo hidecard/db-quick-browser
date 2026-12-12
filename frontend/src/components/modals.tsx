@@ -160,7 +160,9 @@ export function ExportModal({
           <label>Format</label>
           <select value={format} disabled={running} onChange={(e) => setFormat(e.target.value)}>
             <option value="csv">CSV</option>
-            <option value="json">JSON</option>
+            <option value="xlsx">Excel (.xlsx)</option>
+            <option value="json">JSON (array)</option>
+            <option value="ndjson">JSON Lines (.ndjson)</option>
             <option value="sql">SQL INSERT</option>
           </select>
         </div>
@@ -176,7 +178,7 @@ export function ExportModal({
       {scope === 'query' && ctx.sql && <pre className="stmt-sql block">{ctx.sql}</pre>}
       <div className="field">
         <label>File path (blank = backend save dialog / default location)</label>
-        <input value={filePath} disabled={running} placeholder="~/Downloads/export.csv" spellCheck={false}
+        <input value={filePath} disabled={running} placeholder={`~/Downloads/export.${format}`} spellCheck={false}
           onChange={(e) => setFilePath(e.target.value)} />
       </div>
       <p className="hint">Streaming export — rows are written by the backend, not loaded into the UI. CSV cells starting with = + - @ are escaped.</p>
@@ -248,9 +250,9 @@ export function BackupModal({
         </div>
       )}
       <div className="warn-banner">
-        ⚠ Backup only — there is <b>no restore</b> in this app (by design, so a dump
-        can never overwrite a database by accident). To restore, run the dump
-        yourself through the SQL runner or your DB tools.
+        Restore is available from the toolbar / command palette. It always
+        previews the dump first and requires typing the profile name, so a
+        backup can never overwrite a database by accident.
       </div>
       <p className="hint">
         SQLite uses a consistent VACUUM INTO copy; MySQL/PostgreSQL stream a
@@ -376,7 +378,7 @@ export function ColumnStatsPopover({
 // --- Settings ---
 
 export function SettingsModal({
-  settings, isProd, onSave, onClose, aiSection,
+  settings, isProd, onSave, onClose, aiSection, updateSection,
 }: {
   settings: Settings;
   isProd: boolean;
@@ -384,6 +386,8 @@ export function SettingsModal({
   onClose(): void;
   /** Phase 6 AI settings (own Save button; injected to avoid import cycle). */
   aiSection?: React.ReactNode;
+  /** Phase 7 About/update check (injected to avoid import cycle). */
+  updateSection?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<Settings>({ ...settings });
   const set = (patch: Partial<Settings>) => setDraft((d) => ({ ...d, ...patch }));
@@ -451,11 +455,18 @@ export function SettingsModal({
             : 'OFF skips the preview modal for grid deletes on non-prod profiles'}
         </span>
       </label>
+      <label className="switch">
+        <input type="checkbox" checked={draft.checkForUpdates ?? true}
+          onChange={(e) => set({ checkForUpdates: e.target.checked })} />
+        Check for updates automatically (at most once a day)
+        <span className="meta">Asks GitHub for the latest release; never downloads or installs automatically</span>
+      </label>
       <p className="hint">
         History and saved queries are stored locally only (app.db on this machine).
         Avoid pasting secrets into SQL — history keeps what you ran.
       </p>
       {aiSection}
+      {updateSection}
     </ModalShell>
   );
 }

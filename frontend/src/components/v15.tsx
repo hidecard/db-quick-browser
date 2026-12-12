@@ -1,4 +1,4 @@
-// v1.5: CSV import wizard, ERD graph view, schema compare view.
+// v1.5 + Phase 7: CSV/XLSX/JSON import wizard, ERD graph, schema compare.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   api, errorMessage, onProgress,
@@ -27,6 +27,7 @@ export function CsvImportModal({
   onImported: (table: string) => void;
 }) {
   const [filePath, setFilePath] = useState('');
+  const [sheet, setSheet] = useState('');
   const [preview, setPreview] = useState<CSVPreview | null>(null);
   const [hasHeader, setHasHeader] = useState(true);
   const [targetMode, setTargetMode] = useState<'existing' | 'create'>('create');
@@ -64,7 +65,7 @@ export function CsvImportModal({
       source: h, target: h, type: pv.inferredTypes[i] ?? 'text', skip: false,
     })));
     const base = (path.split(/[\\/]/).pop() ?? 'imported')
-      .replace(/\.csv$/i, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^(\d)/, '_$1');
+      .replace(/\.(csv|tsv|xlsx|json|ndjson|jsonl)$/i, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^(\d)/, '_$1');
     setNewTable((cur) => cur || base || 'imported');
     setResult(null);
     setProgress(null);
@@ -73,9 +74,11 @@ export function CsvImportModal({
   const pick = async () => {
     setBusy(true); setError('');
     try {
-      const path = await api.PickCSVFile();
+      const path = await api.PickImportFile();
       if (!path) return; // cancelled
-      applyPreview(path, await api.PreviewCSV(path));
+      const pv = await api.PreviewImport(path, '', '');
+      setSheet(pv.sheetNames?.[0] ?? '');
+      applyPreview(path, pv);
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
 
@@ -104,9 +107,10 @@ export function CsvImportModal({
     jobRef.current = jobId;
     setRunning(true); setError(''); setResult(null); setProgress(null);
     try {
-      const res = await api.ImportCSV(sessionId, {
+      const res = await api.ImportData(sessionId, {
         jobId, filePath, table: target, createTable: targetMode === 'create',
-        hasHeader, conflictMode, emptyAsNull,
+        hasHeader: preview.format === 'json' ? true : hasHeader,
+        conflictMode, emptyAsNull, format: preview.format, sheet,
         // Empty target = skip this source column (backend contract).
         mapping: mapping.map((m) => ({ source: m.source, target: m.skip ? '' : m.target.trim(), type: m.type.trim() })),
       });
@@ -120,7 +124,7 @@ export function CsvImportModal({
 
   return (
     <ModalShell
-      title="⬆ Import CSV"
+      title="⬆ Import data (CSV / Excel / JSON)"
       onClose={onClose}
       footer={(
         <>
@@ -144,18 +148,36 @@ export function CsvImportModal({
       )}
     >
       <div className="toolbar" style={{ marginBottom: 8 }}>
-        <button className="btn" disabled={busy || running} onClick={() => void pick()}>📄 Pick CSV file…</button>
+        <button className="btn" disabled={busy || running} onClick={() => void pick()}>📄 Pick import file…</button>
         {filePath && <span className="meta" style={{ overflowWrap: 'anywhere' }}>{filePath}</span>}
       </div>
       {readOnly && <div className="warn-banner">🔒 Read-only connection — you can preview, but importing is disabled.</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
-      {!preview && <p className="hint">Choose a CSV file — you will review the preview, column mapping, and target table here before importing.</p>}
+      {!preview && <p className="hint">Choose a CSV, Excel (.xlsx) or JSON file — you will review the preview, column mapping, and target table here before importing. JSON nested values import as JSON text; JSON null stays NULL.</p>}
 
       {preview && (
         <>
           <p className="meta">
-            {preview.totalRows.toLocaleString()} rows · {preview.headers.length} columns
+            {preview.totalRows.toLocaleString()} rows · {preview.headers.length} columns · {(preview.format || 'csv').toUpperCase()}
           </p>
+          {preview.sheetNames && preview.sheetNames.length > 1 && (
+            <div className="field">
+              <label htmlFor="import-sheet">Excel sheet</label>
+              <select id="import-sheet" value={sheet} disabled={running || busy}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setSheet(next);
+                  setBusy(true); setError('');
+                  void api.PreviewImport(filePath, preview.format, next)
+                    .then((pv) => applyPreview(filePath, pv))
+                    .catch((err) => setError(errorMessage(err)))
+                    .finally(() => setBusy(false));
+                }}>
+                {preview.sheetNames.map((name) => <option key={name} value={name}>{name}</option>)}
+              </select>
+            </div>
+          )}
+          {preview.format !== 'json' && (
           <label className="switch">
             <input type="checkbox" checked={hasHeader} disabled={running}
               onChange={(e) => {
@@ -171,8 +193,9 @@ export function CsvImportModal({
               }} />
             First row is a header
           </label>
+          )}
           <div className="gridwrap" style={{ maxHeight: 180, overflowY: 'auto' }}>
-            <table aria-label="CSV preview">
+            <table aria-label="Import preview">
               <thead><tr>{preview.headers.map((h, i) => (
                 <th key={i}>{h} <span className="meta">({preview.inferredTypes[i] ?? 'text'})</span></th>
               ))}</tr></thead>
@@ -223,7 +246,7 @@ export function CsvImportModal({
           )}
           <div className="gridwrap">
             <table aria-label="Column mapping">
-              <thead><tr><th>CSV column</th><th aria-hidden="true">→</th><th>Target column</th><th>Type</th><th>Skip</th></tr></thead>
+              <thead><tr><th>Source column</th><th aria-hidden="true">→</th><th>Target column</th><th>Type</th><th>Skip</th></tr></thead>
               <tbody>
                 {mapping.map((m, i) => (
                   <tr key={`${m.source}-${i}`} className={m.skip ? 'map-skip' : undefined}>
