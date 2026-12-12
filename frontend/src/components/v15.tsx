@@ -1,5 +1,6 @@
 // v1.5 + Phase 7: CSV/XLSX/JSON import wizard, ERD graph, schema compare.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon, type IconName } from './Icon';
 import {
   api, errorMessage, onProgress,
   type CSVColumnMapping, type CSVPreview, type ERDResult,
@@ -124,13 +125,13 @@ export function CsvImportModal({
 
   return (
     <ModalShell
-      title="⬆ Import data (CSV / Excel / JSON)"
+      title="Import data (CSV / Excel / JSON)"
       onClose={onClose}
       footer={(
         <>
           {running ? (
             <button className="btn danger" onClick={() => void api.CancelJob(jobRef.current).catch(() => {})}>
-              ■ Cancel import
+              <Icon name="stop" size={12} /> Cancel import
             </button>
           ) : (
             <button className="btn" onClick={onClose}>{result ? 'Done' : 'Close'}</button>
@@ -148,10 +149,10 @@ export function CsvImportModal({
       )}
     >
       <div className="toolbar" style={{ marginBottom: 8 }}>
-        <button className="btn" disabled={busy || running} onClick={() => void pick()}>📄 Pick import file…</button>
+        <button className="btn" disabled={busy || running} onClick={() => void pick()}><Icon name="file" size={15} /> Pick import file…</button>
         {filePath && <span className="meta" style={{ overflowWrap: 'anywhere' }}>{filePath}</span>}
       </div>
-      {readOnly && <div className="warn-banner">🔒 Read-only connection — you can preview, but importing is disabled.</div>}
+      {readOnly && <div className="warn-banner"><Icon name="lock" size={14} /> Read-only connection — you can preview, but importing is disabled.</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
       {!preview && <p className="hint">Choose a CSV, Excel (.xlsx) or JSON file — you will review the preview, column mapping, and target table here before importing. JSON nested values import as JSON text; JSON null stays NULL.</p>}
 
@@ -246,11 +247,11 @@ export function CsvImportModal({
           )}
           <div className="gridwrap">
             <table aria-label="Column mapping">
-              <thead><tr><th>Source column</th><th aria-hidden="true">→</th><th>Target column</th><th>Type</th><th>Skip</th></tr></thead>
+              <thead><tr><th>Source column</th><th aria-hidden="true"><Icon name="arrow-right" size={13} /></th><th>Target column</th><th>Type</th><th>Skip</th></tr></thead>
               <tbody>
                 {mapping.map((m, i) => (
                   <tr key={`${m.source}-${i}`} className={m.skip ? 'map-skip' : undefined}>
-                    <td>{m.source}</td><td aria-hidden="true">→</td>
+                    <td>{m.source}</td><td aria-hidden="true"><Icon name="arrow-right" size={13} /></td>
                     <td>
                       <input aria-label={`Target column for ${m.source}`} value={m.target} disabled={m.skip || running}
                         list={targetMode === 'existing' ? 'csv-existing-cols' : undefined}
@@ -283,11 +284,11 @@ export function CsvImportModal({
             <label className="switch" style={{ alignSelf: 'end' }}>
               <input type="checkbox" checked={emptyAsNull} disabled={running}
                 onChange={(e) => setEmptyAsNull(e.target.checked)} />
-              Empty cells → NULL
+              Empty cells become NULL
             </label>
           </div>
           {problems.length > 0 && !running && (
-            <div className="warn-banner" role="alert">{problems.map((p) => <div key={p}>⚠ {p}</div>)}</div>
+            <div className="warn-banner" role="alert">{problems.map((p) => <div key={p}><Icon name="warn" size={14} className="warn" /> {p}</div>)}</div>
           )}
         </>
       )}
@@ -311,8 +312,8 @@ export function CsvImportModal({
         <div aria-live="polite">
           <div className={result.rowsInserted === 0 && result.errors.length > 0 ? 'warn-banner' : 'notice-box'} style={{ marginTop: 12 }}>
             {result.rowsInserted === 0 && result.errors.length > 0
-              ? <>⚠ Import aborted — nothing was inserted into <b>{target}</b> (rolled back).</>
-              : <>✓ Imported into <b>{target}</b>: {result.rowsInserted.toLocaleString()} inserted</>}
+              ? <><Icon name="warn" size={15} className="warn" /> Import aborted — nothing was inserted into <b>{target}</b> (rolled back).</>
+              : <><Icon name="check" size={14} className="ok" /> Imported into <b>{target}</b>: {result.rowsInserted.toLocaleString()} inserted</>}
             {result.rowsSkipped > 0 && <> · {result.rowsSkipped.toLocaleString()} skipped</>}
             {result.errors.length > 0 && <> · {result.errors.length.toLocaleString()} error(s)</>}
           </div>
@@ -356,7 +357,7 @@ function layoutErd(erd: ERDResult): { nodes: ErdNode[]; edges: { from: string; t
   const names = new Set(tables.map((t) => t.name));
   const edges = tables.flatMap((t) => (t.foreignKeys ?? [])
     .filter((fk) => names.has(fk.toTable))
-    .map((fk) => ({ from: t.name, to: fk.toTable, label: `${fk.fromColumn} → ${fk.toColumn}` })));
+    .map((fk) => ({ from: t.name, to: fk.toTable, label: `${fk.fromColumn} -> ${fk.toColumn}` })));
   // Layer = longest FK chain to a referenced table (referenced tables left).
   // Iterate to a fixpoint; the pass cap breaks FK cycles.
   const depth = new Map(tables.map((t) => [t.name, 0]));
@@ -449,20 +450,20 @@ export function ErdView({
         <span className="meta">
           {erd ? `${erd.tables.length} tables · ${layout?.edges.length ?? 0} foreign keys · read-only, click a table to open it` : ''}
         </span>
-        <input className="search" placeholder="🔍 Highlight table…" value={query}
+        <input className="search" placeholder="Highlight table…" value={query}
           aria-label="Highlight table in ERD" onChange={(e) => setQuery(e.target.value)} />
-        <button className="btn" aria-label="Zoom out" onClick={() => zoom(0.8)}>−</button>
+        <button className="btn" aria-label="Zoom out" onClick={() => zoom(0.8)}><Icon name="minus" size={14} /></button>
         <span className="meta" aria-live="polite">{Math.round(view.k * 100)}%</span>
-        <button className="btn" aria-label="Zoom in" onClick={() => zoom(1.25)}>＋</button>
+        <button className="btn" aria-label="Zoom in" onClick={() => zoom(1.25)}><Icon name="plus" size={14} /></button>
         <button className="btn" onClick={() => setView({ x: 0, y: 0, k: 1 })}>Reset view</button>
-        <button className="btn" disabled={loading} onClick={load}>{loading ? 'Loading…' : '↻ Reload'}</button>
+        <button className="btn" disabled={loading} onClick={load}>{loading ? 'Loading…' : <><Icon name="refresh" size={14} /> Reload</>}</button>
         <button className="btn" disabled={!erd} title="Export ERD as SVG file" onClick={() => {
           const dark = document.documentElement.dataset.theme !== 'light'
             && document.documentElement.dataset.theme !== 'solarized-light';
           void api.ExportERD(session.id, dark)
             .then((r) => api.SaveTextFile(r.filename, r.svg))
             .catch((e) => setError(errorMessage(e)));
-        }}>⬇ SVG</button>
+        }}><Icon name="download" size={15} /> SVG</button>
         <button className="btn" disabled={!erd} title="Copy ERD SVG to clipboard" onClick={() => {
           const dark = document.documentElement.dataset.theme !== 'light'
             && document.documentElement.dataset.theme !== 'solarized-light';
@@ -492,7 +493,7 @@ export function ErdView({
             };
             img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(r.svg);
           }).catch((e) => setError(errorMessage(e)));
-        }}>⬇ PNG</button>
+        }}><Icon name="download" size={15} /> PNG</button>
       </div>
       {error && <div className="error-box" role="alert">{error}</div>}
       {erd && (erd.truncated || erd.tables.length > MAX_NODES) && (
@@ -583,7 +584,7 @@ export function ErdView({
                   </text>
                   {n.columns.map((c, i) => (
                     <text key={c.name} x={10} y={HEAD_H + 14 + i * COL_H} className="erd-col">
-                      {c.pk ? '🔑 ' : n.fkCols.has(c.name) ? '↗ ' : '   '}{c.name}
+                      {c.pk ? 'PK ' : n.fkCols.has(c.name) ? 'FK ' : '   '}{c.name}
                       <tspan className="erd-col-type"> {c.type}{c.notNull ? ' · NN' : ''}</tspan>
                     </text>
                   ))}
@@ -612,13 +613,13 @@ export function ErdView({
 
 function DiffGroup({ title, kind, lines }: { title: string; kind: 'added' | 'removed' | 'changed'; lines: string[] }) {
   if (lines.length === 0) return null;
-  const icon = kind === 'added' ? '＋' : kind === 'removed' ? '−' : '~';
+  const icon: IconName = kind === 'added' ? 'plus' : kind === 'removed' ? 'minus' : 'compare';
   return (
     <div className="diff-group">
       <span className="meta">{title}</span>
       {lines.map((line, i) => (
         <div key={i} className={`diff-item diff-${kind}`}>
-          <span aria-hidden="true">{icon}</span> {line}<span className="sr-only"> ({kind})</span>
+          <span aria-hidden="true"><Icon name={icon} size={13} /></span> {line}<span className="sr-only"> ({kind})</span>
         </div>
       ))}
     </div>
@@ -673,7 +674,7 @@ export function CompareView({
       const sb = await ensure(bId);
       setResult(await api.CompareSchemas(sa, sb));
       const name = (id: number) => profiles.find((p) => p.id === id)?.name ?? `#${id}`;
-      setCompared(`A ${name(aId)} → B ${name(bId)}`);
+      setCompared(`A ${name(aId)} to B ${name(bId)}`);
     } catch (e) {
       onError(errorMessage(e));
     } finally { setBusy(false); }
@@ -693,22 +694,22 @@ export function CompareView({
   );
 
   const fkLine = (fk: { fromColumn: string; toTable: string; toColumn: string; onDelete: string; onUpdate: string }) =>
-    `${fk.fromColumn} → ${fk.toTable}.${fk.toColumn} (on delete ${fk.onDelete}, on update ${fk.onUpdate})`;
+    `${fk.fromColumn} -> ${fk.toTable}.${fk.toColumn} (on delete ${fk.onDelete}, on update ${fk.onUpdate})`;
 
   return (
     <section aria-label="Schema compare">
       <div className="toolbar"><span className="name">Schema compare</span>
-        <span className="meta">What B needs to match A: ＋ in A, missing in B · − in B, not in A · ~ changed</span>
+        <span className="meta">What B needs to match A: added in A, missing in B · removed in B, not in A · changed</span>
       </div>
       <div className="warn-banner" role="note">
-        👁 <b>Preview only</b> — the migration SQL below is <b>never auto-applied</b>.
+        <Icon name="eye" size={15} /> <b>Preview only</b> — the migration SQL below is <b>never auto-applied</b>.
         Review it, then run it yourself in the SQL tab if you decide to.
         Destructive drops are comments only.
       </div>
       {profiles.length === 0 && <p className="hint">Add profiles first — comparing schemas needs two connections.</p>}
       <div className="toolbar" style={{ alignItems: 'flex-end' }}>
         {profileSelect('A — source (desired schema)', aId, setAId)}
-        <span aria-hidden="true" style={{ paddingBottom: 10 }}>→</span>
+        <span aria-hidden="true" style={{ paddingBottom: 10 }}><Icon name="arrow-right" size={15} /></span>
         {profileSelect('B — target (to be changed)', bId, setBId)}
         <button className="btn primary" disabled={busy || !aId || !bId} onClick={() => void run()}>
           {busy ? 'Comparing…' : 'Compare'}
@@ -727,17 +728,17 @@ export function CompareView({
           </p>
           {result.tablesAdded.length === 0 && result.tablesRemoved.length === 0
             && result.tablesChanged.length === 0 && (
-            <p className="hint">✓ No differences — B already matches A.</p>
+            <p className="hint"><Icon name="check" size={14} className="ok" /> No differences — B already matches A.</p>
           )}
           {result.tablesAdded.map((name) => (
             <div key={`add-${name}`} className="diff-table diff-added">
-              <span aria-hidden="true">＋</span> <b>{name}</b>
+              <span aria-hidden="true"><Icon name="plus" size={13} /></span> <b>{name}</b>
               <span className="meta"> — in A, missing in B (migration creates it)</span>
             </div>
           ))}
           {result.tablesRemoved.map((name) => (
             <div key={`rm-${name}`} className="diff-table diff-removed">
-              <span aria-hidden="true">−</span> <b>{name}</b>
+              <span aria-hidden="true"><Icon name="minus" size={13} /></span> <b>{name}</b>
               <span className="meta"> — in B, not in A (drop is commented out)</span>
             </div>
           ))}
@@ -750,7 +751,7 @@ export function CompareView({
                 lines={(t.columnsRemoved ?? []).map((c) => `${c.name} ${c.type}`)} />
               <DiffGroup title="Columns changed" kind="changed"
                 lines={(t.columnsChanged ?? []).map((c) =>
-                  `${c.name}: B ${c.targetType}${c.targetNotNull ? ' NOT NULL' : ''} → A ${c.sourceType}${c.sourceNotNull ? ' NOT NULL' : ''}`)} />
+                  `${c.name}: B ${c.targetType}${c.targetNotNull ? ' NOT NULL' : ''} to A ${c.sourceType}${c.sourceNotNull ? ' NOT NULL' : ''}`)} />
               <DiffGroup title="Indexes added" kind="added"
                 lines={(t.indexesAdded ?? []).map((i) => `${i.name}${i.unique ? ' (unique)' : ''} (${i.columns.join(', ')})`)} />
               <DiffGroup title="Indexes removed" kind="removed"
@@ -761,11 +762,11 @@ export function CompareView({
                 lines={(t.foreignKeysRemoved ?? []).map(fkLine)} />
             </details>
           ))}
-          <h4 className="section-h">MIGRATION SQL PREVIEW (B → A)</h4>
+          <h4 className="section-h">MIGRATION SQL PREVIEW (B to A)</h4>
           <div className="toolbar" style={{ marginBottom: 6 }}>
             <button className="btn" disabled={!result.migrationSql}
               onClick={() => void copyText(result.migrationSql).then((ok) => setCopied(ok))}>
-              {copied ? '✓ Copied' : '⧉ Copy SQL'}
+              {copied ? <><Icon name="check" size={13} /> Copied</> : <><Icon name="copy" size={13} /> Copy SQL</>}
             </button>
             <span className="meta">Preview only — not executed.</span>
           </div>

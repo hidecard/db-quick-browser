@@ -3,6 +3,7 @@
 // builder, referenced-by modal, change bar and audit list. App.tsx owns
 // the state and the API calls; these components are presentational.
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import {
   type AuditEntry, type Cell, type CellChange, type CellValue,
   type ChangePreview, type ChangeSet, type ClassifyResult,
@@ -38,7 +39,7 @@ export function keyOf(detail: TableDetail, row: Cell[]): KeyValue[] {
 }
 
 export const keySig = (key: KeyValue[]): string =>
-  key.map((k) => `${k.column}=${k.value.isNull ? '␀' : k.value.value}`).join('&');
+  key.map((k) => `${k.column}=${k.value.isNull ? 'NULL' : k.value.value}`).join('&');
 
 export const pendingId = (table: string, key: KeyValue[], column: string): string =>
   `${table}|${keySig(key)}|${column}`;
@@ -185,7 +186,7 @@ export function InlineCellEditor({
         onMouseDown={(e) => e.preventDefault()}
         onClick={commit}
       >
-        ✓
+        <Icon name="check" size={14} />
       </button>
     </span>
   );
@@ -209,7 +210,7 @@ function Drawer({
         onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>{title}</span>
-          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog">✕</button>
+          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog"><Icon name="x" size={14} /></button>
         </div>
         <div className="drawer-body">{children}</div>
         {footer && <div className="drawer-foot">{footer}</div>}
@@ -235,7 +236,7 @@ function Modal({
         aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>{title}</span>
-          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog">✕</button>
+          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog"><Icon name="x" size={14} /></button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="drawer-foot">{footer}</div>}
@@ -314,7 +315,7 @@ export function ChangeBar({
 }) {
   return (
     <div className="change-bar">
-      <span className="badge pend">● {count} pending change{count === 1 ? '' : 's'}</span>
+      <span className="badge pend"><Icon name="dot" size={10} /> {count} pending change{count === 1 ? '' : 's'}</span>
       <span className="meta">Ctrl+Z undo · not saved to DB yet</span>
       <span className="sp" />
       <button className="btn" disabled={busy} onClick={onPreview}>Preview SQL</button>
@@ -359,7 +360,7 @@ export function PreviewModal({
     >
       {hasDelete && (
         <div className="banner">
-          🔴 <b>{cs.deletes.length} row(s) will be permanently deleted</b> from {cs.table}. This cannot be undone.
+          <Icon name="dot" size={13} className="danger" /> <b>{cs.deletes.length} row(s) will be permanently deleted</b> from {cs.table}. This cannot be undone.
         </div>
       )}
       {preview.warnings.map((w, i) => (
@@ -479,7 +480,7 @@ export function InsertDrawer({
         return (
           <div className="field" key={col.name}>
             <label>
-              {col.name}{col.pk ? ' 🔑' : ''} <span className="meta">{col.type}{col.notNull ? ' NOT NULL' : ''}{required ? ' · required' : ''}</span>
+              {col.name}{col.pk ? <> <Icon name="key" size={12} /></> : ''} <span className="meta">{col.type}{col.notNull ? ' NOT NULL' : ''}{required ? ' · required' : ''}</span>
             </label>
             <div className="url-row">
               {kind === 'bool' ? (
@@ -588,10 +589,10 @@ export function RowDetailDrawer({
       footer={(
         <>
           <button className="btn" onClick={() => void copyJson()}>
-            {copied === 'json' ? 'Copied ✓' : 'Copy row JSON'}
+            {copied === 'json' ? <>Copied <Icon name="check" size={13} /></> : 'Copy row JSON'}
           </button>
           <button className="btn" onClick={() => void copyInsert()}>
-            {copied === 'insert' ? 'Copied ✓' : copied === 'insert-error' ? 'Copy failed' : 'Copy as INSERT'}
+            {copied === 'insert' ? <>Copied <Icon name="check" size={13} /></> : copied === 'insert-error' ? 'Copy failed' : 'Copy as INSERT'}
           </button>
           <span className="sp" />
           <button className="btn primary" onClick={onClose}>Close</button>
@@ -602,7 +603,7 @@ export function RowDetailDrawer({
       {error && <div className="warn-banner">{error}</div>}
       {hasBytes && (
         <div className="warn-banner">
-          ⚠ This row has BLOB/bytes cells — copied JSON / INSERT uses their preview text and will not reproduce the binary data.
+          <Icon name="warn" size={15} className="warn" /> This row has BLOB/bytes cells — copied JSON / INSERT uses their preview text and will not reproduce the binary data.
         </div>
       )}
       {columns.map((col, i) => {
@@ -610,7 +611,7 @@ export function RowDetailDrawer({
         return (
           <div className="detail-field" key={col.name}>
             <div className="detail-head">
-              <span><b>{col.name}</b>{col.pk ? ' 🔑' : ''} <span className="meta">{col.type}</span></span>
+              <span><b>{col.name}</b>{col.pk ? <> <Icon name="key" size={12} /></> : ''} <span className="meta">{col.type}</span></span>
               <span>
                 {onEditJson && (cell.kind === 'json' || /JSON/i.test(col.type)) && (
                   <button
@@ -618,11 +619,11 @@ export function RowDetailDrawer({
                     title="Edit JSON (applies as a pending change)"
                     onClick={() => onEditJson(col, cell)}
                   >
-                    ✎ Edit JSON
+                    <Icon name="edit" size={14} /> Edit JSON
                   </button>
                 )}
                 <button className="btn small" onClick={() => void copyField(col, cell)}>
-                  {copied === col.name ? 'Copied ✓' : 'Copy'}
+                  {copied === col.name ? <>Copied <Icon name="check" size={13} /></> : 'Copy'}
                 </button>
               </span>
             </div>
@@ -665,8 +666,8 @@ export function ReferencedByModal({
           onClick={() => onPick(item)}
           title={item.count === 0 ? 'No rows' : `Open ${item.fromTable} filtered by ${item.fromColumn}`}
         >
-          <span><b>{item.fromTable}</b>.<span className="fk">{item.fromColumn}</span> → {table}.{item.toColumn}</span>
-          <span className="badge">{item.count.toLocaleString()} row{item.count === 1 ? '' : 's'} ↗</span>
+          <span><b>{item.fromTable}</b>.<span className="fk">{item.fromColumn}</span> <Icon name="arrow-right" size={12} /> {table}.{item.toColumn}</span>
+          <span className="badge">{item.count.toLocaleString()} row{item.count === 1 ? '' : 's'} <Icon name="arrow-up-right" size={11} /></span>
         </button>
       ))}
     </Modal>
@@ -689,7 +690,7 @@ export function ClassifyModal({
   const canRun = !typeName || typed === expected;
   return (
     <Modal
-      title={typeName ? '🔴 Destructive statement' : '⚠ No WHERE clause'}
+      title={typeName ? 'Destructive statement' : 'No WHERE clause'}
       danger
       onClose={onCancel}
       footer={(
@@ -813,7 +814,7 @@ export function FilterBuilder({
             className="btn small" title="Remove filter"
             onClick={() => setRows((r) => (r.length > 1 ? r.filter((_, j) => j !== i) : r))}
           >
-            ✕
+            <Icon name="x" size={13} />
           </button>
         </div>
       ))}
@@ -822,7 +823,7 @@ export function FilterBuilder({
           className="btn small"
           onClick={() => setRows((r) => [...r, { column: columns[0]?.name ?? '', operator: 'eq', value: '', value2: '' }])}
         >
-          ＋ Add filter
+          <Icon name="plus" size={14} /> Add filter
         </button>
         <span className="sp" />
         <button className="btn small" onClick={() => onApply([])}>Clear all</button>
@@ -849,7 +850,7 @@ export function AuditList({
         <h3 style={{ margin: 0 }}>Audit log — applied changes</h3>
         <span className="sp" />
         <button className="btn small" disabled={loading} onClick={onRefresh}>
-          {loading ? 'Loading…' : '↻ Refresh'}
+          {loading ? 'Loading…' : <><Icon name="refresh" size={14} /> Refresh</>}
         </button>
       </div>
       <p className="hint">Every Apply through the grid is recorded locally (profile, table, kind, affected rows).</p>

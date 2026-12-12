@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Icon, DriverIcon } from './components/Icon';
 import {
   api, errorMessage, isWails, defaultSettings, isConnectionLost,
   reconnectBackoffMs, MAX_AUTO_RECONNECTS,
@@ -94,14 +95,6 @@ function driverShort(driver: string): string {
   return 'SQLite';
 }
 
-function driverIcon(driver: string): string {
-  if (driver === 'mysql') return '🐬';
-  if (driver === 'postgres') return '🐘';
-  if (driver === 'sqlserver') return '🪟';
-  if (driver === 'redis') return '🟥';
-  if (driver === 'mongodb') return '🍃';
-  return '🗄';
-}
 
 /** Fill v1.5 SSH defaults for profiles saved by older backends. */
 function normalizeProfile(p: Profile): Profile {
@@ -149,7 +142,7 @@ function CellView({ cell, isFK }: { cell: Cell; isFK: boolean }) {
     return <span className="blob" title={`${cell.size ?? 0} bytes`}>{cell.preview}… ({cell.size} B)</span>;
   }
   const text = cell.preview ?? cell.value;
-  if (isFK) return <span className="fk" title="Foreign key">{text} ↗</span>;
+  if (isFK) return <span className="fk" title="Foreign key">{text} <Icon name="arrow-up-right" size={11} /></span>;
   if (cell.kind === 'json') return <span className="json-cell" title={cell.value}>{text}</span>;
   if (cell.kind === 'bool') return <span className="badge bool-badge">{text}</span>;
   return <span title={cell.preview ? cell.value : undefined}>{text}</span>;
@@ -906,7 +899,7 @@ export default function App() {
         setInsertState(null);
       }
       setNotice(
-        `✓ Applied to ${detail.table.name}: ${result.affected} row(s) affected · ` +
+        `Applied to ${detail.table.name}: ${result.affected} row(s) affected · ` +
         `${result.statements} statement(s) · ${result.durationMs} ms`,
       );
       // Stay on the page, unless a delete emptied a later page.
@@ -1154,7 +1147,7 @@ export default function App() {
       const summary = r.serverVersion
         ? `${driverLabel(form.driver)} ${r.serverVersion} · ${r.durationMs} ms`
         : r.message;
-      setNotice(`✓ ${summary}${r.readOnly ? ' · read-only' : ''}`);
+      setNotice(`${summary}${r.readOnly ? ' · read-only' : ''}`);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -1233,7 +1226,7 @@ export default function App() {
           className={pinned ? 'pin-btn pinned' : 'pin-btn'}
           title={pinned ? 'Unpin table' : 'Pin table'} aria-label={`${pinned ? 'Unpin' : 'Pin'} table ${t.name}`} aria-pressed={pinned}
           onClick={(e) => { e.stopPropagation(); togglePin(t.name); }}
-        >📌</button>
+        ><Icon name="pin" size={14} /></button>
         <button type="button" className="tbl-main" aria-current={detail?.table.name === t.name ? 'true' : undefined}
           aria-label={`Open table ${t.name}`} onClick={() => openTableFromSidebar(t.name)}>{t.name}</button>
         <span>{t.type === 'view' ? 'view' : t.rowEstimate >= 0 ? t.rowEstimate.toLocaleString() : '—'}</span>
@@ -1353,7 +1346,7 @@ export default function App() {
         )}
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
         <span className="sp" />
-        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings">⚙<span className="btn-label"> Settings</span></button>
+        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings"><Icon name="gear" size={15} /><span className="btn-label"> Settings</span></button>
         <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Search Ctrl+K — open command palette"><span className="btn-label">Search </span><span className="kbd-key">Ctrl+K</span></button>
       </div>
 
@@ -1372,25 +1365,25 @@ export default function App() {
         }}>
         <button className={tab === 'grid' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'grid'}
           tabIndex={tab === 'grid' ? 0 : -1}
-          onClick={() => { changeTab('grid'); }}>▦ Data Grid</button>
+          onClick={() => { changeTab('grid'); }}><Icon name="grid" size={15} /> Data Grid</button>
         <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'}
           tabIndex={tab === 'sql' ? 0 : -1}
-          onClick={() => { changeTab('sql'); }}>&lt;/&gt; SQL Runner</button>
+          onClick={() => { changeTab('sql'); }}><Icon name="code" size={15} /> SQL Runner</button>
         <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'}
           tabIndex={tab === 'erd' ? 0 : -1}
-          onClick={() => { changeTab('erd'); }}>⬡ ERD</button>
+          onClick={() => { changeTab('erd'); }}><Icon name="hexagon" size={15} /> ERD</button>
         <button className={tab === 'compare' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'compare'}
           tabIndex={tab === 'compare' ? 0 : -1}
-          onClick={() => { setCompareOpened(true); changeTab('compare'); }}>⇄ Compare</button>
+          onClick={() => { setCompareOpened(true); changeTab('compare'); }}><Icon name="compare" size={15} /> Compare</button>
         <button className={tab === 'explore' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'explore'}
           tabIndex={tab === 'explore' ? 0 : -1}
-          onClick={() => { changeTab('explore'); }}>🧭 Explore</button>
+          onClick={() => { changeTab('explore'); }}><Icon name="compass" size={15} /> Explore</button>
         <button className={tab === 'power' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'power'}
           tabIndex={tab === 'power' ? 0 : -1}
-          onClick={() => { changeTab('power'); }}>🚀 Power</button>
+          onClick={() => { changeTab('power'); }}><Icon name="rocket" size={15} /> Power</button>
         <button className={tab === 'conn' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'conn'}
           tabIndex={tab === 'conn' ? 0 : -1}
-          onClick={() => { changeTab('conn'); }}>⚡ Connections</button>
+          onClick={() => { changeTab('conn'); }}><Icon name="zap" size={15} /> Connections</button>
       </nav>
       </header>
 
@@ -1425,7 +1418,7 @@ export default function App() {
                 ? `${profileSummary(p)} — opens in Explore (${driverLabel(p.driver)} browser)`
                 : profileSummary(p)}
             >
-              <span>{driverIcon(p.driver)}</span>
+              <DriverIcon driver={p.driver} />
               <span className="conn-name">
                 {p.name}
                 {p.group && <span className="conn-group" style={settings.groupColors?.[p.group] ? { borderColor: settings.groupColors[p.group], color: settings.groupColors[p.group] } : undefined}>{p.group}</span>}
@@ -1439,19 +1432,19 @@ export default function App() {
           ))}
           {session && (
             <div className="side-actions">
-              <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)" aria-label="Refresh schema">↻ Schema</button>
-              <button className="btn small" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Search all tables (global search)">🔍 Search all</button>
+              <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)" aria-label="Refresh schema"><Icon name="refresh" size={14} /> Schema</button>
+              <button className="btn small" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Search all tables (global search)"><Icon name="search" size={15} /> Search all</button>
             </div>
           )}
           {pinnedNames.length > 0 && (
             <>
-              <h2>📌 PINNED</h2>
+              <h2><Icon name="pin" size={13} /> PINNED</h2>
               {pinnedNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
             </>
           )}
           {recentNames.length > 0 && (
             <>
-              <h2>🕘 RECENT</h2>
+              <h2><Icon name="history" size={13} /> RECENT</h2>
               {recentNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
             </>
           )}
@@ -1459,7 +1452,7 @@ export default function App() {
           {!session && <p className="hint">Select a connection above to see its tables.</p>}
           {session && tables.length > 12 && (
             <input
-              className="search side-search" placeholder="🔍 Filter tables…"
+              className="search side-search" placeholder="Filter tables…"
               aria-label="Filter tables" value={tableSearch}
               onChange={(e) => { setTableSearch(e.target.value); setTableCap(200); }}
             />
@@ -1490,7 +1483,7 @@ export default function App() {
           {connLost && session && (
             <div className="reconnect-banner" role="alert">
               <span>
-                ⚠ <b>Connection lost — {session.profileName}.</b>{' '}
+                <Icon name="warn" size={16} className="warn" /> <b>Connection lost — {session.profileName}.</b>{' '}
                 {connLost.retrying
                   ? 'Reconnecting…'
                   : connLost.attempt < MAX_AUTO_RECONNECTS
@@ -1509,7 +1502,7 @@ export default function App() {
           )}
           {readOnly && (
             <div className="banner">
-              🔒 <b>Read-only — {session?.profileName}</b> · Editing and deleting are disabled on this connection (locked at the database session level).
+              <Icon name="lock" size={15} /> <b>Read-only — {session?.profileName}</b> · Editing and deleting are disabled on this connection (locked at the database session level).
             </div>
           )}
           {(error || notice) && (
@@ -1517,13 +1510,13 @@ export default function App() {
               {error && (
                 <div className="toast error" role="alert">
                   <span>{error}</span>
-                  <button aria-label="Dismiss error" onClick={() => setError('')}>✕</button>
+                  <button aria-label="Dismiss error" onClick={() => setError('')}><Icon name="x" size={14} /></button>
                 </div>
               )}
               {notice && (
                 <div className="toast notice" role="status">
-                  <span>{notice}</span>
-                  <button aria-label="Dismiss notice" onClick={() => setNotice('')}>✕</button>
+                  <Icon name="check" size={15} className="ok" /><span>{notice}</span>
+                  <button aria-label="Dismiss notice" onClick={() => setNotice('')}><Icon name="x" size={14} /></button>
                 </div>
               )}
             </div>
@@ -1560,7 +1553,7 @@ export default function App() {
                       <div className="empty-actions">
                         <button className="btn primary" disabled={readOnly}
                           title={readOnly ? 'Read-only connection' : 'Create a table'}
-                          onClick={() => setShowDesigner(true)}>＋ New table</button>
+                          onClick={() => setShowDesigner(true)}><Icon name="plus" size={14} /> New table</button>
                         <button className="btn" onClick={() => setShowImport(true)}>Import data</button>
                         <button className="btn" onClick={() => setShowRestore(true)}>Restore backup</button>
                       </div>
@@ -1580,7 +1573,7 @@ export default function App() {
                   <div className="toolbar">
                     {navStack.length > 0 && (
                       <button className="btn" onClick={goBack} title={`Back to ${navStack[navStack.length - 1].table}`}>
-                        ‹ Back
+                        <Icon name="chevron-left" size={14} /> Back
                       </button>
                     )}
                     <span className="name">{detail.table.name}</span>
@@ -1590,7 +1583,7 @@ export default function App() {
                       </span>
                     ) : !detail.editable ? (
                       <span className="badge notedit" title={detail.editReason}>
-                        🔒 {detail.editReason ?? 'not editable'}
+                        <Icon name="lock" size={13} /> {detail.editReason ?? 'not editable'}
                       </span>
                     ) : null}
                     <span className="meta">
@@ -1599,14 +1592,14 @@ export default function App() {
                       {detail.indexes.length > 0 && ` · ${detail.indexes.length} indexes`}
                     </span>
                     <input
-                      className="search" placeholder="🔍 Quick search…" aria-label="Quick search in table"
+                      className="search" placeholder="Quick search…" aria-label="Quick search in table"
                       value={search} onChange={(e) => onSearch(e.target.value)}
                     />
                     <button
                       className={showFilters ? 'btn primary' : 'btn'}
                       onClick={() => setShowFilters((v) => !v)}
                     >
-                      ⚙ Filters{filters.length > 0 ? ` (${filters.length})` : ''}
+                      <Icon name="sliders" size={15} /> Filters{filters.length > 0 ? ` (${filters.length})` : ''}
                     </button>
                     <button
                       className="btn danger"
@@ -1614,18 +1607,18 @@ export default function App() {
                       title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to delete them' : 'Delete selected rows'}
                       onClick={requestDelete}
                       >
-                      🗑 Delete selected ({selectedCount})
+                      <Icon name="trash" size={15} /> Delete selected ({selectedCount})
                     </button>
                     <button
                       className="btn" disabled={!canEdit}
                       title={canEdit ? 'Insert a new row' : editBlockReason}
                       onClick={() => setInsertState({ initial: null, duplicate: false })}
                     >
-                      ＋ Row
+                      <Icon name="plus" size={14} /> Row
                     </button>
                     <button className="btn" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}
                       title="Export this table (CSV / Excel / JSON / SQL)" aria-label="Export table">
-                      ⬇ Export
+                      <Icon name="download" size={15} /> Export
                     </button>
                     <details className="more-menu" onKeyDown={(e) => {
                         const menu = e.currentTarget;
@@ -1642,21 +1635,21 @@ export default function App() {
                         } else if (e.key === 'Home' && menu.open) { e.preventDefault(); items[0]?.focus(); }
                         else if (e.key === 'End' && menu.open) { e.preventDefault(); items[items.length - 1]?.focus(); }
                       }}>
-                      <summary className="btn" title="More table tools" aria-label="More table tools" aria-haspopup="menu">More ▾</summary>
+                      <summary className="btn" title="More table tools" aria-label="More table tools" aria-haspopup="menu">More <Icon name="chevron-down" size={13} /></summary>
                       <div className="more-items" role="menu">
                         <button role="menuitem" title="Generate Laravel / Go / TypeScript code for this table"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setCodegenTable(detail.table.name); }}>
-                          {'</>'} Generate code</button>
+                          <Icon name="code" size={15} /> Generate code</button>
                         <button role="menuitem" title="Index advisor: existing indexes, usage, duplicates, suggestions"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowAdvisor(true); }}>
-                          ⚡ Index advisor</button>
+                          <Icon name="zap" size={15} /> Index advisor</button>
                         <button role="menuitem" title="Table designer: create/alter tables, columns, indexes, foreign keys"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowDesigner(true); }}>
-                          🛠 Table designer</button>
+                          <Icon name="tools" size={15} /> Table designer</button>
                         <button role="menuitem" disabled={readOnly}
                           title={readOnly ? 'Read-only connection — import disabled' : 'Import CSV, Excel or JSON into a table'}
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowImport(true); }}>
-                          ⬆ Import data</button>
+                          <Icon name="upload" size={15} /> Import data</button>
                         <button role="menuitem" disabled={readOnly || detail.table.type === 'view'}
                           title={readOnly
                             ? 'Read-only connection — fake-data generation is disabled'
@@ -1664,16 +1657,16 @@ export default function App() {
                               ? 'Views cannot receive generated rows'
                               : 'Generate fake rows for this table'}
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowFake(true); }}>
-                          🎲 Generate fake data</button>
+                          <Icon name="dice" size={15} /> Generate fake data</button>
                         <button role="menuitem" title="Backup / dump this database"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowBackup(true); }}>
-                          💾 Backup database</button>
+                          <Icon name="save" size={15} /> Backup database</button>
                         <button role="menuitem" title="Restore from a backup dump (preview + typed confirm)"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowRestore(true); }}>
-                          ↩ Restore backup</button>
+                          <Icon name="undo" size={15} /> Restore backup</button>
                         <button role="menuitem" title="Data quality checks for this table"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; openExplore('quality'); }}>
-                          ✓ Data quality</button>
+                          <Icon name="check" size={15} /> Data quality</button>
                       </div>
                     </details>
                   </div>
@@ -1687,7 +1680,7 @@ export default function App() {
                             title="Remove filter" aria-label={`Remove filter ${filterLabel(f)}`}
                             onClick={() => applyFilters(filters.filter((_, j) => j !== i))}
                           >
-                            ✕
+                            <Icon name="x" size={12} />
                           </button>
                         </span>
                       ))}
@@ -1739,13 +1732,13 @@ export default function App() {
                               title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
                               <button type="button" className="th-sort" onClick={() => onSort(c.name)}
                                 aria-label={`Sort by ${c.name}${sortColumn === c.name ? (sortDesc ? ', currently descending' : ', currently ascending') : ''}`}>
-                                {c.name}{c.pk ? ' 🔑' : ''}{fkColumns.has(c.name) ? ' ↗' : ''}
-                                {sortColumn === c.name ? (sortDesc ? ' ▼' : ' ▲') : ''}
+                                {c.name}{c.pk ? <> <Icon name="key" size={12} /></> : ''}{fkColumns.has(c.name) ? <> <Icon name="arrow-up-right" size={11} /></> : ''}
+                                {sortColumn === c.name ? (sortDesc ? <> <Icon name="chevron-down" size={12} /></> : <> <Icon name="chevron-up" size={12} /></>) : ''}
                               </button>
                               <button
                                 className="col-info" title={`Column stats for ${c.name}`} aria-label={`Column stats for ${c.name}`}
                                 onClick={(e) => { e.stopPropagation(); setStatsColumn(c.name); }}
-                              >ⓘ</button>
+                              ><Icon name="info" size={14} /></button>
                               <button
                                 className="col-info" aria-label={`Pin column ${c.name}`}
                                 title={(settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? 'Unpin column' : 'Pin (freeze) column left'}
@@ -1756,7 +1749,7 @@ export default function App() {
                                   const next = cur.includes(c.name) ? cur.filter((x) => x !== c.name) : [...cur, c.name];
                                   saveSettings({ ...settings, pinnedColumns: { ...settings.pinnedColumns, [key]: next } });
                                 }}
-                              >{(settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? '📌' : '📍'}</button>
+                              >{(settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? <Icon name="pin" size={14} /> : <Icon name="map-pin" size={14} />}</button>
                             </th>
                           ))}
                         </tr>
@@ -1809,13 +1802,13 @@ export default function App() {
                                 </td>
                               )}
                               <td className="row-actions">
-                                <button className="btn" title="Row detail" aria-label="Row detail" onClick={() => openRowDetail(row)}>👁</button>
+                                <button className="btn" title="Row detail" aria-label="Row detail" onClick={() => openRowDetail(row)}><Icon name="eye" size={15} /></button>
                                 <button
                                   className="btn" disabled={!canEdit}
                                   title={canEdit ? 'Duplicate row' : editBlockReason} aria-label="Duplicate row"
                                   onClick={() => openDuplicate(row)}
                                 >
-                                  ⧉
+                                  <Icon name="copy" size={15} />
                                 </button>
                                 <button
                                   className="btn" disabled={detail.keyColumns.length === 0}
@@ -1825,21 +1818,21 @@ export default function App() {
                                     : 'Referenced by…'}
                                   onClick={() => openReferencedBy(row)}
                                 >
-                                  🔗
+                                  <Icon name="link" size={15} />
                                 </button>
                                 <button
                                   className="btn" disabled={detail.keyColumns.length === 0 || !session}
-                                  aria-label="Bookmark row" title="Bookmark this row (Power tools → Bookmarks)"
+                                  aria-label="Bookmark row" title="Bookmark this row (Power tools, Bookmarks)"
                                   onClick={() => {
                                     if (!session) return;
                                     void api.AddBookmark({
                                       id: 0, profileId: session.profileId, table: detail.table.name,
                                       key: rowKey, label: rowKey.map((k) => `${k.column}=${k.value.value}`).join(', '),
                                       createdAt: '',
-                                    }).then(() => setNotice('Row bookmarked — see Power tools → Bookmarks.'))
+                                    }).then(() => setNotice('Row bookmarked — see Power tools, Bookmarks.'))
                                       .catch((e) => setError(errorMessage(e)));
                                   }}
-                                >🔖</button>
+                                ><Icon name="bookmark" size={14} /></button>
                               </td>
                               {row.map((cell, j) => {
                                 const col = page.columns[j];
@@ -1853,7 +1846,7 @@ export default function App() {
                                   : cell;
                                 const fk = detail.foreignKeys.find((f) => f.fromColumn === col.name);
                                 const cellTitle = pend
-                                  ? `Pending change: ${pend.original.isNull ? 'NULL' : pend.original.value} → ${pend.change.value.isNull ? 'NULL' : pend.change.value.value} (double-click to edit again, Ctrl+Z to undo)`
+                                  ? `Pending change: ${pend.original.isNull ? 'NULL' : pend.original.value} to ${pend.change.value.isNull ? 'NULL' : pend.change.value.value} (double-click to edit again, Ctrl+Z to undo)`
                                   : !canEdit
                                     ? editBlockReason
                                     : col.pk
@@ -1903,7 +1896,7 @@ export default function App() {
                                               }]);
                                             }}
                                           >
-                                            ↗
+                                            <Icon name="arrow-up-right" size={12} />
                                           </button>
                                         )}
                                       </>
@@ -1957,12 +1950,12 @@ export default function App() {
                     <button
                       className="btn" disabled={pageNum <= 1}
                       onClick={() => session && void loadPage(session, detail.table.name, pageNum - 1, pageSize, search, sortColumn, sortDesc, filters)}
-                    >‹ Prev</button>
+                    ><Icon name="chevron-left" size={14} /> Prev</button>
                     <span>Page {pageNum}</span>
                     <button
                       className="btn" disabled={!page.hasMore}
                       onClick={() => session && void loadPage(session, detail.table.name, pageNum + 1, pageSize, search, sortColumn, sortDesc, filters)}
-                    >Next ›</button>
+                    >Next <Icon name="chevron-right" size={14} /></button>
                     <select
                       className="pagesize" aria-label="Rows per page" value={pageSize}
                       onChange={(e) => {
@@ -1976,7 +1969,7 @@ export default function App() {
                       <option value={1000}>1000 / page</option>
                     </select>
                     <span className="sp" />
-                    <span>{page.durationMs} ms · hasMore {page.hasMore ? '✓' : '✗'}</span>
+                    <span>{page.durationMs} ms · hasMore {page.hasMore ? 'yes' : 'no'}</span>
                   </div>
                 </>
               )}
@@ -2055,7 +2048,7 @@ export default function App() {
             <section>
               {secretInfo && secretInfo.backend !== 'keyring' && (
                 <div className="warn-banner">
-                  ⚠ <b>Password storage: {secretInfo.backend}</b>
+                  <Icon name="warn" size={16} className="warn" /> <b>Password storage: {secretInfo.backend}</b>
                   {' — '}
                   {secretInfo.warning ?? 'The OS keyring is unavailable, so passwords cannot be stored in it right now.'}
                 </div>
@@ -2234,7 +2227,7 @@ export default function App() {
                         type="checkbox" checked={form.sshEnabled}
                         onChange={(e) => setForm({ ...form, sshEnabled: e.target.checked })}
                       />
-                      🔐 <b>SSH tunnel</b>
+                      <Icon name="lock-key" size={15} /> <b>SSH tunnel</b>
                       <span className="meta">Reach the database through an SSH server (bastion / jump host)</span>
                     </label>
                     {form.sshEnabled && (
@@ -2286,13 +2279,13 @@ export default function App() {
                         </div>
                         <p className="hint">
                           {form.sshHostKeyPolicy === 'accept-new'
-                            ? '⚠ Accept-new: first connection trusts whatever key the server presents (TOFU) — a changed key later is rejected. Use strict with a known_hosts entry for production bastions.'
+                            ? 'Accept-new: first connection trusts whatever key the server presents (TOFU) — a changed key later is rejected. Use strict with a known_hosts entry for production bastions.'
                             : 'Strict: the server key must already be in ~/.ssh/known_hosts; unknown or changed keys fail the connection.'}
                           {' '}The SSH password is stored only in the OS keyring. The database host/port must be the address as reached from inside the tunnel.
                         </p>
                         {sshProblems().length > 0 && (
                           <div className="warn-banner" role="alert">
-                            {sshProblems().map((x) => <div key={x}>⚠ {x}</div>)}
+                            {sshProblems().map((x) => <div key={x}><Icon name="warn" size={14} className="warn" /> {x}</div>)}
                           </div>
                         )}
                       </div>
@@ -2324,9 +2317,9 @@ export default function App() {
                   <div className="field">
                     <label htmlFor="fld-app-16">Color label</label>
                     <select id="fld-app-16" value={form.color} onChange={(e) => setColor(e.target.value)}>
-                      <option value="local">🟢 Local</option>
-                      <option value="staging">🟡 Staging</option>
-                      <option value="prod">🔴 Production</option>
+                      <option value="local">Local</option>
+                      <option value="staging">Staging</option>
+                      <option value="prod">Production</option>
                     </select>
                   </div>
                 </div>
@@ -2337,7 +2330,7 @@ export default function App() {
                     disabled={form.color === 'prod'}
                     onChange={(e) => setForm({ ...form, readOnly: e.target.checked })}
                   />
-                  🔒 <b>Read-Only</b>
+                  <Icon name="lock" size={15} /> <b>Read-Only</b>
                   <span className="meta">
                     {form.color === 'prod'
                       ? 'Production = read-only'
@@ -2345,7 +2338,7 @@ export default function App() {
                   </span>
                 </label>
                 <div className="toolbar">
-                  <button className="btn" disabled={busy} onClick={() => void testConnection()}>✓ Test Connection</button>
+                  <button className="btn" disabled={busy} onClick={() => void testConnection()}><Icon name="check" size={15} /> Test Connection</button>
                   <button className="btn primary" disabled={busy} onClick={() => void saveProfile()}>Save profile</button>
                   {form.id !== 0 && (
                     <button className="btn" onClick={resetForm}>New</button>
@@ -2359,7 +2352,7 @@ export default function App() {
                 {profiles.filter((p) => !groupFilter || p.group === groupFilter).map((p) => (
                   <div key={p.id} className="profile-row">
                     <span className="profile-main">
-                      {driverIcon(p.driver)} <b>{p.name}</b>
+                      <DriverIcon driver={p.driver} /> <b>{p.name}</b>
                       <span className="meta">
                         {p.group ? `${p.group} · ` : ''}{profileSummary(p)}
                       </span>
@@ -2511,13 +2504,13 @@ export default function App() {
             { id: 'power', label: 'Power tools…', hint: 'data diff, migration, anonymize, schedules, analytics' },
             ...EXPLORE_SECTIONS.map(([id, label]) => ({
               id: `explore-${id}`,
-              label: `Explore: ${label.replace(/^\S+\s/, '')}`,
+              label: `Explore: ${label}`,
               hint: id === 'search' ? 'Ctrl+Shift+F · search every table'
                 : id === 'redis' || id === 'mongo' ? 'no SQL session needed'
                   : id === 'files' ? 'Parquet / CSV / JSON as a table'
                     : 'Explore tab',
             })),
-            { id: 'onboarding', label: 'Show getting-started guide', hint: 'Connect → Browse → Query/Explore' },
+            { id: 'onboarding', label: 'Show getting-started guide', hint: 'Connect, browse, then query / explore' },
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
             { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
             { id: 'settings', label: 'Settings…', hint: 'theme, page size, timeouts' },
@@ -2567,7 +2560,7 @@ export default function App() {
           readOnly={readOnly}
           onClose={() => setShowFake(false)}
           onGenerated={(res) => {
-            setNotice(`🎲 Inserted ${res.inserted.toLocaleString()} fake rows into ${detail.table.name}`);
+            setNotice(`Inserted ${res.inserted.toLocaleString()} fake rows into ${detail.table.name}`);
             void loadPage(session, detail.table.name, pageNum, pageSize, search, sortColumn, sortDesc, filters)
               .catch((e) => setError(errorMessage(e)));
             void api.ListTables(session.id).then(setTables).catch(() => { /* refresh best-effort */ });

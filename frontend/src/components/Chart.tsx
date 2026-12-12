@@ -1,6 +1,7 @@
 // Hand-rolled SVG bar/line chart for query results with a numeric column.
 // Download as SVG, or PNG via canvas serialization of the SVG.
 import { useMemo, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import type { Cell } from '../lib/api';
 
 export function numericColumns(columns: string[], rows: Cell[][]): number[] {
@@ -122,8 +123,8 @@ export function ResultChart({ columns, rows, initialKind = 'bar' }: { columns: s
           </select>
         </label>
         <span className="sp" />
-        <button className="btn small" onClick={downloadSvg}>⬇ SVG</button>
-        <button className="btn small" onClick={downloadPng}>⬇ PNG</button>
+        <button className="btn small" onClick={downloadSvg}><Icon name="download" size={15} /> SVG</button>
+        <button className="btn small" onClick={downloadPng}><Icon name="download" size={15} /> PNG</button>
       </div>
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} className="chart-svg" role="img"
         aria-label={`${kind} chart of ${columns[y]} by ${x >= 0 ? columns[x] : 'row'}`}>
@@ -169,7 +170,7 @@ export function ResultChart({ columns, rows, initialKind = 'bar' }: { columns: s
           );
         })}
         <text x={PAD.l} y={H - 6} fontSize={11} fill="var(--muted)">
-          {x >= 0 ? columns[x] : ''} → {columns[y]}{rows.length > 200 ? ' · first 200 rows' : ''}
+          {x >= 0 ? columns[x] : ''} <Icon name="arrow-right" size={13} /> {columns[y]}{rows.length > 200 ? ' · first 200 rows' : ''}
         </text>
       </svg>
     </div>

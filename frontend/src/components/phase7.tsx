@@ -2,6 +2,7 @@
 // advisor and update-check surfaces. Every mutation goes through
 // backend-generated SQL preview + confirm; the UI never sends raw DDL.
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import {
   api, errorMessage, onProgress, DESIGNER_TYPES, emptyDesignerColumn,
   type DDLPreview, type DDLRequest, type DesignerColumn, type IndexAnalysis,
@@ -156,7 +157,7 @@ export function DesignerModal({
     setBusy(true); setError('');
     try {
       const result = await api.ApplyDDL(sessionId, buildRequest());
-      setDone(`✓ Applied ${result.statements} statement(s) to ${result.table} in ${result.durationMs} ms`);
+      setDone(`Applied ${result.statements} statement(s) to ${result.table} in ${result.durationMs} ms`);
       onApplied(result.table);
     } catch (e) { setError(errorMessage(e)); } finally { setBusy(false); }
   };
@@ -191,7 +192,7 @@ export function DesignerModal({
           </button>
         </>
       )}>
-      {readOnly && <div className="warn-banner">🔒 Read-only connection — you can preview DDL, but applying is disabled.</div>}
+      {readOnly && <div className="warn-banner"><Icon name="lock" size={14} /> Read-only connection — you can preview DDL, but applying is disabled.</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
       {done && <div className="notice-box">{done}</div>}
       <div className="form-grid">
@@ -233,7 +234,7 @@ export function DesignerModal({
               onRemove={columns.length > 1 ? () => { setColumns((cur) => cur.filter((_, j) => j !== i)); invalidate(); } : undefined} />
           ))}
           <button className="btn" onClick={() => { setColumns((cur) => [...cur, emptyDesignerColumn()]); invalidate(); }}>
-            ＋ Add column
+            <Icon name="plus" size={14} /> Add column
           </button>
         </>
       )}
@@ -349,7 +350,7 @@ export function DesignerModal({
       {preview && (
         <div className="phase7-preview">
           <h4 className="section-h">SQL PREVIEW {preview.transactional ? '(transactional)' : '(MySQL: DDL implicitly commits)'}</h4>
-          {preview.warnings.map((w) => <div key={w} className="warn-banner">⚠ {w}</div>)}
+          {preview.warnings.map((w) => <div key={w} className="warn-banner"><Icon name="warn" size={14} className="warn" /> {w}</div>)}
           <pre className="stmt-sql block">{preview.statements.join('\n')}</pre>
           {preview.confirmText && (
             <div className="field">
@@ -436,7 +437,7 @@ export function RestoreModal({
         <>
           {running ? (
             <button className="btn danger" onClick={() => void api.CancelJob(jobRef.current).catch(() => {})}>
-              ■ Cancel restore
+              <Icon name="stop" size={12} /> Cancel restore
             </button>
           ) : (
             <button className="btn" onClick={onClose}>{result && !result.error ? 'Done' : 'Close'}</button>
@@ -453,13 +454,13 @@ export function RestoreModal({
         </>
       )}>
       <div className="warn-banner">
-        ⚠ Restore <b>overwrites</b> data in <b>{profileName}</b>. Preview first — nothing runs until you type the profile name and confirm.
+        <Icon name="warn" size={15} className="warn" /> Restore <b>overwrites</b> data in <b>{profileName}</b>. Preview first — nothing runs until you type the profile name and confirm.
       </div>
-      {readOnly && <div className="error-box">🔒 This connection is read-only — restore is disabled. Turn off read-only in the profile first if you really mean to overwrite it.</div>}
-      {isProd && !readOnly && <div className="warn-banner">⚠ Production-labelled target — extra confirmation is required below.</div>}
+      {readOnly && <div className="error-box"><Icon name="lock" size={14} /> This connection is read-only — restore is disabled. Turn off read-only in the profile first if you really mean to overwrite it.</div>}
+      {isProd && !readOnly && <div className="warn-banner"><Icon name="warn" size={15} className="warn" /> Production-labelled target — extra confirmation is required below.</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
       <div className="toolbar" style={{ marginBottom: 8 }}>
-        <button className="btn" disabled={busy || running} onClick={() => void pick()}>📄 Pick backup file…</button>
+        <button className="btn" disabled={busy || running} onClick={() => void pick()}><Icon name="file" size={15} /> Pick backup file…</button>
         <span className="hint">.sql dump (app backup, mysqldump, pg_dump, SQLite .dump) or SQLite .db backup</span>
       </div>
       <div className="field">
@@ -479,7 +480,7 @@ export function RestoreModal({
             {preview.kinds.join(' · ')}
           </p>
           <p className="meta">Tables affected: {preview.tables.join(', ') || '—'}</p>
-          {preview.warnings.map((w) => <div key={w} className="warn-banner">⚠ {w}</div>)}
+          {preview.warnings.map((w) => <div key={w} className="warn-banner"><Icon name="warn" size={14} className="warn" /> {w}</div>)}
           {preview.destructivePreview.length > 0 && (
             <>
               <h4 className="section-h">DESTRUCTIVE STATEMENTS ({preview.destructiveCount})</h4>
@@ -513,8 +514,8 @@ export function RestoreModal({
       {result && (
         <div className={result.error ? 'error-box' : 'notice-box'} aria-live="polite">
           {result.error
-            ? <>✗ Restore stopped after {result.executed}/{result.total} statements: {result.error}</>
-            : <>✓ Restore complete: {result.executed}/{result.total} statements in {(result.durationMs / 1000).toFixed(1)}s</>}
+            ? <><Icon name="x" size={14} className="danger" /> Restore stopped after {result.executed}/{result.total} statements: {result.error}</>
+            : <><Icon name="check" size={14} className="ok" /> Restore complete: {result.executed}/{result.total} statements in {(result.durationMs / 1000).toFixed(1)}s</>}
         </div>
       )}
     </ModalShell>
@@ -554,14 +555,14 @@ export function SuggestionCard({
       <p className="meta">{suggestion.benefit}</p>
       <pre className="stmt-sql block">{suggestion.sql}</pre>
       {error && <div className="error-box">{error}</div>}
-      {done && <div className="notice-box">✓ Index created — re-run EXPLAIN to verify the plan changed.</div>}
+      {done && <div className="notice-box"><Icon name="check" size={14} className="ok" /> Index created — re-run EXPLAIN to verify the plan changed.</div>}
       {preview && !done && (
         <div className="warn-banner">Preview confirmed by backend: <code>{preview.statements.join(' ')}</code></div>
       )}
       <div className="toolbar">
         <button className="btn small" onClick={() => void copyText(suggestion.sql).then((ok) => {
           setCopied(ok); window.setTimeout(() => setCopied(false), 1600);
-        })}>{copied ? 'Copied ✓' : 'Copy SQL'}</button>
+        })}>{copied ? <>Copied <Icon name="check" size={13} /></> : 'Copy SQL'}</button>
         {!suggestion.existing && !done && (
           preview ? (
             <button className="btn small primary" disabled={busy || readOnly}
@@ -662,12 +663,12 @@ export function UpdateBanner({ info, onDismiss }: { info: UpdateInfo; onDismiss(
   return (
     <div className="update-banner" role="status">
       <span>
-        ⬆ <b>DB Quick-Browser {info.latestVersion}</b> is available (you have {info.currentVersion}).
+        <Icon name="upload" size={15} /> <b>DB Quick-Browser {info.latestVersion}</b> is available (you have {info.currentVersion}).
       </span>
       <a href={info.downloadUrl || info.releaseUrl} target="_blank" rel="noreferrer">
         View release &amp; download
       </a>
-      <button className="btn small" onClick={onDismiss} aria-label="Dismiss update notice">✕</button>
+      <button className="btn small" onClick={onDismiss} aria-label="Dismiss update notice"><Icon name="x" size={14} /></button>
     </div>
   );
 }

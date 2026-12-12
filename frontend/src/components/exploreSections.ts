@@ -1,17 +1,19 @@
 // Explore section list shared by App (palette/sidebar) and the lazy
 // Explore view, so the palette does not pull the whole Explore chunk.
-export const EXPLORE_SECTIONS: [string, string][] = [
-  ['search', '🔍 Global search'],
-  ['quality', '✓ Data quality'],
-  ['docs', '📄 Schema docs'],
-  ['notebook', '📓 Notebook'],
-  ['format', '✨ Format & lint'],
-  ['geo', '🗺 Geo map'],
-  ['vector', '🧭 Vector search'],
-  ['git', '🔀 Git sync'],
-  ['redis', '🟥 Redis'],
-  ['mongo', '🍃 MongoDB'],
-  ['files', '📦 Data files'],
-  ['perf', '📈 Performance'],
-  ['users', '👥 Users & grants'],
+import type { IconName } from './Icon';
+
+export const EXPLORE_SECTIONS: [string, string, IconName][] = [
+  ['search', 'Global search', 'search'],
+  ['quality', 'Data quality', 'check'],
+  ['docs', 'Schema docs', 'file'],
+  ['notebook', 'Notebook', 'notebook'],
+  ['format', 'Format & lint', 'sparkles'],
+  ['geo', 'Geo map', 'map'],
+  ['vector', 'Vector search', 'compass'],
+  ['git', 'Git sync', 'git'],
+  ['redis', 'Redis', 'layers'],
+  ['mongo', 'MongoDB', 'leaf'],
+  ['files', 'Data files', 'package'],
+  ['perf', 'Performance', 'chart-line'],
+  ['users', 'Users & grants', 'users'],
 ];

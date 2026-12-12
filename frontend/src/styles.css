@@ -889,3 +889,15 @@ th .th-sort { background:none; border:none; color:inherit; font:inherit; cursor:
 .query-tab-main { background:none; border:none; color:inherit; font:inherit; cursor:pointer;
   display:flex; gap:7px; align-items:center; padding:0; min-width:0; }
 h1.t { font-size:14px; }
+
+/* --- SVG icons (emoji replacement) --- */
+.icon { flex: none; vertical-align: -3px; }
+.btn, .tab, .menu-item, summary.btn { display: inline-flex; align-items: center; gap: 6px; }
+.btn { justify-content: center; }
+h2 .icon, h3 .icon, h4 .icon, .banner .icon, .warn-banner .icon, .error-box .icon,
+.notice-box .icon, .toast .icon, .hint .icon, .badge .icon, .pill .icon { vertical-align: -2px; margin-right: 2px; }
+.icon.ok { color: var(--ok); } .icon.warn { color: var(--warn-text, #f59e0b); }
+.icon.danger { color: var(--danger-bright, #f87171); } .icon.muted { color: var(--muted); }
+.drv-mysql { color: #38bdf8; } .drv-pg { color: #60a5fa; } .drv-mssql { color: #f87171; }
+.drv-redis { color: #ef4444; } .drv-mongo { color: #4ade80; } .drv-sqlite { color: var(--accent-bright, #2dd4bf); }
+input.search { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: 9px center; background-size: 15px; padding-left: 30px !important; }

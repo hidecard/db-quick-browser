@@ -2,6 +2,7 @@
 // modal, AI assistant panel + settings. Backend contract lives in
 // lib/api.ts (Phase 6 section); these components only call `api`.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import {
   api, errorMessage, onFakeProgress, FAKE_GENERATORS,
   type AIResponse, type AISettings, type ExplainNode, type ExplainResult,
@@ -23,7 +24,7 @@ function ExplainNodeView({ node, depth, peak }: { node: ExplainNode; depth: numb
   return (
     <div className="explain-node" style={{ marginLeft: depth * 18 }}>
       <div className={node.warning ? 'explain-row warn' : 'explain-row'}>
-        <span className="explain-type">{node.warning ? '⚠ ' : ''}{node.nodeType || node.label}</span>
+        <span className="explain-type">{node.warning ? <Icon name="warn" size={13} className="warn" /> : null} {node.nodeType || node.label}</span>
         {node.label && node.label !== node.nodeType && <span className="explain-label">{node.label}</span>}
         {node.table && <span className="badge">{node.table}</span>}
         <span className="sp" />
@@ -76,13 +77,13 @@ export function ExplainPanel({
         <button className={showRaw ? 'btn small primary' : 'btn small'} onClick={() => setShowRaw((v) => !v)}>
           Raw
         </button>
-        <button className="btn small" onClick={onClose} title="Close explain panel" aria-label="Close explain panel">✕</button>
+        <button className="btn small" onClick={onClose} title="Close explain panel" aria-label="Close explain panel"><Icon name="x" size={14} /></button>
       </div>
       <code className="stmt-sql stmt-preview" title={result.sql}>
         {result.sql.replace(/\s+/g, ' ').trim().slice(0, 140)}
       </code>
       {(result.warnings ?? []).map((w, i) => (
-        <div key={i} className="warn-banner" style={{ marginTop: 8 }}>⚠ {w}</div>
+        <div key={i} className="warn-banner" style={{ marginTop: 8 }}><Icon name="warn" size={14} className="warn" /> {w}</div>
       ))}
       {busy && <p className="hint">Explaining…</p>}
       {showRaw ? (
@@ -94,7 +95,7 @@ export function ExplainPanel({
       ) : (
         <p className="hint">No plan tree returned — see Raw.</p>
       )}
-      <p className="hint">⚠ = sequential / full table scan. Cost bar is relative to the most expensive node.</p>
+      <p className="hint"><Icon name="warn" size={13} className="warn" /> = sequential / full table scan. Cost bar is relative to the most expensive node.</p>
     </div>
   );
 }
@@ -265,7 +266,7 @@ function JsonNodeView({
       <div className="json-row">
         {isContainer ? (
           <button className="json-toggle" onClick={() => onToggle(key)} aria-label={open ? 'Collapse' : 'Expand'}>
-            {open ? '▾' : '▸'}
+            {open ? <Icon name="chevron-down" size={14} /> : <Icon name="chevron-right" size={14} />}
           </button>
         ) : <span className="json-toggle-spacer" />}
         <span className="json-key">{name}</span>
@@ -282,7 +283,7 @@ function JsonNodeView({
           <button
             className="btn small danger json-remove" title={`Remove ${pathLabel(path)}`}
             onClick={() => onRootChange(deletePath(root, path))}
-          >✕</button>
+          ><Icon name="x" size={14} /></button>
         )}
       </div>
       {isContainer && open && (
@@ -296,7 +297,7 @@ function JsonNodeView({
           ))}
           {Array.isArray(value) ? (
             <button className="btn small" onClick={() => onRootChange(addItem(root, path, ''))}>
-              ＋ Add item
+              <Icon name="plus" size={14} /> Add item
             </button>
           ) : (
             <span className="json-addkey">
@@ -313,7 +314,7 @@ function JsonNodeView({
               <button
                 className="btn small" disabled={!newKey.trim()}
                 onClick={() => { onRootChange(addKey(root, path, newKey.trim(), '')); setNewKey(''); }}
-              >＋ Add key</button>
+              ><Icon name="plus" size={14} /> Add key</button>
             </span>
           )}
         </div>
@@ -410,10 +411,10 @@ export function JsonEditor({
             onChange={(e) => setRawText(e.target.value)}
           />
           {validation && (validation.valid ? (
-            <p className="hint">✓ Valid JSON · {validation.size.toLocaleString()} bytes</p>
+            <p className="hint"><Icon name="check" size={14} className="ok" /> Valid JSON · {validation.size.toLocaleString()} bytes</p>
           ) : (
             <div className="error-box">
-              ✗ {validation.error}
+              <Icon name="x" size={14} className="danger" /> {validation.error}
               {validation.position > 0 ? ` (position ${validation.position})` : ''}
             </div>
           ))}
@@ -548,7 +549,7 @@ export function FakeDataModal({
         <>
           {running ? (
             <button className="btn danger" onClick={() => void api.CancelFakeGeneration().catch(() => {})}>
-              ■ Cancel generation
+              <Icon name="stop" size={12} /> Cancel generation
             </button>
           ) : (
             <button className="btn" onClick={onClose}>Close</button>
@@ -566,13 +567,13 @@ export function FakeDataModal({
     >
       {readOnly && (
         <div className="warn-banner">
-          🔒 This connection is read-only — you can preview generated rows, but inserting is disabled.
+          <Icon name="lock" size={14} /> This connection is read-only — you can preview generated rows, but inserting is disabled.
         </div>
       )}
       {error && <div className="error-box">{error}</div>}
       {result && (
         <div className="notice-box">
-          ✓ Inserted {result.inserted.toLocaleString()} fake rows into {table} in {result.durationMs.toLocaleString()} ms.
+          <Icon name="check" size={14} className="ok" /> Inserted {result.inserted.toLocaleString()} fake rows into {table} in {result.durationMs.toLocaleString()} ms.
         </div>
       )}
       <div className="form-grid">
@@ -691,7 +692,7 @@ export function AISettingsSection({ onSaved }: { onSaved?(s: AISettings): void }
     try {
       const saved = await api.SaveAISettings({ baseUrl: baseUrl.trim(), model: model.trim(), apiKey });
       setSettings(saved); setBaseUrl(saved.baseUrl); setModel(saved.model); setApiKey('');
-      setSavedNote('✓ AI settings saved');
+      setSavedNote('AI settings saved');
       onSaved?.(saved);
     } catch (e) {
       setError(errorMessage(e));
@@ -791,12 +792,12 @@ export function AIPanel({
 
   return (
     <ModalShell
-      title="✨ Ask AI for SQL"
+      title="Ask AI for SQL"
       onClose={onClose}
       footer={(
         <>
           <button className="btn" onClick={() => setShowSettings((v) => !v)}>
-            {showSettings ? 'Hide AI settings' : '⚙ AI settings'}
+            {showSettings ? 'Hide AI settings' : <><Icon name="gear" size={15} /> AI settings</>}
           </button>
           <span className="sp" />
           <button className="btn" onClick={onClose}>Close</button>
@@ -843,10 +844,10 @@ export function AIPanel({
                 window.setTimeout(() => setCopied(false), 1600);
               })}
             >
-              {copied ? 'Copied ✓' : 'Copy'}
+              {copied ? <>Copied <Icon name="check" size={13} /></> : 'Copy'}
             </button>
             <button className="btn small primary" onClick={() => { onRun(answer.sql); onClose(); }}>
-              ▶ Run
+              <Icon name="play" size={13} /> Run
             </button>
           </div>
           <pre className="stmt-sql block">{answer.sql}</pre>
@@ -883,7 +884,7 @@ export function JsonEditDrawer({
         aria-label={`Edit ${columnName}`} onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>Edit {columnName} ({columnType})</span>
-          <button className="btn small" onClick={onCancel} title="Close (Esc)" aria-label="Close dialog">✕</button>
+          <button className="btn small" onClick={onCancel} title="Close (Esc)" aria-label="Close dialog"><Icon name="x" size={14} /></button>
         </div>
         <div className="drawer-body">
           <label className="switch">

@@ -2,6 +2,7 @@
 // described tables (cache passed in; App describes top table matches on
 // demand), saved queries, recent tables and actions.
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Icon, type IconName } from './Icon';
 import type { SavedQuery, TableInfo } from '../lib/api';
 
 export interface PaletteAction {
@@ -19,6 +20,7 @@ interface Item {
   table?: string;
   column?: string;
   saved?: SavedQuery;
+  pinned?: boolean;
   actionId?: string;
 }
 
@@ -99,7 +101,7 @@ export function Palette({
       const score = Math.max(fuzzyScore(q, s.name), fuzzyScore(q, s.sql) - 100);
       if (score >= 0) {
         out.push({
-          key: `s:${s.id}`, kind: 'saved', label: `${s.pinned ? '📌 ' : ''}${s.name}`,
+          key: `s:${s.id}`, kind: 'saved', label: s.name, pinned: s.pinned,
           detail: 'saved query — insert into editor', score: score + 20, saved: s,
         });
       }
@@ -158,8 +160,9 @@ export function Palette({
     onClose();
   };
 
-  const icon = (kind: Item['kind']) =>
-    kind === 'table' ? '▦' : kind === 'column' ? '☰' : kind === 'saved' ? '💾' : kind === 'recent' ? '🕘' : '⚡';
+  const icon = (item: Item): IconName =>
+    item.pinned ? 'pin' : item.kind === 'table' ? 'grid' : item.kind === 'column' ? 'table'
+      : item.kind === 'saved' ? 'save' : item.kind === 'recent' ? 'history' : 'zap';
 
   return (
     <div className="modal-backdrop palette-backdrop" onClick={onClose}>
@@ -193,13 +196,13 @@ export function Palette({
               onMouseEnter={() => setCursor(i)}
               onClick={() => pick(item)}
             >
-              <span>{icon(item.kind)}</span>
+              <span><Icon name={icon(item)} size={15} /></span>
               <span className="palette-label">{item.label}</span>
               <span className="meta">{item.detail}</span>
             </div>
           ))}
         </div>
-        <div className="palette-foot">↑↓ navigate · Enter open · Esc close</div>
+        <div className="palette-foot">Arrow keys navigate · Enter open · Esc close</div>
       </div>
     </div>
   );

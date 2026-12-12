@@ -6,6 +6,7 @@
 // confirm-gated and disabled on read-only profiles (backend enforces
 // both again).
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import {
   api, errorMessage,
   type Cell, type DataFileResult, type FormatLintResult, type GeoPreview,
@@ -196,12 +197,12 @@ function SearchSection(props: ExploreProps) {
             {' '}in {result.tables.length} table{result.tables.length === 1 ? '' : 's'}
             {' '}· scanned {result.tablesScanned} tables / {result.columnsScanned} text columns
             {result.tablesSkipped > 0 && ` · ${result.tablesSkipped} tables skipped (cap)`}
-            {result.truncated && ' · ⚠ truncated at cap'} · {result.durationMs} ms</p>
+            {result.truncated && <> · <Icon name="warn" size={12} className="warn" /> truncated at cap</>} · {result.durationMs} ms</p>
           {result.note && <p className="muted">{result.note}</p>}
           {result.tables.length === 0 && <p className="hint">No matches for “{result.term}”.</p>}
           {result.tables.map((t) => (
             <div key={t.table} className="explore-group">
-              <h4>{t.table} <span className="meta">{t.hits.length} hit{t.hits.length === 1 ? '' : 's'}{t.truncated ? ' · ⚠ more exist (per-table cap)' : ''}</span></h4>
+              <h4>{t.table} <span className="meta">{t.hits.length} hit{t.hits.length === 1 ? '' : 's'}{t.truncated ? <> · <Icon name="warn" size={12} className="warn" /> more exist (per-table cap)</> : ''}</span></h4>
               <div className="table-scroll"><table className="mini-table">
                 <thead><tr><th>Column</th><th>Row</th><th>Value</th><th /></tr></thead>
                 <tbody>
@@ -561,7 +562,7 @@ function NotebookSection(props: ExploreProps) {
       </div>
       <div className="toolbar wrap">
         <button className="btn primary" disabled={busy} onClick={() => void runAll()}>
-          {busy ? 'Running…' : '▶ Run all'}</button>
+          {busy ? 'Running…' : <><Icon name="play" size={13} /> Run all</>}</button>
         <button className="btn" disabled={busy} onClick={() => run(async () => {
           if (path.trim()) {
             const saved = await api.SaveNotebookFile(path.trim(), notebook());
@@ -594,9 +595,9 @@ function NotebookSection(props: ExploreProps) {
           await saveText(`${(title.trim() || 'notebook').replace(/[^\w-]+/g, '-').toLowerCase()}.html`, html, onNotice);
         })}>Export HTML</button>
         <span className="sp" />
-        <button className="btn small" onClick={() => setCells([...cells, newCell('sql')])}>＋ SQL cell</button>
-        <button className="btn small" onClick={() => setCells([...cells, newCell('markdown')])}>＋ Markdown</button>
-        <button className="btn small" onClick={() => setCells([...cells, newCell('chart')])}>＋ Chart</button>
+        <button className="btn small" onClick={() => setCells([...cells, newCell('sql')])}><Icon name="plus" size={14} /> SQL cell</button>
+        <button className="btn small" onClick={() => setCells([...cells, newCell('markdown')])}><Icon name="plus" size={14} /> Markdown</button>
+        <button className="btn small" onClick={() => setCells([...cells, newCell('chart')])}><Icon name="plus" size={14} /> Chart</button>
       </div>
       <ErrBox error={error} />
       {cells.map((cell, i) => {
@@ -615,16 +616,16 @@ function NotebookSection(props: ExploreProps) {
               )}
               <span className="sp" />
               <button className="btn small" title="Move cell up" aria-label="Move cell up"
-                disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+                disabled={i === 0} onClick={() => move(i, -1)}><Icon name="arrow-up" size={14} /></button>
               <button className="btn small" title="Move cell down" aria-label="Move cell down"
-                disabled={i === cells.length - 1} onClick={() => move(i, 1)}>↓</button>
+                disabled={i === cells.length - 1} onClick={() => move(i, 1)}><Icon name="arrow-down" size={14} /></button>
               {cell.kind !== 'markdown' && (
                 <button className="btn small primary" disabled={busy}
                   onClick={() => void runOne(cell)}>
-                  {runningId === cell.id ? 'Running…' : '▶ Run cell'}</button>
+                  {runningId === cell.id ? 'Running…' : <><Icon name="play" size={13} /> Run cell</>}</button>
               )}
               <button className="btn small danger" title="Remove cell" aria-label="Remove cell"
-                onClick={() => setCells(cells.filter((c) => c.id !== cell.id))}>✕</button>
+                onClick={() => setCells(cells.filter((c) => c.id !== cell.id))}><Icon name="x" size={14} /></button>
             </div>
             <textarea className="sql-editor" rows={cell.kind === 'markdown' ? 3 : 4}
               aria-label={`${cell.kind} cell source`} spellCheck={false}
@@ -670,7 +671,7 @@ function FormatSection(props: ExploreProps) {
       <div className="toolbar wrap" style={{ marginTop: 10 }}>
         <button className="btn primary" disabled={busy || !sql.trim()}
           onClick={() => run(async () => setResult(await api.FormatAndLint(sql)))}>
-          {busy ? 'Formatting…' : '✨ Format & lint'}</button>
+          {busy ? 'Formatting…' : <><Icon name="sparkles" size={15} /> Format & lint</>}</button>
         {result && (<>
           <button className="btn" onClick={() => { setSql(result.formatted); onNotice('Formatted SQL applied'); }}>
             Use formatted</button>
@@ -682,7 +683,7 @@ function FormatSection(props: ExploreProps) {
       {result && (
         <>
           {result.warnings.length === 0
-            ? <p className="notice-box">✓ No lint warnings.</p>
+            ? <p className="notice-box"><Icon name="check" size={14} className="ok" /> No lint warnings.</p>
             : (
               <ul className="lint-list">
                 {result.warnings.map((w, i) => (
@@ -852,7 +853,7 @@ function VectorSection(props: ExploreProps) {
         <>
           <p><strong>{result.matches.length} matches</strong> · {result.metric} · {result.dimensions} dimensions
             {' '}· scanned {result.rowsScanned} rows, skipped {result.skipped}
-            {result.truncated && ' · ⚠ scan truncated at cap'} · {result.durationMs} ms</p>
+            {result.truncated && <> · <Icon name="warn" size={12} className="warn" /> scan truncated at cap</>} · {result.durationMs} ms</p>
           <p className="muted">{result.method}</p>
           <div className="table-scroll"><table className="mini-table">
             <thead><tr><th>#</th><th>Row</th><th>Distance</th><th>Vector preview</th></tr></thead>
@@ -940,7 +941,7 @@ function GitSection(props: ExploreProps) {
           <div className="stat-card"><span className="stat-num">{status.sqlFiles}</span><span className="meta">.sql files</span></div>
           <div className="stat-card"><span className="stat-num">{status.dirty ? 'dirty' : 'clean'}</span>
             <span className="meta">{status.changedFiles.length} changed file{status.changedFiles.length === 1 ? '' : 's'}</span></div>
-          <div className="stat-card"><span className="stat-num">↑{status.ahead} ↓{status.behind}</span>
+          <div className="stat-card"><span className="stat-num"><Icon name="arrow-up" size={14} />{status.ahead} <Icon name="arrow-down" size={14} />{status.behind}</span>
             <span className="meta">ahead / behind remote</span></div>
         </div>
       )}
@@ -970,7 +971,7 @@ function NoSqlProfilePicker({ profiles, driver, value, onChange }: {
   return (
     <div className="field">
       <label htmlFor="fld-phase9-12">{driver === 'redis' ? 'Redis profile' : 'MongoDB profile'}
-        {selected?.readOnly && <> <span className="badge notedit">🔒 read-only — mutations disabled</span></>}
+        {selected?.readOnly && <> <span className="badge notedit"><Icon name="lock" size={12} /> read-only — mutations disabled</span></>}
       </label>
       <select id="fld-phase9-12" value={value} onChange={(e) => onChange(Number(e.target.value))}>
         <option value={0}>Choose profile…</option>
@@ -1077,7 +1078,7 @@ function RedisSection(props: ExploreProps) {
           <h4 className="mono">{detail.key} <span className="badge">{detail.type}</span>{' '}
             <span className="meta">
               {detail.exists
-                ? `size ${detail.size < 0 ? 'n/a' : detail.size} · TTL ${detail.ttlSeconds === -1 ? 'no expiry' : `${detail.ttlSeconds}s`}${detail.truncated ? ' · ⚠ value truncated' : ''}`
+                ? `size ${detail.size < 0 ? 'n/a' : detail.size} · TTL ${detail.ttlSeconds === -1 ? 'no expiry' : `${detail.ttlSeconds}s`}${detail.truncated ? ' · value truncated' : ''}`
                 : 'does not exist'}
             </span></h4>
           {detail.note && <p className="muted">{detail.note}</p>}
@@ -1240,7 +1241,7 @@ function MongoSection(props: ExploreProps) {
             </button>
           ))}
           <button className="btn small" disabled={busy || !profileId}
-            onClick={() => loadCollections(profileId)} title="Reload collection list">↻ Refresh</button>
+            onClick={() => loadCollections(profileId)} title="Reload collection list"><Icon name="refresh" size={14} /> Refresh</button>
         </div>
       )}
       <div className="form-grid">
@@ -1260,7 +1261,7 @@ function MongoSection(props: ExploreProps) {
         <>
           <p><strong>{found.documents.length} shown</strong>
             {found.count >= 0 ? ` of ${found.count.toLocaleString()} matching` : ''}
-            {found.truncated && ' · ⚠ more match than the limit'}</p>
+            {found.truncated && <> · <Icon name="warn" size={12} className="warn" /> more match than the limit</>}</p>
           {found.documents.length === 0 && <p className="hint">No documents match this filter.</p>}
           {found.documents.map((raw, i) => {
             const id = docId(raw);
@@ -1351,7 +1352,7 @@ function FilesSection(props: ExploreProps) {
       {result && (
         <div className="explore-group">
           <p><strong>{result.table}</strong> · {result.format} · {result.rowCount.toLocaleString()} rows
-            {result.truncated && ' · ⚠ truncated at the 500,000-row cap'}</p>
+            {result.truncated && <> · <Icon name="warn" size={12} className="warn" /> truncated at the 500,000-row cap</>}</p>
           <p className="muted">{result.note}</p>
           <div className="table-scroll"><table className="mini-table">
             <thead><tr><th>Column</th><th>Imported type</th></tr></thead>
@@ -1393,7 +1394,7 @@ function PerfSection(props: ExploreProps) {
       <p className="muted">Server size, connections, cache and slowest queries. Anything the server does not report shows as n/a — never guessed.</p>
       <div className="toolbar wrap">
         <button className="btn primary" disabled={busy} onClick={load}>
-          {busy ? 'Loading…' : '↻ Refresh'}</button>
+          {busy ? 'Loading…' : <><Icon name="refresh" size={14} /> Refresh</>}</button>
         <label className="switch" style={{ margin: 0 }}>
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           Auto-refresh every 15s
@@ -1471,7 +1472,7 @@ function UsersSection(props: ExploreProps) {
     <section className="card">
       <h3>Users &amp; grants</h3>
       <p className="muted">Read-only view of database users, roles and privileges. Nothing here can be changed.</p>
-      <button className="btn" disabled={busy} onClick={load}>{busy ? 'Loading…' : '↻ Refresh'}</button>
+      <button className="btn" disabled={busy} onClick={load}>{busy ? 'Loading…' : <><Icon name="refresh" size={14} /> Refresh</>}</button>
       <ErrBox error={error} />
       <BusyNote busy={busy && !result} label="Reading users…" />
       {result && !result.supported && <p className="warn-banner">{result.note}</p>}
@@ -1508,10 +1509,10 @@ export default function ExploreView(props: ExploreProps) {
   return (
     <div className="power-view explore-view">
       <div className="toolbar wrap" role="tablist" aria-label="Explore tools">
-        {EXPLORE_SECTIONS.map(([id, label]) => (
+        {EXPLORE_SECTIONS.map(([id, label, icon]) => (
           <button key={id} role="tab" aria-selected={active === id}
             className={active === id ? 'btn small primary' : 'btn small'}
-            onClick={() => onSection(id)}>{label}</button>
+            onClick={() => onSection(id)}><Icon name={icon} size={14} /> {label}</button>
         ))}
       </div>
       {active === 'search' && <SearchSection {...props} />}

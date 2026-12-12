@@ -1,6 +1,7 @@
 // Phase 4 modals: export (progress+cancel), backup, code generation,
 // column stats popover, settings, shortcuts help.
 import { useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import {
   api, errorMessage, onProgress,
   type BackupResult, type ColumnStats, type ExportRequest, type ExportResult,
@@ -26,7 +27,7 @@ export function ModalShell({
         className={danger ? 'modal danger' : 'modal'} onClick={(e) => e.stopPropagation()}>
         <div className="drawer-head">
           <span>{title}</span>
-          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog">✕</button>
+          <button className="btn small" onClick={onClose} title="Close (Esc)" aria-label="Close dialog"><Icon name="x" size={14} /></button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="drawer-foot">{footer}</div>}
@@ -116,14 +117,14 @@ export function ExportModal({
         <>
           {running ? (
             <button className="btn danger" onClick={() => void api.CancelJob(jobRef.current).catch(() => {})}>
-              ■ Cancel export
+              <Icon name="stop" size={12} /> Cancel export
             </button>
           ) : (
             <button className="btn" onClick={onClose}>Close</button>
           )}
           <span className="sp" />
           <button className="btn primary" disabled={running} onClick={() => void start()}>
-            {running ? 'Exporting…' : '⬇ Start export'}
+            {running ? 'Exporting…' : 'Start export'}
           </button>
         </>
       )}
@@ -131,7 +132,7 @@ export function ExportModal({
       {error && <div className="error-box">{error}</div>}
       {result && (
         <div className="notice-box">
-          ✓ Exported {result.rows.toLocaleString()} rows ({fmtBytes(result.bytes)}, {result.format}) to <code>{result.filePath}</code>
+          <Icon name="check" size={14} className="ok" /> Exported {result.rows.toLocaleString()} rows ({fmtBytes(result.bytes)}, {result.format}) to <code>{result.filePath}</code>
         </div>
       )}
       <div className="form-grid">
@@ -207,7 +208,7 @@ export function BackupModal({
         <>
           {phase === 'running' ? (
             <button className="btn danger" onClick={() => void api.CancelJob(jobRef.current).catch(() => {})}>
-              ■ Cancel backup
+              <Icon name="stop" size={12} /> Cancel backup
             </button>
           ) : (
             <button className="btn" onClick={onClose}>Close</button>
@@ -215,7 +216,7 @@ export function BackupModal({
           <span className="sp" />
           {phase !== 'done' && (
             <button className="btn primary" disabled={phase === 'running'} onClick={() => void start()}>
-              {phase === 'running' ? 'Backing up…' : '💾 Start backup'}
+              {phase === 'running' ? 'Backing up…' : <><Icon name="save" size={15} /> Start backup</>}
             </button>
           )}
         </>
@@ -224,7 +225,7 @@ export function BackupModal({
       {error && <div className="error-box">{error}</div>}
       {result && phase === 'done' && (
         <div className="notice-box">
-          ✓ Backup complete: {result.tables} tables · {result.rows.toLocaleString()} rows · {fmtBytes(result.bytes)}<br />
+          <Icon name="check" size={14} className="ok" /> Backup complete: {result.tables} tables · {result.rows.toLocaleString()} rows · {fmtBytes(result.bytes)}<br />
           <code>{result.filePath}</code>
         </div>
       )}
@@ -289,7 +290,7 @@ export function CodegenModal({
               window.setTimeout(() => setCopied(false), 1600);
             })}
           >
-            {copied ? 'Copied ✓' : 'Copy code'}
+            {copied ? <>Copied <Icon name="check" size={13} /></> : 'Copy code'}
           </button>
         </>
       )}
@@ -347,7 +348,7 @@ export function ColumnStatsPopover({
               <tr><td>Longest text</td><td>{stats.maxLength.toLocaleString()} chars</td></tr>
             </tbody>
           </table>
-          {stats.fullScanHint && <div className="warn-banner" style={{ marginTop: 10 }}>⚠ Large table — computing these stats scanned the whole table and may be slow on bigger data.</div>}
+          {stats.fullScanHint && <div className="warn-banner" style={{ marginTop: 10 }}><Icon name="warn" size={15} className="warn" /> Large table — computing these stats scanned the whole table and may be slow on bigger data.</div>}
         </>
       )}
     </ModalShell>
@@ -390,7 +391,7 @@ export function SettingsModal({
         </>
       )}
     >
-      <input className="search settings-search" placeholder="🔍 Search settings…"
+      <input className="search settings-search" placeholder="Search settings…"
         aria-label="Search settings" value={query}
         onChange={(e) => setQuery(e.target.value)} />
       {show('appearance theme grid font') && <h4 className="settings-section-h">Appearance</h4>}
@@ -503,9 +504,9 @@ const SHORTCUTS: [string, string][] = [
   ['F5', 'Refresh schema (table list)'],
   ['Esc', 'Close top modal / drawer / palette'],
   ['?', 'This shortcuts help'],
-  ['← ↑ ↓ →', 'Move between grid cells (when a cell is focused)'],
+  ['Arrow keys', 'Move between grid cells (when a cell is focused)'],
   ['Enter', 'Edit focused grid cell (or view row when read-only)'],
-  ['i / Esc (Vim mode)', 'Insert / normal mode in SQL editor (Settings → Vim keybindings)'],
+  ['i / Esc (Vim mode)', 'Insert / normal mode in SQL editor (Settings, Vim keybindings)'],
 ];
 
 export function ShortcutsModal({ onClose }: { onClose: () => void }) {

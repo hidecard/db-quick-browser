@@ -855,7 +855,7 @@ function buildMockPreview(cs: ChangeSet): ChangePreview {
     });
   }
   if (cs.deletes.length > 0) {
-    warnings.push(`⚠ ${cs.deletes.length} row(s) will be permanently deleted from ${cs.table}.`);
+    warnings.push(`Warning: ${cs.deletes.length} row(s) will be permanently deleted from ${cs.table}.`);
   }
   return {
     statements,

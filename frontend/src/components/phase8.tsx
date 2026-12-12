@@ -2,6 +2,7 @@
 // anonymize copy, scheduled export, history analytics, bookmarks.
 // Mutations only run from backend preview + explicit confirm.
 import { useEffect, useRef, useState } from 'react';
+import { Icon, type IconName } from './Icon';
 import {
   api, errorMessage, type AnonymizePreview, type DataDiffResult,
   type ExportSchedule, type HistoryAnalytics, type MigrationResult,
@@ -115,19 +116,19 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
   };
   useEffect(loadBookmarks, [session]);
 
-  const sections: [string, string][] = [
-    ['diff', '⇄ Data diff'], ['migration', '🧬 Migration'], ['anonymize', '🎭 Anonymize'],
-    ['schedules', '⏰ Scheduled export'], ['analytics', '📊 History analytics'], ['bookmarks', '🔖 Bookmarks'],
+  const sections: [string, string, IconName][] = [
+    ['diff', 'Data diff', 'compare'], ['migration', 'Migration', 'dna'], ['anonymize', 'Anonymize', 'mask'],
+    ['schedules', 'Scheduled export', 'calendar-clock'], ['analytics', 'History analytics', 'chart-bar'], ['bookmarks', 'Bookmarks', 'bookmark'],
   ];
   const maxDay = Math.max(1, ...(analytics?.perDay.map((d) => d.runs) ?? [1]));
 
   return (
     <div className="power-view">
       <div className="toolbar wrap" role="tablist" aria-label="Power tools">
-        {sections.map(([id, label]) => (
+        {sections.map(([id, label, icon]) => (
           <button key={id} role="tab" aria-selected={section === id}
             className={section === id ? 'btn small primary' : 'btn small'}
-            onClick={() => setSection(id)}>{label}</button>
+            onClick={() => setSection(id)}><Icon name={icon} size={14} /> {label}</button>
         ))}
       </div>
       {notice && <div className="banner ok" role="status">{notice}</div>}
@@ -173,9 +174,9 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
           </div>
           {diff && (
             <>
-              <p><strong>+{diff.added} added · ~{diff.changed} changed · −{diff.removed} removed</strong>
+              <p><strong>+{diff.added} added · ~{diff.changed} changed · -{diff.removed} removed</strong>
                 {' '}· {diff.unchanged} unchanged · scanned {diff.sourceScanned}/{diff.targetScanned}
-                {diff.truncated && ' · ⚠ truncated at limit'} · {diff.durationMs} ms</p>
+                {diff.truncated && <> · <Icon name="warn" size={12} className="warn" /> truncated at limit</>} · {diff.durationMs} ms</p>
               <div className="table-scroll"><table className="mini-table">
                 <thead><tr><th>Kind</th><th>Key</th><th>Changes / row</th></tr></thead>
                 <tbody>
@@ -183,7 +184,7 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
                     <tr key={i}><td><span className={`diff-kind ${r.kind}`}>{r.kind}</span></td>
                       <td>{r.key.map((k) => `${k.column}=${k.value.value}`).join(', ')}</td>
                       <td>{r.changes?.length
-                        ? r.changes.map((c) => `${c.column}: ${cellText(c.old)} → ${cellText(c.new)}`).join('; ')
+                        ? r.changes.map((c) => `${c.column}: ${cellText(c.old)} -> ${cellText(c.new)}`).join('; ')
                         : (r.row ?? []).map(cellText).join(' | ')}</td></tr>
                   ))}
                 </tbody></table></div>
@@ -405,7 +406,7 @@ export function PowerView({ profiles, session, tables, currentTable, dark, onErr
       {section === 'bookmarks' && (
         <section className="card">
           <h3>Row bookmarks</h3>
-          <p className="muted">Bookmark rows from the grid (🔖 on a row). Jump opens the table — use grid search/filter to land on the key.</p>
+          <p className="muted">Bookmark rows from the grid (bookmark icon on a row). Jump opens the table — use grid search/filter to land on the key.</p>
           {!session && <p className="muted">Connect a profile to see its bookmarks.</p>}
           <div className="table-scroll"><table className="mini-table">
             <thead><tr><th>Table</th><th>Key</th><th>Label</th><th></th></tr></thead>

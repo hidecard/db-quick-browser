@@ -8,6 +8,7 @@
 // the previous session). The tab header shows its bound profile so the
 // switch is never silent.
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { Icon } from './Icon';
 import {
   api, errorMessage, isConnectionLost,
   type ClassifyResult, type ExplainResult, type IndexSuggestion, type HistoryEntry, type Profile, type QueryTab,
@@ -68,13 +69,13 @@ function StatementView({
           </>
         )}
         {r && r.columns.length > 0 && (
-          <button className="btn small" onClick={() => onExport(stmt.sql)}>⬇ Export</button>
+          <button className="btn small" onClick={() => onExport(stmt.sql)}><Icon name="download" size={15} /> Export</button>
         )}
         <button className="btn small" onClick={() => onExplain(stmt.sql)} title="Explain plan for this statement">
-          🔍 Explain
+          <Icon name="search" size={15} /> Explain
         </button>
       </div>
-      {stmt.error && <div className="error-box">✗ Statement {stmt.index + 1} failed: {stmt.error}</div>}
+      {stmt.error && <div className="error-box"><Icon name="x" size={14} className="danger" /> Statement {stmt.index + 1} failed: {stmt.error}</div>}
       {r && r.columns.length > 0 && (view === 'chart' && canChart ? (
         <ResultChart columns={r.columns} rows={r.rows} />
       ) : (
@@ -90,7 +91,7 @@ function StatementView({
         </div>
       ))}
       {r && r.columns.length === 0 && !stmt.error && (
-        <p className="hint">✓ {r.rowsAffected} row(s) affected</p>
+        <p className="hint"><Icon name="check" size={14} className="ok" /> {r.rowsAffected} row(s) affected</p>
       )}
     </div>
   );
@@ -250,7 +251,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       });
       setSaveName('');
       propsRef.current.onSavedChanged();
-      propsRef.current.onNotice(`💾 Saved query: ${name}`);
+      propsRef.current.onNotice(`Saved query: ${name}`);
     } catch (e) {
       propsRef.current.onError(errorMessage(e));
     }
@@ -498,11 +499,11 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
             <button
               className="tab-close" title="Close tab (Ctrl+W)" aria-label={`Close query tab ${t.title}`}
               onClick={() => closeTab(t.id)}
-            >✕</button>
+            ><Icon name="x" size={14} /></button>
           </div>
         ))}
       </div>
-        <button className="btn small" onClick={() => addTab()} title="New query tab (Ctrl+T)">＋ Tab</button>
+        <button className="btn small" onClick={() => addTab()} title="New query tab (Ctrl+T)"><Icon name="plus" size={14} /> Tab</button>
       </div>
 
       <div className="toolbar">
@@ -524,14 +525,14 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         <span className="sp" />
         <button className="btn" disabled={explainState?.busy} onClick={() => void explainCurrent(false)}
           title="Explain plan for the selected / current statement (does not execute it)">
-          🔍 Explain
+          <Icon name="search" size={15} /> Explain
         </button>
         <button className="btn" onClick={() => void openAI()}
           title="Ask AI for SQL (schema names/types only — never row data)">
-          ✨ Ask AI
+          <Icon name="sparkles" size={15} /> Ask AI
         </button>
         <button className="btn" disabled={!active.sql.trim()}
-          title="Format SQL and show lint warnings (Explore → Format & lint)"
+          title="Format SQL and show lint warnings (Explore, Format & lint)"
           aria-label="Format SQL"
           onClick={() => void api.FormatAndLint(active.sql).then((r) => {
             updateTab(active.id, { sql: r.formatted });
@@ -539,22 +540,22 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
               ? `Formatted · ${r.warnings.length} lint warning${r.warnings.length === 1 ? '' : 's'}: ${r.warnings.map((w) => w.rule).join(', ')}`
               : 'Formatted · no lint warnings');
           }).catch((e) => props.onError(errorMessage(e)))}>
-          ✨ Format
+          <Icon name="sparkles" size={15} /> Format
         </button>
         <button className="btn" disabled={running} onClick={() => void run(editorRef.current?.getSelection() || '')}
           title="Run selected text">
-          ▶ Selected
+          <Icon name="play" size={13} /> Selected
         </button>
         <button className="btn" disabled={running} onClick={() => void runStatementUnderCursor()}
           title="Run statement under cursor (Ctrl+Enter)">
-          ▶ Statement
+          <Icon name="play" size={13} /> Statement
         </button>
         <button className="btn primary" disabled={running} onClick={() => void run(active.sql)}>
-          ▶ Run all
+          <Icon name="play" size={13} /> Run all
         </button>
         {running && (
           <button className="btn danger" onClick={() => void api.CancelQuery(active.id).catch(() => {})}>
-            ■ Cancel
+            <Icon name="stop" size={12} /> Cancel
           </button>
         )}
       </div>
@@ -578,7 +579,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         <div style={{ marginTop: 12 }}>
           {failedAt >= 0 && tabResults.length > 1 && (
             <div className="warn-banner">
-              ⚠ Stopped on error at statement {failedAt + 1} — later statements were not run.
+              <Icon name="warn" size={15} className="warn" /> Stopped on error at statement {failedAt + 1} — later statements were not run.
             </div>
           )}
           {tabResults.map((stmt) => (
@@ -596,8 +597,8 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         <div style={{ marginTop: 12 }}>
           {explainState.error && (
             <div className="error-box">
-              ✗ Explain failed: {explainState.error}
-              <button className="btn small" style={{ marginLeft: 10 }} onClick={() => setExplainState(null)}>✕</button>
+              <Icon name="x" size={14} className="danger" /> Explain failed: {explainState.error}
+              <button className="btn small" style={{ marginLeft: 10 }} onClick={() => setExplainState(null)}><Icon name="x" size={14} /></button>
             </div>
           )}
           {explainState.busy && !explainState.result && <p className="hint">Explaining…</p>}
@@ -630,10 +631,10 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
             <input value={saveName} placeholder="Name for current tab query…" aria-label="Name for current tab query"
               onChange={(e) => setSaveName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') void saveCurrent(); }} />
-            <button className="btn" onClick={() => void saveCurrent()}>💾 Save current</button>
+            <button className="btn" onClick={() => void saveCurrent()}><Icon name="save" size={15} /> Save current</button>
           </div>
           <input className="search" style={{ width: '100%', marginBottom: 8 }}
-            placeholder="🔍 Search saved…" aria-label="Search saved queries" value={savedSearch}
+            placeholder="Search saved…" aria-label="Search saved queries" value={savedSearch}
             onChange={(e) => setSavedSearch(e.target.value)} />
           {filteredSaved.length === 0 && <p className="hint">No saved queries.</p>}
           {filteredSaved.map((q) => (
@@ -643,7 +644,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
                 onClick={() => void api.SaveSavedQuery({ ...q, pinned: !q.pinned })
                   .then(() => props.onSavedChanged())
                   .catch((e) => props.onError(errorMessage(e)))}
-              >{q.pinned ? '📌' : '📍'}</button>
+              >{q.pinned ? <Icon name="pin" size={14} /> : <Icon name="map-pin" size={14} />}</button>
               <button type="button" className="saved-main" title="Insert saved query into the editor" onClick={() => insertSql(q.sql)}>
                 <b>{q.name}</b>
                 <code>{q.sql.replace(/\s+/g, ' ').slice(0, 70)}</code>
@@ -653,7 +654,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
                 onClick={() => void api.DeleteSavedQuery(q.id)
                   .then(() => props.onSavedChanged())
                   .catch((e) => props.onError(errorMessage(e)))}
-              >🗑</button>
+              ><Icon name="trash" size={14} /></button>
             </div>
           ))}
         </div>
@@ -661,13 +662,13 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         <div className="card">
           <h3>History</h3>
           <input className="search" style={{ width: '100%', marginBottom: 8 }}
-            placeholder="🔍 Search history…" aria-label="Search history" value={historyQuery}
+            placeholder="Search history…" aria-label="Search history" value={historyQuery}
             onChange={(e) => setHistoryQuery(e.target.value)} />
           {history.length === 0 && <p className="hint">No history matches.</p>}
           {history.map((h) => (
             <button type="button" key={h.id} className="history-row" onClick={() => insertSql(h.sql)}
               title={h.error || `Insert into editor · ${h.createdAt}`}>
-              <span className={h.success ? 'ok' : 'fail'} aria-hidden="true">{h.success ? '✓' : '✗'}</span>
+              <span className={h.success ? 'ok' : 'fail'} aria-hidden="true">{h.success ? <Icon name="check" size={13} className="ok" /> : <Icon name="x" size={13} className="danger" />}</span>
               <code>{h.sql.replace(/\s+/g, ' ').slice(0, 80)}</code>
               <span className="meta">{h.kind} · {h.durationMs} ms</span>
             </button>
