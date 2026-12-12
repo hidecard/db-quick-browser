@@ -1744,14 +1744,14 @@ const mockApi: Api = {
   },
   async CheckForUpdates(_manual) {
     return {
-      currentVersion: '0.4.2', latestVersion: '0.5.0', updateAvailable: true,
-      releaseUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.5.0',
-      downloadUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.5.0',
-      releaseName: 'DB Quick-Browser v0.5.0 (mock)', publishedAt: '2026-12-20T00:00:00Z',
-      checked: true, message: 'Version 0.5.0 is available (you have 0.4.2). (mock)',
+      currentVersion: '0.5.0', latestVersion: '0.6.0', updateAvailable: true,
+      releaseUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.6.0',
+      downloadUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.6.0',
+      releaseName: 'DB Quick-Browser v0.6.0 (mock)', publishedAt: '2026-12-20T00:00:00Z',
+      checked: true, message: 'Version 0.6.0 is available (you have 0.5.0). (mock)',
     };
   },
-  async GetAppVersion() { return '0.4.2'; }
+  async GetAppVersion() { return '0.5.0'; }
 };
 
 export const api: Api = new Proxy({} as Api, {
