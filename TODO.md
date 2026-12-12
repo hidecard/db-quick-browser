@@ -74,3 +74,18 @@
 - [x] Index advisor (EXPLAIN seq/full-scan suggestions with honest benefit, apply via DDL preview path; per-table existing/duplicate/redundant/unused where stats exist, unindexed-FK suggestions, SQLite stats n/a)
 - [x] Auto-update check (startup throttled once/day + Settings toggle + manual check, GitHub Releases API, semver compare, banner + download link, no auto-download/install, silent offline)
 - [ ] Phase 7 UX in the real Wails window; live PG/MySQL DDL apply, XLSX/JSON import, restore round-trip and index-usage stats (unit/mock/SQLite-live verified; servers not exercised for Phase 7); real GitHub update check from the desktop app
+
+## Phase 8 — Power tools
+
+- [x] Data diff (PK-based added/removed/changed, per-column old->new, filter, diff CSV export, 50k scan cap + truncation honesty) + sync SQL preview via one-time server token, apply in transaction, read-only target rejected, audit log
+- [x] Migration generator from schema compare (plain SQL, Laravel PHP up/down, Goose, golang-migrate up/down files; preview + save, never auto-apply, honest TODOs)
+- [x] ERD export PNG + SVG + Copy SVG (theme-aware background, zoom-to-fit layout)
+- [x] Anonymize copy (per-column rules name/email/phone/address/hash/null/keep, Myanmar-aware fakes, deterministic seed/FK consistency, before/after preview, create-table option, read-only rejected, audit log)
+- [x] Scheduled export (app.db schedules + run history, hourly/daily/weekly, CSV/JSON/XLSX/SQL dump, folder + date filename, run-now, ticker while app open, missed run fires once on launch; no daemon when closed — stated in UI)
+- [x] Query history analytics (most-run, slowest, runs/day chart, per-connection stats, clear history; local only)
+- [x] Column freeze/pin (persisted per profile+table) + row bookmarks (PK in app.db, panel + jump)
+- [x] Connection groups/tags (group + color, sidebar group filter, move via edit form with suggestions)
+- [x] Themes: Dracula, Nord, Solarized Dark/Light (+ system/dark/light; editor/grid/ERD follow tokens, persisted)
+- [x] Vim keybindings toggle (real @replit/codemirror-vim extension, compartment-reconfigured live)
+- [x] README reorganized by area (Connect, Browse/Edit, SQL, Import/Export, Backup/Restore, Design/Compare, Power tools, Safety, Shortcuts); ui-preview Power tools tab
+- [ ] Phase 8 UX in the real Wails window; live PG/MySQL data diff/anonymize/scheduled export; ERD PNG in WebView; scheduler firing over time on desktop

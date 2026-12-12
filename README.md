@@ -7,14 +7,14 @@
 
 A fast, safe-by-default **local database quick-browser** for SQLite,
 MySQL and PostgreSQL — built with **Go + Wails v2** and a
-**React + TypeScript** UI (English interface). Made for daily quick use: open a database,
-browse tables, run a query, get out. Not a DBeaver clone.
+**React + TypeScript** UI (English interface). Made for daily quick
+use: open a database, browse tables, run a query, get out. Not a
+DBeaver clone.
 
-> **Status: Phases 1–4 + v1.5 + Phase 6 + Phase 7 (Top 5) are done**
-> (SQLite/MySQL/PostgreSQL, safe editing, daily-driver polish, SSH
-> tunnel, CSV/Excel/JSON import, ERD, schema compare, EXPLAIN plans,
-> JSON editor, fake-data generator, BYOK AI SQL assistant, table
-> designer/DDL, restore from backup, index advisor, update check).
+> **Status: v0.5.0 released; Phase 8 power tools on `main`** (data
+> diff + sync, migration generator, ERD PNG/SVG export, anonymize
+> copy, scheduled export, history analytics, column pin + row
+> bookmarks, connection groups, extra themes, Vim keybindings).
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -22,180 +22,188 @@ browse tables, run a query, get out. Not a DBeaver clone.
 
 ## Features
 
-### ✅ Phases 1–4 + v1.5 + Phase 6 + Phase 7 — done (SQLite, MySQL, PostgreSQL)
+### Connect
 
-- **Connection profiles** — SQLite files (native file picker, or drag &
+- **Connection profiles** — SQLite files (native picker or drag &
   drop a `.db` onto the window), MySQL and PostgreSQL (host/port/
-  database/user, PG schema, TLS disable/preferred/required + custom CA).
-  **Connection URL paste**: `postgres://…` / `mysql://…` auto-fills the
-  form; the password is extracted server-side behind a one-time draft
-  token and never sent back to the UI. A `prod` hostname suggests
-  read-only + red label automatically. Profiles live in the app's own
-  `app.db`; recent connections sort first and the last session
-  (profile/table/tab) is restored on startup — remote databases never
+  database/user, PG schema, TLS disable/preferred/required + custom
+  CA). Recent connections sort first; the last session
+  (profile/table/tab) restores on startup — remote databases never
   auto-connect, local SQLite does. Test Connection reports server
   version, duration and read-only state.
-- **Schema explorer** — tables/views list with row estimates (via
-  `dbstat` when available, never an exact `COUNT(*)` while listing),
-  lazy column / index / foreign-key metadata with a per-session cache.
-- **Data grid** — structured pagination (`LIMIT pageSize+1` → hasMore,
-  no exact total unless you ask), stable sort with a PK tie-breaker,
-  quick search over text columns, typed cells (NULL ≠ empty string,
-  DECIMAL kept as string, BLOB preview-only, JSON detected, long text
-  truncated). Identifiers are whitelisted against the schema and
-  quoted; values are always bound parameters.
-- **SQL runner** — CodeMirror 6 editor (per-driver SQL dialect,
-  schema-aware table/column autocomplete), `Ctrl+Enter` to run all /
-  selected / statement-under-cursor, dialect-safe multi-statement
-  splitting (strings, comments, PG dollar-quoting), per-statement
-  results with stop-on-error, **query cancellation**, telemetry
-  (ms, rows returned/affected, statement kind), a configurable result
-  cap with a truncated flag, and searchable history.
-- **Multi-tab scratchpad** — query tabs bound to a connection profile,
-  restored after restart (unsaved SQL is never lost), saved queries
-  with search/pin, and a **Ctrl+K command palette** (fuzzy tables,
-  columns, saved queries, recent tables, actions). Pin favorite tables
-  in the sidebar; recent tables are one click away.
-- **Safe editing (Phase 3)** — double-click a cell to edit it (typed
-  editors, NULL toggle, long text/JSON in a drawer); edits collect as
-  **pending changes** (amber cells, `Ctrl+Z` undoes pending edits) and
-  nothing touches the database until you review the **generated SQL
-  preview** (bound parameters, password-like values masked) and confirm.
-  Insert (form drawer from column metadata), duplicate and delete
-  selected rows go through the same preview. The backend re-derives the
-  plan from structured changes — it never executes SQL text from the UI —
-  and applies it in **one transaction**, verifying every statement
-  affected exactly the expected rows or rolling everything back.
-  Tables without a primary key (or a NOT-NULL unique key) and views stay
-  read-only in the grid, with the reason shown. Every applied change is
-  written to a local **audit log** (Connections tab).
-- **Filter builder** — column + operator (`=`, `!=`, `>`, `LIKE`,
-  `IS NULL`, `IN`, `BETWEEN`, …) rows combined with AND, as structured
-  filters with bound parameters (never raw WHERE text).
-- **FK navigation** — foreign-key cells jump to the parent row;
-  "Referenced by" lists child tables with live counts and jumps to the
-  filtered children. A back stack returns you to where you were.
-- **Row detail drawer** — key-value view with JSON pretty-printing,
-  copy value / copy row as JSON / copy as INSERT (dialect-correct
-  literal escaping).
-- **Destructive-statement guard** — the SQL runner classifies before
-  running: `UPDATE`/`DELETE` without a top-level `WHERE` gets a red
-  warning confirmation; `DROP`/`TRUNCATE`/`ALTER` requires typing the
-  table name. (This is a UI gate against accidents; read-only profiles
-  are still enforced in the backend and at the DB session.)
-- **Export** — streaming CSV / JSON / SQL-INSERT to a file (current
-  page, filtered-all, or a SELECT result) with progress + cancel;
-  CSV formula-injection escaping, typed JSON, batched INSERTs with
-  dialect literal escaping. Partial files are removed on cancel.
-- **Code generation** — from any table: **Laravel Model** (fillable,
-  casts, `belongsTo`/`hasMany` relations), **Go struct** (db/json
-  tags, nullable pointers), **TypeScript interface**, with per-dialect
-  type mapping. Copy-ready.
-- **Column stats** — NULL %, distinct count, min/max, max length from
-  the grid header (on-demand, cached, full-scan hint on huge tables).
-- **Backup / dump** — one click: SQLite consistent copy
-  (`VACUUM INTO`), MySQL `SHOW CREATE TABLE` + data, PostgreSQL
-  reconstructed DDL + data + FKs; streaming with progress + cancel,
-  timestamped filename. **No restore** (deliberate — run a dump through
-  the SQL runner yourself if you must). PG dump fidelity limits are
-  noted in the dump header.
-- **Query result chart** — Grid/Chart toggle on numeric results,
-  bar/line with X/Y pickers, hand-rolled SVG, PNG/SVG download.
-- **Settings** — dark/light/system theme, default page size, query
-  timeout, result cap, grid font size, confirm-before-delete
-  (cannot be disabled for prod profiles).
-- **SSH tunnel** — MySQL/PostgreSQL through a bastion host (key file or
-  password auth, password in the OS keyring), host-key verification
+- **Connection URL paste** — `postgres://…` / `mysql://…` auto-fills
+  the form; the password is extracted server-side behind a one-time
+  draft token and never sent back to the UI. A `prod` hostname
+  suggests read-only + red label automatically.
+- **Connection groups & tags** — group profiles (Local / Staging /
+  Prod / custom) with a per-group color, filter the sidebar by
+  group, move a profile by editing its group (with suggestions).
+- **SSH tunnel** — MySQL/PostgreSQL through a bastion host (key file
+  or password auth, password in the OS keyring), host-key verification
   against `~/.ssh/known_hosts` (strict, or accept-new TOFU; a changed
-  key is always rejected), tunnel lifecycle tied to the session.
-  TLS-required MySQL still verifies against the real hostname.
-  Passphrase-protected keys are not supported yet (clear error).
-- **Import wizard (CSV / Excel / JSON)** — file pick, delimiter/BOM
-  sniffing, header detection, type inference, preview, column mapping
-  into an existing table or a newly created one, skip/abort conflict
-  modes, progress + cancel, per-row error report; transactional
-  (cancel/abort rolls back). Excel `.xlsx` import supports sheet
-  selection; JSON import accepts an array of objects or JSON Lines
-  (nested values become JSON text, `null` stays NULL).
-- **Export** — CSV, Excel `.xlsx` (typed cells, bold frozen header),
-  JSON array, JSON Lines (`.ndjson`) and SQL INSERT, streamed with
-  progress + cancel and spreadsheet formula-injection escaping.
-- **ERD view** — read-only foreign-key graph (SVG, layered layout,
-  pan/zoom, search highlight, click a table to open its grid).
-- **Schema compare** — diff two connections (tables/columns/indexes/
-  FKs) with a migration-SQL **preview only** — it is never auto-applied.
-- **EXPLAIN plan view** — 🔍 Explain in the SQL runner renders the
-  plan as a tree with relative cost bars, row estimates, actual times
-  (ANALYZE) and amber highlights on sequential/full table scans, plus
-  a raw-output toggle. Per dialect: SQLite `EXPLAIN QUERY PLAN`,
-  MySQL `EXPLAIN FORMAT=JSON` (tabular fallback), PostgreSQL
-  `EXPLAIN (FORMAT JSON)`. The **Analyze toggle actually executes**
-  the query, so it is SELECT-only; plain EXPLAIN never executes.
-- **JSON column editor** — JSON/JSONB cells open a tree editor
-  (expand/collapse, type badges, edit leaves, add/remove keys and
-  array items) with a raw mode (format/minify, validation error +
-  position) and a changed-paths diff summary. Applying goes through
-  the same pending-changes → SQL-preview → transaction path as every
-  other edit; nothing is written directly.
-- **Fake data generator** — 🎲 Generate test rows for a table
-  (1–100,000, seeded for reproducibility): per-column generators
-  inferred from name/type (Myanmar names/cities, `09…` phones, email,
-  money, dates, UUID, enum from existing values…), FK columns sample
-  real parent keys, PK/auto-increment columns are skipped, preview
-  first 10 rows, then one transaction with progress + cancel.
-  Read-only profiles are rejected.
-- **AI SQL assistant (BYOK, opt-in)** — ✨ Ask AI turns a question
-  into one SQL statement + explanation via any OpenAI-compatible
-  endpoint (OpenAI, or a local Ollama/LM Studio base URL). The API
-  key lives only in the OS keyring/secret store. **Privacy: only
-  schema metadata (table/column names + types) and your question are
-  sent — never row data.** Generated SQL is shown in a preview card
-  and is never auto-run; Run goes through the same
-  destructive-statement guard as hand-written SQL.
-- **Table designer / DDL editor** — 🛠 Designer creates tables
-  (per-dialect column types, length/precision, nullable, literal
-  defaults, PK/autoincrement, unique, foreign keys) and alters existing
-  ones (add/drop/rename column, rename table, add/drop index, add FK).
-  Structured backend generation only — the frontend never supplies raw
-  DDL. Generated SQL is previewed before apply, destructive drops
-  require typing the column/index name, read-only connections are
-  rejected, everything is audit-logged, and unsupported alters (e.g.
-  adding an FK to an existing SQLite table) are refused with a reason
-  instead of silently rebuilding.
-- **Restore from backup** — ↩ Restore previews a dump before anything
-  runs (statement count, tables affected, destructive statements
-  highlighted), then requires typing the target profile name (extra
-  confirmation for production-labelled targets; read-only targets are
-  refused). Supports app backups, generic mysqldump (incl. `DELIMITER`
-  blocks), pg_dump plain format (incl. `COPY … FROM stdin`) and SQLite
-  `.dump` / database-file backups. Progress + cancel, stop-on-error
-  with an executed-count report, audit-logged. MySQL DDL implicitly
+  key is always rejected). TLS-required MySQL still verifies against
+  the real hostname. Passphrase-protected keys are not supported yet
+  (clear error).
+- **Passwords in the OS keyring** — Windows Credential Manager /
+  macOS Keychain / Linux Secret Service, never in `app.db` or
+  plaintext (see [Safety](#safety-read-only-means-read-only)).
+
+### Browse & edit
+
+- **Schema explorer** — tables/views with row estimates (never an
+  exact `COUNT(*)` while listing), lazy column/index/FK metadata with
+  a per-session cache, pin/recent tables, table filter.
+- **Data grid** — structured pagination (`LIMIT pageSize+1` →
+  hasMore), stable sort with PK tie-breaker, quick search, typed
+  cells (NULL ≠ empty, DECIMAL as string, BLOB preview-only, JSON
+  detected). Identifiers whitelisted + quoted; values always bound.
+- **Filter builder** — column + operator (`=`, `!=`, `>`, `LIKE`,
+  `IS NULL`, `IN`, `BETWEEN`, …) rows, structured with bound
+  parameters (never raw WHERE text).
+- **Safe editing** — inline cell edit collects **pending changes**
+  (`Ctrl+Z` undoes pending); nothing is written until you review the
+  **generated SQL preview** (bound parameters, secret-like values
+  masked) and confirm. Insert/duplicate/delete use the same preview.
+  The backend re-derives the plan from structured changes — it never
+  executes SQL text from the UI — applies in **one transaction**, and
+  verifies affected-row counts or rolls back. PK-less tables and
+  views stay read-only in the grid, with the reason shown. Every
+  applied change lands in a local **audit log**.
+- **JSON column editor** — tree edit (add/remove keys, edit leaves),
+  raw format/minify/validate with error position, changed-paths diff;
+  applies through the same pending → preview → transaction path.
+- **FK navigation** — FK cells jump to the parent row; "Referenced
+  by" lists child tables with live counts; back stack included.
+- **Row detail drawer** — key-value view, JSON pretty-print, copy
+  value / row as JSON / row as INSERT (dialect-correct escaping).
+- **Column stats** — NULL %, distinct, min/max, max length from the
+  grid header (on-demand, cached).
+- **Column pin (freeze) + row bookmarks** — 📍 pin columns left per
+  table (persisted); 🔖 bookmark rows by PK and jump back from
+  Power tools → Bookmarks.
+- **Query result chart** — bar/line on numeric results, X/Y pickers,
+  hand-rolled SVG, PNG/SVG download.
+
+### SQL
+
+- **SQL runner** — CodeMirror 6 (per-driver dialect, schema-aware
+  autocomplete), `Ctrl+Enter` run all / selected / statement under
+  cursor, dialect-safe multi-statement splitting, per-statement
+  results with stop-on-error, **query cancellation**, telemetry
+  (ms, rows, kind), configurable result cap, searchable history.
+- **Multi-tab scratchpad** — tabs bound to a profile, auto-restored,
+  saved queries with search/pin, **Ctrl+K command palette**.
+- **Vim keybindings** — optional (Settings), real CodeMirror Vim
+  extension (normal/insert/visual); `Ctrl+Enter` still runs.
+- **EXPLAIN plan view** — plan tree with cost bars, row estimates,
+  actual times (ANALYZE, SELECT-only), amber seq/full-scan warnings,
+  raw toggle. SQLite `EXPLAIN QUERY PLAN`, MySQL `FORMAT=JSON`
+  (tabular fallback), PostgreSQL `FORMAT JSON`.
+- **Index advisor** — EXPLAIN seq/full scans suggest an index from
+  filter/join/order columns (honest qualitative benefit, no invented
+  speedup); one click previews `CREATE INDEX` before applying.
+  ⚡ Indexes per table: existing/duplicate/redundant-prefix,
+  unindexed-FK suggestions, usage stats where available (PG
+  `pg_stat_user_indexes`, MySQL performance_schema best-effort,
+  SQLite honestly n/a).
+- **Destructive-statement guard** — `UPDATE`/`DELETE` without a
+  top-level `WHERE` gets a red warning; `DROP`/`TRUNCATE`/`ALTER`
+  requires typing the table name.
+- **AI SQL assistant (BYOK, opt-in)** — ✨ Ask AI via any
+  OpenAI-compatible endpoint (incl. local Ollama/LM Studio). Key in
+  keyring only. **Only schema metadata + your question are sent —
+  never row data.** SQL is previewed, never auto-run.
+- **Code generation** — Laravel Model (fillable/casts/relations),
+  Go struct, TypeScript interface from any table.
+
+### Import / export
+
+- **Import wizard (CSV / Excel / JSON)** — delimiter/BOM sniffing,
+  header detection, type inference, preview, column mapping into an
+  existing or new table, Excel sheet picker, JSON array/NDJSON
+  (nested → JSON text, `null` stays NULL), skip/abort modes,
+  progress + cancel, per-row error report, transactional rollback.
+- **Export** — streaming CSV / Excel `.xlsx` (typed cells, bold
+  frozen header) / JSON array / NDJSON / SQL INSERT (page, filtered,
+  or SELECT result) with progress + cancel and spreadsheet
+  formula-injection escaping. Partial files removed on cancel.
+- **Scheduled export** — hourly/daily/weekly schedules (table or
+  query, CSV/JSON/XLSX/SQL dump, folder, `{table}_{date}_{time}`
+  filenames), run-now, last-run status + run history. **Runs while
+  the app is open** — no background daemon when closed; a missed run
+  fires once on next launch. Passwords stay in the keyring.
+
+### Backup / restore
+
+- **Backup / dump** — SQLite consistent copy (`VACUUM INTO`), MySQL
+  `SHOW CREATE TABLE` + data, PostgreSQL reconstructed DDL + data +
+  FKs; streaming, progress + cancel, timestamped filename.
+- **Restore** — preview first (statement count, tables, destructive
+  statements highlighted), type the target profile name to confirm
+  (extra confirmation for prod-labelled targets; read-only refused).
+  App dumps, mysqldump (incl. `DELIMITER`), pg_dump plain (incl.
+  `COPY … FROM stdin`), SQLite `.dump` / database file. Progress +
+  cancel, stop-on-error report, audit log. MySQL DDL implicitly
   commits, so a failed MySQL restore can be partially applied — the
   report says exactly how far it got.
-- **Index advisor** — EXPLAIN results flag sequential/full scans and
-  suggest an index from the filter/join/order columns, with an honest
-  qualitative benefit (planner row estimate, no invented speedup).
-  One click previews the `CREATE INDEX` through the designer path
-  before applying. ⚡ Indexes per table lists existing indexes with
-  usage stats where available (PostgreSQL `pg_stat_user_indexes`,
-  MySQL performance_schema best-effort, SQLite honestly n/a),
-  duplicate/redundant-prefix detection, and unindexed-FK suggestions.
-- **Update check** — on startup at most once a day (can be disabled in
-  Settings) plus a manual **Check for updates** in Settings → About.
-  One unauthenticated request to the GitHub Releases API, no telemetry;
-  shows a dismissible banner with a release/download link and never
-  downloads or installs anything automatically. Offline/rate-limit
-  failures are silent for automatic checks.
-- **Accessibility** — focus-visible outlines, modal focus trap, grid
-  arrow-key navigation, aria labels, reduced-motion support, toasts.
-- **Browser mock** — outside Wails (`npm run dev`) the UI runs against
-  in-memory sample data, so the design can be previewed in a browser.
 
-### 🛣️ Roadmap
+### Design / compare
 
-| Phase | What's coming |
-|---|---|
-| **Next candidates** | Passphrase SSH keys, Oracle MySQL + TLS live check, desktop-window verification |
+- **Table designer / DDL editor** — create tables (per-dialect types,
+  length/precision, nullable, literal defaults, PK/autoincrement,
+  unique, FKs); add/drop/rename column, rename table, add/drop
+  index, add FK. Structured backend only (frontend never supplies
+  raw DDL), SQL preview before apply, typed confirm for drops,
+  read-only rejected, audit-logged; unsupported alters (e.g. adding
+  an FK to an existing SQLite table) refused with a reason.
+- **ERD view + export** — FK graph (SVG, pan/zoom incl. pinch,
+  search highlight, click table to open) with **PNG / SVG export**
+  and **Copy SVG**; export background follows the current theme.
+- **Schema compare** — diff two connections
+  (tables/columns/indexes/FKs) with migration-SQL preview only.
+- **Migration generator** — from schema compare, generate **plain
+  SQL**, **Laravel migration** (PHP up/down), **Goose** or
+  **golang-migrate** up/down files. Preview + save; never
+  auto-applies. Down migrations are best-effort with TODO comments
+  where reversal is not safe (drops/type changes stay comments in
+  up, as in compare).
+
+### Power tools
+
+- **Data diff + sync** — PK-based row diff of the same table between
+  two connections (added/removed/changed with per-column old → new,
+  summary counts, change-type filter, diff CSV export). Scans up to
+  50,000 rows per side with truncation reported honestly. Optional
+  **sync SQL** (INSERT/UPDATE/DELETE) is generated server-side,
+  previewed, and applied only via a one-time preview token +
+  confirm, in one transaction, audit-logged; read-only targets are
+  rejected.
+- **Anonymize copy** — copy a table to another connection with
+  per-column masking rules (name/email/phone/address → realistic
+  Myanmar-aware fakes, hash, null, keep), before/after preview,
+  deterministic seed so the same source value always maps to the
+  same fake (FK consistency), progress + cancel, read-only target
+  rejected, audit log.
+- **Fake data generator** — 🎲 seeded test rows (1–100,000):
+  Myanmar names/cities, `09…` phones, email, money, dates, UUID,
+  enum from existing values; FK columns sample real parent keys;
+  preview, one transaction, progress + cancel.
+- **History analytics** — most-run and slowest queries, runs-per-day
+  chart, per-connection stats, clear history. Local only, no
+  telemetry.
+- **Themes** — System / Dark / Light / **Dracula** / **Nord** /
+  **Solarized Dark** / **Solarized Light**; editor, grid and ERD
+  follow the theme tokens; choice persists.
+- **Update check** — at most once a day (disable in Settings) plus
+  manual check in Settings → About. One unauthenticated GitHub
+  Releases request, no telemetry, dismissible banner with download
+  link, never auto-downloads/installs.
+- **Responsive + accessible** — usable down to ~390px windows
+  (sidebar drawer, full-screen modal sheets, priority status bar),
+  focus-visible outlines, modal focus trap, grid arrow-key
+  navigation, aria labels, reduced-motion support, toasts.
+- **Browser mock** — outside Wails (`npm run dev`) the UI runs
+  against in-memory sample data for design preview.
 
 ## Keyboard shortcuts
 
@@ -209,6 +217,9 @@ browse tables, run a query, get out. Not a DBeaver clone.
 | `F5` | Refresh schema |
 | `Esc` | Close top modal / drawer / palette |
 | `?` | Shortcuts help |
+| `← ↑ ↓ →` | Move between grid cells (cell focused) |
+| `Enter` | Edit focused grid cell (or view row when read-only) |
+| `i` / `Esc` | Vim insert / normal mode (when Vim keybindings are on) |
 
 ## Safety: read-only means read-only
 
@@ -216,27 +227,38 @@ A read-only profile is locked at **three layers**, so a production
 database cannot be modified even if one layer has a bug:
 
 1. **UI** — red banner, mutation buttons disabled.
-2. **Backend** — the query service rejects non-SELECT statements.
+2. **Backend** — the query service rejects non-SELECT statements;
+   every apply path (edits, DDL, restore, data sync, anonymize)
+   re-checks read-only server-side.
 3. **Database session** — SQLite files open with `mode=ro` +
    `PRAGMA query_only=ON`; PostgreSQL sessions start with
    `default_transaction_read_only=on`; every pooled MySQL connection
    runs `SET SESSION TRANSACTION READ ONLY` before it can be used.
 
+Mutations follow one rule everywhere: **structured input → backend
+generated SQL → preview → explicit confirm → transaction → audit
+log**. The frontend never sends raw SQL for edits, DDL, sync or
+anonymize, and generated migrations/diffs are files/previews only —
+never auto-applied.
+
 Passwords live in the OS keyring — Windows Credential Manager / macOS
-Keychain / Linux Secret Service — never in `app.db` or plaintext. If no
-keyring is available (some Linux setups), the app falls back to an
-AES-256-GCM encrypted file with a `0600` key file and shows a warning
-in the Connections tab; that fallback is weaker than an OS keyring.
-There is no cloud account and no telemetry; everything is local.
+Keychain / Linux Secret Service — never in `app.db` or plaintext. If
+no keyring is available (some Linux setups), the app falls back to
+an AES-256-GCM encrypted file with a `0600` key file and shows a
+warning in the Connections tab; that fallback is weaker than an OS
+keyring. There is no cloud account and no telemetry; everything is
+local (the only network calls are your databases, optional SSH/AI
+endpoints you configure, and the optional GitHub update check).
 
 ## Download
 
 Prebuilt binaries are produced by GitHub Actions for every push to
 `main`, and attached to a GitHub Release for every `v*` tag.
 
-- **Releases** (tagged versions):
+- **Releases** (tagged versions, latest **v0.5.0**):
   https://github.com/hidecard/db-quick-browser/releases
-- **Latest build artifacts** (any push): open the
+- **Latest build artifacts** (any push, incl. Phase 8 power tools):
+  open the
   [Build workflow](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml),
   pick a successful run, download the artifact for your OS.
 
@@ -246,24 +268,28 @@ Prebuilt binaries are produced by GitHub Actions for every push to
 | Linux (amd64) | `db-quick-browser_<version>_amd64.deb` (Debian/Ubuntu), `db-quick-browser_<version>_linux_amd64.tar.gz` |
 | macOS (universal) | `db-quick-browser_<version>_macos.dmg` (Apple Silicon + Intel), `db-quick-browser_<version>_macos_app.zip` |
 
-Linux `.deb` install:
+Install per OS:
 
-```bash
-sudo apt install ./db-quick-browser_<version>_amd64.deb
-```
+- **Windows** — run the installer, or just run the portable `.exe`.
+  Needs the
+  [WebView2 runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
+  (preinstalled on Windows 11 and most Windows 10 machines).
+- **Linux (Debian/Ubuntu)** —
+  `sudo apt install ./db-quick-browser_<version>_amd64.deb`
+  (declares GTK 3 + WebKitGTK 4.1 dependencies). Other distros:
+  extract the `.tar.gz` and run the binary (needs `libgtk-3-0`,
+  `libwebkit2gtk-4.1-0` equivalents).
+- **macOS** — open the `.dmg` and drag the app to Applications, or
+  unzip the app zip. Universal binary (Apple Silicon + Intel).
 
 > ⚠️ **Builds are unsigned.** Windows SmartScreen may warn on first
 > run ("More info" → "Run anyway"), and macOS Gatekeeper requires
-> **right-click → Open** the first time. Windows also needs the
-> [WebView2 runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
-> (preinstalled on Windows 11 and most Windows 10 machines). The Linux
-> build needs GTK 3 + WebKitGTK 4.1 (`libgtk-3-0`,
-> `libwebkit2gtk-4.1-0` — the `.deb` declares these dependencies).
+> **right-click → Open** the first time.
 
 ## Build from source
 
-Prerequisites on every platform: **Go ≥ 1.26**, **Node ≥ 20**, and the
-[Wails v2 CLI](https://wails.io/docs/gettingstarted/installation):
+Prerequisites on every platform: **Go ≥ 1.26**, **Node ≥ 20**, and
+the [Wails v2 CLI](https://wails.io/docs/gettingstarted/installation):
 
 ```bash
 go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
@@ -307,9 +333,9 @@ cd frontend && npm ci && npm run build   # tsc --noEmit && vite build
 ```
 
 CI ([.github/workflows/build.yml](.github/workflows/build.yml)) runs
-the test suite on every push/PR, then builds Windows, Linux and macOS
-packages. Pushing a `v*` tag additionally publishes a GitHub Release
-with all installers attached.
+the test suite on every push/PR, then builds Windows, Linux and
+macOS packages. Pushing a `v*` tag additionally publishes a GitHub
+Release with all installers attached.
 
 ## Architecture
 
@@ -317,19 +343,30 @@ with all installers attached.
 Frontend (React + TypeScript)
    │  Wails JS bindings (typed DTOs only)
    ▼
-internal/app        Wails bound methods, session registry, error mapping
+internal/app        Wails bound methods, session registry, error mapping,
+                    preview-token applies, export scheduler ticker
    ├── internal/drivers   Dialect interface + SQLite/MySQL/PostgreSQL
    ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
    ├── internal/mutate    Structured changes -> preview/apply (transaction)
-   ├── internal/export    Streaming CSV/JSON/SQL writers + literal escaping
-   ├── internal/codegen   Laravel Model / Go struct / TypeScript generation
+   ├── internal/ddl       Table designer DDL generation (structured)
+   ├── internal/export    Streaming CSV/JSON/SQL/XLSX writers + escaping
+   ├── internal/csvimport CSV/XLSX/JSON preview, inference, import
    ├── internal/backup    SQLite copy, MySQL/PG streaming SQL dump
-   ├── internal/sshtunnel SSH tunnel + host-key verification
-   ├── internal/csvimport CSV preview/inference/transactional import
+   ├── internal/restore   Dump preview + guarded restore
    ├── internal/compare   ERD data + schema diff + migration preview
-   ├── internal/storage   app.db: profiles, history, audit log, settings
+   ├── internal/power     Data diff/sync SQL, migration files, anonymize
+   │                      masking, schedule math, analytics, ERD SVG
+   ├── internal/advisor   Index suggestions + usage analysis
+   ├── internal/explain   EXPLAIN plan parsing per dialect
+   ├── internal/fakedata  Seeded fake-row generation
+   ├── internal/aiassist  BYOK AI SQL (schema metadata only)
+   ├── internal/codegen   Laravel Model / Go struct / TypeScript
+   ├── internal/sshtunnel SSH tunnel + host-key verification
+   ├── internal/updatecheck GitHub Releases update check (throttled)
+   ├── internal/storage   app.db: profiles, history, audit, settings,
+   │                      schedules, bookmarks (schema v6)
    └── internal/model     DTOs + AppError (the binding contract)
 ```
 
@@ -339,7 +376,8 @@ wails.json               Wails project config
 build/appicon.png        App icon (1024×1024)
 build/linux/             .desktop entry for the .deb package
 scripts/                 package-deb.sh / package-dmg.sh
-frontend/src/            React UI (App.tsx, lib/api.ts binding+mock, styles.css)
+frontend/src/            React UI (App.tsx, components/, lib/api.ts
+                         binding + browser mock, styles.css themes)
 SPEC.md                  Full design spec (features, flow, build order)
 TODO.md                  Phase checklist
 ui-preview.html          Standalone interactive UI preview (sample data)
@@ -347,39 +385,42 @@ ui-preview.html          Standalone interactive UI preview (sample data)
 
 ## Verification status
 
-Verified in the build environment (Go 1.27.5, Node 24) on 2026-12-11:
+Verified in the build environment (Go 1.27.5, Node 24):
 
-- `go vet ./...` — clean
-- `go test ./...` — all packages pass, 197 test runs incl. subtests (Phase 7 adds DDL generation per dialect + SQLite live apply, XLSX round-trip, JSON/NDJSON import/export, restore preview/destructive detection + SQLite restore round-trip, index-advisor suggestions, semver + mocked GitHub release API; Phase 6 adds EXPLAIN parsing, JSON validation, fake-data determinism/FK sampling, AI mock-provider privacy assertions) (v1.5 adds in-process SSH server tests, CSV import, ERD/compare; Phase 4 added: dialect-safe
-  statement splitting, deterministic query/export cancellation, 10k-row
-  streaming export in 3 formats + formula escaping + SQL round-trip,
-  codegen goldens, column stats, SQLite backup round-trip incl.
-  read-only, saved queries/history search/settings/tab persistence)
-- **Live servers**: integration tests (env-gated) pass against local
-  **PostgreSQL 16.16** and **MariaDB 10.11** (MySQL-compatible; Oracle
-  MySQL not yet exercised) — connect, introspection, grid, SQL runner,
-  layer-3 read-only refusal, and Phase 3 mutations (insert + grouped
-  update incl. no-op update + delete in one transaction, mismatch
-  rollback, read-only rejection, incoming FKs; Phase 4: live PG/MariaDB
-  dumps content-checked, tab runner/export/stats/codegen on both)
-- `npm run build` — TypeScript clean, Vite production build succeeds
-- `go build` — the full app (including embedded frontend) links into a
-  Linux binary; the `.deb` packaging script is exercised locally
-  against that binary
+- `gofmt` / `go vet ./...` — clean
+- `go test ./...` — all packages pass. Phase 8 adds data-diff +
+  sync-SQL generation, migration generation (SQL/Laravel/Goose/
+  golang-migrate), anonymize masking consistency, schedule next-run
+  math, history analytics aggregation, ERD SVG generation, and an
+  app-level SQLite flow (diff → sync preview → apply → clean diff,
+  anonymize copy with masked values, schedule run-now writing a real
+  export file, bookmarks, analytics). Earlier phases cover DDL per
+  dialect, XLSX/JSON round-trips, restore, index advisor, EXPLAIN,
+  fake data, AI privacy assertions, SSH, CSV import, ERD/compare,
+  statement splitting, cancellation, streaming export, codegen,
+  column stats, backup round-trips and safe-editing transactions.
+- **Live servers** (earlier phases): env-gated integration tests pass
+  against local **PostgreSQL 16.16** and **MariaDB 10.11**
+  (MySQL-compatible; Oracle MySQL not yet exercised) — connect,
+  introspection, grid, SQL runner, layer-3 read-only refusal,
+  mutations with rollback, dumps content-checked.
+- `npm run build` — TypeScript clean, Vite production build succeeds.
+- Headless Chromium drive-through of the browser mock at 390px and
+  1280px: grid + all Power tools sections, no horizontal overflow.
 
 **Not verified yet:** launching the actual Wails desktop window (no
-display in the build VM), the Wails JS bridge at runtime
-(`window.go.app.App` calls are typed against the Go method set and the
-frontend falls back to a mock in a browser, but they have not run in a
-live shell), the native file picker / drag-&-drop, native save dialogs and
-progress-event delivery, editor rendering in WebView, a real OS keyring
-(the build VM has no Secret Service, so the encrypted-file fallback is
-what ran there), TLS handshakes against a TLS-enabled server, and
-Windows/macOS packaged builds — those are produced by CI and need a
-first real-machine check (WebView2 on Windows, Gatekeeper on macOS).
-First `wails dev` run on a real machine is the check for all of these.
+display in the build VM) and the JS bridge in a live shell, native
+file/folder/save dialogs and progress events, a real OS keyring (VM
+has no Secret Service; encrypted-file fallback ran), TLS handshakes
+against a TLS-enabled server, Oracle MySQL, Phase 7/8 features live
+on PostgreSQL/MySQL (SQLite-live + unit/mock verified), scheduled
+export firing from the desktop app over time, ERD PNG rendering in
+WebView, Vim mode in the real editor, and Windows/macOS packaged
+builds on real machines (unsigned; SmartScreen/Gatekeeper warnings
+expected). First real-machine run is the check for all of these —
+please report anything that breaks with a screenshot.
 
 ## License
 
-No license yet — license TBD. All rights reserved until a license file
-is added.
+No license yet — license TBD. All rights reserved until a license
+file is added.

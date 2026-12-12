@@ -96,7 +96,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
 <button class="dev-btn on" data-w="1280">1280 Desktop</button>
 <button class="dev-btn" data-w="768">768 Tablet / split</button>
 <button class="dev-btn" data-w="390">390 Phone</button></div>
-<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections / Phase 7</b> (table designer, Excel/JSON import-export, restore, index advisor, update check). Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
+<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Connections / Phase 7 / Power tools</b> (data diff, migration generator, anonymize, scheduled export, analytics, themes, Vim). Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
 <div class="frame-wrap"><div class="win" id="win">
   <div class="titlebar">
     <button class="burger" id="burger" aria-label="Toggle sidebar">☰</button>
@@ -110,6 +110,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
     <button class="tab" data-v="sql" role="tab">SQL Runner</button>
     <button class="tab" data-v="conn" role="tab">Connections</button>
     <button class="tab" data-v="phase7" role="tab">Phase 7</button>
+    <button class="tab" data-v="power" role="tab">🚀 Power tools</button>
     <button class="tab" data-v="empty" role="tab">Empty state</button>
   </nav>
   <div class="body">
@@ -249,6 +250,69 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
           <div class="checks"><label><input type="checkbox" checked> Check for updates automatically (at most once a day)</label></div>
           <div class="toolbar" style="margin:12px 0 0"><button class="btn">Check for updates</button></div>
           <p class="meta">Update checks ask GitHub for the latest release at most once a day. Nothing is downloaded or installed automatically, and no telemetry is sent.</p>
+        </div>
+      </section>
+
+
+      <section class="view" id="v-power">
+        <div class="card"><h3>⇄ Data diff — users (atuthin-local → easyzay-staging)</h3>
+          <p><b>+1 added · ~1 changed · −1 removed</b> · 42 unchanged · scanned 44/44 · 12 ms</p>
+          <div class="gridwrap"><table>
+            <thead><tr><th>Kind</th><th>Key</th><th>Changes / row</th></tr></thead>
+            <tbody>
+              <tr><td style="color:#6ee7b7;font-weight:700">ADDED</td><td>id=45</td><td>45 | Nilar Win | Bago</td></tr>
+              <tr><td style="color:#fcd34d;font-weight:700">CHANGED</td><td>id=2</td><td>city: Yangon → Mandalay</td></tr>
+              <tr><td style="color:#f87171;font-weight:700">REMOVED</td><td>id=9</td><td>9 | Old User | Yangon</td></tr>
+            </tbody></table></div>
+          <p class="section-h">SYNC SQL PREVIEW (1 INSERT · 1 UPDATE · 1 DELETE)</p>
+          <pre class="sql"><span class="kw">INSERT INTO</span> users (id, name) <span class="kw">VALUES</span> (45, 'Nilar Win');
+<span class="kw">UPDATE</span> users <span class="kw">SET</span> city = 'Mandalay' <span class="kw">WHERE</span> id = 2;
+<span class="kw">DELETE FROM</span> users <span class="kw">WHERE</span> id = 9;</pre>
+          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Export diff CSV</button>
+            <button class="btn">Preview sync SQL</button><button class="btn primary">Apply sync to target</button></div>
+          <p class="meta">Apply runs only from the server-side preview token, in one transaction, audit-logged. Read-only targets are rejected.</p>
+        </div>
+
+        <div class="card"><h3>🧬 Migration generator</h3>
+          <p>From schema compare: plain SQL, Laravel (PHP up/down), Goose or golang-migrate files. Preview + save — never auto-applied.</p>
+          <div class="row2">
+            <div class="field"><label>Format</label><select><option>Laravel migration (PHP)</option><option>Plain SQL</option><option>Goose (up/down)</option><option>golang-migrate (up/down files)</option></select></div>
+            <div class="field"><label>Name</label><input value="add_phone_to_users"></div>
+          </div>
+          <pre class="sql">public function up(): void {
+    DB::statement('ALTER TABLE users ADD COLUMN phone TEXT;');
+}
+public function down(): void {
+    DB::statement('ALTER TABLE users DROP COLUMN phone;');
+}</pre>
+        </div>
+
+        <div class="card"><h3>🎭 Anonymize copy — users → users_anon</h3>
+          <p>Deterministic masking (seed 42): same source value → same fake value, so FK consistency is preserved.</p>
+          <div class="gridwrap"><table>
+            <thead><tr><th>id (keep)</th><th>name (name)</th><th>phone (phone)</th><th>city (address)</th></tr></thead>
+            <tbody>
+              <tr><td class="num">1</td><td>Aung Chan</td><td>09012345678</td><td>Yangon</td></tr>
+              <tr><td class="num">2</td><td>May Aye</td><td>09987654321</td><td>Bago</td></tr>
+            </tbody></table></div>
+        </div>
+
+        <div class="card"><h3>⏰ Scheduled export</h3>
+          <p class="meta">Runs while the app is open (no background daemon when closed).</p>
+          <div class="gridwrap"><table>
+            <thead><tr><th>Name</th><th>When</th><th>Next run</th><th>Last</th><th></th></tr></thead>
+            <tbody><tr><td>Nightly users export (csv)</td><td>daily 02:00</td><td>Tomorrow 02:00</td><td>ok</td>
+              <td><button class="btn">Run now</button></td></tr></tbody></table></div>
+        </div>
+
+        <div class="card"><h3>📊 History analytics · 🎨 Themes · ⌨ Vim</h3>
+          <p><b>128 runs · 3 errors</b> — most-run: <code>SELECT * FROM users LIMIT 100</code> (42×, avg 12 ms);
+             slowest: orders⋈users join (max 1,200 ms). Local history only, no telemetry.</p>
+          <div class="row2">
+            <div class="field"><label>Theme</label><select><option>System</option><option>Dark</option><option>Light</option><option>Dracula</option><option>Nord</option><option>Solarized Dark</option><option>Solarized Light</option></select></div>
+            <div class="field"><label>SQL editor</label><select><option>Standard keybindings</option><option>Vim keybindings</option></select></div>
+          </div>
+          <p class="meta">Also new: ERD export PNG/SVG + Copy SVG, column pin (freeze), row bookmarks, connection groups with colors.</p>
         </div>
       </section>
 
