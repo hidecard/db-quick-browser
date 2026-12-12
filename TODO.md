@@ -89,3 +89,15 @@
 - [x] Vim keybindings toggle (real @replit/codemirror-vim extension, compartment-reconfigured live)
 - [x] README reorganized by area (Connect, Browse/Edit, SQL, Import/Export, Backup/Restore, Design/Compare, Power tools, Safety, Shortcuts); ui-preview Power tools tab
 - [ ] Phase 8 UX in the real Wails window; live PG/MySQL data diff/anonymize/scheduled export; ERD PNG in WebView; scheduler firing over time on desktop
+
+## Phase 9 — Group A backend (frontend pending)
+
+- [x] Global search binding (text columns across tables, views skipped, caps 200 tables/50 cols/500 hits, LIKE/ILIKE via dialect, CancelJob + 60s timeout)
+- [x] Data-quality report binding (NULL/empty %, duplicate groups, orphan FK counts, email/phone regex sample; JSON/CSV export text)
+- [x] Schema documentation binding (Markdown + self-contained HTML with embedded ERD SVG, escaped)
+- [x] SQL notebook backend (.dbqnb save/load/validate, HTML export; cell execution reuses RunQuery frontend-side)
+- [x] SQL formatter + linter binding (keyword casing, clause layout, 7 lint rules)
+- [x] Geo preview binding (WKT/EWKT/GeoJSON parse, PostGIS ST_AsText, bbox; frontend renders SVG offline)
+- [x] pgvector similarity binding (cosine/L2 in Go over capped 5000-row scan, query vector or reference row)
+- [x] Saved-query Git sync bindings (status/init/pull --ff-only/push never forced, .sql export/import upsert by name)
+- [ ] Phase 9 Group A frontend wiring for the bindings above
