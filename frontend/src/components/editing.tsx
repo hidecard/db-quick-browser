@@ -7,10 +7,11 @@ import { Icon } from './Icon';
 import {
   type AuditEntry, type Cell, type CellChange, type CellValue,
   type ChangePreview, type ChangeSet, type ClassifyResult,
-  type ColumnInfo, type Filter, type KeyValue, type ReferencedBy,
+  type ColumnInfo, type Filter, type FKInfo, type KeyValue, type ReferencedBy,
   type TableDetail,
 } from '../lib/api';
 import { useFocusTrap } from '../lib/focusTrap';
+import { FkPreview } from './fkPreview';
 
 // --- shared helpers ---
 
@@ -534,6 +535,7 @@ export function InsertDrawer({
 
 export function RowDetailDrawer({
   table, columns, row, loading, error, onCopyInsert, onEditJson, onClose,
+  sessionId = '', foreignKeys = [], onJumpFk,
 }: {
   table: string;
   columns: ColumnInfo[];
@@ -541,6 +543,10 @@ export function RowDetailDrawer({
   loading: boolean;
   error: string;
   onCopyInsert: () => Promise<string>;
+  /** FK hover preview + jump inside the drawer (v0.8.0). */
+  sessionId?: string;
+  foreignKeys?: FKInfo[];
+  onJumpFk?: (fk: FKInfo, value: string) => void;
   /** Open the JSON editor for a column; applying creates a pending change. */
   onEditJson?: (column: ColumnInfo, cell: Cell) => void;
   onClose: () => void;
@@ -627,11 +633,30 @@ export function RowDetailDrawer({
                 </button>
               </span>
             </div>
-            {cell.kind === 'null'
-              ? <span className="null">NULL</span>
-              : cell.kind === 'bytes'
-                ? <span className="blob">{cell.preview}… ({cell.size} B)</span>
-                : <pre className="detail-value">{pretty(cell)}</pre>}
+            {(() => {
+              const fk = foreignKeys.find((f) => f.fromColumn === col.name);
+              const body = cell.kind === 'null'
+                ? <span className="null">NULL</span>
+                : cell.kind === 'bytes'
+                  ? <span className="blob">{cell.preview}… ({cell.size} B)</span>
+                  : <pre className="detail-value">{pretty(cell)}</pre>;
+              if (!fk || cell.kind === 'null' || !sessionId) return body;
+              return (
+                <FkPreview sessionId={sessionId} fk={fk} value={cell.value}>
+                  <span className="fk" tabIndex={0}
+                    aria-label={`${col.name} references ${fk.toTable}.${fk.toColumn} = ${cell.value}; hover or focus for a parent-row preview`}>
+                    {body}
+                  </span>
+                  {onJumpFk && (
+                    <button type="button" className="btn small fk-drawer-jump"
+                      aria-label={`Open ${fk.toTable} where ${fk.toColumn} = ${cell.value}`}
+                      onClick={() => onJumpFk(fk, cell.value)}>
+                      Open {fk.toTable} <Icon name="arrow-up-right" size={12} />
+                    </button>
+                  )}
+                </FkPreview>
+              );
+            })()}
           </div>
         );
       })}

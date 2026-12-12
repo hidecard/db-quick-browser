@@ -10,6 +10,7 @@ import {
   type DataFileResult, type SessionInfo, type Settings, type SSHKeyInfo, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
 } from './lib/api';
 import SqlWorkspace from './components/SqlWorkspace';
+import { FkPreview } from './components/fkPreview';
 import { useFocusTrap } from './lib/focusTrap';
 import { EXPLORE_SECTIONS } from './components/exploreSections';
 // Heavy/rare views are code-split: they load on first open, keeping the
@@ -1925,14 +1926,14 @@ export default function App() {
                                         onCancel={() => setEditingId(null)}
                                       />
                                     ) : (
-                                      <>
-                                        <span className={fk ? 'fk' : undefined}>
-                                          <CellView cell={display} isFK={false} />
-                                        </span>
-                                        {fk && display.kind !== 'null' && (
+                                      fk && display.kind !== 'null' && session ? (
+                                        <FkPreview sessionId={session.id} fk={fk} value={display.value}>
+                                          <span className="fk">
+                                            <CellView cell={display} isFK={false} />
+                                          </span>
                                           <button
                                             className="fk-jump"
-                                            aria-label={`Open ${fk.toTable} where ${fk.toColumn} = ${display.value}`}
+                                            aria-label={`Open ${fk.toTable} where ${fk.toColumn} = ${display.value} (hover or focus for a parent-row preview)`}
                                             title={`Open ${fk.toTable} where ${fk.toColumn} = ${display.value}`}
                                             onClick={(e) => {
                                               e.stopPropagation();
@@ -1943,8 +1944,12 @@ export default function App() {
                                           >
                                             <Icon name="arrow-up-right" size={12} />
                                           </button>
-                                        )}
-                                      </>
+                                        </FkPreview>
+                                      ) : (
+                                        <span className={fk ? 'fk' : undefined}>
+                                          <CellView cell={display} isFK={false} />
+                                        </span>
+                                      )
                                     )}
                                   </td>
                                 );
@@ -2513,6 +2518,13 @@ export default function App() {
           row={rowDetail.row}
           loading={rowDetail.loading}
           error={rowDetail.error}
+          sessionId={session?.id ?? ''}
+          foreignKeys={detail.foreignKeys}
+          onJumpFk={(fk, value) => {
+            if (navigateTo(fk.toTable, [{ column: fk.toColumn, operator: 'eq', value }])) {
+              setRowDetail(null);
+            }
+          }}
           onCopyInsert={() => {
             if (!session) return Promise.reject(new Error('not connected'));
             const values: KeyValue[] = rowDetail.columns.map((col, i) => ({
