@@ -13,16 +13,14 @@ interface), plus a pure-Go `dbqb` command-line companion. Made for
 daily quick use: open a database, browse tables, run a query, get
 out. Not a DBeaver clone.
 
-> **Status: v0.6.0 is the latest release; Phase 9 is on `main`,
-> unreleased** (version stays 0.6.0 in code until the next release
-> bump). Phase 9 adds the **Explore** tab (global search, data
+> **Status: v0.7.0 released — Phase 9.** Phase 9 adds the
+> **Explore** tab (global search, data
 > quality, schema docs, SQL notebooks, formatter/linter, offline
 > geo map, pgvector similarity, saved-query Git sync, Redis/MongoDB
 > browsers, data files, performance dashboard, users/grants), the
 > SQL Server dialect, the `dbqb` CLI, first-run onboarding, a
 > decluttered toolbar/sidebar (rarely-used actions under **More**)
-> and code-splitting (initial JS 1013 → 829 kB). Grab it from the
-> latest [Build artifacts](#download) until the next tagged release.
+> and code-splitting (initial JS 1013 → 829 kB).
 > Full design: [SPEC.md](SPEC.md) · Roadmap: [TODO.md](TODO.md) ·
 > Interactive UI preview: [ui-preview.html](ui-preview.html)
 
@@ -285,7 +283,7 @@ backend messages with a next step:
 or `$DBQB_DATA_DIR`), passwords (same OS keyring / encrypted
 fallback, never printed), SSH tunnels and safety guards. CI builds
 it next to the desktop app (`dbqb_<version>_<os>` in the same
-artifacts, and in release assets **from the next release** — v0.6.0
+artifacts, and in release assets from v0.7.0 — v0.6.0
 predates the CLI); from source: `go build -o dbqb ./cmd/dbqb`.
 
 ```bash
@@ -369,10 +367,9 @@ endpoints you configure, and the optional GitHub update check).
 Prebuilt binaries are produced by GitHub Actions for every push to
 `main`, and attached to a GitHub Release for every `v*` tag.
 
-- **Releases** (tagged versions, latest **v0.6.0**):
+- **Releases** (tagged versions, latest **v0.7.0**):
   https://github.com/hidecard/db-quick-browser/releases
-- **Latest build artifacts** (any push, incl. unreleased Phase 9 +
-  the `dbqb` CLI):
+- **Latest build artifacts** (any push):
   open the
   [Build workflow](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml),
   pick a successful run, download the artifact for your OS.
@@ -431,8 +428,8 @@ wails build -platform linux/amd64 -tags webkit2_41 # Linux binary
 wails build -platform darwin/universal             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/db-quick-browser 0.6.0 dist-artifacts
-./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.6.0 dist-artifacts
+./scripts/package-deb.sh build/bin/db-quick-browser 0.7.0 dist-artifacts
+./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.7.0 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
@@ -491,7 +488,7 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/storage   app.db: profiles, history, audit, settings,
    │                      schedules, bookmarks (schema v6)
    ├── internal/jsonutil  Shared JSON helpers
-   ├── internal/version   Single version constant (0.6.0 until release bump)
+   ├── internal/version   Single version constant (0.7.0)
    └── internal/model     DTOs + AppError (the binding contract)
 ```
 
@@ -539,7 +536,7 @@ Verified in the build environment (Go 1.27.5, Node 24):
 - `npm run build` — TypeScript clean, Vite production build succeeds:
   initial JS **828.8 kB** (gzip 266.0 kB) + lazy Explore chunk
   53.0 kB (gzip 14.2 kB) and Power/ERD/Compare/modal chunks on demand.
-- `dbqb` smoke: `dbqb version` → `dbqb 0.6.0`; `dbqb help` /
+- `dbqb` smoke: `dbqb version` → `dbqb 0.7.0`; `dbqb help` /
   `dbqb help query` verified against this README's CLI section.
 - Headless Chromium drive-through of the browser mock at 390px and
   1280px: grid + all Power tools sections, no horizontal overflow;

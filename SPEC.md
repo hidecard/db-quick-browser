@@ -232,5 +232,4 @@ the desktop app; CI builds it per OS. Onboarding, decluttered
 toolbar (More menu), settings search, code-splitting (initial JS
 1013 -> 829 kB). Oracle deferred: pure-Go go-ora exists but no
 server to verify against. Live SQL Server/Redis/MongoDB unverified
-(env-gated tests written). Version stays 0.6.0 until the next
-release bump (v0.7.0 decision pending).
+(env-gated tests written). Released as v0.7.0.
