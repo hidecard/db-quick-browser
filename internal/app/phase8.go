@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"dbquickbrowser/internal/compare"
+	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/mutate"
 	"dbquickbrowser/internal/power"
@@ -39,8 +40,9 @@ func fetchRows(ctx context.Context, s *session, detail model.TableDetail, limit 
 		}
 		order = " ORDER BY " + strings.Join(keys, ", ")
 	}
-	sqlText := fmt.Sprintf("SELECT %s FROM %s%s LIMIT %d",
-		strings.Join(cols, ", "), s.dialect.QuoteIdent(detail.Table.Name), order, limit+1)
+	sqlText := fmt.Sprintf("SELECT %s FROM %s%s%s",
+		strings.Join(cols, ", "), s.dialect.QuoteIdent(detail.Table.Name), order,
+		drivers.LimitSuffix(s.dialect, limit+1, order != ""))
 	res, err := query.RunQueryCap(ctx, s.db, s.dialect, sqlText, true, 5*time.Minute, limit+1)
 	if err != nil {
 		return nil, false, err

@@ -484,7 +484,7 @@ func sampleColumn(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		" FROM " + d.QuoteIdent(table) +
 		" WHERE " + d.QuoteIdent(column) + " IS NOT NULL" +
 		" ORDER BY " + d.QuoteIdent(column) +
-		" LIMIT " + fmt.Sprintf("%d", cap)
+		drivers.LimitSuffix(d, cap, true)
 	rows, err := db.QueryContext(ctx, stmt)
 	if err != nil {
 		return nil, err

@@ -337,6 +337,26 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 	if p.Schema == "" && p.Driver == "postgres" {
 		p.Schema = "public"
 	}
+	if p.Schema == "" && p.Driver == "sqlserver" {
+		p.Schema = "dbo"
+	}
+	if p.Port <= 0 {
+		switch p.Driver {
+		case "mysql":
+			p.Port = 3306
+		case "postgres":
+			p.Port = 5432
+		case "sqlserver":
+			p.Port = 1433
+		case "redis":
+			p.Port = 6379
+		case "mongodb":
+			p.Port = 27017
+		}
+	}
+	if p.Driver == "redis" && p.Database == "" {
+		p.Database = "0" // Redis DB index, stored as a numeric string
+	}
 	if p.SSHEnabled && p.SSHPort <= 0 {
 		p.SSHPort = 22
 	}

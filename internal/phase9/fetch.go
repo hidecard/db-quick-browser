@@ -54,9 +54,9 @@ func GetGeoPreview(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		selectCols = append(selectCols, d.QuoteIdent(k))
 	}
 	selectCols = append(selectCols, expr)
-	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s IS NOT NULL LIMIT %d",
+	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s IS NOT NULL%s",
 		strings.Join(selectCols, ", "), d.QuoteIdent(detail.Table.Name),
-		d.QuoteIdent(col.Name), limit)
+		d.QuoteIdent(col.Name), drivers.LimitSuffix(d, limit, false))
 	rows, err := db.QueryContext(ctx, sqlText)
 	if err != nil {
 		return model.GeoPreview{}, err
@@ -155,9 +155,9 @@ func VectorSimilarity(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		expr += "::text"
 	}
 	selectCols = append(selectCols, expr)
-	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s IS NOT NULL LIMIT %d",
+	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s IS NOT NULL%s",
 		strings.Join(selectCols, ", "), d.QuoteIdent(detail.Table.Name),
-		d.QuoteIdent(col.Name), maxVectorScan+1)
+		d.QuoteIdent(col.Name), drivers.LimitSuffix(d, maxVectorScan+1, false))
 	rows, err := db.QueryContext(ctx, sqlText)
 	if err != nil {
 		return model.VectorSimilarityResult{}, err
@@ -239,8 +239,9 @@ func referenceVector(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	if d.Name() == "postgres" {
 		expr += "::text"
 	}
-	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s LIMIT 1",
-		expr, d.QuoteIdent(detail.Table.Name), strings.Join(preds, " AND "))
+	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s%s",
+		expr, d.QuoteIdent(detail.Table.Name), strings.Join(preds, " AND "),
+		drivers.LimitSuffix(d, 1, false))
 	var v any
 	if err := db.QueryRowContext(ctx, sqlText, args...).Scan(&v); err != nil {
 		if err == sql.ErrNoRows {

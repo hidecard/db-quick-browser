@@ -50,8 +50,9 @@ type CSVImportRequest struct {
 	Mapping      []CSVColumnMapping `json:"mapping"`
 	ConflictMode string             `json:"conflictMode"` // skip | abort
 	EmptyAsNull  bool               `json:"emptyAsNull"`
-	Format       string             `json:"format"` // csv | xlsx | json (empty = infer from extension)
-	Sheet        string             `json:"sheet"`  // XLSX sheet name (empty = first sheet)
+	Format       string             `json:"format"`            // csv | xlsx | json (empty = infer from extension)
+	Sheet        string             `json:"sheet"`             // XLSX sheet name (empty = first sheet)
+	MaxRows      int64              `json:"maxRows,omitempty"` // 0 = no cap; file-query mode caps at 500000
 }
 
 // CSVRowError is one failed row. Row is the 1-based record number in
@@ -71,6 +72,7 @@ type CSVImportResult struct {
 	RowsInserted int64         `json:"rowsInserted"`
 	RowsSkipped  int64         `json:"rowsSkipped"`
 	Errors       []CSVRowError `json:"errors"`
+	Truncated    bool          `json:"truncated"` // MaxRows cap stopped the import early
 }
 
 // --- ERD (read-only) ---

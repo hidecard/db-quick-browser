@@ -151,15 +151,24 @@ func BuildPageQuery(d drivers.Dialect, detail model.TableDetail, req model.PageR
 	}
 
 	// Fetch one extra row to compute hasMore without an exact COUNT.
-	sb.WriteString(" LIMIT " + ph())
+	// SQL Server has no LIMIT: OFFSET/FETCH via the pager interface
+	// (placeholder numbering makes argument order in the text moot).
+	limitPH := ph()
 	args = append(args, pageSize+1)
-	sb.WriteString(" OFFSET " + ph())
+	offsetPH := ph()
 	args = append(args, (page-1)*pageSize)
+	if pager, ok := d.(drivers.OffsetPager); ok {
+		sb.WriteString(pager.PageClause(limitPH, offsetPH, len(order) > 0))
+	} else {
+		sb.WriteString(" LIMIT " + limitPH + " OFFSET " + offsetPH)
+	}
 	return sb.String(), args, nil
 }
 
 func escapeLike(s string) string {
-	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	// [ and ] are LIKE wildcards in T-SQL; escaping them is a
+	// literal [ / ] under ESCAPE '\' on every other dialect too.
+	r := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`, `[`, `\[`, `]`, `\]`)
 	return r.Replace(s)
 }
 

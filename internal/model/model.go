@@ -37,7 +37,7 @@ func NewError(code, message, detail string, retryable bool) *AppError {
 type Profile struct {
 	ID                int64  `json:"id"`
 	Name              string `json:"name"`
-	Driver            string `json:"driver"` // sqlite | mysql | postgres
+	Driver            string `json:"driver"` // sqlite | mysql | postgres | sqlserver | redis | mongodb
 	Path              string `json:"path"`   // SQLite file path
 	Host              string `json:"host"`
 	Port              int    `json:"port"`
@@ -48,7 +48,7 @@ type Profile struct {
 	ReadOnly          bool   `json:"readOnly"`
 	ConnectTimeoutSec int    `json:"connectTimeoutSec"`
 	QueryTimeoutSec   int    `json:"queryTimeoutSec"`
-	Schema            string `json:"schema"`    // PostgreSQL schema (default public)
+	Schema            string `json:"schema"`    // PostgreSQL schema (default public) / SQL Server schema (default dbo)
 	TLSMode           string `json:"tlsMode"`   // disable | preferred | required
 	TLSCAPath         string `json:"tlsCaPath"` // optional CA bundle for required TLS
 	SecretRef         string `json:"secretRef"` // keyring reference, never the password

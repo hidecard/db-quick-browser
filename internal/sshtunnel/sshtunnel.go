@@ -108,13 +108,16 @@ func (c Config) Validate() error {
 // ConfigFromProfile builds a tunnel config from a profile. sshPassword
 // is the resolved secret (transient input or secrets store); the
 // database endpoint defaults match the drivers (mysql 3306, postgres
-// 5432, host 127.0.0.1 as seen from the SSH server).
+// 5432, sqlserver 1433, host 127.0.0.1 as seen from the SSH server).
 func ConfigFromProfile(p model.Profile, sshPassword string) Config {
 	remotePort := p.Port
 	if remotePort <= 0 {
-		if strings.EqualFold(p.Driver, "mysql") {
+		switch {
+		case strings.EqualFold(p.Driver, "mysql"):
 			remotePort = 3306
-		} else {
+		case strings.EqualFold(p.Driver, "sqlserver"):
+			remotePort = 1433
+		default:
 			remotePort = 5432
 		}
 	}

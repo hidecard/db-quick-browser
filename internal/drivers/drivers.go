@@ -5,6 +5,7 @@ package drivers
 import (
 	"context"
 	"database/sql"
+	"strconv"
 	"strings"
 
 	"dbquickbrowser/internal/model"
@@ -33,9 +34,28 @@ func (k StmtKind) IsMutation() bool {
 	return false
 }
 
+// OffsetPager is implemented by dialects without LIMIT (SQL
+// Server): PageClause returns the paging suffix for a SELECT,
+// given the already-numbered limit/offset placeholders and whether
+// the query already has an ORDER BY (OFFSET/FETCH requires one).
+type OffsetPager interface {
+	PageClause(limitPlaceholder, offsetPlaceholder string, hasOrder bool) string
+}
+
+// LimitSuffix returns a "return at most n rows" suffix for a
+// SELECT built by this codebase (n is always our own capped int,
+// never user input). hasOrder says the SELECT already ends with
+// ORDER BY. SQL Server gets OFFSET/FETCH; everyone else LIMIT.
+func LimitSuffix(d Dialect, n int, hasOrder bool) string {
+	if pager, ok := d.(OffsetPager); ok {
+		return pager.PageClause(strconv.Itoa(n), "0", hasOrder)
+	}
+	return " LIMIT " + strconv.Itoa(n)
+}
+
 // Dialect is the per-driver contract from SPEC.md §3.
 type Dialect interface {
-	Name() string // sqlite | mysql | postgres
+	Name() string // sqlite | mysql | postgres | sqlserver
 	Open(p model.Profile, secret string) (*sql.DB, error)
 	QuoteIdent(name string) string
 	Placeholder(n int) string

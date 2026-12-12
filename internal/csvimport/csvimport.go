@@ -451,6 +451,9 @@ func ddlType(dialectName, typ string) string {
 		if dialectName == "sqlite" {
 			return "INTEGER" // 0/1; SQLite has no native bool
 		}
+		if dialectName == "sqlserver" {
+			return "BIT"
+		}
 		return "BOOLEAN"
 	case TypeDate:
 		switch dialectName {
@@ -458,10 +461,15 @@ func ddlType(dialectName, typ string) string {
 			return "TIMESTAMP"
 		case "mysql":
 			return "DATETIME"
+		case "sqlserver":
+			return "DATETIME2"
 		default:
 			return "TEXT" // ISO text, lossless in SQLite
 		}
 	default:
+		if dialectName == "sqlserver" {
+			return "NVARCHAR(MAX)"
+		}
 		return "TEXT"
 	}
 }
@@ -726,9 +734,15 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	}
 	defer stmt.Close()
 
+	if req.MaxRows > 0 && preview.TotalRows > req.MaxRows {
+		result.Truncated = true
+	}
 	var recordNo int64 // 1-based file record number (header = 1)
 	var processed int64
 	for {
+		if req.MaxRows > 0 && result.RowsInserted >= req.MaxRows {
+			break // cap reached; Truncated already set from the preview count
+		}
 		if err := ctx.Err(); err != nil {
 			return result, err // deferred rollback discards partial work
 		}

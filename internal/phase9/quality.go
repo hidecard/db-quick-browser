@@ -232,9 +232,10 @@ func countOrphans(ctx context.Context, db *sql.DB, d drivers.Dialect,
 
 func patternCheck(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	detail model.TableDetail, col model.ColumnInfo, kind string) (invalid, sampled int64, err error) {
-	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s IS NOT NULL AND %s <> '' LIMIT %d",
+	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s IS NOT NULL AND %s <> ''%s",
 		d.QuoteIdent(col.Name), d.QuoteIdent(detail.Table.Name),
-		d.QuoteIdent(col.Name), d.QuoteIdent(col.Name), qualitySampleCap)
+		d.QuoteIdent(col.Name), d.QuoteIdent(col.Name),
+		drivers.LimitSuffix(d, qualitySampleCap, false))
 	rows, err := db.QueryContext(ctx, sqlText)
 	if err != nil {
 		return 0, 0, err

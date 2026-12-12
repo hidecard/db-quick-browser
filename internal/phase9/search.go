@@ -159,9 +159,9 @@ func searchColumn(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		selectCols = append(selectCols, d.QuoteIdent(k))
 	}
 	selectCols = append(selectCols, d.QuoteIdent(col.Name))
-	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s LIMIT %d",
+	sqlText := fmt.Sprintf("SELECT %s FROM %s WHERE %s%s",
 		strings.Join(selectCols, ", "), d.QuoteIdent(detail.Table.Name),
-		d.SearchExpr(col, d.Placeholder(1)), limit+1)
+		d.SearchExpr(col, d.Placeholder(1)), drivers.LimitSuffix(d, limit+1, false))
 	rows, err := db.QueryContext(ctx, sqlText, pattern)
 	if err != nil {
 		return nil, false, err

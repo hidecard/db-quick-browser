@@ -46,7 +46,7 @@ func FetchRowDetail(ctx context.Context, db *sql.DB, d drivers.Dialect, detail m
 	}
 	sqlText := "SELECT " + strings.Join(quoted, ", ") +
 		" FROM " + d.QuoteIdent(detail.Table.Name) +
-		" WHERE " + strings.Join(where, " AND ") + " LIMIT 2"
+		" WHERE " + strings.Join(where, " AND ") + drivers.LimitSuffix(d, 2, false)
 	rows, err := db.QueryContext(ctx, sqlText, args...)
 	if err != nil {
 		return model.RowDetail{}, wrapExecError(ctx, err)

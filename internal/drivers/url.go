@@ -8,7 +8,8 @@ import (
 	"dbquickbrowser/internal/model"
 )
 
-// ParseConnectionURL parses a pasted postgres:// or mysql:// connection
+// ParseConnectionURL parses a pasted postgres://, mysql:// or
+// sqlserver:// connection
 // URL into a profile draft plus the password (returned separately so the
 // caller can stash it in the keyring / draft-token store). The URL itself
 // is never logged or persisted — it may contain a password.
@@ -39,8 +40,12 @@ func ParseConnectionURL(raw string) (model.Profile, string, error) {
 	case "mysql":
 		p.Driver = "mysql"
 		defaultPort = 3306
+	case "sqlserver", "mssql":
+		p.Driver = "sqlserver"
+		defaultPort = 1433
+		p.Schema = "dbo"
 	default:
-		return invalid("Unsupported URL scheme — use postgres:// or mysql://")
+		return invalid("Unsupported URL scheme — use postgres://, mysql:// or sqlserver://")
 	}
 
 	p.Host = u.Hostname()
@@ -68,8 +73,32 @@ func ParseConnectionURL(raw string) (model.Profile, string, error) {
 	}
 
 	q := u.Query()
+	if p.Driver == "sqlserver" {
+		if db := q.Get("database"); db != "" {
+			p.Database = db
+		}
+		if schema := q.Get("schema"); schema != "" {
+			p.Schema = schema
+		}
+	}
 	// TLS: postgres sslmode / mysql tls parameter spellings.
 	tlsValue := firstNonEmpty(q.Get("sslmode"), q.Get("tls"), q.Get("ssl-mode"))
+	if p.Driver == "sqlserver" {
+		// go-mssqldb spellings: encrypt=disable|true, plus
+		// TrustServerCertificate=false means verified TLS.
+		switch strings.ToLower(q.Get("encrypt")) {
+		case "disable":
+			tlsValue = "disable"
+		case "true", "mandatory", "yes", "1":
+			if strings.EqualFold(q.Get("TrustServerCertificate"), "false") {
+				tlsValue = "required"
+			} else {
+				tlsValue = "preferred"
+			}
+		case "false", "optional", "no", "0":
+			tlsValue = "preferred"
+		}
+	}
 	switch strings.ToLower(tlsValue) {
 	case "":
 		p.TLSMode = "preferred"

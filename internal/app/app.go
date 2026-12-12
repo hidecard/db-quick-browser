@@ -145,6 +145,16 @@ func dialectFor(p model.Profile) (drivers.Dialect, error) {
 			schemaName = "public"
 		}
 		return drivers.Postgres{Schema: schemaName}, nil
+	case "sqlserver":
+		schemaName := p.Schema
+		if schemaName == "" {
+			schemaName = "dbo"
+		}
+		return drivers.SQLServer{Schema: schemaName}, nil
+	case "redis", "mongodb":
+		return nil, model.NewError("nosql_profile",
+			"This is a "+strings.ToLower(p.Driver)+
+				" profile — it has no SQL session. Open it in the Explore tab instead", "", false)
 	default:
 		return nil, model.NewError("unsupported_driver",
 			"Unsupported driver: "+p.Driver, "", false)
@@ -166,6 +176,10 @@ func mapError(err error) error {
 	case strings.Contains(lower, "access denied"),
 		strings.Contains(lower, "password authentication failed"),
 		strings.Contains(lower, "authentication failed"),
+		strings.Contains(lower, "authenticationfailed"),
+		strings.Contains(lower, "login failed for user"),
+		strings.Contains(lower, "wrongpass"),
+		strings.Contains(lower, "noauth"),
 		strings.Contains(lower, "no password supplied"):
 		return model.NewError("auth_failed",
 			"Login failed — check the username and password", msg, false)
@@ -182,6 +196,7 @@ func mapError(err error) error {
 		return model.NewError("connect_failed",
 			"Could not connect — check the host and port, and that the server is running", msg, true)
 	case strings.Contains(lower, "unknown database"),
+		strings.Contains(lower, "cannot open database"),
 		strings.Contains(lower, "does not exist") && strings.Contains(lower, "database"):
 		return model.NewError("unknown_database",
 			"That database does not exist on the server — check the database name", msg, false)
@@ -293,9 +308,11 @@ func (a *App) SaveProfile(p model.Profile) (model.Profile, error) {
 	if err != nil {
 		return p, err
 	}
-	if _, err := dialectFor(p); err != nil {
+	validated, err := validateProfile(p)
+	if err != nil {
 		return p, err
 	}
+	p = validated
 	// Password input: explicit field wins, else consume the draft token.
 	password := p.Password
 	if password == "" && p.DraftToken != "" {
@@ -400,6 +417,9 @@ func (a *App) DeleteProfile(id int64) error {
 // TestConnection opens a throwaway connection, pings it, and reports the
 // server version and read-only state.
 func (a *App) TestConnection(p model.Profile) (model.TestResult, error) {
+	if isNoSQLDriver(p.Driver) {
+		return a.testNoSQLConnection(p)
+	}
 	dialect, err := dialectFor(p)
 	if err != nil {
 		return model.TestResult{}, err
