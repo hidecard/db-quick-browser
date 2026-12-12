@@ -133,32 +133,10 @@ func (a *App) getSession(sessionID string) (*session, error) {
 	return s, nil
 }
 
+// dialectFor is the app's name for drivers.For, the shared
+// profile->dialect mapping (also used by the dbqb CLI).
 func dialectFor(p model.Profile) (drivers.Dialect, error) {
-	switch strings.ToLower(p.Driver) {
-	case "", "sqlite":
-		return drivers.SQLite{}, nil
-	case "mysql":
-		return drivers.MySQL{}, nil
-	case "postgres", "postgresql":
-		schemaName := p.Schema
-		if schemaName == "" {
-			schemaName = "public"
-		}
-		return drivers.Postgres{Schema: schemaName}, nil
-	case "sqlserver":
-		schemaName := p.Schema
-		if schemaName == "" {
-			schemaName = "dbo"
-		}
-		return drivers.SQLServer{Schema: schemaName}, nil
-	case "redis", "mongodb":
-		return nil, model.NewError("nosql_profile",
-			"This is a "+strings.ToLower(p.Driver)+
-				" profile — it has no SQL session. Open it in the Explore tab instead", "", false)
-	default:
-		return nil, model.NewError("unsupported_driver",
-			"Unsupported driver: "+p.Driver, "", false)
-	}
+	return drivers.For(p)
 }
 
 // mapError converts arbitrary errors into the AppError shape with a

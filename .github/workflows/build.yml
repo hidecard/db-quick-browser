@@ -47,6 +47,9 @@ jobs:
       - name: Go test
         run: go test ./...
 
+      - name: Build dbqb CLI (smoke)
+        run: go build -o /tmp/dbqb ./cmd/dbqb && /tmp/dbqb version
+
   build:
     name: Build (${{ matrix.os }})
     needs: test
@@ -142,6 +145,35 @@ jobs:
             "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_macos_app.zip"
           ls -la dist-artifacts
 
+      # dbqb CLI companion (pure Go, no Wails): one binary per OS,
+      # universal on macOS like the desktop app. Lands in
+      # dist-artifacts/, so artifacts and release assets include it
+      # without changing existing asset names.
+      - name: Build dbqb CLI
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          CGO_ENABLED: "0"
+        run: |
+          mkdir -p dist-artifacts
+          case "$RUNNER_OS" in
+            Windows)
+              GOOS=windows GOARCH=amd64 go build -trimpath \
+                -o "dist-artifacts/dbqb_${VERSION}_windows_amd64.exe" ./cmd/dbqb
+              ;;
+            Linux)
+              GOOS=linux GOARCH=amd64 go build -trimpath \
+                -o "dist-artifacts/dbqb_${VERSION}_linux_amd64" ./cmd/dbqb
+              ;;
+            macOS)
+              GOOS=darwin GOARCH=amd64 go build -trimpath -o /tmp/dbqb-amd64 ./cmd/dbqb
+              GOOS=darwin GOARCH=arm64 go build -trimpath -o /tmp/dbqb-arm64 ./cmd/dbqb
+              lipo -create /tmp/dbqb-amd64 /tmp/dbqb-arm64 \
+                -output "dist-artifacts/dbqb_${VERSION}_macos_universal"
+              ;;
+          esac
+          ls -la dist-artifacts
+
       - uses: actions/upload-artifact@v4
         with:
           name: db-quick-browser-${{ runner.os }}-${{ steps.version.outputs.version }}
@@ -176,6 +208,7 @@ jobs:
             | Windows | `*_windows_amd64_installer.exe` (installer) or `*_windows_amd64.exe` (portable) |
             | Linux | `*_amd64.deb` (Debian/Ubuntu) or `*_linux_amd64.tar.gz` |
             | macOS | `*_macos.dmg` (universal: Apple Silicon + Intel) or `*_macos_app.zip` |
+            | CLI (all) | `dbqb_*` — command-line companion (`dbqb help`); shares the desktop app's profiles |
 
             Builds are **unsigned**: Windows SmartScreen may warn
             ("More info" → "Run anyway") and macOS Gatekeeper requires

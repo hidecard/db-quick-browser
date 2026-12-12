@@ -113,6 +113,13 @@
 - [ ] Phase 9 Group B frontend wiring (Explore tab for Redis/Mongo, SQL Server in the profile form, file-query open, perf/grants panels)
 - [ ] Live verification against real SQL Server / Redis / MongoDB (env-gated tests written: `DBQB_TEST_MSSQL_DSN`, `DBQB_TEST_REDIS_ADDR`, `DBQB_TEST_MONGO_URI`; no servers in the build VM)
 
+## Phase 9 — Group C CLI companion
+
+- [x] `dbqb` CLI (`cmd/dbqb` + `internal/cli`, pure Go, no Wails): `profiles list`, `query` (table/csv/json, `--file`, `--limit`, multi-statement pre-guard, history recorded), streaming `export`, `schema-doc` (md/html + ERD), `diff` summary counts (power diff, 50k scan cap), `search`, `quality`, `ping` (SQL + Redis + MongoDB), `version`/`help`; exit codes 0/1/2/3 (ok/failure/usage/guard refusal)
+- [x] Shared plumbing extracted so CLI and desktop connect identically: `drivers.For`/`drivers.IsNoSQL` (app `dialectFor` delegates), `internal/connect` SSH open/validate (app delegates); same app.db location (`--data-dir` / `DBQB_DATA_DIR` / OS config dir) and same secrets store (keyring/encrypted fallback, never printed, scrubbed from errors)
+- [x] Safety parity: read-only profiles reject mutations (exit 3), destructive statements need `--yes`, Redis/MongoDB SQL commands refuse clearly (`ping` works); CLI tests against temp data dir + SQLite profiles
+- [x] CI builds `dbqb` per OS into `dist-artifacts/` (Windows/Linux amd64, macOS universal via lipo) so artifacts + release assets include it; existing asset names unchanged
+
 ## Roadmap — deferred drivers
 
 - Oracle: deferred. `sijms/go-ora/v2` is a pure-Go driver (no CGO / no Oracle Instant Client), so it is technically addable, but it is a large third-party protocol implementation with its own type/TNS/wallet surface and this project has no Oracle server to verify introspection, paging, read-only behaviour or error mapping against. Adding an unverified dialect would break the safety story; revisit when a test Oracle instance (e.g. Oracle XE/Free in Docker) is available to run env-gated live tests like the other drivers.

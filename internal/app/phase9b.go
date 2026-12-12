@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/filequery"
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/nosql"
@@ -26,11 +27,7 @@ import (
 // isNoSQLDriver reports whether a driver uses the Explore-tab
 // browsers instead of a SQL session.
 func isNoSQLDriver(driver string) bool {
-	switch strings.ToLower(strings.TrimSpace(driver)) {
-	case "redis", "mongodb":
-		return true
-	}
-	return false
+	return drivers.IsNoSQL(driver)
 }
 
 // validateProfile normalises and validates a profile before save.

@@ -224,6 +224,41 @@ DBeaver clone.
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs
   against in-memory sample data for design preview.
 
+## Command-line companion (`dbqb`)
+
+`dbqb` is a pure-Go CLI that shares the desktop app's saved profiles
+(`app.db` in the OS config directory; override with `--data-dir DIR`
+or `$DBQB_DATA_DIR`), passwords (same OS keyring / encrypted
+fallback, never printed), SSH tunnels and safety guards. CI builds
+it next to the desktop app (`dbqb_<version>_<os>` in the same
+artifacts/release assets); from
+source: `go build -o dbqb ./cmd/dbqb`.
+
+```bash
+dbqb profiles list                       # id/name/driver/host/database/group/read-only
+dbqb ping --profile prod-mysql           # SQL, Redis and MongoDB profiles
+dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbqb query --profile 2 --format csv --file report.sql > report.csv
+dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbqb export --profile shop --table users --format csv --out users.csv
+dbqb schema-doc --profile shop --format md --out schema.md   # or html
+dbqb diff --profile-a staging --profile-b prod --table users # counts only
+dbqb search --profile shop "yangon"      # global text search
+dbqb quality --profile shop --table users --format json
+dbqb help query                          # per-command help + examples
+```
+
+`--profile` takes a numeric id or a profile name. `query` accepts
+several statements (argument or `--file`); all are guard-checked
+before any runs — read-only profiles reject mutations and
+destructive statements (`DROP`/`TRUNCATE`/`ALTER`,
+`UPDATE`/`DELETE` without `WHERE`) need `--yes`. `export` streams
+rows (CSV/JSON/NDJSON/SQL/XLSX, no cap unless `--limit`); `diff`
+scans at most 50,000 rows per side by default and reports
+truncation. Redis/MongoDB profiles support `ping` only — SQL
+commands refuse with a clear message. Exit codes: `0` success,
+`1` failure, `2` usage error, `3` safety-guard refusal.
+
 ## Keyboard shortcuts
 
 | Keys | Action |
@@ -291,6 +326,7 @@ Prebuilt binaries are produced by GitHub Actions for every push to
 | Windows (amd64) | `db-quick-browser_<version>_windows_amd64_installer.exe` (NSIS installer), `db-quick-browser_<version>_windows_amd64.exe` (portable) |
 | Linux (amd64) | `db-quick-browser_<version>_amd64.deb` (Debian/Ubuntu), `db-quick-browser_<version>_linux_amd64.tar.gz` |
 | macOS (universal) | `db-quick-browser_<version>_macos.dmg` (Apple Silicon + Intel), `db-quick-browser_<version>_macos_app.zip` |
+| CLI (all platforms) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
 
 Install per OS:
 
