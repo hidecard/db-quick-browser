@@ -184,12 +184,12 @@
 - [ ] Owner-only distribution steps (homebrew-tap repo, Scoop bucket, winget PR, AUR account, Flathub, SignPath application, Apple Developer ID + notarization) — see docs/PACKAGING.md; nothing submitted
 - [ ] Phase 10 UX in the real Wails window; passphrase key against a real SSH host; builder/diff/FK preview on live PG/MySQL
 
-## Phase 11+ — hardening roadmap (after v0.8.0)
+## Phase 11 — v0.9.0 hardening (released 2026-12-13)
 
 Acceptance criteria for the hardening batch. A group is done only
 when its criteria are met and verified (tests/CI evidence recorded
-here), not when the code merely exists. No group tags or releases;
-Smith decides releases.
+here), not when the code merely exists. Released as v0.9.0 on
+2026-12-13 under Smith's standing push/release permission.
 
 ### Group A — docs consistency, security audit + CI (this batch)
 
@@ -214,7 +214,8 @@ Smith decides releases.
       (incl. SQL Server honesty), reconnect never retries writes,
       SSH passphrase never plaintext (existing, kept)
 - [x] SELECT-only account guidance EN+MY, especially SQL Server
-- [ ] CI green on the pushed commits (CodeQL/security/build);
+- [x] CI green on the pushed commits (CodeQL/security/build) —
+      evidence recorded in Group C below (f9236bf) and c919bf3;
       real-machine checklist run by Smith on actual desktops
 - Scan evidence (2026-12-13, local): govulncheck 13 reachable
   (x/net GO-2026-7051; excelize x12) → upgraded x/net v0.65.0,
@@ -317,3 +318,7 @@ Smith decides releases.
 - [ ] Real Wails window check of snapshots/workspace on a desktop
       machine; SonarCloud owner check if the external check still
       fails (no repo config; see SECURITY.md)
+- [x] Release v0.9.0 (version bump 0.8.0 → 0.9.0 + `v0.9.0` tag +
+      release assets incl. SBOM + `SHA256SUMS`, 2026-12-13;
+      packaging manifests updated via
+      `scripts/update-packaging.sh --version 0.9.0`)

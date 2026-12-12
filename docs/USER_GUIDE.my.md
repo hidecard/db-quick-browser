@@ -2,7 +2,7 @@
 
 [English](USER_GUIDE.md) | **မြန်မာ** · [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-ဒီလမ်းညွှန်မှာ **DB Quick-Browser v0.8.0** ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ Power နဲ့ Explore tab တွေ၊ `dbqb` command-line companion၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
+ဒီလမ်းညွှန်မှာ **DB Quick-Browser v0.9.0** ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ Power နဲ့ Explore tab တွေ၊ `dbqb` command-line companion၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
 
 ဒီလမ်းညွှန်ထဲက screenshot တွေက interactive UI preview ကနေ ယူထားတာဖြစ်ပြီး **sample data (နမူနာ data)** သာ ပြထားပါတယ် — layout ကို ပြဖို့အတွက်ဖြစ်ပြီး တကယ့် database မဟုတ်ပါဘူး။
 
@@ -33,7 +33,7 @@
 <a id="1-install"></a>
 ## 1. Install လုပ်ခြင်း
 
-သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v0.8.0**)။
+သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v0.9.0**)။
 
 | Platform | File | Install လုပ်ပုံ |
 |---|---|---|
@@ -252,7 +252,7 @@ SELECT နှစ်ခုရဲ့ result တွေကို (ဥပမာ stagi
 
 ကန့်သတ်ချက် — ဒါက read-only နှိုင်းယှဉ်မှုသက်သက်ပါ — ဘယ်တော့မှ မရေးပါ၊ sync မလုပ်ပါ။ Connection နှစ်ခုကြား ကွာခြားချက်တွေ apply လုပ်ဖို့ Power tool များက **Data diff + sync** ကို သုံးပါ ([§11](#11-power-tools)) — preview-token + transaction safety လမ်းကြောင်း ပါပါတယ်။
 
-### Advanced query workspace (မထုတ်ရသေး)
+### Advanced query workspace (v0.9.0)
 
 Editor အောက်က **Query workspace** card မှာ section သုံးခု ပါပါတယ် —
 
@@ -330,7 +330,7 @@ ERD view က foreign-key graph ကို SVG အဖြစ် ဆွဲပြပ�
 
 Down migration တွေက best-effort ပါ — ပြန်လှန်ဖို့ မလုံခြုံတဲ့နေရာတွေမှာ (drop တွေ၊ type အပြောင်းအလဲတွေ) generator က မှန်းဆမယ့်အစား ရိုးသားတဲ့ TODO comment တွေ ထားခဲ့ပါတယ်။
 
-### Schema snapshot များ (မထုတ်ရသေး)
+### Schema snapshot များ (v0.9.0)
 
 Schema compare အောက်က **Schema snapshots** က profile တစ်ခုရဲ့ schema version history ကို ထားပေးပါတယ် —
 
@@ -671,5 +671,5 @@ Profile၊ history၊ audit log၊ settings၊ schedule နဲ့ bookmark တ�
 
 ---
 
-*DB Quick-Browser v0.8.0 · [README](../README.md) ·
+*DB Quick-Browser v0.9.0 · [README](../README.md) ·
 [English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ၊ MIT License ပါ။*

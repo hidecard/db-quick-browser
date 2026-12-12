@@ -2289,14 +2289,14 @@ const mockApi: Api = {
   },
   async CheckForUpdates(_manual) {
     return {
-      currentVersion: '0.8.0', latestVersion: '0.9.0', updateAvailable: true,
+      currentVersion: '0.9.0', latestVersion: '0.10.0', updateAvailable: true,
       releaseUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.6.0',
       downloadUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.6.0',
       releaseName: 'DB Quick-Browser v0.6.0 (mock)', publishedAt: '2026-12-20T00:00:00Z',
-      checked: true, message: 'Version 0.9.0 is available (you have 0.8.0). (mock)',
+      checked: true, message: 'Version 0.10.0 is available (you have 0.9.0). (mock)',
     };
   },
-  async GetAppVersion() { return '0.8.0'; },
+  async GetAppVersion() { return '0.9.0'; },
   async DataDiff(_req) {
     return { columns:['id','name','city'], keyColumns:['id'], added:1, removed:1, changed:1, unchanged:42,
       sourceScanned:44, targetScanned:44, truncated:false, durationMs:12,

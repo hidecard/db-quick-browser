@@ -3,7 +3,7 @@
 **English** | [မြန်မာ](USER_GUIDE.my.md) ·
 [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-This guide explains how to use **DB Quick-Browser v0.8.0** day to
+This guide explains how to use **DB Quick-Browser v0.9.0** day to
 day: connecting to databases, browsing and editing data safely,
 running SQL, importing/exporting, backups, design tools, the Power
 and Explore tabs, the `dbqb` command-line companion, keyboard
@@ -39,7 +39,7 @@ Screenshots in this guide come from the interactive UI preview with
 
 Download the file for your operating system from
 [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases)
-(latest: **v0.8.0**).
+(latest: **v0.9.0**).
 
 | Platform | File | How to install |
 |---|---|---|
@@ -365,7 +365,7 @@ To apply differences between two connections, use **Data diff +
 sync** in Power tools ([§11](#11-power-tools)), which has the
 preview-token + transaction safety path.
 
-### Advanced query workspace (unreleased)
+### Advanced query workspace (v0.9.0)
 
 Below the editor, the **Query workspace** card has three sections:
 
@@ -495,7 +495,7 @@ Down migrations are best-effort: where reversal is not safe (drops,
 type changes) the generator leaves honest TODO comments instead of
 guessing.
 
-### Schema snapshots (unreleased)
+### Schema snapshots (v0.9.0)
 
 Under schema compare, **Schema snapshots** keep a version history
 of a profile's schema:
@@ -1003,5 +1003,5 @@ Parquet/CSV/JSON files work today via file-query mode
 
 ---
 
-*DB Quick-Browser v0.8.0 · [README](../README.md) ·
+*DB Quick-Browser v0.9.0 · [README](../README.md) ·
 [မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned; MIT licensed.*
