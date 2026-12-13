@@ -277,6 +277,9 @@ jobs:
       # one throwaway database. Env vars match the live tests.
       - name: Core live tests (${{ matrix.name }})
         run: |
+          # GitHub's default bash -eo pipefail would exit on the
+          # test pipeline before the summary block below runs.
+          set +e
           set -u
           run_tests() {
           case "$KIND" in
