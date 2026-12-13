@@ -69,6 +69,12 @@ function StatementView({
         {r && (
           <span className="meta">
             {r.kind} · {r.durationMs} ms ·{' '}
+            {r.routedTo && r.routedTo !== 'primary' && (
+              <span className="pill replica" title={r.routingNote ?? 'This read ran on the replica'}>
+                {r.routedTo.replace('replica:', 'replica · ')}
+              </span>
+            )}
+            {r.routingNote && <span title={r.routingNote}>replica fallback · </span>}
             {r.columns.length > 0
               ? `${r.rowsReturned} rows${r.truncated ? ' (truncated)' : ''}`
               : `${r.rowsAffected} affected`}

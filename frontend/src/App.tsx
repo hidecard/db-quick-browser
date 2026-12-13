@@ -63,7 +63,7 @@ const emptyProfile = (): Profile => ({
   sshHostKeyPolicy: 'strict', sshPassword: '', sshHasPassword: false,
   sshKeyPassphrase: '', sshHasKeyPassphrase: false, sshClearKeyPassphrase: false,
   group: '', color: 'local', readOnly: false,
-  connectTimeoutSec: 5, queryTimeoutSec: 30,
+  connectTimeoutSec: 5, queryTimeoutSec: 30, replicaProfileIds: [],
   createdAt: '', updatedAt: '', lastUsedAt: '',
 });
 
@@ -107,6 +107,7 @@ function driverShort(driver: string): string {
 function normalizeProfile(p: Profile): Profile {
   return {
     ...emptyProfile(), ...p,
+    replicaProfileIds: p.replicaProfileIds ?? [],
     sshPort: p.sshPort || 22,
     sshHostKeyPolicy: p.sshHostKeyPolicy || 'strict',
   };
@@ -1400,6 +1401,11 @@ export default function App() {
           <span className="title-session" title={profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)}>
             {session.profileName}
             <span className="title-session-driver">{driverLabel(session.driver)}{readOnly ? ' · read-only' : ''}</span>
+            {session.replicaName && (
+              <span className="pill replica" title="Reads (grid, SELECT, search, export, EXPLAIN) route to this replica; writes stay on the primary">
+                reads → {session.replicaName}
+              </span>
+            )}
           </span>
         )}
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
@@ -1566,6 +1572,11 @@ export default function App() {
               <Icon name="lock" size={15} /> <b>Read-only — {session?.profileName}</b> · Editing and deleting are disabled on this connection (locked at the database session level).
             </div>
           )}
+          {session?.routingNote && (
+            <div className="banner" role="status">
+              <Icon name="warn" size={15} className="warn" /> {session.routingNote}
+            </div>
+          )}
           {(error || notice) && (
             <div className="toasts" aria-live="polite">
               {error && (
@@ -1651,6 +1662,12 @@ export default function App() {
                       {session ? `${driverLabel(session.driver)} ${session.serverVersion} · ` : ''}
                       page {page.page} · {page.rows.length} rows
                       {detail.indexes.length > 0 && ` · ${detail.indexes.length} indexes`}
+                      {page.routedTo && page.routedTo !== 'primary' && (
+                        <span className="pill replica" title={page.routingNote ?? 'This page was read from the replica'}>
+                          {page.routedTo.replace('replica:', 'replica · ')}
+                        </span>
+                      )}
+                      {page.routingNote && <span title={page.routingNote}> · replica fallback</span>}
                     </span>
                     <input
                       className="search" placeholder="Quick search…" aria-label="Quick search in table"
@@ -2436,6 +2453,37 @@ export default function App() {
                     </select>
                   </div>
                 </div>
+
+                {!isNoSQL(form.driver) && (
+                  <div className="field">
+                    <label>Read replicas</label>
+                    {profiles.filter((p) => p.driver === form.driver && p.id !== form.id).length === 0 ? (
+                      <p className="hint">Save another {driverLabel(form.driver)} profile first, then link it here: reads (grid, SELECT, search, export, EXPLAIN) will run on the replica, writes always on this primary.</p>
+                    ) : (
+                      <>
+                        <div className="replica-list">
+                          {profiles.filter((p) => p.driver === form.driver && p.id !== form.id).map((p) => (
+                            <label key={p.id} className="switch">
+                              <input
+                                type="checkbox"
+                                checked={(form.replicaProfileIds ?? []).includes(p.id)}
+                                onChange={(e) => setForm({
+                                  ...form,
+                                  replicaProfileIds: e.target.checked
+                                    ? [...(form.replicaProfileIds ?? []), p.id]
+                                    : (form.replicaProfileIds ?? []).filter((id) => id !== p.id),
+                                })}
+                              />
+                              <DriverIcon driver={p.driver} size={14} /> {p.name}
+                              <span className="meta">{profileSummary(p)}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <p className="hint">First reachable replica wins; if it is down, reads fall back to this primary with a notice. Replica lag is yours to watch — results are badged with where they ran.</p>
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <label className="switch">
                   <input

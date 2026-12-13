@@ -107,8 +107,8 @@ func TestMigrationFromV2(t *testing.T) {
 		`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != "9" {
-		t.Fatalf("schema_version = %q, want 9", version)
+	if version != "10" {
+		t.Fatalf("schema_version = %q, want 10", version)
 	}
 	// audit_log exists and works on the migrated database.
 	if err := store.AddAudit(model.AuditEntry{

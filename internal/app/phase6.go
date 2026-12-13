@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	sqldb "database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -9,10 +10,12 @@ import (
 
 	"dbquickbrowser/internal/aiassist"
 	"dbquickbrowser/internal/compare"
+	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/explain"
 	"dbquickbrowser/internal/fakedata"
 	"dbquickbrowser/internal/jsonutil"
 	"dbquickbrowser/internal/model"
+	"dbquickbrowser/internal/routing"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -44,11 +47,18 @@ func (a *App) ExplainQuery(sessionID, sql string, analyze bool) (model.ExplainRe
 	ctx, cancel := context.WithTimeout(context.Background(),
 		effectiveTimeout(s.profile, a.settings()))
 	defer cancel()
-	result, err := explain.Explain(ctx, s.db, s.dialect, sql,
-		analyze, s.profile.ReadOnly)
+	result, routedTo, note, err := runRead(s, routing.OpExplain,
+		s.dialect.Classify(sql),
+		func(db *sqldb.DB, d drivers.Dialect) (model.ExplainResult, error) {
+			// A replica connection is read-only even when the
+			// primary profile is writable (Oracle PLAN_TABLE).
+			readOnly := s.profile.ReadOnly || routedToIsReplica(db, s)
+			return explain.Explain(ctx, db, d, sql, analyze, readOnly)
+		})
 	if err != nil {
 		return model.ExplainResult{}, jobError(ctx, err)
 	}
+	result.RoutedTo, result.RoutingNote = routedTo, note
 	return result, nil
 }
 

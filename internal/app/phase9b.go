@@ -67,6 +67,35 @@ func validateProfile(p model.Profile) (model.Profile, error) {
 	if p.Driver == "sqlserver" && strings.TrimSpace(p.Schema) == "" {
 		p.Schema = "dbo"
 	}
+	// Replica links: positive, de-duplicated, never self. Driver
+	// match is checked at connect (the replica profile may be
+	// edited later); NoSQL profiles have no SQL routing.
+	if len(p.ReplicaProfileIDs) > 0 {
+		if isNoSQLDriver(p.Driver) {
+			return p, model.NewError("invalid_profile",
+				"Read-replica routing is for SQL profiles; Redis/MongoDB profiles cannot link replicas", "", false)
+		}
+		seen := map[int64]bool{}
+		cleaned := []int64{}
+		for _, id := range p.ReplicaProfileIDs {
+			if id <= 0 {
+				return p, model.NewError("invalid_profile",
+					"Replica profile IDs must be positive", "", false)
+			}
+			if p.ID != 0 && id == p.ID {
+				return p, model.NewError("invalid_profile",
+					"A profile cannot be its own read replica", "", false)
+			}
+			if !seen[id] {
+				seen[id] = true
+				cleaned = append(cleaned, id)
+			}
+		}
+		p.ReplicaProfileIDs = cleaned
+	}
+	if p.ReplicaProfileIDs == nil {
+		p.ReplicaProfileIDs = []int64{}
+	}
 	return p, nil
 }
 

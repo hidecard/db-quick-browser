@@ -46,6 +46,7 @@ export interface Profile {
   readOnly: boolean;
   connectTimeoutSec: number;
   queryTimeoutSec: number;
+  replicaProfileIds: number[];
   createdAt: string;
   updatedAt: string;
   lastUsedAt: string;
@@ -77,6 +78,8 @@ export interface SessionInfo {
   driver: string;
   readOnly: boolean;
   serverVersion: string;
+  replicaName?: string;
+  routingNote?: string;
 }
 
 export interface TableInfo {
@@ -241,6 +244,8 @@ export interface Page {
   pageSize: number;
   hasMore: boolean;
   durationMs: number;
+  routedTo?: string;
+  routingNote?: string;
 }
 
 export interface QueryResult {
@@ -251,6 +256,8 @@ export interface QueryResult {
   durationMs: number;
   kind: string;
   truncated: boolean;
+  routedTo?: string;
+  routingNote?: string;
 }
 
 export interface HistoryEntry {
@@ -284,7 +291,7 @@ export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSe
 export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,longQueryThresholdSec:30,sizeSnapshotHours:24,pinnedTables:[],recentTables:[],vimMode:false,pinnedColumns:{},groupColors:{}});
 export interface QueryTab { id:string; title:string; sql:string; profileId:number }
 export interface ExportRequest { jobId:string; format:string; scope:string; table:string; page?:PageRequest; sql:string; filePath:string }
-export interface ExportResult { filePath:string; rows:number; bytes:number; format:string }
+export interface ExportResult { filePath:string; rows:number; bytes:number; format:string; routedTo?:string; routingNote?:string }
 export interface ColumnStats { table:string; column:string; totalRows:number; nullCount:number; distinctCount:number; nullPercent:number; min:string; max:string; maxLength:number; cached:boolean; fullScanHint:boolean }
 export interface BackupResult { filePath:string; tables:number; rows:number; bytes:number }
 export interface ProgressEvent { jobId:string; rows:number; bytes:number; done:boolean; error:string }
@@ -316,7 +323,7 @@ export interface SchemaCompareResult { sourceTables:number; targetTables:number;
 
 // --- Phase 6 contract: explain, fake data, AI assistant, JSON validator ---
 export interface ExplainNode { id:string; label:string; nodeType:string; table:string; detail:string; cost:number; rows:number; actualMs:number; warning:boolean; children:ExplainNode[] }
-export interface ExplainResult { dialect:string; analyze:boolean; sql:string; root:ExplainNode|null; raw:string; durationMs:number; warnings:string[] }
+export interface ExplainResult { dialect:string; analyze:boolean; sql:string; root:ExplainNode|null; raw:string; durationMs:number; warnings:string[]; routedTo?:string; routingNote?:string }
 export const FAKE_GENERATORS = ['name','email','phone','city','company','lorem','text','int','float','decimal','money','date','datetime','bool','uuid','enum','fk','skip'] as const;
 export type FakeGenerator = typeof FAKE_GENERATORS[number];
 export interface FakeColumnPlan { column:string; generator:string; enumValues?:string[] }
@@ -394,7 +401,7 @@ export interface ExecutionTimeline { entries:HistoryEntry[]; totalRuns:number; e
 export interface GlobalSearchRequest { sessionId:string; term:string; limitPerTable:number; jobId:string }
 export interface GlobalSearchHit { table:string; column:string; rowKey:KeyValue[]; value:string }
 export interface GlobalSearchTable { table:string; hits:GlobalSearchHit[]; truncated:boolean }
-export interface GlobalSearchResult { term:string; tables:GlobalSearchTable[]; totalHits:number; tablesScanned:number; tablesSkipped:number; columnsScanned:number; truncated:boolean; note:string; durationMs:number }
+export interface GlobalSearchResult { term:string; tables:GlobalSearchTable[]; totalHits:number; tablesScanned:number; tablesSkipped:number; columnsScanned:number; truncated:boolean; note:string; durationMs:number; routedTo?:string; routingNote?:string }
 export interface QualityColumn { column:string; type:string; notNull:boolean; nullCount:number; nullPct:number; emptyCount:number; invalidCount:number; patternKind:string; sampledCount:number; flags:string[] }
 export interface QualityOrphan { fromColumn:string; toTable:string; toColumn:string; orphans:number; checked:number }
 export interface QualityReport { table:string; rowCount:number; columns:QualityColumn[]; orphans:QualityOrphan[]; duplicateGroups:number; duplicateRows:number; method:string; durationMs:number }
@@ -763,7 +770,7 @@ const mockProfileBase = {
   group: '', color: 'local', readOnly: false,
   sshEnabled: false, sshHost: '', sshPort: 22, sshUser: '', sshKeyPath: '',
   sshHostKeyPolicy: 'strict' as Profile['sshHostKeyPolicy'], sshHasPassword: false, sshHasKeyPassphrase: false,
-  connectTimeoutSec: 5, queryTimeoutSec: 30,
+  connectTimeoutSec: 5, queryTimeoutSec: 30, replicaProfileIds: [] as number[],
   createdAt: '', updatedAt: '', lastUsedAt: '',
 };
 
@@ -788,6 +795,7 @@ let mockProfiles: Profile[] = [
     sshEnabled: true, sshHost: 'bastion.easyzay.com', sshPort: 22,
     sshUser: 'deploy', sshKeyPath: '~/.ssh/id_ed25519',
     sshHostKeyPolicy: 'strict', sshHasPassword: false, sshHasKeyPassphrase: true,
+    replicaProfileIds: [9],
   },
   {
     ...mockProfileBase,
@@ -816,6 +824,14 @@ let mockProfiles: Profile[] = [
   },
   {
     ...mockProfileBase,
+    id: 9, name: 'easyzay-replica', driver: 'mysql',
+    host: 'db-replica.easyzay.com', port: 3306, database: 'easyzay',
+    username: 'easyzay_ro', tlsMode: 'preferred',
+    secretRef: 'mock-secret-9', hasPassword: true,
+    group: 'EasyZay', color: 'staging', readOnly: true,
+  },
+  {
+    ...mockProfileBase,
     id: 6, name: 'cache-redis', driver: 'redis',
     host: '127.0.0.1', port: 6379, database: '0',
     group: 'Local', color: 'local',
@@ -830,6 +846,13 @@ let mockProfiles: Profile[] = [
 ];
 let mockHistory: HistoryEntry[] = [];
 let mockSessionProfile: Profile | null = null;
+const mockRoutedTo = (isRead: boolean): string => {
+  if (!isRead || !mockSessionProfile) return 'primary';
+  const replica = (mockSessionProfile.replicaProfileIds ?? [])
+    .map((rid) => mockProfiles.find((x) => x.id === rid))
+    .find((x) => x && x.driver === mockSessionProfile?.driver);
+  return replica ? `replica:${replica.name}` : 'primary';
+};
 let mockUIState: UIState = { profileId: 0, table: '', tab: 'grid' };
 
 const mockVersions: Record<string, string> = {
@@ -1634,10 +1657,14 @@ const mockApi: Api = {
       throw new Error('unsupported_driver: ' + profile.driver + ' profiles have no SQL session — open them in the Explore tab');
     }
     mockSessionProfile = profile;
+    const replica = (profile.replicaProfileIds ?? [])
+      .map((rid) => mockProfiles.find((x) => x.id === rid))
+      .find((x) => x && x.driver === profile.driver);
     return {
       id: `mock-session-${profile.id}`, profileId: profile.id, profileName: profile.name,
       driver: profile.driver, readOnly: profile.readOnly,
       serverVersion: `${mockVersions[profile.driver] ?? '0.0.0'} (mock)`,
+      replicaName: replica?.name,
     };
   },
   async Disconnect() {
@@ -1699,6 +1726,7 @@ const mockApi: Api = {
       table: req.table, columns: t.columns, rows: pageRows,
       page: req.page, pageSize: req.pageSize,
       hasMore: start + req.pageSize < rows.length, durationMs: 2,
+      routedTo: mockRoutedTo(true),
     };
   },
   async RunQuery(_sessionId, sql) {
@@ -1726,6 +1754,7 @@ const mockApi: Api = {
           columns: [], rows: [], rowsReturned: 0, rowsAffected: 1,
           durationMs: 2, kind, truncated: false,
         });
+    result.routedTo = mockRoutedTo(isSelect);
     mockHistory = [{
       id: Date.now(), profileId: mockSessionProfile?.id ?? 0, sql, kind: result.kind,
       durationMs: result.durationMs, rowsReturned: result.rowsReturned,

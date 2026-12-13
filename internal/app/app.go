@@ -19,6 +19,7 @@ import (
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/query"
 	"dbquickbrowser/internal/recovery"
+	"dbquickbrowser/internal/routing"
 	"dbquickbrowser/internal/schema"
 	"dbquickbrowser/internal/secrets"
 	"dbquickbrowser/internal/sshtunnel"
@@ -34,6 +35,7 @@ type session struct {
 	dialect drivers.Dialect
 	schema  *schema.Service
 	tunnel  *sshtunnel.Tunnel // nil unless the profile uses SSH
+	replica *replicaConn      // nil unless a read replica is connected
 }
 
 // draftEntry is a password parsed from a connection URL, held in memory
@@ -109,10 +111,7 @@ func (a *App) Shutdown(context.Context) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for id, s := range a.sessions {
-		s.db.Close()
-		if s.tunnel != nil {
-			s.tunnel.Close()
-		}
+		s.close()
 		delete(a.sessions, id)
 	}
 	if a.store != nil {
@@ -578,11 +577,22 @@ func (a *App) SecretStoreInfo() (model.SecretStoreInfo, error) {
 
 // --- Sessions ---
 
-// establishSession opens a fresh DB handle (+ SSH tunnel when the
+// establishSession opens the primary session and attaches a
+// read replica when the profile links one.
+func (a *App) establishSession(profile model.Profile) (*session, error) {
+	sess, err := a.establishOne(profile)
+	if err != nil {
+		return nil, err
+	}
+	a.attachReplica(sess)
+	return sess, nil
+}
+
+// establishOne opens a fresh DB handle (+ SSH tunnel when the
 // profile uses one), pings it, and re-applies every read-only layer.
 // Shared by ConnectProfile and ReconnectSession so a reconnect can
 // never silently drop the tunnel or the read-only session lock.
-func (a *App) establishSession(profile model.Profile) (*session, error) {
+func (a *App) establishOne(profile model.Profile) (*session, error) {
 	dialect, err := dialectFor(profile)
 	if err != nil {
 		return nil, err
@@ -698,10 +708,7 @@ func (a *App) ReconnectSession(sessionID string) (model.SessionInfo, error) {
 	a.clearStatsCache(sessionID)
 	// Close the dropped handle after the swap so concurrent readers
 	// either see the old (failing) or the new session, never a gap.
-	_ = old.db.Close()
-	if old.tunnel != nil {
-		_ = old.tunnel.Close()
-	}
+	_ = old.close()
 	_ = store.TouchProfile(profile.ID)
 	return fresh.info, nil
 }
@@ -725,14 +732,8 @@ func (a *App) Disconnect(sessionID string) error {
 	delete(a.sessions, sessionID)
 	a.mu.Unlock()
 	a.clearStatsCache(sessionID)
-	err := s.db.Close()
-	if s.tunnel != nil {
-		// Tunnel lifecycle is tied to the session.
-		if terr := s.tunnel.Close(); err == nil {
-			err = terr
-		}
-	}
-	return err
+	// Tunnel + replica lifecycles are tied to the session.
+	return s.close()
 }
 
 // --- Schema & data ---
@@ -770,7 +771,11 @@ func (a *App) FetchPage(sessionID string, req model.PageRequest) (model.Page, er
 	timeout := time.Duration(s.profile.QueryTimeoutSec) * time.Second
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	page, err := query.FetchPage(ctx, s.db, s.dialect, detail, req)
+	page, routedTo, note, err := runRead(s, routing.OpGrid, "",
+		func(db *sql.DB, d drivers.Dialect) (model.Page, error) {
+			return query.FetchPage(ctx, db, d, detail, req)
+		})
+	page.RoutedTo, page.RoutingNote = routedTo, note
 	return page, mapError(err)
 }
 
@@ -784,9 +789,14 @@ func (a *App) RunQuery(sessionID, sqlText string) (model.QueryResult, error) {
 		return model.QueryResult{}, err
 	}
 	settings := a.settings()
-	result, runErr := query.RunQueryCap(
-		context.Background(), s.db, s.dialect, sqlText, s.profile.ReadOnly,
-		effectiveTimeout(s.profile, settings), settings.ResultCap)
+	kind := s.dialect.Classify(sqlText)
+	result, routedTo, note, runErr := runRead(s, routing.OpQuery, kind,
+		func(db *sql.DB, d drivers.Dialect) (model.QueryResult, error) {
+			return query.RunQueryCap(
+				context.Background(), db, d, sqlText, s.profile.ReadOnly,
+				effectiveTimeout(s.profile, settings), settings.ResultCap)
+		})
+	result.RoutedTo, result.RoutingNote = routedTo, note
 	a.recordHistory(s, sqlText, result, runErr)
 	if result.Kind == string(drivers.KindDDL) && runErr == nil {
 		s.schema.Invalidate()

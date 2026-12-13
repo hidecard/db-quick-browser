@@ -2,15 +2,18 @@ package app
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	"dbquickbrowser/internal/compare"
+	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/phase9"
 	"dbquickbrowser/internal/power"
+	"dbquickbrowser/internal/routing"
 )
 
 // Phase 9 Group A bindings: global search, data quality, schema
@@ -34,7 +37,11 @@ func (a *App) GlobalSearch(req model.GlobalSearchRequest) (model.GlobalSearchRes
 		ctx, stop = context.WithTimeout(jobCtx, 60*time.Second)
 		defer stop()
 	}
-	res, err := phase9.GlobalSearch(ctx, s.db, s.dialect, s.schema, req.Term, req.LimitPerTable)
+	res, routedTo, note, err := runRead(s, routing.OpGlobalSearch, "",
+		func(db *sql.DB, d drivers.Dialect) (model.GlobalSearchResult, error) {
+			return phase9.GlobalSearch(ctx, db, d, s.schema, req.Term, req.LimitPerTable)
+		})
+	res.RoutedTo, res.RoutingNote = routedTo, note
 	return res, mapError(err)
 }
 

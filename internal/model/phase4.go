@@ -164,10 +164,12 @@ type ExportRequest struct {
 
 // ExportResult reports a finished export file.
 type ExportResult struct {
-	FilePath string `json:"filePath"`
-	Rows     int64  `json:"rows"`
-	Bytes    int64  `json:"bytes"`
-	Format   string `json:"format"`
+	FilePath    string `json:"filePath"`
+	Rows        int64  `json:"rows"`
+	Bytes       int64  `json:"bytes"`
+	Format      string `json:"format"`
+	RoutedTo    string `json:"routedTo,omitempty"`
+	RoutingNote string `json:"routingNote,omitempty"`
 }
 
 // ProgressEvent is emitted on "export:progress" / "backup:progress"

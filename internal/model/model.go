@@ -84,9 +84,14 @@ type Profile struct {
 	// 127.0.0.1, TLS certificate verification must still use the
 	// original database host name.
 	TLSServerName string `json:"-"`
-	LastUsedAt    string `json:"lastUsedAt"`
-	CreatedAt     string `json:"createdAt"`
-	UpdatedAt     string `json:"updatedAt"`
+	// ReplicaProfileIDs links read-replica profiles (same driver)
+	// for read/write routing: reads go to the first reachable
+	// replica, writes/DDL/import/restore always to this profile
+	// (the primary). Empty = no routing, everything local.
+	ReplicaProfileIDs []int64 `json:"replicaProfileIds"`
+	LastUsedAt        string  `json:"lastUsedAt"`
+	CreatedAt         string  `json:"createdAt"`
+	UpdatedAt         string  `json:"updatedAt"`
 }
 
 // ProfileDraft is the result of parsing a connection URL: the filled-in
@@ -128,6 +133,11 @@ type SessionInfo struct {
 	Driver        string `json:"driver"`
 	ReadOnly      bool   `json:"readOnly"`
 	ServerVersion string `json:"serverVersion"`
+	// ReplicaName is the connected read replica reads route to
+	// ("" = no replica connected). RoutingNote explains a
+	// fallback (replica configured but unreachable at connect).
+	ReplicaName string `json:"replicaName,omitempty"`
+	RoutingNote string `json:"routingNote,omitempty"`
 }
 
 // TableInfo is one table or view. RowEstimate is -1 when unknown; exact
@@ -221,6 +231,10 @@ type Page struct {
 	PageSize   int          `json:"pageSize"`
 	HasMore    bool         `json:"hasMore"`
 	DurationMs int64        `json:"durationMs"`
+	// RoutedTo names where the read ran: "primary" or
+	// "replica:<profile name>". RoutingNote is set on fallback.
+	RoutedTo    string `json:"routedTo,omitempty"`
+	RoutingNote string `json:"routingNote,omitempty"`
 }
 
 // QueryResult is the outcome of one SQL runner execution.
@@ -232,6 +246,8 @@ type QueryResult struct {
 	DurationMs   int64    `json:"durationMs"`
 	Kind         string   `json:"kind"` // select|insert|update|delete|ddl|other
 	Truncated    bool     `json:"truncated"`
+	RoutedTo     string   `json:"routedTo,omitempty"`
+	RoutingNote  string   `json:"routingNote,omitempty"`
 }
 
 // HistoryEntry is one recorded query execution.

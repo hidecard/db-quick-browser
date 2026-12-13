@@ -33,13 +33,15 @@ type ExplainNode struct {
 // (PostgreSQL/MySQL) or the tabular plan text (SQLite, MySQL
 // fallback). Warnings is always non-nil.
 type ExplainResult struct {
-	Dialect    string       `json:"dialect"`
-	Analyze    bool         `json:"analyze"`
-	SQL        string       `json:"sql"`
-	Root       *ExplainNode `json:"root"`
-	Raw        string       `json:"raw"`
-	DurationMs int64        `json:"durationMs"`
-	Warnings   []string     `json:"warnings"`
+	Dialect     string       `json:"dialect"`
+	Analyze     bool         `json:"analyze"`
+	SQL         string       `json:"sql"`
+	Root        *ExplainNode `json:"root"`
+	Raw         string       `json:"raw"`
+	DurationMs  int64        `json:"durationMs"`
+	Warnings    []string     `json:"warnings"`
+	RoutedTo    string       `json:"routedTo,omitempty"`
+	RoutingNote string       `json:"routingNote,omitempty"`
 }
 
 // --- Fake data ---

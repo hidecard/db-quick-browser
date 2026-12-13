@@ -49,6 +49,8 @@ type GlobalSearchResult struct {
 	Truncated      bool                `json:"truncated"`
 	Note           string              `json:"note"`
 	DurationMs     int64               `json:"durationMs"`
+	RoutedTo       string              `json:"routedTo,omitempty"`
+	RoutingNote    string              `json:"routingNote,omitempty"`
 }
 
 // --- Data quality ---

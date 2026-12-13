@@ -15,6 +15,7 @@ import (
 	"dbquickbrowser/internal/export"
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/query"
+	"dbquickbrowser/internal/routing"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -122,8 +123,13 @@ func (a *App) RunQueryTab(sessionID, tabID, sqlText string) ([]model.StatementRe
 	spans := query.SplitStatements(s.dialect.Name(), sqlText)
 	results := []model.StatementResult{}
 	for i, span := range spans {
-		result, runErr := query.RunQueryCap(ctx, s.db, s.dialect, span.SQL,
-			s.profile.ReadOnly, timeout, settings.ResultCap)
+		result, routedTo, note, runErr := runRead(s, routing.OpQuery,
+			s.dialect.Classify(span.SQL),
+			func(db *sql.DB, d drivers.Dialect) (model.QueryResult, error) {
+				return query.RunQueryCap(ctx, db, d, span.SQL,
+					s.profile.ReadOnly, timeout, settings.ResultCap)
+			})
+		result.RoutedTo, result.RoutingNote = routedTo, note
 		if result.Columns == nil {
 			result.Columns = []string{}
 		}
@@ -445,7 +451,12 @@ func (a *App) exportToPath(s *session, req model.ExportRequest) (model.ExportRes
 	defer unregister()
 	progress := a.newProgressEmitter("export:progress", req.JobID)
 
-	source, err := a.prepareExportSource(ctx, s, req)
+	// Exports are reads: replica when connected (preflight ping;
+	// a streaming export cannot retry mid-file, so a replica that
+	// dies mid-export fails the export and the partial file is
+	// removed, like any other export failure).
+	exportDB, exportDialect, routedTo, routingNote := s.exportTarget()
+	source, err := a.prepareExportSource(ctx, s, req, exportDB, exportDialect)
 	if err != nil {
 		mapped := jobError(ctx, err)
 		progress.emit(0, 0, false, mapped.Error())
@@ -457,7 +468,7 @@ func (a *App) exportToPath(s *session, req model.ExportRequest) (model.ExportRes
 		progress.emit(0, 0, false, mapped.Error())
 		return model.ExportResult{}, mapped
 	}
-	stream, err := export.New(file, req.Format, s.dialect, source.sqlTable, source.columns)
+	stream, err := export.New(file, req.Format, exportDialect, source.sqlTable, source.columns)
 	if err != nil {
 		file.Close()
 		os.Remove(req.FilePath)
@@ -498,13 +509,14 @@ func (a *App) exportToPath(s *session, req model.ExportRequest) (model.ExportRes
 	progress.emit(written, bytes, true, "")
 	return model.ExportResult{
 		FilePath: req.FilePath, Rows: written, Bytes: bytes, Format: req.Format,
+		RoutedTo: routedTo, RoutingNote: routingNote,
 	}, nil
 }
 
 // prepareExportSource validates the scope and builds its row stream.
 // The query scope runs its SELECT here so column names are known
 // before the file is created; rows still stream one by one.
-func (a *App) prepareExportSource(ctx context.Context, s *session, req model.ExportRequest) (*exportSource, error) {
+func (a *App) prepareExportSource(ctx context.Context, s *session, req model.ExportRequest, db *sql.DB, d drivers.Dialect) (*exportSource, error) {
 	switch req.Scope {
 	case "page", "filtered":
 		table := req.Page.Table
@@ -528,11 +540,11 @@ func (a *App) prepareExportSource(ctx context.Context, s *session, req model.Exp
 			return &exportSource{
 				columns: detail.Columns, sqlTable: table,
 				iterate: func(emit func(raw []any) error) error {
-					sqlText, args, err := query.BuildPageQuery(s.dialect, detail, pageReq)
+					sqlText, args, err := query.BuildPageQuery(d, detail, pageReq)
 					if err != nil {
 						return err
 					}
-					rows, err := s.db.QueryContext(ctx, sqlText, args...)
+					rows, err := db.QueryContext(ctx, sqlText, args...)
 					if err != nil {
 						return err
 					}
@@ -552,11 +564,11 @@ func (a *App) prepareExportSource(ctx context.Context, s *session, req model.Exp
 		return &exportSource{
 			columns: detail.Columns, sqlTable: table,
 			iterate: func(emit func(raw []any) error) error {
-				sqlText, args, err := query.BuildFilteredQuery(s.dialect, detail, pageReq)
+				sqlText, args, err := query.BuildFilteredQuery(d, detail, pageReq)
 				if err != nil {
 					return err
 				}
-				rows, err := s.db.QueryContext(ctx, sqlText, args...)
+				rows, err := db.QueryContext(ctx, sqlText, args...)
 				if err != nil {
 					return err
 				}
@@ -565,18 +577,18 @@ func (a *App) prepareExportSource(ctx context.Context, s *session, req model.Exp
 			},
 		}, nil
 	default: // query
-		spans := query.SplitStatements(s.dialect.Name(), req.SQL)
+		spans := query.SplitStatements(d.Name(), req.SQL)
 		if len(spans) != 1 {
 			return nil, model.NewError("invalid_export",
 				"Query export needs exactly one SELECT statement", "", false)
 		}
 		sqlText := spans[0].SQL
-		if s.dialect.Classify(sqlText) != drivers.KindSelect {
+		if d.Classify(sqlText) != drivers.KindSelect {
 			return nil, model.NewError("invalid_export",
 				"Query export only runs SELECT statements",
-				"statement kind: "+string(s.dialect.Classify(sqlText)), false)
+				"statement kind: "+string(d.Classify(sqlText)), false)
 		}
-		rows, err := s.db.QueryContext(ctx, sqlText)
+		rows, err := db.QueryContext(ctx, sqlText)
 		if err != nil {
 			return nil, err
 		}
