@@ -264,6 +264,59 @@ func collectMonitoring(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			WHERE s.name = @p1 AND fkc.constraint_column_id = 1
 			ORDER BY pt.name OFFSET 0 ROWS FETCH NEXT 200 ROWS ONLY`, schema)
 		measureOrphans(ctx, db, d, schema, fks, &m)
+	case "oracle":
+		owner := schemaOf(profile, strings.ToUpper(profile.Username))
+		stats.LongRunning = longQueries(ctx, db, `
+			SELECT TO_CHAR(s.sid), s.username, '', s.status,
+				SUBSTR(q.sql_text, 1, 500), s.last_call_et,
+				COALESCE(s.event, '')
+			FROM v$session s
+			LEFT JOIN v$sql q ON q.sql_id = s.sql_id
+			WHERE s.type = 'USER' AND s.status = 'ACTIVE'
+				AND s.sid <> SYS_CONTEXT('USERENV', 'SID')
+			ORDER BY s.last_call_et DESC
+			FETCH FIRST 20 ROWS ONLY`)
+		if stats.LongRunning == nil {
+			stats.LongRunning = []model.PerfLongQuery{}
+			note("Running queries unavailable (needs SELECT on v$session/v$sql)")
+		}
+		if v, ok := scalarQuery(ctx, db,
+			`SELECT TO_NUMBER(value) FROM v$parameter
+			 WHERE name = 'sessions'`); ok && v > 0 {
+			stats.Pool.ServerMaxConns = v
+		} else {
+			stats.Pool.Note += " Server session limit not readable (v$parameter)."
+		}
+		stats.Deadlocks.Note = "Deadlock counter n/a for Oracle here " +
+			"(deadlocks surface as ORA-00060 in the alert log)."
+		m.tables, _ = scalarQuery(ctx, db, `SELECT count(*) FROM all_tables
+			WHERE owner = :1`, owner)
+		m.tablesNoPK, _ = scalarQuery(ctx, db, `SELECT count(*) FROM all_tables t
+			WHERE t.owner = :1 AND NOT EXISTS (
+				SELECT 1 FROM all_constraints k
+				WHERE k.owner = t.owner AND k.table_name = t.table_name
+					AND k.constraint_type = 'P')`, owner)
+		m.indexes, _ = scalarQuery(ctx, db,
+			`SELECT count(*) FROM all_indexes WHERE owner = :1`, owner)
+		fks := foreignKeys(ctx, db, `
+			SELECT con.table_name, cc.column_name, rcon.table_name,
+				rcc.column_name
+			FROM all_constraints con
+			JOIN all_cons_columns cc
+				ON cc.owner = con.owner
+				AND cc.constraint_name = con.constraint_name
+			JOIN all_constraints rcon
+				ON rcon.owner = con.r_owner
+				AND rcon.constraint_name = con.r_constraint_name
+			JOIN all_cons_columns rcc
+				ON rcc.owner = rcon.owner
+				AND rcc.constraint_name = rcon.constraint_name
+				AND rcc.position = cc.position
+			WHERE con.owner = :1 AND con.constraint_type = 'R'
+				AND cc.position = 1
+			ORDER BY con.table_name
+			FETCH FIRST 200 ROWS ONLY`, owner)
+		measureOrphans(ctx, db, d, owner, fks, &m)
 	case "sqlite":
 		note("Running queries, pool limits and deadlocks are not applicable " +
 			"to a local SQLite file (single-process access)")
@@ -398,7 +451,8 @@ func measureOrphans(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	}
 	m.fkTotal = int64(len(fks))
 	qualify := func(table string) string {
-		if schema != "" && (d.Name() == "postgres" || d.Name() == "sqlserver") {
+		if schema != "" && (d.Name() == "postgres" || d.Name() == "sqlserver" ||
+			d.Name() == "oracle") {
 			return d.QuoteIdent(schema) + "." + d.QuoteIdent(table)
 		}
 		return d.QuoteIdent(table)

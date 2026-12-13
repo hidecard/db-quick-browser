@@ -243,16 +243,23 @@ func columnSQL(d drivers.Dialect, col model.DesignerColumn, singlePK bool) (stri
 			out += " AUTOINCREMENT"
 		}
 	}
+	def, err := defaultSQL(d.Name(), col)
+	if err != nil {
+		return "", err
+	}
+	if d.Name() == "oracle" {
+		// Oracle column order is datatype [DEFAULT expr]
+		// [constraints]; NOT NULL before DEFAULT is ORA-03076.
+		out += def
+	}
 	if !col.Nullable || col.PrimaryKey {
 		// SQLite INTEGER PRIMARY KEY is implicitly NOT NULL in practice;
 		// spelling it out is harmless and clearer.
 		out += " NOT NULL"
 	}
-	def, err := defaultSQL(d.Name(), col)
-	if err != nil {
-		return "", err
+	if d.Name() != "oracle" {
+		out += def
 	}
-	out += def
 	if col.Unique && !col.PrimaryKey {
 		out += " UNIQUE"
 	}

@@ -167,15 +167,22 @@ func buildGridQuery(d drivers.Dialect, detail model.TableDetail, req model.PageR
 		return sb.String(), args, nil
 	}
 	// Fetch one extra row to compute hasMore without an exact COUNT.
-	// SQL Server has no LIMIT: OFFSET/FETCH via the pager interface
-	// (placeholder numbering makes argument order in the text moot).
-	limitPH := ph()
-	args = append(args, pageSize+1)
-	offsetPH := ph()
-	args = append(args, (page-1)*pageSize)
+	// SQL Server/Oracle have no LIMIT: OFFSET/FETCH via the pager
+	// interface. Allocate the offset placeholder first so argument
+	// order matches placeholder occurrence order in the text
+	// (go-ora binds unique :N names in occurrence order, so
+	// OFFSET :4 FETCH :3 would swap limit and offset).
 	if pager, ok := d.(drivers.OffsetPager); ok {
+		offsetPH := ph()
+		args = append(args, (page-1)*pageSize)
+		limitPH := ph()
+		args = append(args, pageSize+1)
 		sb.WriteString(pager.PageClause(limitPH, offsetPH, len(order) > 0))
 	} else {
+		limitPH := ph()
+		args = append(args, pageSize+1)
+		offsetPH := ph()
+		args = append(args, (page-1)*pageSize)
 		sb.WriteString(" LIMIT " + limitPH + " OFFSET " + offsetPH)
 	}
 	return sb.String(), args, nil

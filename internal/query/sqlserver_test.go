@@ -24,11 +24,11 @@ func TestBuildPageQuerySQLServerGolden(t *testing.T) {
 	}
 	want := `SELECT [id], [name], [balance] FROM [users] ` +
 		`WHERE ([name] LIKE @p1 ESCAPE '\') ` +
-		`ORDER BY [id] ASC OFFSET @p3 ROWS FETCH NEXT @p2 ROWS ONLY`
+		`ORDER BY [id] ASC OFFSET @p2 ROWS FETCH NEXT @p3 ROWS ONLY`
 	if sqlText != want {
 		t.Fatalf("sql =\n%s\nwant\n%s", sqlText, want)
 	}
-	if len(args) != 3 || args[0] != `%\[a\]%` || args[1] != 6 || args[2] != 5 {
+	if len(args) != 3 || args[0] != `%\[a\]%` || args[1] != 5 || args[2] != 6 {
 		t.Fatalf("args = %v", args)
 	}
 	if strings.Contains(sqlText, "LIMIT") {

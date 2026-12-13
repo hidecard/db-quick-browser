@@ -202,23 +202,46 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		if owner == "" {
 			owner = strings.ToUpper(profile.Username)
 		}
-		if v, ok := scalar(`SELECT COALESCE(SUM(bytes), -1) FROM all_segments
-			WHERE owner = :1`, owner); ok && v >= 0 {
-			stats.DatabaseSizeBytes = v
+		// ALL_SEGMENTS needs a grant most app users lack;
+		// USER_SEGMENTS covers the login user's own schema.
+		ownSchema := owner == strings.ToUpper(profile.Username)
+		if ownSchema {
+			if v, ok := scalar(`SELECT COALESCE(SUM(bytes), -1)
+				FROM user_segments`); ok && v >= 0 {
+				stats.DatabaseSizeBytes = v
+			} else {
+				note("Database size unavailable (user_segments not readable)")
+			}
+			stats.TableSizes = tableSizes(ctx, db, `
+				SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1)
+				FROM user_tables t
+				LEFT JOIN (
+					SELECT segment_name, SUM(bytes) AS bytes
+					FROM user_segments
+					WHERE segment_type LIKE 'TABLE%'
+					GROUP BY segment_name
+				) s ON s.segment_name = t.table_name
+				ORDER BY s.bytes DESC NULLS LAST
+				FETCH FIRST 20 ROWS ONLY`)
 		} else {
-			note("Database size unavailable (all_segments not readable for this owner)")
+			if v, ok := scalar(`SELECT COALESCE(SUM(bytes), -1) FROM all_segments
+				WHERE owner = :1`, owner); ok && v >= 0 {
+				stats.DatabaseSizeBytes = v
+			} else {
+				note("Database size unavailable (all_segments not readable for this owner)")
+			}
+			stats.TableSizes = tableSizes(ctx, db, `
+				SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1)
+				FROM all_tables t
+				LEFT JOIN (
+					SELECT segment_name, SUM(bytes) AS bytes FROM all_segments
+					WHERE owner = :1 AND segment_type LIKE 'TABLE%'
+					GROUP BY segment_name
+				) s ON s.segment_name = t.table_name
+				WHERE t.owner = :1
+				ORDER BY s.bytes DESC NULLS LAST
+				FETCH FIRST 20 ROWS ONLY`, owner)
 		}
-		stats.TableSizes = tableSizes(ctx, db, `
-			SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1)
-			FROM all_tables t
-			LEFT JOIN (
-				SELECT segment_name, SUM(bytes) AS bytes FROM all_segments
-				WHERE owner = :1 AND segment_type LIKE 'TABLE%'
-				GROUP BY segment_name
-			) s ON s.segment_name = t.table_name
-			WHERE t.owner = :1
-			ORDER BY s.bytes DESC NULLS LAST
-			FETCH FIRST 20 ROWS ONLY`, owner)
 		if v, ok := scalar(`SELECT COUNT(*) FROM v$session
 			WHERE type = 'USER'`); ok {
 			stats.ActiveConnections = v
