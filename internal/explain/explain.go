@@ -827,6 +827,9 @@ func explainOracle(ctx context.Context, db *sql.DB, stmt string,
 	defer func() {
 		_, _ = db.ExecContext(context.Background(),
 			"DELETE FROM plan_table WHERE statement_id = '"+stmtID+"'")
+		// Commit the cleanup so the writable session does not
+		// hold an open transaction afterwards.
+		_, _ = db.ExecContext(context.Background(), "COMMIT")
 	}()
 	rows, err := db.QueryContext(ctx,
 		"SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE', '"+stmtID+"', 'BASIC'))")

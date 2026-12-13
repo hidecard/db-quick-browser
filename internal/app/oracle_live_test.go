@@ -86,6 +86,12 @@ func TestLiveOracleApp(t *testing.T) {
 		"UPDATE dbqb_p79_users SET name = 'x' WHERE id = 1"); err == nil {
 		t.Fatal("read-only oracle session allowed UPDATE")
 	}
+	if res, err := a.RunQuery(roSession,
+		"SELECT 1 FROM DUAL"); err != nil {
+		t.Logf("read-only oracle dual: %v", err)
+	} else {
+		t.Logf("read-only oracle dual ok: %+v", res.Rows)
+	}
 	if _, err := a.RunQuery(roSession,
 		"SELECT COUNT(*) FROM dbqb_p79_users"); err != nil {
 		t.Fatalf("read-only oracle select: %v", err)
