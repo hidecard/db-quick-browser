@@ -1,0 +1,28 @@
+/* Demo-only layout; colours come from ../style.css tokens. */
+.demo-head{padding-top:40px}
+.demo-head h1{font-size:2rem;margin:0 0 14px}
+.status{color:var(--muted-2);font-size:.94rem}
+.hint{color:var(--muted);font-size:.88rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.demo-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:22px;padding:10px 0 30px;align-items:start}
+.demo-main,.demo-side{min-width:0}
+.demo-side h2,.demo-main h2{font-size:1.15rem;margin:14px 0 10px}
+.table-list{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.table-list button{display:flex;justify-content:space-between;gap:8px;background:var(--surface);
+  border:1px solid var(--border-soft);color:var(--text-2);border-radius:9px;padding:9px 12px;
+  cursor:pointer;font-family:inherit;font-size:.95rem;text-align:left}
+.table-list button:hover{border-color:var(--accent)}
+.table-list button.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.table-list .count{color:var(--muted);font-size:.85rem}
+.table-list button.on .count{color:#d7f5ee}
+.demo-grid{margin-bottom:8px}
+.demo-grid table{min-width:0}
+.demo-grid td{white-space:nowrap}
+#sql{width:100%;background:#0b1220;border:1px solid var(--border);border-radius:10px;color:var(--text-2);
+  padding:13px 14px;font-family:ui-monospace,Consolas,monospace;font-size:13.5px;line-height:1.6;resize:vertical}
+#sql:focus{outline:1px solid var(--accent-bright)}
+.examples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.examples button{background:var(--accent-soft-bg);border:1px solid var(--accent);color:var(--accent-soft-text);
+  border-radius:99px;padding:5px 13px;cursor:pointer;font-family:inherit;font-size:.86rem}
+.run-row{display:flex;gap:14px;align-items:center;margin:12px 0;flex-wrap:wrap}
+@media (max-width:720px){.demo-layout{grid-template-columns:1fr}}

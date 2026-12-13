@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DB Quick-Browser — fast, safe-by-default local database browser</title>
+<meta name="description" content="A fast, safe-by-default local database quick-browser for SQLite, MySQL, PostgreSQL, SQL Server and Oracle, with Redis and MongoDB browsers and Parquet/CSV/JSON file query. Go + Wails, MIT licensed.">
+<link rel="icon" href="images/appicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="brand" href="./"><img src="images/appicon.png" alt="">DB Quick-Browser</a>
+  <nav class="links" aria-label="Site">
+    <a href="#features" data-i18n="nav_features">Features</a>
+    <a href="#databases" data-i18n="nav_databases">Databases</a>
+    <a href="#screenshots" data-i18n="nav_screenshots">Screenshots</a>
+    <a href="#download" data-i18n="nav_download">Download</a>
+    <a href="#security" data-i18n="nav_security">Security</a>
+    <a href="#docs" data-i18n="nav_docs">Docs</a>
+    <a href="#faq">FAQ</a>
+    <a href="demo/" data-i18n="nav_demo">Live demo</a>
+    <a href="https://github.com/hidecard/db-quick-browser">GitHub</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language / ဘာသာစကား">
+    <button type="button" id="lang-en" class="on">EN</button>
+    <button type="button" id="lang-my">မြန်မာ</button>
+  </div>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <img class="icon" src="images/appicon.png" alt="DB Quick-Browser icon">
+  <h1 data-i18n="hero_title">Open a database. Browse. Query. Get out.</h1>
+  <p class="tag" data-i18n="hero_tag">A fast, safe-by-default <strong>local database quick-browser</strong> for SQLite, MySQL, PostgreSQL, SQL Server and Oracle — with standalone Redis and MongoDB browsers and a Parquet/CSV/JSON data-file query mode. Built with Go + Wails and a React + TypeScript UI, plus a pure-Go <code>dbqb</code> command-line companion. Made for daily quick use, not a DBeaver clone.</p>
+  <p class="status" data-i18n="hero_status">Latest release: <span id="latest-version">v0.9.0</span> · MIT licensed · No cloud account, no telemetry — everything runs on your machine.</p>
+  <div class="cta">
+    <a class="btn primary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span data-i18n="hero_download">Download</span></a>
+    <a class="btn" href="demo/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg><span data-i18n="hero_demo">Try the browser demo</span></a>
+    <a class="btn" href="https://github.com/hidecard/db-quick-browser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6 3 12l5 6M16 6l5 6-5 6"/></svg><span data-i18n="hero_source">Source on GitHub</span></a>
+  </div>
+  <figure class="hero-shot">
+    <img class="shot" src="images/grid.png" alt="DB Quick-Browser data grid with sidebar connections and tables" width="1280" height="800">
+    <figcaption data-i18n="hero_shot_cap">Screenshot from the interactive UI preview with sample data — not a real database.</figcaption>
+  </figure>
+</div></div>
+
+<main class="wrap">
+
+<section id="features">
+  <h2 data-i18n="feat_title">Features</h2>
+  <p class="lead" data-i18n="feat_lead">Everything is built around one rule for writes: structured input → backend-generated SQL → preview → explicit confirm → transaction → audit log. Nothing is written before you see the SQL.</p>
+  <div class="grid">
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/></svg></div>
+      <h3 data-i18n="f_connect_t">Connect</h3>
+      <p data-i18n="f_connect">SQLite files (picker or drag &amp; drop a <code>.db</code>), MySQL, PostgreSQL, SQL Server, Oracle, Redis and MongoDB profiles with TLS modes, custom CA, SSH tunnels (including passphrase-protected keys) and URL paste (<code>postgres://…</code>, <code>oracle://…</code>). Passwords live in the OS keyring, never in plaintext. Read-replica routing sends reads to a linked replica and writes to the primary, with a badge and fallback notice.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16M15 4v16"/></svg></div>
+      <h3 data-i18n="f_browse_t">Browse &amp; edit safely</h3>
+      <p data-i18n="f_browse">Search, filter, sort and page through rows in the grid; inline cell editing with pending-change review, generated-SQL preview and confirm; FK hover preview; bulk operations; undo via audit-logged transactions with rollback on row-count mismatch.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 17l6-6-6-6M12 19h8"/></svg></div>
+      <h3 data-i18n="f_sql_t">SQL workspace</h3>
+      <p data-i18n="f_sql">Multi-tab SQL runner (<code>Ctrl+Enter</code>), command palette (<code>Ctrl+K</code>), Visual Query Builder with FK-suggested joins, query-result diff, formatter/linter, EXPLAIN viewers, history, saved queries with Git sync, and SQL notebooks.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v10m0 0 4-4m-4 4-4-4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></div>
+      <h3 data-i18n="f_io_t">Import / export</h3>
+      <p data-i18n="f_io">CSV import with mapping and preview; export to CSV, JSON, SQL and more; anonymized copy with per-column masking rules, before/after preview and a deterministic seed; data-file mode opens Parquet/CSV/JSON as a temporary read-only SQLite profile.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7M21 4v5h-5"/></svg></div>
+      <h3 data-i18n="f_backup_t">Backup / restore</h3>
+      <p data-i18n="f_backup">Per-dialect backup and restore with preview before anything runs; schema snapshots with SHA-256 hashes, snapshot diff and migration previews (plain SQL / Laravel / Goose / golang-migrate) that are never auto-applied.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5 15.5 15.5M18 6h.01M6 18h.01"/></svg></div>
+      <h3 data-i18n="f_design_t">Design / compare</h3>
+      <p data-i18n="f_design">Table designer with honest refusals where a dialect cannot do an alter safely; live schema compare between profiles; cross-database reads — SQLite ATTACH (read-only) and a federated in-memory join between two profiles.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"/></svg></div>
+      <h3 data-i18n="f_power_t">Power tools</h3>
+      <p data-i18n="f_power">Monitoring with a health score, performance dashboard, users/grants viewers, data-quality checks, global search across tables, and offline geo map (PostGIS) plus pgvector similarity in Explore.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></div>
+      <h3 data-i18n="f_explore_t">Explore</h3>
+      <p data-i18n="f_explore">Standalone Redis browser (SCAN pages, type/TTL, capped values, confirmed mutations) and MongoDB browser (collections, extended-JSON find, confirmed insert/update/delete), schema docs, and the advanced query workspace.</p></div>
+    <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></div>
+      <h3 data-i18n="f_cli_t">CLI companion (<code>dbqb</code>)</h3>
+      <p data-i18n="f_cli">A pure-Go command-line companion sharing the same profiles and safety layers, including read-only <code>dbqb redis</code> and <code>dbqb mongo</code> commands — handy for scripts and quick checks without opening the app.</p></div>
+  </div>
+</section>
+
+<section id="databases">
+  <h2 data-i18n="db_title">Supported databases &amp; data files</h2>
+  <p class="lead" data-i18n="db_lead">Five SQL dialects, two standalone browsers, and a file-query mode. Limits are stated honestly — where a database has no session read-only switch, the site and the app say so.</p>
+  <div class="table-scroll"><table>
+    <thead><tr>
+      <th data-i18n="db_h_driver">Driver</th><th data-i18n="db_h_browse">Browse / query</th>
+      <th data-i18n="db_h_ro">Read-only guarantee</th><th data-i18n="db_h_limits">Honest limits</th>
+    </tr></thead>
+    <tbody>
+      <tr><td>SQLite</td><td data-i18n="db_sqlite_b">Full: grid, SQL, editing, designer, backup/restore</td><td><code>mode=ro</code> + <code>PRAGMA query_only=ON</code></td><td data-i18n="db_sqlite_l">Single file; some alters refused with a reason</td></tr>
+      <tr><td>MySQL / MariaDB</td><td data-i18n="db_mysql_b">Full, incl. SSH tunnel + TLS</td><td><code>SET SESSION TRANSACTION READ ONLY</code></td><td data-i18n="db_mysql_l">Verified live on MariaDB 10.11; Oracle MySQL not yet exercised</td></tr>
+      <tr><td>PostgreSQL</td><td data-i18n="db_pg_b">Full, incl. SSH, TLS, schema, PostGIS geo + pgvector</td><td><code>default_transaction_read_only=on</code></td><td data-i18n="db_pg_l">Verified live on PostgreSQL 16 incl. PostGIS + pgvector</td></tr>
+      <tr><td>SQL Server</td><td data-i18n="db_mssql_b">Grid, SQL, editing, designer via the SQL dialect, SSH tunnel</td><td data-i18n="db_mssql_r">UI + backend layers; best-effort <code>ApplicationIntent=ReadOnly</code> — T-SQL has no session read-only switch, use a SELECT-only login</td><td data-i18n="db_mssql_l">Live-tested in CI against SQL Server 2022; backup/EXPLAIN thinner than PG/MySQL</td></tr>
+      <tr><td>Oracle</td><td data-i18n="db_oracle_b">Grid, SQL, editing, designer via pure-Go <code>go-ora</code>, SSH tunnel</td><td data-i18n="db_oracle_r">UI + backend layers, plus <code>SET TRANSACTION READ ONLY</code> on a pinned connection — a SELECT-only user is still the hard guarantee</td><td data-i18n="db_oracle_l">TLS required = TCPS + wallet; EXPLAIN writes PLAN_TABLE (refused read-only); live-tested in CI against Oracle Free 23ai</td></tr>
+      <tr><td>Redis</td><td data-i18n="db_redis_b">Standalone browser: SCAN pages, type/TTL, capped values, confirmed set/delete/TTL</td><td data-i18n="db_redis_r">Mutations rejected on read-only profiles + confirm + audit log</td><td data-i18n="db_redis_l">No SQL session or SSH tunnel; verified live on Redis 7</td></tr>
+      <tr><td>MongoDB</td><td data-i18n="db_mongo_b">Standalone browser: collections, extended-JSON find (cap 200), confirmed insert/update/delete</td><td data-i18n="db_mongo_r">Same as Redis</td><td data-i18n="db_mongo_l">No SQL session or SSH tunnel; verified live on MongoDB 8</td></tr>
+      <tr><td data-i18n="db_files">Data files (Parquet / CSV / JSON)</td><td data-i18n="db_files_b">Imported into a temporary read-only SQLite profile, then grid + SQL</td><td data-i18n="db_files_r">Temporary profile is read-only</td><td data-i18n="db_files_l">An import (cap 500,000 rows, truncation reported), not native DuckDB — the build is pure Go, no CGO</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="screenshots">
+  <h2 data-i18n="shots_title">Screenshots &amp; demos</h2>
+  <p class="lead" data-i18n="shots_lead">From the interactive UI preview with sample data — not a real database. The app interface is English; documentation is available in English and Myanmar.</p>
+  <div class="gallery">
+    <figure><img class="shot" src="images/sql.png" alt="SQL runner" loading="lazy"><figcaption data-i18n="shot_sql">SQL runner</figcaption></figure>
+    <figure><img class="shot" src="images/conn.png" alt="Connections" loading="lazy"><figcaption data-i18n="shot_conn">Connections</figcaption></figure>
+    <figure><img class="shot" src="images/explore.png" alt="Explore tab" loading="lazy"><figcaption data-i18n="shot_explore">Explore</figcaption></figure>
+    <figure><img class="shot" src="images/power.png" alt="Power tools" loading="lazy"><figcaption data-i18n="shot_power">Power tools</figcaption></figure>
+    <figure><img class="shot" src="images/demo-sql-preview.gif" alt="Demo: edit a cell, review pending changes, confirm the generated SQL preview" loading="lazy"><figcaption data-i18n="shot_gif1">Safe editing: pending change → generated SQL preview → confirm → transaction</figcaption></figure>
+    <figure><img class="shot" src="images/demo-anonymize.gif" alt="Demo: anonymize copy with per-column masking rules and before/after preview" loading="lazy"><figcaption data-i18n="shot_gif2">Anonymize copy: per-column rules, before/after preview, deterministic seed</figcaption></figure>
+  </div>
+</section>
+
+<section id="download">
+  <h2 data-i18n="dl_title">Download</h2>
+  <p class="lead" data-i18n="dl_lead">Prebuilt binaries are attached to every tagged GitHub Release. The buttons below point at the latest release; when your browser can reach the GitHub API they are upgraded to direct links to the exact asset files.</p>
+  <div class="grid">
+    <div class="card dl-card">
+      <h3>Windows <span class="pill">amd64</span></h3>
+      <p data-i18n="dl_win">NSIS installer, or a portable <code>.exe</code> that needs no install. Needs the WebView2 runtime (preinstalled on Windows 11 and most Windows 10).</p>
+      <p class="pattern"><code>db-quick-browser_&lt;version&gt;_windows_amd64_installer.exe</code><br><code>db-quick-browser_&lt;version&gt;_windows_amd64.exe</code></p>
+      <a class="btn primary dl-asset" data-asset="windows" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_win_btn">Windows — latest release</span></a>
+    </div>
+    <div class="card dl-card">
+      <h3>Linux <span class="pill">amd64</span></h3>
+      <p data-i18n="dl_linux">Debian/Ubuntu <code>.deb</code> (declares GTK 3 + WebKitGTK 4.1), or a <code>.tar.gz</code> for other distros.</p>
+      <p class="pattern"><code>db-quick-browser_&lt;version&gt;_amd64.deb</code><br><code>db-quick-browser_&lt;version&gt;_linux_amd64.tar.gz</code></p>
+      <a class="btn primary dl-asset" data-asset="linux" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_linux_btn">Linux — latest release</span></a>
+    </div>
+    <div class="card dl-card">
+      <h3>macOS <span class="pill">universal</span></h3>
+      <p data-i18n="dl_mac">Universal binary (Apple Silicon + Intel) as a <code>.dmg</code> or app <code>.zip</code>.</p>
+      <p class="pattern"><code>db-quick-browser_&lt;version&gt;_macos.dmg</code><br><code>db-quick-browser_&lt;version&gt;_macos_app.zip</code></p>
+      <a class="btn primary dl-asset" data-asset="macos" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_mac_btn">macOS — latest release</span></a>
+    </div>
+    <div class="card dl-card">
+      <h3 data-i18n="dl_cli_t">CLI (<code>dbqb</code>)</h3>
+      <p data-i18n="dl_cli">The pure-Go command-line companion for all three platforms, attached to the same release.</p>
+      <p class="pattern"><code>dbqb_&lt;version&gt;_windows_amd64.exe</code><br><code>dbqb_&lt;version&gt;_linux_amd64</code><br><code>dbqb_&lt;version&gt;_macos_universal</code></p>
+      <a class="btn dl-asset" data-asset="cli" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_cli_btn">CLI — latest release</span></a>
+    </div>
+  </div>
+  <div class="note" data-i18n="dl_unsigned"><strong>Builds are unsigned.</strong> Windows SmartScreen may warn on first run (“More info” → “Run anyway”) and macOS Gatekeeper requires <strong>right-click → Open</strong> the first time. Every release also attaches an SPDX SBOM and <code>SHA256SUMS</code> so you can verify what you downloaded. Package-manager manifests (Homebrew tap, Scoop, Winget, AUR, Flatpak) are drafted in the repo but <strong>not yet submitted anywhere</strong>.</div>
+  <p><a href="https://github.com/hidecard/db-quick-browser/releases" data-i18n="dl_all">All releases</a> ·
+     <a href="https://github.com/hidecard/db-quick-browser/releases/latest" data-i18n="dl_latest">Latest release page</a> ·
+     <a href="https://github.com/hidecard/db-quick-browser/blob/main/CHANGELOG.md" data-i18n="dl_changelog">Changelog</a></p>
+</section>
+
+<section id="demo-teaser">
+  <h2 data-i18n="demo_title">Try it in your browser</h2>
+  <p class="lead" data-i18n="demo_lead">A small, clearly-labelled demo subset: SQLite compiled to WebAssembly (sql.js) running entirely in your browser over a Myanmar-flavoured sample shop database. Browse tables, run SELECTs and safe DML on the in-memory copy, then reset. It is not the desktop app and cannot connect to real databases.</p>
+  <a class="btn primary" href="demo/"><span data-i18n="demo_btn">Open the web demo</span></a>
+</section>
+
+<section id="security">
+  <h2 data-i18n="sec_title">Security &amp; safety model</h2>
+  <p class="lead" data-i18n="sec_lead">Local-only by design: no cloud account and no telemetry. The only network calls are your databases, optional SSH/AI endpoints you configure, and the optional GitHub update check.</p>
+  <div class="grid">
+    <div class="card"><h3 data-i18n="sec_ro_t">Read-only means read-only</h3>
+      <p data-i18n="sec_ro">A read-only profile is locked at three layers: (1) UI — red banner, mutation buttons disabled; (2) backend — the query service rejects non-SELECT statements and every apply path re-checks read-only server-side; (3) database session — SQLite <code>mode=ro</code> + <code>query_only</code>, PostgreSQL <code>default_transaction_read_only=on</code>, MySQL <code>SET SESSION TRANSACTION READ ONLY</code>, Oracle <code>SET TRANSACTION READ ONLY</code> on a pinned connection. SQL Server has no session switch, so there layers 1–2 carry the guarantee — use a SELECT-only login for a hard guarantee everywhere.</p></div>
+    <div class="card"><h3 data-i18n="sec_cred_t">Credentials</h3>
+      <p data-i18n="sec_cred">Passwords and SSH passphrases live in the OS keyring (Windows Credential Manager / macOS Keychain / Linux Secret Service), never in <code>app.db</code> or plaintext. If no keyring is available, the app falls back to an AES-256-GCM encrypted file with a <code>0600</code> key file and shows a warning — that fallback is weaker than an OS keyring, and the app says so.</p></div>
+    <div class="card"><h3 data-i18n="sec_sign_t">Signing status — honestly unsigned</h3>
+      <p data-i18n="sec_sign">Release binaries are <strong>not code-signed</strong> yet, so SmartScreen and Gatekeeper warn on first run. Signing options (SignPath free OSS signing, Apple Developer ID + notarization) are documented owner steps, not done. What every release does include: an SPDX <strong>SBOM</strong> and <strong><code>SHA256SUMS</code></strong> for download verification.</p></div>
+    <div class="card"><h3 data-i18n="sec_ci_t">CI security checks</h3>
+      <p data-i18n="sec_ci">CodeQL (Go + JavaScript/TypeScript), govulncheck, gosec, staticcheck, npm audit and a gitleaks secret scan run in CI with pinned tool versions; Dependabot watches Go modules, npm and GitHub Actions. A 12-version database compatibility matrix runs live in CI. Report vulnerabilities privately via the maintainer's GitHub profile — see <a href="https://github.com/hidecard/db-quick-browser/blob/main/SECURITY.md">SECURITY.md</a>.</p></div>
+  </div>
+</section>
+
+<section id="docs">
+  <h2 data-i18n="docs_title">Documentation</h2>
+  <div class="grid">
+    <div class="card"><h3 data-i18n="docs_readme_t">README</h3>
+      <p><a href="https://github.com/hidecard/db-quick-browser/blob/main/README.md">README (English)</a><br>
+      <a href="https://github.com/hidecard/db-quick-browser/blob/main/README.my.md">README (မြန်မာ)</a></p></div>
+    <div class="card"><h3 data-i18n="docs_guide_t">User guide</h3>
+      <p><a href="https://github.com/hidecard/db-quick-browser/blob/main/docs/USER_GUIDE.md">User Guide (English)</a><br>
+      <a href="https://github.com/hidecard/db-quick-browser/blob/main/docs/USER_GUIDE.my.md">အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)</a></p></div>
+    <div class="card"><h3 data-i18n="docs_more_t">More</h3>
+      <p><a href="https://github.com/hidecard/db-quick-browser/blob/main/CHANGELOG.md" data-i18n="docs_changelog">Changelog</a><br>
+      <a href="https://github.com/hidecard/db-quick-browser/blob/main/SECURITY.md" data-i18n="docs_security">Security policy</a><br>
+      <a href="https://github.com/hidecard/db-quick-browser/blob/main/docs/PACKAGING.md" data-i18n="docs_packaging">Packaging &amp; distribution (owner steps)</a><br>
+      <a href="https://github.com/hidecard/db-quick-browser/blob/main/SPEC.md" data-i18n="docs_spec">Design spec</a> ·
+      <a href="https://github.com/hidecard/db-quick-browser/blob/main/TODO.md" data-i18n="docs_todo">Roadmap / TODO</a></p></div>
+  </div>
+</section>
+
+<section id="faq">
+  <h2 data-i18n="faq_title">Frequently asked questions</h2>
+  <details><summary data-i18n="faq1_q">Is it free? What is the license?</summary>
+    <p data-i18n="faq1_a">Yes — MIT licensed, Copyright 2026 Arkar Yan. Source, issues and releases are on GitHub.</p></details>
+  <details><summary data-i18n="faq2_q">Why does Windows/macOS warn me on first run?</summary>
+    <p data-i18n="faq2_a">Because the builds are unsigned (see the Security section). On Windows choose “More info” → “Run anyway”; on macOS right-click the app → Open the first time. Verify the download against the release's <code>SHA256SUMS</code> if you want extra assurance.</p></details>
+  <details><summary data-i18n="faq3_q">Can I safely point it at a production database?</summary>
+    <p data-i18n="faq3_a">Tick <strong>Read-only</strong> on the profile: the UI, the backend classifier and (where the dialect supports it) the database session all refuse writes. For the hardest guarantee, also connect with a SELECT-only database account — the user guide has per-database examples. Remote databases never auto-connect on startup.</p></details>
+  <details><summary data-i18n="faq4_q">Does it send my data anywhere?</summary>
+    <p data-i18n="faq4_a">No cloud account, no telemetry. Network calls are only to databases you configure, optional SSH/AI endpoints you set up yourself, and an optional GitHub update check. The web demo on this site runs entirely in your browser over sample data.</p></details>
+  <details><summary data-i18n="faq5_q">Which databases are supported?</summary>
+    <p data-i18n="faq5_a">SQLite, MySQL/MariaDB, PostgreSQL, SQL Server and Oracle as full SQL dialects; Redis and MongoDB as standalone browsers; Parquet/CSV/JSON files via a temporary read-only SQLite import. Native DuckDB is on the roadmap but deferred — its Go driver needs CGO and this build is pure Go.</p></details>
+  <details><summary data-i18n="faq6_q">Is there a command-line version?</summary>
+    <p data-i18n="faq6_a">Yes — <code>dbqb</code>, a pure-Go CLI companion attached to every release for Windows, Linux and macOS, including read-only Redis and MongoDB commands.</p></details>
+  <details><summary data-i18n="faq7_q">The interface is English — is there Myanmar documentation?</summary>
+    <p data-i18n="faq7_a">The app UI is English, but the README and the full user guide are available in Myanmar, and this website has an EN/မြန်မာ switcher at the top.</p></details>
+  <details><summary data-i18n="faq8_q">How do I build it from source?</summary>
+    <p data-i18n="faq8_a">You need Go ≥ 1.26, Node ≥ 20 and the Wails v2 CLI. The README's “Build from source” section has the per-OS commands; CI uses the same scripts.</p></details>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <span data-i18n="footer_lic">DB Quick-Browser · MIT License · Copyright 2026 Arkar Yan</span>
+  <nav>
+    <a href="https://github.com/hidecard/db-quick-browser">GitHub</a>
+    <a href="https://github.com/hidecard/db-quick-browser/releases" data-i18n="footer_releases">Releases</a>
+    <a href="https://github.com/hidecard/db-quick-browser/blob/main/CHANGELOG.md" data-i18n="footer_changelog">Changelog</a>
+    <a href="demo/" data-i18n="footer_demo">Web demo</a>
+  </nav>
+</div></footer>
+
+<script src="i18n.js"></script>
+<script src="site.js"></script>
+</body>
+</html>

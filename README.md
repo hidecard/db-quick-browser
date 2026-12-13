@@ -3,7 +3,12 @@
 **English** | [မြန်မာ](README.my.md) ·
 📖 [User Guide (English)](docs/USER_GUIDE.md) ·
 [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) ·
-[Changelog](CHANGELOG.md)
+[Changelog](CHANGELOG.md) ·
+[Website](https://hidecard.github.io/db-quick-browser/) ·
+[Web demo](https://hidecard.github.io/db-quick-browser/demo/)
+*(website/demo pending GitHub Pages enable — see
+[docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages);
+source in [website/](website/))*
 
 [![Build](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml/badge.svg)](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
@@ -19,7 +24,9 @@ interface), plus a pure-Go `dbqb` command-line companion. Made for
 daily quick use: open a database, browse tables, run a query, get
 out. Not a DBeaver clone.
 
-> **Status: v0.9.0 released; v0.10 Group A on main (unreleased).**
+> **Status: v0.9.0 released; v0.10 Groups A+B on main (unreleased).**
+> Group B adds the product website + WASM web demo in
+> [website/](website/) (GitHub Pages deploy pending owner enable).
 > Group A adds the **Oracle** dialect (pure-Go `go-ora`), **read-replica
 > routing** (reads to a linked replica, writes to the primary, badge +
 > fallback notice) and **cross-database** reads (SQLite ATTACH +
@@ -572,7 +579,15 @@ endpoints you configure, and the optional GitHub update check).
 ## Download
 
 Prebuilt binaries are produced by GitHub Actions for every push to
-`main`, and attached to a GitHub Release for every `v*` tag.
+`main`, and attached to a GitHub Release for every `v*` tag. There
+is also a static product website with a WASM SQLite
+[web demo](https://hidecard.github.io/db-quick-browser/demo/)
+(demo subset over sample data, runs entirely in the browser) at
+<https://hidecard.github.io/db-quick-browser/> — **pending GitHub
+Pages enable** (owner step in
+[docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages);
+source in [website/](website/), deployed by
+`.github/workflows/pages.yml`).
 
 - **Releases** (tagged versions, latest **v0.9.0**):
   https://github.com/hidecard/db-quick-browser/releases

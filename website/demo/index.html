@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DB Quick-Browser — web demo (SQLite in your browser)</title>
+<meta name="description" content="A small demo subset of DB Quick-Browser: SQLite compiled to WebAssembly (sql.js) running entirely in your browser over a Myanmar-flavoured sample shop database.">
+<link rel="icon" href="../images/appicon.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<header class="nav"><div class="wrap nav-in">
+  <a class="brand" href="../"><img src="../images/appicon.png" alt="">DB Quick-Browser</a>
+  <nav class="links" aria-label="Site">
+    <a href="../#features" data-i18n="nav_features">Features</a>
+    <a href="../#download" data-i18n="nav_download">Download</a>
+    <a href="../#security" data-i18n="nav_security">Security</a>
+    <a href="https://github.com/hidecard/db-quick-browser">GitHub</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language / ဘာသာစကား">
+    <button type="button" id="lang-en" class="on">EN</button>
+    <button type="button" id="lang-my">မြန်မာ</button>
+  </div>
+</div></header>
+
+<main class="wrap">
+  <section class="demo-head">
+    <h1 data-i18n="title">Web demo — SQLite in your browser</h1>
+    <div class="info" data-i18n="subset"><strong>Demo subset, not the desktop app.</strong> This page runs SQLite compiled to WebAssembly (<a href="https://sql.js.org/">sql.js</a>, MIT) entirely in your browser over a small Myanmar-flavoured sample shop database (<code>users</code>, <code>products</code>, <code>orders</code>). Nothing is sent to a server, and it cannot connect to real databases. The desktop app adds MySQL/PostgreSQL/SQL Server/Oracle/Redis/MongoDB, safe editing with SQL preview, backups, and much more — <a href="../#download">download it here</a>.</div>
+    <p id="demo-status" class="status" role="status" data-i18n="loading">Loading SQLite (WebAssembly)…</p>
+    <div id="demo-fallback" class="note" hidden>
+      <strong data-i18n="fb_title">The demo engine could not be loaded.</strong>
+      <span data-i18n="fb_body">sql.js is loaded from the cdnjs CDN (pinned version with a Subresource Integrity hash); your network or browser may have blocked it. Check your connection and reload, or download the desktop app instead — it needs no CDN at all.</span>
+      <a href="../#download" data-i18n="fb_dl">Download DB Quick-Browser</a>
+    </div>
+  </section>
+
+  <div class="demo-layout" id="demo-app" hidden>
+    <aside class="demo-side">
+      <h2 data-i18n="tables">Tables</h2>
+      <div id="table-list" class="table-list"></div>
+      <button type="button" id="reset-btn" class="btn" data-i18n="reset">Reset sample data</button>
+      <p class="hint" data-i18n="reset_hint">INSERT / UPDATE / DELETE run on the in-memory copy only. Reset restores the original sample.</p>
+    </aside>
+
+    <div class="demo-main">
+      <h2 id="grid-title">users</h2>
+      <div class="table-scroll demo-grid"><table id="grid"></table></div>
+
+      <h2 data-i18n="runner">SQL runner</h2>
+      <p class="hint" data-i18n="runner_hint">SELECT, WITH, INSERT, UPDATE and DELETE are allowed on the in-memory copy. DDL (DROP/ALTER/CREATE), PRAGMA and ATTACH are refused — use Reset instead.</p>
+      <div class="examples" id="examples"></div>
+      <label class="sr" for="sql" data-i18n="sql_label">SQL</label>
+      <textarea id="sql" rows="4" spellcheck="false">SELECT u.name, u.city, COUNT(o.id) AS orders, SUM(o.total_mmk) AS spent_mmk
+FROM users u JOIN orders o ON o.user_id = u.id
+GROUP BY u.id ORDER BY spent_mmk DESC;</textarea>
+      <div class="run-row">
+        <button type="button" id="run-btn" class="btn primary" data-i18n="run">Run (Ctrl+Enter)</button>
+        <span id="run-status" class="status" role="status"></span>
+      </div>
+      <div class="table-scroll demo-grid"><table id="result"></table></div>
+    </div>
+  </div>
+</main>
+
+<footer><div class="wrap">
+  <span data-i18n="footer">DB Quick-Browser · MIT License · Demo engine: sql.js (MIT) via cdnjs, pinned + SRI</span>
+  <nav><a href="../" data-i18n="back">Back to the product site</a></nav>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"
+        integrity="sha384-8D3Rsfo535FqoC1pHCCQMrNf75UgzyoG/HQm9zOzITRrz3QKzecc2E7JXKGCXoWu"
+        crossorigin="anonymous"></script>
+<script src="demo.js"></script>
+</body>
+</html>

@@ -350,3 +350,29 @@ here), not when the code merely exists. Released as v0.9.0 on
       desktop; Oracle TCPS/wallet + SSH-to-Oracle against a real
       server; replica routing against real MySQL/PostgreSQL
       replication
+
+### v0.10 Group B — product website, Pages, WASM demo (this batch)
+
+- [x] Product website `website/` (static, no build): hero,
+      features by area, databases table, screenshots/GIFs from
+      docs/images, per-OS downloads (latest-release fallback +
+      GitHub-API direct asset links), security section (honest
+      unsigned, SBOM/SHA256SUMS), docs EN+MY, changelog link,
+      FAQ, whole-site EN/မြန်မာ switcher, responsive dark theme,
+      SVG icons; headless-verified 1280/390, no overflow
+- [x] GitHub Pages workflow `.github/workflows/pages.yml`
+      (website/** paths filter + workflow_dispatch, pinned
+      configure/upload/deploy-pages actions); owner step
+      documented in docs/PACKAGING.md §8 + website/README.md
+- [x] WASM web demo `website/demo/`: sql.js 1.10.3 via cdnjs
+      pinned + SRI with CDN-blocked fallback, Myanmar-flavoured
+      sample shop DB (users/products/orders), table browser,
+      SQL runner (SELECT/WITH + safe DML, DDL refused), reset;
+      headless-verified query/DML/refusal/reset/fallback;
+      kept out of the desktop bundle
+- [x] Docs EN+MY (README website/demo links marked pending Pages
+      enable), CHANGELOG Unreleased
+- [ ] **[Smith only]** Enable GitHub Pages (Settings → Pages →
+      Source = GitHub Actions), then verify the Pages run goes
+      green and https://hidecard.github.io/db-quick-browser/
+      + /demo/ load; remove "pending" wording from READMEs

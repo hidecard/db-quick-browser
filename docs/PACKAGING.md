@@ -168,3 +168,23 @@ this), fall back to staying unsigned with the documented
    AUR; (Flatpak: update manifest + Flathub PR) — each only where
    Smith has set the channel up.
 5. Verify one install per channel that exists.
+
+## 8. Product website + web demo (GitHub Pages)
+
+The static product site and the WASM SQLite demo live in
+[`website/`](../website/) (see `website/README.md`) and deploy via
+`.github/workflows/pages.yml` on pushes to `main` touching
+`website/**`, plus manual `workflow_dispatch`.
+
+- **[Smith only, once]** Repo **Settings → Pages → Build and
+  deployment → Source = "GitHub Actions"**. Until this is set, the
+  workflow fails at the `deploy-pages` step and nothing is
+  published — the README links are marked "pending Pages enable".
+- Once enabled, the expected URL is
+  <https://hidecard.github.io/db-quick-browser/> with the demo at
+  `…/db-quick-browser/demo/`. Verify by opening both, checking the
+  EN/မြန်မာ switcher, the download buttons (latest release / direct
+  assets) and that the demo runs a query (sql.js loads from cdnjs,
+  pinned + SRI).
+- No custom domain is configured; adding one later is a Settings →
+  Pages step plus a `CNAME` file in `website/`.

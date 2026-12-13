@@ -8,7 +8,12 @@
 
 [English](README.md) | **မြန်မာ**
 
-[User Guide (English)](docs/USER_GUIDE.md) · [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) · [Changelog](CHANGELOG.md)
+[User Guide (English)](docs/USER_GUIDE.md) · [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) · [Changelog](CHANGELOG.md) ·
+[Website](https://hidecard.github.io/db-quick-browser/) ·
+[Web demo](https://hidecard.github.io/db-quick-browser/demo/)
+*(website/demo က GitHub Pages enable လုပ်ဖို့ စောင့်နေပါတယ် —
+[docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages)
+ကိုကြည့်ပါ၊ source က [website/](website/) ထဲမှာပါ)*
 
 SQLite, MySQL, PostgreSQL, SQL Server နဲ့ Oracle အတွက် မြန်ပြီး default အနေနဲ့
 လုံခြုံအောင် တည်ဆောက်ထားတဲ့ **local database quick-browser** ပါ။
@@ -663,6 +668,14 @@ check ပဲ ဖြစ်ပါတယ်)။
 
 Prebuilt binary တွေကို `main` သို့ push တိုင်းအတွက် GitHub Actions က
 ထုတ်လုပ်ပြီး `v*` tag တိုင်းအတွက် GitHub Release မှာ ပူးတွဲထားပါတယ်။
+WASM SQLite [web demo](https://hidecard.github.io/db-quick-browser/demo/)
+(နမူနာ data ပေါ်က demo အပိုင်းသေးလေး၊ browser ထဲမှာပဲ run ပါတယ်)
+ပါတဲ့ static product website လည်း
+<https://hidecard.github.io/db-quick-browser/> မှာ ရှိပါတယ် —
+**GitHub Pages enable လုပ်ဖို့ စောင့်နေပါတယ်** (owner step က
+[docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages)
+ထဲမှာပါ၊ source က [website/](website/)၊ deploy က
+`.github/workflows/pages.yml`)။
 
 - **Release များ** (tagged version များ, နောက်ဆုံး **v0.9.0**):
   https://github.com/hidecard/db-quick-browser/releases

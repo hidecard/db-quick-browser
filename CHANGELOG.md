@@ -44,6 +44,26 @@ tags; nothing is listed that did not ship in that range.
   value, per-side cap default 10,000 / max 50,000 with an honest
   over-cap error, progress + cancel, CSV/JSON export).
 
+- **Product website + WASM web demo** (`website/`, static
+  HTML/CSS/JS, no build step) — landing hero, features by area,
+  supported-databases table with honest limits, screenshots/GIFs
+  reused from `docs/images`, per-OS downloads (latest-release
+  fallback, upgraded to direct asset links via the GitHub API),
+  security section (3-layer read-only model, honestly unsigned,
+  SBOM + `SHA256SUMS`), docs links EN+MY, FAQ, and an EN/မြန်မာ
+  switcher for the whole site; responsive dark theme matching the
+  app, SVG icons. `website/demo/` is a clearly-labelled demo
+  subset: SQLite via sql.js 1.10.3 (cdnjs, pinned + SRI, fallback
+  message if the CDN is blocked) over an in-memory
+  Myanmar-flavoured sample shop database, with a table browser,
+  SQL runner (SELECT/WITH + safe INSERT/UPDATE/DELETE, DDL/PRAGMA/
+  ATTACH refused) and reset; not part of the desktop bundle.
+  `.github/workflows/pages.yml` deploys `website/` to GitHub Pages
+  on pushes touching `website/**` + `workflow_dispatch` — pending
+  the one-time owner step Settings → Pages → Source = GitHub
+  Actions (docs/PACKAGING.md §8), so the site is not claimed live
+  until that is enabled and a deploy run succeeds.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
