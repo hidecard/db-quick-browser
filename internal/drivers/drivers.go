@@ -53,6 +53,25 @@ func LimitSuffix(d Dialect, n int, hasOrder bool) string {
 	return " LIMIT " + strconv.Itoa(n)
 }
 
+// RefreshReadOnly restarts a read-only snapshot before a read.
+// Only Oracle needs it: SET TRANSACTION READ ONLY pins a snapshot
+// at connect time, so later DDL by anyone makes reads fail with
+// ORA-01466 and data goes stale. COMMIT + SET TRANSACTION READ
+// ONLY gives a fresh snapshot while the server still refuses DML
+// (ORA-01456) during the read. Callers must only invoke this on
+// connections that are read-only (never a writable primary: the
+// COMMIT would end the user's transaction).
+func RefreshReadOnly(ctx context.Context, db *sql.DB, d Dialect) error {
+	if d.Name() != "oracle" {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx, "COMMIT"); err != nil {
+		return err
+	}
+	_, err := db.ExecContext(ctx, "SET TRANSACTION READ ONLY")
+	return err
+}
+
 // Dialect is the per-driver contract from SPEC.md §3.
 type Dialect interface {
 	Name() string // sqlite | mysql | postgres | sqlserver | oracle

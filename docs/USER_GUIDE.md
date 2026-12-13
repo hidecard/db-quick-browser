@@ -209,7 +209,8 @@ Limits: Redis/MongoDB profiles have no SSH tunnel.
   `?sid=ORCL`, `?schema=OWNER`, `?wallet=/path/to/wallet`.
 - Read-only Oracle profiles pin a single connection and run
   `SET TRANSACTION READ ONLY` — the server refuses writes in that
-  transaction. There is no session-level switch, so a SELECT-only
+  transaction. The snapshot is restarted before each read, so data
+  stays fresh and later DDL by others does not break reads. There is no session-level switch, so a SELECT-only
   user is still the hard guarantee ([§18](#18-safety-read-only-means-read-only)).
 - Honest limits: an empty string is NULL in Oracle; EXPLAIN writes
   to `PLAN_TABLE` (so it is refused on read-only profiles and the

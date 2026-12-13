@@ -296,6 +296,11 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
+	if readOnly && kind == drivers.KindSelect {
+		if err := drivers.RefreshReadOnly(ctx, db, d); err != nil {
+			return model.QueryResult{}, wrapExecError(ctx, err)
+		}
+	}
 	start := time.Now()
 	result := model.QueryResult{Kind: string(kind), Columns: []string{}, Rows: [][]model.Cell{}}
 

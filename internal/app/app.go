@@ -775,6 +775,11 @@ func (a *App) FetchPage(sessionID string, req model.PageRequest) (model.Page, er
 	defer cancel()
 	page, routedTo, note, err := runRead(s, routing.OpGrid, "",
 		func(db *sql.DB, d drivers.Dialect) (model.Page, error) {
+			if s.profile.ReadOnly {
+				if err := drivers.RefreshReadOnly(ctx, db, d); err != nil {
+					return model.Page{}, err
+				}
+			}
 			return query.FetchPage(ctx, db, d, detail, req)
 		})
 	page.RoutedTo, page.RoutingNote = routedTo, note

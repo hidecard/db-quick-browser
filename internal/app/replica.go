@@ -149,6 +149,13 @@ func runRead[T any](s *session, op routing.Op, kind drivers.StmtKind,
 	fn func(db *sql.DB, d drivers.Dialect) (T, error)) (
 	result T, routedTo, note string, err error) {
 	db, d, routedTo, decision := s.readTarget(op, kind)
+	if decision.Target == routing.Replica {
+		// Replica connections are forced read-only; refresh an
+		// Oracle snapshot so reads are not stale / ORA-01466.
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		_ = drivers.RefreshReadOnly(ctx, db, d)
+		cancel()
+	}
 	result, err = fn(db, d)
 	if err == nil || decision.Target != routing.Replica || !isReplicaDown(err) {
 		return result, routedTo, "", err
@@ -165,10 +172,16 @@ func runRead[T any](s *session, op routing.Op, kind drivers.StmtKind,
 func (s *session) exportTarget() (db *sql.DB, d drivers.Dialect, routedTo, note string) {
 	db, d, routedTo, decision := s.readTarget(routing.OpExport, "")
 	if decision.Target != routing.Replica {
+		if s.profile.ReadOnly {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			_ = drivers.RefreshReadOnly(ctx, db, d)
+			cancel()
+		}
 		return db, d, routedTo, ""
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
+	_ = drivers.RefreshReadOnly(ctx, db, d)
 	if err := db.PingContext(ctx); err != nil {
 		return s.db, s.dialect, "primary", fmt.Sprintf(
 			"Replica %q was unreachable; this export ran on the primary instead.",

@@ -168,7 +168,10 @@ connect လုပ်ပါ။
   `?sid=ORCL`၊ `?schema=OWNER`၊ `?wallet=/path/to/wallet` ပါ။
 - Read-only Oracle profile တွေက connection တစ်ခုတည်းကို pin
   လုပ်ပြီး `SET TRANSACTION READ ONLY` run ပါတယ် — server က
-  အဲဒီ transaction ထဲမှာ write တွေကို ငြင်းပါတယ်။
+  အဲဒီ transaction ထဲမှာ write တွေကို ငြင်းပါတယ်။ Snapshot ကို
+  read တစ်ခုစီမတိုင်ခင် restart လုပ်ပါတယ်၊ ဒါကြောင့် data က
+  fresh ဖြစ်နေပြီး အခြားသူတွေရဲ့ နောက်ပိုင်း DDL က read တွေကို
+  မပျက်စေပါ။
   Session-level switch မရှိပါ၊ ဒါကြောင့် SELECT-only user က hard
   guarantee အဖြစ် ဆက်ရှိနေပါတယ် ([§18](#18-safety-read-only-means-read-only))။
 - ရိုးသားတဲ့ ကန့်သတ်ချက်များ — Oracle မှာ empty string က NULL
