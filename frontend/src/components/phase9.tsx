@@ -21,6 +21,7 @@ import { ResultChart, numericColumns } from './Chart';
 import { copyText } from './editing';
 import { EXPLORE_SECTIONS } from './exploreSections';
 const QueryDiffView = lazy(() => import('./v080').then((m) => ({ default: m.QueryDiffView })));
+const CrossDbSection = lazy(() => import('./v100').then((m) => ({ default: m.CrossDbSection })));
 
 
 export interface ExploreProps {
@@ -1693,6 +1694,12 @@ export default function ExploreView(props: ExploreProps) {
       {active === 'files' && <FilesSection {...props} />}
       {active === 'perf' && <PerfSection {...props} />}
       {active === 'users' && <UsersSection {...props} />}
+      {active === 'crossdb' && (
+        <Suspense fallback={<p className="hint" role="status">Loading cross-database…</p>}>
+          <CrossDbSection profiles={props.profiles} session={props.session}
+            onNotice={props.onNotice} onError={props.onError} />
+        </Suspense>
+      )}
       {active === 'querydiff' && (
         <Suspense fallback={<p className="hint" role="status">Loading query diff…</p>}>
           <QueryDiffView profiles={props.profiles} session={props.session} />

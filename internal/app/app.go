@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"dbquickbrowser/internal/crossdb"
 	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/query"
@@ -34,8 +35,9 @@ type session struct {
 	db      *sql.DB
 	dialect drivers.Dialect
 	schema  *schema.Service
-	tunnel  *sshtunnel.Tunnel // nil unless the profile uses SSH
-	replica *replicaConn      // nil unless a read replica is connected
+	tunnel  *sshtunnel.Tunnel    // nil unless the profile uses SSH
+	replica *replicaConn         // nil unless a read replica is connected
+	cross   *crossdb.Attachments // lazy SQLite ATTACH handle
 }
 
 // draftEntry is a password parsed from a connection URL, held in memory

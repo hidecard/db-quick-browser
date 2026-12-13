@@ -298,7 +298,7 @@ export interface ProgressEvent { jobId:string; rows:number; bytes:number; done:b
 /** Subscribe to backend progress events; no-op unsubscribe in browser mock
  *  (mock jobs emit through the local emitter below instead). */
 const mockProgressListeners:Record<string,Set<(e:ProgressEvent)=>void>>={};
-export function onProgress(event:'export:progress'|'backup:progress'|'import:progress'|'restore:progress',cb:(e:ProgressEvent)=>void):()=>void{
+export function onProgress(event:'export:progress'|'backup:progress'|'import:progress'|'restore:progress'|'crossdb:progress',cb:(e:ProgressEvent)=>void):()=>void{
   const off=window.runtime?.EventsOn?.(event,(...data:unknown[])=>{ const d=data[0] as ProgressEvent; if(d) cb(d); });
   if(!isWails()){ (mockProgressListeners[event]??=new Set()).add(cb); }
   return ()=>{ if(typeof off==='function') off(); mockProgressListeners[event]?.delete(cb); };
@@ -401,6 +401,10 @@ export interface ExecutionTimeline { entries:HistoryEntry[]; totalRuns:number; e
 export interface GlobalSearchRequest { sessionId:string; term:string; limitPerTable:number; jobId:string }
 export interface GlobalSearchHit { table:string; column:string; rowKey:KeyValue[]; value:string }
 export interface GlobalSearchTable { table:string; hits:GlobalSearchHit[]; truncated:boolean }
+export interface AttachedDB { alias:string; path:string }
+export interface FederatedSource { profileId:number; table:string; sql:string }
+export interface FederatedJoinRequest { left:FederatedSource; right:FederatedSource; leftKey:string; rightKey:string; joinType:string; cap:number; jobId:string }
+export interface FederatedJoinResult { columns:string[]; rows:Cell[][]; leftRows:number; rightRows:number; truncated:boolean; durationMs:number; note:string }
 export interface GlobalSearchResult { term:string; tables:GlobalSearchTable[]; totalHits:number; tablesScanned:number; tablesSkipped:number; columnsScanned:number; truncated:boolean; note:string; durationMs:number; routedTo?:string; routingNote?:string }
 export interface QualityColumn { column:string; type:string; notNull:boolean; nullCount:number; nullPct:number; emptyCount:number; invalidCount:number; patternKind:string; sampledCount:number; flags:string[] }
 export interface QualityOrphan { fromColumn:string; toTable:string; toColumn:string; orphans:number; checked:number }
@@ -565,6 +569,13 @@ export interface Api {
   ExecutionTimeline(profileId:number,limit:number):Promise<ExecutionTimeline>;
   // Phase 9 Explore
   GlobalSearch(req:GlobalSearchRequest):Promise<GlobalSearchResult>;
+  CrossAttach(sessionId:string,path:string,alias:string):Promise<AttachedDB[]>;
+  CrossDetach(sessionId:string,alias:string):Promise<AttachedDB[]>;
+  CrossListAttached(sessionId:string):Promise<AttachedDB[]>;
+  CrossListTables(sessionId:string,alias:string):Promise<TableInfo[]>;
+  CrossRunQuery(sessionId:string,sql:string):Promise<QueryResult>;
+  FederatedJoin(req:FederatedJoinRequest):Promise<FederatedJoinResult>;
+  CrossExportJoin(req:FederatedJoinRequest,format:string):Promise<string>;
   RunQualityChecks(sessionId:string,table:string):Promise<QualityReport>;
   ExportQualityReport(report:QualityReport,format:string):Promise<string>;
   GenerateSchemaDoc(sessionId:string,format:string):Promise<SchemaDoc>;
@@ -846,6 +857,7 @@ let mockProfiles: Profile[] = [
 ];
 let mockHistory: HistoryEntry[] = [];
 let mockSessionProfile: Profile | null = null;
+let mockAttached: AttachedDB[] = [{ alias: 'aux', path: '~/archive-2025.db' }];
 const mockRoutedTo = (isRead: boolean): string => {
   if (!isRead || !mockSessionProfile) return 'primary';
   const replica = (mockSessionProfile.replicaProfileIds ?? [])
@@ -2511,6 +2523,58 @@ const mockApi: Api = {
       maxMs:durations[durations.length-1], p95Ms:durations[durations.length-1] };
   },
   // --- Phase 9 Explore mocks (sample data) ---
+  async CrossAttach(_sessionId, path, alias) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(alias) || alias === 'main' || alias === 'temp') {
+      throw new Error('invalid_alias: Alias must be a plain identifier and not main/temp');
+    }
+    if (mockAttached.some((x) => x.alias === alias)) {
+      throw new Error(`invalid_alias: Alias ${alias} is already attached — detach it first`);
+    }
+    mockAttached = [...mockAttached, { alias, path }];
+    return mockAttached;
+  },
+  async CrossDetach(_sessionId, alias) {
+    mockAttached = mockAttached.filter((x) => x.alias !== alias);
+    return mockAttached;
+  },
+  async CrossListAttached() { return mockAttached; },
+  async CrossListTables(_sessionId, alias) {
+    void alias;
+    return Object.keys(mockTables).map((name) => ({ name, type: 'table', rowEstimate: -1 }));
+  },
+  async CrossRunQuery(_sessionId, sql) {
+    const kind = sql.trim().split(/\s+/)[0]?.toLowerCase() ?? '';
+    if (kind !== 'select' && kind !== 'with') {
+      throw new Error('read_only: Cross-database queries are SELECT-only');
+    }
+    const t = mockTables.users;
+    return {
+      columns: ['id', 'name', 'aux_name'],
+      rows: t.rows.slice(0, 3).map((r) => [r[0], r[1], r[1]]),
+      rowsReturned: Math.min(3, t.rows.length), rowsAffected: 0,
+      durationMs: 2, kind: 'select', truncated: false,
+    };
+  },
+  async FederatedJoin(req) {
+    const t = mockTables.users;
+    const rows = t.rows.slice(0, Math.min(req.cap || 10000, t.rows.length))
+      .map((r) => [r[0], r[1], r[0], r[1]]);
+    return {
+      columns: ['left.id', 'left.name', 'right.id', 'right.name'],
+      rows, leftRows: t.rows.length, rightRows: t.rows.length,
+      truncated: false, durationMs: 3,
+      note: 'Mock join on sample data.',
+    };
+  },
+  async CrossExportJoin(req, format) {
+    const result = await mockApi.FederatedJoin(req);
+    if (format === 'json') {
+      return JSON.stringify(result.rows.map((row) =>
+        Object.fromEntries(result.columns.map((c, i) => [c, row[i]?.value ?? null]))), null, 2) + '\n';
+    }
+    return [result.columns.join(','),
+      ...result.rows.map((row) => row.map((c) => c.value).join(','))].join('\n') + '\n';
+  },
   async GlobalSearch(req) {
     const term = req.term.trim();
     const tables: GlobalSearchTable[] = [];

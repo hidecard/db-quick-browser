@@ -51,6 +51,9 @@ func (s *session) close() error {
 		}
 	}
 	s.replica.close()
+	if s.cross != nil {
+		_ = s.cross.Close()
+	}
 	return err
 }
 

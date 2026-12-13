@@ -17,4 +17,5 @@ export const EXPLORE_SECTIONS: [string, string, IconName][] = [
   ['perf', 'Performance', 'chart-line'],
   ['users', 'Users & grants', 'users'],
   ['querydiff', 'Query diff', 'compare'],
+  ['crossdb', 'Cross-database', 'layers'],
 ];

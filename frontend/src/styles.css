@@ -1046,3 +1046,7 @@ input.search { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://ww
 
 .pill.replica { background: var(--surface-2, rgba(45,212,191,.14)); color: var(--accent-bright, #2dd4bf); border: 1px solid var(--border, #334155); margin-left: 6px; }
 .replica-list { display: flex; flex-direction: column; gap: 4px; }
+
+.cross-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cross-side { border: 1px solid var(--border, #334155); border-radius: 8px; padding: 10px; min-width: 0; }
+@media (max-width: 640px) { .cross-grid { grid-template-columns: 1fr; } }
