@@ -47,8 +47,18 @@ func TestSaveNoSQLAndSQLServerProfiles(t *testing.T) {
 	if mssqlProfile.Port != 1433 || mssqlProfile.Schema != "dbo" {
 		t.Fatalf("sqlserver profile = %+v", mssqlProfile)
 	}
+	oracleProfile, err := a.SaveProfile(model.Profile{
+		Name: "erp-oracle", Driver: "oracle", Host: "db.example.com",
+		Database: "FREEPDB1", Username: "app",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if oracleProfile.Port != 1521 {
+		t.Fatalf("oracle profile = %+v", oracleProfile)
+	}
 	if _, err := a.SaveProfile(model.Profile{
-		Name: "oracle", Driver: "oracle",
+		Name: "duck", Driver: "duckdb",
 	}); err == nil {
 		t.Fatal("unsupported driver accepted")
 	}

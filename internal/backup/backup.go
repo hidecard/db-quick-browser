@@ -65,6 +65,8 @@ func dump(ctx context.Context, db *sql.DB, d drivers.Dialect, svc *schema.Servic
 		return dumpMySQL(ctx, db, d, svc, path, progress)
 	case "postgres":
 		return dumpPostgres(ctx, db, d, svc, path, progress)
+	case "oracle":
+		return dumpOracle(ctx, db, d, svc, path, progress)
 	default:
 		return model.BackupResult{}, model.NewError("unsupported_driver",
 			"Backup is not supported for driver: "+d.Name(), "", false)
@@ -464,7 +466,7 @@ func postgresIndexStatements(d drivers.Dialect, detail model.TableDetail) []stri
 			continue // expression index: columns not reconstructable
 		}
 		if ix.Unique && sameStrings(ix.Columns, pkCols) &&
-			strings.HasSuffix(ix.Name, "_pkey") {
+			(strings.HasSuffix(ix.Name, "_pkey") || d.Name() == "oracle") {
 			continue
 		}
 		unique := ""
@@ -520,7 +522,8 @@ func postgresFKStatements(d drivers.Dialect, detail model.TableDetail) []string 
 			" FOREIGN KEY (" + strings.Join(from, ", ") + ")" +
 			" REFERENCES " + d.QuoteIdent(fks[0].ToTable) +
 			" (" + strings.Join(to, ", ") + ")"
-		if action := fkActionClause("ON UPDATE", fks[0].OnUpdate); action != "" {
+		// Oracle FKs have no ON UPDATE action.
+		if action := fkActionClause("ON UPDATE", fks[0].OnUpdate); action != "" && d.Name() != "oracle" {
 			stmt += " " + action
 		}
 		if action := fkActionClause("ON DELETE", fks[0].OnDelete); action != "" {
@@ -540,4 +543,86 @@ func fkActionClause(prefix, action string) string {
 		return prefix + " " + action
 	}
 	return ""
+}
+
+// --- Oracle ---
+//
+// Reconstructed like the PostgreSQL dump: CREATE TABLE from
+// column metadata (our Oracle type rendering is valid DDL) +
+// indexes + FK constraints + single-row INSERT batches. DROP
+// TABLE IF EXISTS needs Oracle 23ai+; on older versions remove
+// those lines before restoring into a schema where the tables do
+// not exist yet. NOT included: sequences/identity restart values,
+// check constraints, triggers, PL/SQL, grants, view definitions.
+// Use Data Pump (expdp) for a production-grade backup.
+func dumpOracle(ctx context.Context, db *sql.DB, d drivers.Dialect, svc *schema.Service, path string, progress ProgressFunc) (model.BackupResult, error) {
+	tables, err := svc.Tables(ctx)
+	if err != nil {
+		return model.BackupResult{}, err
+	}
+	w, err := newDumpWriter(path)
+	if err != nil {
+		return model.BackupResult{}, err
+	}
+	fail := func(err error) (model.BackupResult, error) {
+		w.abort()
+		return model.BackupResult{}, err
+	}
+	header := dumpHeader("oracle") +
+		"-- CREATE TABLE reconstructed from column metadata + indexes +\n" +
+		"-- FK constraints + INSERT statements. DROP TABLE IF EXISTS\n" +
+		"-- needs Oracle 23ai+ (remove those lines on older versions).\n" +
+		"-- NOT included: sequences, check constraints, triggers, PL/SQL,\n" +
+		"-- grants, view definitions. Use Data Pump for production backups.\n\n"
+	if err := w.writeString(header); err != nil {
+		return fail(err)
+	}
+	var result model.BackupResult
+	var fkAlters []string
+	for _, t := range tables {
+		if err := ctx.Err(); err != nil {
+			return fail(err)
+		}
+		if t.Type == "view" {
+			if err := w.writeString(
+				"-- View " + d.QuoteIdent(t.Name) + " skipped (definition not reconstructed).\n\n"); err != nil {
+				return fail(err)
+			}
+			continue
+		}
+		detail, err := svc.Describe(ctx, t.Name)
+		if err != nil {
+			return fail(err)
+		}
+		result.Tables++
+		if err := w.writeString("DROP TABLE IF EXISTS " + d.QuoteIdent(t.Name) + " CASCADE CONSTRAINTS;\n" +
+			postgresCreateTable(d, detail) + "\n"); err != nil {
+			return fail(err)
+		}
+		for _, stmt := range postgresIndexStatements(d, detail) {
+			if err := w.writeString(stmt + "\n"); err != nil {
+				return fail(err)
+			}
+		}
+		if err := w.writeString("\n"); err != nil {
+			return fail(err)
+		}
+		if err := dumpTableData(ctx, db, d, detail, w, progress); err != nil {
+			return fail(err)
+		}
+		if err := w.writeString("\n"); err != nil {
+			return fail(err)
+		}
+		fkAlters = append(fkAlters, postgresFKStatements(d, detail)...)
+	}
+	for _, stmt := range fkAlters {
+		if err := w.writeString(stmt + "\n"); err != nil {
+			return fail(err)
+		}
+	}
+	if err := w.close(); err != nil {
+		return model.BackupResult{}, err
+	}
+	result.Rows = w.rows
+	return result, nil
 }

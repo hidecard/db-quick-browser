@@ -175,6 +175,7 @@ jobs:
           - { name: "MongoDB 8", image: "mongo:8", kind: mongo, hostPort: 57008, containerPort: 27017 }
           - { name: "SQL Server 2019", image: "mcr.microsoft.com/mssql/server:2019-latest", kind: sqlserver, hostPort: 51419, containerPort: 1433 }
           - { name: "SQL Server 2022", image: "mcr.microsoft.com/mssql/server:2022-latest", kind: sqlserver, hostPort: 51422, containerPort: 1433 }
+          - { name: "Oracle Free 23ai", image: "gvenzl/oracle-free:23-slim-faststart", kind: oracle, hostPort: 51521, containerPort: 1521 }
     env:
       KIND: ${{ matrix.kind }}
       IMAGE: ${{ matrix.image }}
@@ -245,10 +246,23 @@ jobs:
               }
               check() { sqlcmd_run 'SELECT 1' >/dev/null 2>&1; }
               ;;
+            oracle)
+              # gvenzl/oracle-free: APP_USER is created in the
+              # FREEPDB1 pluggable database; the image ships a
+              # healthcheck script. First start takes a while
+              # even with the faststart variant.
+              docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
+                -e ORACLE_PASSWORD=dbqb-root-pass \
+                -e APP_USER=dbqb -e APP_USER_PASSWORD=dbqb-pass \
+                "$IMAGE"
+              check() { docker exec dbqb-matrix /opt/oracle/healthcheck.sh >/dev/null 2>&1; }
+              ;;
           esac
-          for i in $(seq 1 60); do
+          tries=60
+          if [ "$KIND" = oracle ]; then tries=150; fi
+          for i in $(seq 1 $tries); do
             if check; then echo "ready after ${i} checks"; break; fi
-            if [ "$i" = 60 ]; then
+            if [ "$i" = "$tries" ]; then
               echo "::error::${{ matrix.name }} did not become ready"
               docker logs dbqb-matrix || true
               exit 1
@@ -298,6 +312,16 @@ jobs:
               go test -p 1 ./internal/drivers/ ./internal/app/ \
                 ./internal/perfstats/ \
                 -run 'TestLive(SQLServer|SQLServerApp|PerfSQLServer)$' \
+                -v -count=1
+              ;;
+            oracle)
+              export DBQB_TEST_ORACLE_HOST=127.0.0.1 \
+                DBQB_TEST_ORACLE_PORT="$HOST_PORT" \
+                DBQB_TEST_ORACLE_USER=dbqb DBQB_TEST_ORACLE_PASS=dbqb-pass \
+                DBQB_TEST_ORACLE_SERVICE=FREEPDB1
+              go test -p 1 ./internal/drivers/ ./internal/app/ \
+                ./internal/perfstats/ \
+                -run 'TestLive(Oracle|OracleApp|PerfOracle)$' \
                 -v -count=1
               ;;
           esac

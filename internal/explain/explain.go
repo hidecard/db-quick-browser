@@ -85,6 +85,8 @@ func Explain(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		err = explainMySQL(ctx, db, stmt, analyze, &result)
 	case "postgres":
 		err = explainPostgres(ctx, db, stmt, analyze, &result)
+	case "oracle":
+		err = explainOracle(ctx, db, stmt, analyze, readOnly, &result)
 	default:
 		err = model.NewError("unsupported_driver",
 			"Explain is not supported for driver "+d.Name(), "", false)
@@ -794,4 +796,69 @@ func prettyJSON(raw []byte) string {
 		return string(raw)
 	}
 	return buf.String()
+}
+
+// --- Oracle ---
+//
+// EXPLAIN PLAN FOR writes rows into PLAN_TABLE and
+// DBMS_XPLAN.DISPLAY reads them back. That write is why a
+// read-only Oracle session (SET TRANSACTION READ ONLY) cannot
+// explain: Oracle refuses the PLAN_TABLE insert. We say so
+// plainly instead of pretending. ANALYZE has no safe equivalent
+// here, so it degrades to the estimated plan with a warning and
+// the statement is not executed.
+func explainOracle(ctx context.Context, db *sql.DB, stmt string,
+	analyze, readOnly bool, result *model.ExplainResult) error {
+	if analyze {
+		result.Warnings = append(result.Warnings,
+			"Oracle EXPLAIN ANALYZE is not offered — showing the estimated plan; the query was not executed")
+	}
+	if readOnly {
+		result.Warnings = append(result.Warnings,
+			"Oracle EXPLAIN PLAN writes to PLAN_TABLE, which a read-only transaction refuses — explain from a writable profile if this fails")
+	}
+	// A unique statement id keeps concurrent explains apart;
+	// rows are deleted afterwards (best effort).
+	stmtID := "DBQB" + strconv.FormatInt(time.Now().UnixNano()%1000000000, 10)
+	if _, err := db.ExecContext(ctx,
+		"EXPLAIN PLAN SET STATEMENT_ID = '"+stmtID+"' FOR "+stmt); err != nil {
+		return err
+	}
+	defer func() {
+		_, _ = db.ExecContext(context.Background(),
+			"DELETE FROM plan_table WHERE statement_id = '"+stmtID+"'")
+	}()
+	rows, err := db.QueryContext(ctx,
+		"SELECT plan_table_output FROM TABLE(DBMS_XPLAN.DISPLAY('PLAN_TABLE', '"+stmtID+"', 'BASIC'))")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	root := &model.ExplainNode{Label: "Query Plan"}
+	var raw strings.Builder
+	for rows.Next() {
+		var line sql.NullString
+		if err := rows.Scan(&line); err != nil {
+			return err
+		}
+		text := strings.TrimRight(line.String, " \t")
+		raw.WriteString(text + "\n")
+		trimmed := strings.TrimSpace(strings.Trim(text, "|-+ "))
+		if trimmed == "" || strings.HasPrefix(trimmed, "Plan hash") ||
+			strings.HasPrefix(trimmed, "Id") {
+			continue
+		}
+		node := &model.ExplainNode{Label: trimmed}
+		if strings.Contains(strings.ToUpper(trimmed), "TABLE ACCESS FULL") {
+			node.Warning = true
+		}
+		root.Children = append(root.Children, node)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	result.Root = root
+	result.Raw = strings.TrimRight(raw.String(), "\n")
+	result.Analyze = false
+	return nil
 }

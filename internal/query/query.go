@@ -255,6 +255,10 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 		resultCap = ResultCap
 	}
 	trimmed := strings.TrimSpace(sqlText)
+	if d.Name() == "oracle" {
+		// go-ora rejects a trailing semicolon on plain SQL.
+		trimmed = strings.TrimSpace(strings.TrimSuffix(trimmed, ";"))
+	}
 	if trimmed == "" {
 		return model.QueryResult{}, model.NewError("empty_query", "Query is empty", "", false)
 	}
@@ -503,7 +507,8 @@ func textCell(s string) model.Cell {
 
 func isDecimalType(t string) bool {
 	t = strings.ToUpper(t)
-	return strings.Contains(t, "DECIMAL") || strings.Contains(t, "NUMERIC")
+	return strings.Contains(t, "DECIMAL") || strings.Contains(t, "NUMERIC") ||
+		strings.HasPrefix(t, "NUMBER")
 }
 
 func isUUIDType(t string) bool {

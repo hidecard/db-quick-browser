@@ -33,7 +33,8 @@
 # Matrix ports: PostgreSQL 14/15/16/17 = 55414/55415/55416/55417,
 # MySQL 8.0 = 53308, MariaDB 10.11/11.4 = 53311/53314,
 # Redis 7 = 56307, MongoDB 7/8 = 57007/57008,
-# SQL Server 2019/2022 = 51419/51422 (create dbqb_test once, as
+# SQL Server 2019/2022 = 51419/51422, Oracle Free 23ai = 51521
+# (APP_USER dbqb in FREEPDB1; create dbqb_test once, as
 # above; 2019 sqlcmd is /opt/mssql-tools/bin/sqlcmd without -C).
 # Run one version at a time per driver: the live tests share the
 # dbqb_test database name and fixed table names.
@@ -257,3 +258,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+
+  oracle23:
+    image: gvenzl/oracle-free:23-slim-faststart
+    profiles: ["matrix"]
+    environment:
+      ORACLE_PASSWORD: dbqb-root-pass
+      APP_USER: dbqb
+      APP_USER_PASSWORD: dbqb-pass
+    ports: ["51521:1521"]
+    healthcheck:
+      test: ["CMD", "/opt/oracle/healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30

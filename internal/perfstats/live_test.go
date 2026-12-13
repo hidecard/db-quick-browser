@@ -167,3 +167,37 @@ func TestLivePerfSQLServer(t *testing.T) {
 		"INSERT INTO dbo.dbqb_perf_orders VALUES (1, 1)",
 	})
 }
+
+func TestLivePerfOracle(t *testing.T) {
+	host := os.Getenv("DBQB_TEST_ORACLE_HOST")
+	if host == "" {
+		t.Skip("DBQB_TEST_ORACLE_HOST not set")
+	}
+	port, _ := strconv.Atoi(os.Getenv("DBQB_TEST_ORACLE_PORT"))
+	if port == 0 {
+		port = 1521
+	}
+	envOr := func(key, fallback string) string {
+		if v := os.Getenv(key); v != "" {
+			return v
+		}
+		return fallback
+	}
+	profile := model.Profile{
+		Name: "live-perf-oracle", Driver: "oracle", Host: host, Port: port,
+		Database:          envOr("DBQB_TEST_ORACLE_SERVICE", "FREEPDB1"),
+		Username:          envOr("DBQB_TEST_ORACLE_USER", "dbqb"),
+		TLSMode:           "disable",
+		ConnectTimeoutSec: 10, QueryTimeoutSec: 30,
+	}
+	t.Setenv("DBQB_LIVE_PASS", envOr("DBQB_TEST_ORACLE_PASS", "dbqb-pass"))
+	exerciseLivePerf(t, drivers.Oracle{Username: profile.Username}, profile, []string{
+		"DROP TABLE IF EXISTS dbqb_perf_orders CASCADE CONSTRAINTS",
+		"DROP TABLE IF EXISTS dbqb_perf_users CASCADE CONSTRAINTS",
+		`CREATE TABLE dbqb_perf_users (id NUMBER PRIMARY KEY, name VARCHAR2(50))`,
+		`CREATE TABLE dbqb_perf_orders (id NUMBER PRIMARY KEY,
+			user_id NUMBER REFERENCES dbqb_perf_users(id))`,
+		"INSERT INTO dbqb_perf_users VALUES (1, 'Aye')",
+		"INSERT INTO dbqb_perf_orders VALUES (1, 1)",
+	})
+}

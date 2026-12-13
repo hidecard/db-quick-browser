@@ -42,11 +42,11 @@ func validateProfile(p model.Profile) (model.Profile, error) {
 		p.Driver = "postgres"
 	}
 	switch p.Driver {
-	case "sqlite", "mysql", "postgres", "sqlserver", "redis", "mongodb":
+	case "sqlite", "mysql", "postgres", "sqlserver", "oracle", "redis", "mongodb":
 	default:
 		return p, model.NewError("unsupported_driver",
 			"Unsupported driver: "+p.Driver+
-				" (use sqlite, mysql, postgres, sqlserver, redis or mongodb)", "", false)
+				" (use sqlite, mysql, postgres, sqlserver, oracle, redis or mongodb)", "", false)
 	}
 	if p.Port < 0 || p.Port > 65535 {
 		return p, model.NewError("invalid_profile",

@@ -103,6 +103,7 @@ export function DriverIcon({ driver, size = 16 }: { driver: string; size?: numbe
     mysql: ['wave', 'drv-mysql'],
     postgres: ['database', 'drv-pg'],
     sqlserver: ['window', 'drv-mssql'],
+    oracle: ['database', 'drv-oracle'],
     redis: ['layers', 'drv-redis'],
     mongodb: ['leaf', 'drv-mongo'],
     sqlite: ['database', 'drv-sqlite'],

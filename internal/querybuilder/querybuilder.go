@@ -32,10 +32,10 @@ type builder struct {
 func Build(req model.QueryBuilderRequest) (model.QueryBuilderResult, error) {
 	dialectName := strings.ToLower(strings.TrimSpace(req.Dialect))
 	switch dialectName {
-	case "sqlite", "mysql", "postgres", "postgresql", "sqlserver":
+	case "sqlite", "mysql", "postgres", "postgresql", "sqlserver", "oracle":
 	default:
 		return model.QueryBuilderResult{}, model.NewError("invalid_query_builder",
-			"Dialect must be sqlite, mysql, postgres or sqlserver (got "+req.Dialect+")",
+			"Dialect must be sqlite, mysql, postgres, sqlserver or oracle (got "+req.Dialect+")",
 			"", false)
 	}
 	dialect, err := drivers.For(model.Profile{Driver: dialectName})
@@ -378,7 +378,7 @@ func (b *builder) build(req model.QueryBuilderRequest) (string, error) {
 	if req.Limit > 100000 {
 		return "", invalid("Limit is capped at 100000")
 	}
-	if req.Offset > 0 && req.Limit == 0 && b.dialect.Name() != "sqlserver" {
+	if req.Offset > 0 && req.Limit == 0 && b.dialect.Name() != "sqlserver" && b.dialect.Name() != "oracle" {
 		return "", invalid("Offset needs a limit on %s", b.dialect.Name())
 	}
 	// Selected columns (empty = *).
@@ -466,10 +466,14 @@ func (b *builder) build(req model.QueryBuilderRequest) (string, error) {
 		sb.WriteString(" ORDER BY " + strings.Join(parts, ", "))
 	}
 	// Limit/offset: validated ints rendered literally in both forms.
-	if b.dialect.Name() == "sqlserver" {
+	if b.dialect.Name() == "sqlserver" || b.dialect.Name() == "oracle" {
 		if req.Limit > 0 || req.Offset > 0 {
 			if !hasOrder {
-				sb.WriteString(" ORDER BY (SELECT NULL)")
+				if b.dialect.Name() == "oracle" {
+					sb.WriteString(" ORDER BY 1")
+				} else {
+					sb.WriteString(" ORDER BY (SELECT NULL)")
+				}
 			}
 			limit := req.Limit
 			if limit == 0 {

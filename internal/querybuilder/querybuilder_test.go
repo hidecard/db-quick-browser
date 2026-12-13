@@ -179,8 +179,19 @@ func TestBuildEscapingAndValidation(t *testing.T) {
 		!strings.Contains(result.SQL, "`a``b`") {
 		t.Fatalf("ident sql = %s err=%v", result.SQL, err)
 	}
+	oracleRes, err := Build(model.QueryBuilderRequest{
+		Dialect: "oracle", Table: "USERS", Limit: 10, Offset: 20,
+		Where: []model.QBCondition{{Column: "NAME", Operator: "eq",
+			Value: model.QBValue{Value: "Aye"}}},
+	})
+	if err != nil {
+		t.Fatalf("oracle build: %v", err)
+	}
+	if oracleRes.SQL != `SELECT * FROM "USERS" WHERE ("NAME" = 'Aye') ORDER BY 1 OFFSET 20 ROWS FETCH NEXT 10 ROWS ONLY` {
+		t.Fatalf("oracle sql = %s", oracleRes.SQL)
+	}
 	bad := []model.QueryBuilderRequest{
-		{Dialect: "oracle", Table: "users"},
+		{Dialect: "duckdb", Table: "users"},
 		{Dialect: "sqlite"},
 		{Dialect: "sqlite", Table: "users", Limit: -1},
 		{Dialect: "sqlite", Table: "users", Offset: 5},

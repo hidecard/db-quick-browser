@@ -118,7 +118,7 @@ func TestBuildVisualQueryBinding(t *testing.T) {
 		t.Fatalf("run generated = %+v err=%v", queryResult, err)
 	}
 	if _, err := a.BuildVisualQuery(model.QueryBuilderRequest{
-		Dialect: "oracle", Table: "users"}); err == nil {
+		Dialect: "duckdb", Table: "users"}); err == nil {
 		t.Fatal("bad dialect accepted")
 	}
 }

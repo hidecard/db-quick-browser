@@ -55,7 +55,7 @@ func LimitSuffix(d Dialect, n int, hasOrder bool) string {
 
 // Dialect is the per-driver contract from SPEC.md §3.
 type Dialect interface {
-	Name() string // sqlite | mysql | postgres | sqlserver
+	Name() string // sqlite | mysql | postgres | sqlserver | oracle
 	Open(p model.Profile, secret string) (*sql.DB, error)
 	QuoteIdent(name string) string
 	Placeholder(n int) string

@@ -297,7 +297,13 @@ func (s *Stream) WriteRow(raw []any) error {
 			s.literals[i] = Literal(s.dialect, col, valueAt(raw, i))
 		}
 		s.batch = append(s.batch, "("+strings.Join(s.literals, ", ")+")")
-		if len(s.batch) >= InsertBatchSize {
+		// Oracle (pre-23ai) has no multi-row VALUES: one row
+		// per INSERT there.
+		batchSize := InsertBatchSize
+		if s.dialect.Name() == "oracle" {
+			batchSize = 1
+		}
+		if len(s.batch) >= batchSize {
 			if err := s.flushBatch(); err != nil {
 				return err
 			}
@@ -438,11 +444,15 @@ func declaredHas(col model.ColumnInfo, subs ...string) bool {
 }
 
 func isBlobType(col model.ColumnInfo) bool {
-	return declaredHas(col, "BLOB", "BYTEA", "BINARY")
+	if declaredHas(col, "BINARY_DOUBLE", "BINARY_FLOAT") {
+		return false
+	}
+	return declaredHas(col, "BLOB", "BYTEA", "BINARY", "RAW")
 }
 
 func isDecimalType(col model.ColumnInfo) bool {
-	return declaredHas(col, "DECIMAL", "NUMERIC")
+	return declaredHas(col, "DECIMAL", "NUMERIC") ||
+		strings.HasPrefix(strings.ToUpper(strings.TrimSpace(col.Type)), "NUMBER")
 }
 
 func isJSONType(col model.ColumnInfo) bool {
@@ -653,6 +663,9 @@ func Literal(d drivers.Dialect, col model.ColumnInfo, v any) string {
 		}
 		return strconv.FormatFloat(f, 'f', -1, 32)
 	case time.Time:
+		if d.Name() == "oracle" {
+			return "TIMESTAMP '" + val.Format("2006-01-02 15:04:05.999999999") + "'"
+		}
 		return stringLiteral(d, val.Format(time.RFC3339Nano))
 	case [16]byte:
 		return stringLiteral(d, formatUUID(val))
@@ -688,6 +701,9 @@ func Literal(d drivers.Dialect, col model.ColumnInfo, v any) string {
 
 func bytesLiteral(d drivers.Dialect, b []byte) string {
 	encoded := hex.EncodeToString(b)
+	if d.Name() == "oracle" {
+		return "HEXTORAW('" + encoded + "')"
+	}
 	if d.Name() == "postgres" {
 		return `'\x` + encoded + `'::bytea`
 	}

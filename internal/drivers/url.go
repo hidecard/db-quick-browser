@@ -44,8 +44,11 @@ func ParseConnectionURL(raw string) (model.Profile, string, error) {
 		p.Driver = "sqlserver"
 		defaultPort = 1433
 		p.Schema = "dbo"
+	case "oracle":
+		p.Driver = "oracle"
+		defaultPort = 1521
 	default:
-		return invalid("Unsupported URL scheme — use postgres://, mysql:// or sqlserver://")
+		return invalid("Unsupported URL scheme — use postgres://, mysql://, sqlserver:// or oracle://")
 	}
 
 	p.Host = u.Hostname()
@@ -73,6 +76,27 @@ func ParseConnectionURL(raw string) (model.Profile, string, error) {
 	}
 
 	q := u.Query()
+	if p.Driver == "oracle" {
+		// oracle://user:pass@host:1521/service, ?sid=ORCL for a
+		// SID connection, ?schema=OWNER for the browsed owner.
+		if sid := q.Get("sid"); sid != "" {
+			p.Database = "sid:" + sid
+		}
+		if schema := q.Get("schema"); schema != "" {
+			p.Schema = schema
+		}
+		// go-ora spellings: ssl=true + ssl verify=true is TCPS
+		// with verification; anything else stays plain (the
+		// driver cannot try-then-fallback).
+		if strings.EqualFold(q.Get("ssl"), "true") &&
+			strings.EqualFold(q.Get("ssl verify"), "true") {
+			p.TLSMode = "required"
+		}
+		if wallet := q.Get("wallet"); wallet != "" {
+			p.TLSCAPath = wallet
+			p.TLSMode = "required"
+		}
+	}
 	if p.Driver == "sqlserver" {
 		if db := q.Get("database"); db != "" {
 			p.Database = db
@@ -101,7 +125,9 @@ func ParseConnectionURL(raw string) (model.Profile, string, error) {
 	}
 	switch strings.ToLower(tlsValue) {
 	case "":
-		p.TLSMode = "preferred"
+		if p.TLSMode == "" {
+			p.TLSMode = "preferred"
+		}
 	case "disable", "disabled", "false", "skip-verify":
 		// skip-verify is MySQL's encrypted-but-unverified mode; the
 		// closest profile mode we offer is preferred. Map it there

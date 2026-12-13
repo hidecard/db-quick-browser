@@ -437,6 +437,9 @@ func ddlType(dialectName, typ string) string {
 		if dialectName == "sqlite" {
 			return "INTEGER"
 		}
+		if dialectName == "oracle" {
+			return "NUMBER(19)"
+		}
 		return "BIGINT"
 	case TypeFloat:
 		switch dialectName {
@@ -444,6 +447,8 @@ func ddlType(dialectName, typ string) string {
 			return "DOUBLE PRECISION"
 		case "mysql":
 			return "DOUBLE"
+		case "oracle":
+			return "BINARY_DOUBLE"
 		default:
 			return "REAL"
 		}
@@ -454,6 +459,9 @@ func ddlType(dialectName, typ string) string {
 		if dialectName == "sqlserver" {
 			return "BIT"
 		}
+		if dialectName == "oracle" {
+			return "NUMBER(1)" // pre-23ai Oracle has no SQL BOOLEAN
+		}
 		return "BOOLEAN"
 	case TypeDate:
 		switch dialectName {
@@ -463,12 +471,17 @@ func ddlType(dialectName, typ string) string {
 			return "DATETIME"
 		case "sqlserver":
 			return "DATETIME2"
+		case "oracle":
+			return "TIMESTAMP"
 		default:
 			return "TEXT" // ISO text, lossless in SQLite
 		}
 	default:
 		if dialectName == "sqlserver" {
 			return "NVARCHAR(MAX)"
+		}
+		if dialectName == "oracle" {
+			return "CLOB"
 		}
 		return "TEXT"
 	}
@@ -514,7 +527,7 @@ func convertValue(raw, typ, dialectName string, emptyAsNull bool) (any, error) {
 		default:
 			return nil, fmt.Errorf("%q is not a boolean (true/false)", raw)
 		}
-		if dialectName == "sqlite" {
+		if dialectName == "sqlite" || dialectName == "oracle" {
 			if b {
 				return int64(1), nil
 			}

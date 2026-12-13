@@ -546,13 +546,15 @@ func classifyType(declared string) columnType {
 		return typeBool
 	case t == "tinyint(1)" || t == "tinyint(1) unsigned":
 		return typeBool
-	case strings.Contains(t, "decimal") || strings.Contains(t, "numeric"):
+	case strings.Contains(t, "decimal") || strings.Contains(t, "numeric") ||
+		strings.HasPrefix(t, "number"):
 		return typeDecimal
-	case strings.Contains(t, "double") || strings.Contains(t, "float") ||
+	case strings.Contains(t, "binary_double") || strings.Contains(t, "binary_float") ||
+		strings.Contains(t, "double") || strings.Contains(t, "float") ||
 		t == "real" || strings.HasPrefix(t, "real("):
 		return typeFloat
 	case strings.Contains(t, "blob") || strings.Contains(t, "bytea") ||
-		strings.Contains(t, "binary"):
+		strings.Contains(t, "binary") || strings.HasPrefix(t, "raw"):
 		return typeBytes
 	case isIntType(t):
 		return typeInt

@@ -197,6 +197,39 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		if len(stats.SlowQueries) == 0 {
 			note("Slow queries from local history (dm_exec_query_stats empty or needs VIEW SERVER STATE)")
 		}
+	case "oracle":
+		owner := profile.Schema
+		if owner == "" {
+			owner = strings.ToUpper(profile.Username)
+		}
+		if v, ok := scalar(`SELECT COALESCE(SUM(bytes), -1) FROM all_segments
+			WHERE owner = :1`, owner); ok && v >= 0 {
+			stats.DatabaseSizeBytes = v
+		} else {
+			note("Database size unavailable (all_segments not readable for this owner)")
+		}
+		stats.TableSizes = tableSizes(ctx, db, `
+			SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1)
+			FROM all_tables t
+			LEFT JOIN (
+				SELECT segment_name, SUM(bytes) AS bytes FROM all_segments
+				WHERE owner = :1 AND segment_type LIKE 'TABLE%'
+				GROUP BY segment_name
+			) s ON s.segment_name = t.table_name
+			WHERE t.owner = :1
+			ORDER BY s.bytes DESC NULLS LAST
+			FETCH FIRST 20 ROWS ONLY`, owner)
+		if v, ok := scalar(`SELECT COUNT(*) FROM v$session
+			WHERE type = 'USER'`); ok {
+			stats.ActiveConnections = v
+		} else {
+			note("Active connections unavailable (needs SELECT on v$session)")
+		}
+		if v, ok := scalar(`SELECT CAST((SYSDATE - startup_time) * 86400 AS NUMBER(19))
+			FROM v$instance`); ok {
+			stats.UptimeSec = v
+		}
+		note("Cache hit ratio and slow queries are not collected for Oracle here; slow queries come from local history")
 	default:
 		note("Performance stats are not available for driver %s", d.Name())
 	}
@@ -379,6 +412,8 @@ func UsersGrants(ctx context.Context, db *sql.DB, d drivers.Dialect) model.Users
 		usersGrantsMySQL(ctx, db, &result)
 	case "sqlserver":
 		usersGrantsSQLServer(ctx, db, &result)
+	case "oracle":
+		usersGrantsOracle(ctx, db, &result)
 	default:
 		result.Supported = false
 		result.Note = "User/grants viewer is not available for driver " + d.Name()
@@ -569,4 +604,57 @@ func usersGrantsSQLServer(ctx context.Context, db *sql.DB, result *model.UsersGr
 		prows.Close()
 	}
 	result.Note = "Database principals and permissions from sys.database_principals / sys.database_permissions (current database only)"
+}
+
+// usersGrantsOracle lists ALL_USERS with account status; grants
+// are the roles/system privileges visible in ALL_TAB_PRIVS for
+// each user (capped). DBA_* views need privileges app users
+// usually lack, so this is the honest ALL_* view.
+func usersGrantsOracle(ctx context.Context, db *sql.DB, result *model.UsersGrantsResult) {
+	rows, err := db.QueryContext(ctx, `
+		SELECT username, account_status FROM all_users
+		ORDER BY username FETCH FIRST 200 ROWS ONLY`)
+	if err != nil {
+		result.Supported = false
+		result.Note = "Oracle users unavailable: " + err.Error()
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name, status string
+		if err := rows.Scan(&name, &status); err != nil {
+			continue
+		}
+		result.Users = append(result.Users, model.UserGrants{
+			Name: name, Roles: []string{status}, Grants: []string{},
+		})
+	}
+	if err := rows.Err(); err != nil {
+		result.Note = "Oracle users list incomplete: " + err.Error()
+		return
+	}
+	result.Note = "Account status shown as the role; object grants from ALL_TAB_PRIVS (what this login can see, capped per user)"
+	grantRows, err := db.QueryContext(ctx, `
+		SELECT grantee, privilege || ' ON ' || owner || '.' || table_name
+		FROM all_tab_privs
+		WHERE grantee IN (SELECT username FROM all_users)
+		ORDER BY grantee, privilege
+		FETCH FIRST 2000 ROWS ONLY`)
+	if err != nil {
+		return
+	}
+	defer grantRows.Close()
+	byName := map[string]int{}
+	for i := range result.Users {
+		byName[result.Users[i].Name] = i
+	}
+	for grantRows.Next() {
+		var grantee, grant string
+		if err := grantRows.Scan(&grantee, &grant); err != nil {
+			continue
+		}
+		if i, ok := byName[grantee]; ok {
+			result.Users[i].Grants = append(result.Users[i].Grants, grant)
+		}
+	}
 }

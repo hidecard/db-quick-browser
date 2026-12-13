@@ -541,6 +541,8 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 	}
 	if p.Port <= 0 {
 		switch p.Driver {
+		case "oracle":
+			p.Port = 1521
 		case "mysql":
 			p.Port = 3306
 		case "postgres":

@@ -386,6 +386,8 @@ func indexScans(ctx context.Context, db *sql.DB, d drivers.Dialect, table string
 			return nil, "No index usage rows in performance_schema for this table yet."
 		}
 		return out, "Usage counts come from performance_schema and reset when the server restarts or the table is truncated."
+	case "oracle":
+		return nil, "Oracle index-usage monitoring (ALTER INDEX ... MONITORING USAGE) is not read here, so unused-index detection is unavailable. Duplicate/redundant detection still applies."
 	default:
 		return nil, "SQLite does not track per-index usage statistics, so unused-index detection is unavailable here. Duplicate/redundant detection still applies."
 	}

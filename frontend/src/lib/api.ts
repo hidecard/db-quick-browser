@@ -348,6 +348,8 @@ export const DESIGNER_TYPES: Record<string,string[]> = {
   sqlite:['INTEGER','REAL','TEXT','BLOB','NUMERIC','BOOLEAN','DATE','DATETIME','JSON'],
   mysql:['BIGINT','INT','SMALLINT','TINYINT','BOOLEAN','TEXT','VARCHAR','CHAR','DECIMAL','DOUBLE','FLOAT','DATE','DATETIME','TIMESTAMP','JSON','BLOB'],
   postgres:['BIGINT','INTEGER','SMALLINT','BOOLEAN','TEXT','VARCHAR','CHAR','NUMERIC','DOUBLE PRECISION','REAL','DATE','TIMESTAMP','TIMESTAMPTZ','JSONB','JSON','UUID','BYTEA'],
+  sqlserver:['BIGINT','INT','SMALLINT','TINYINT','BIT','NVARCHAR','VARCHAR','NCHAR','CHAR','DECIMAL','FLOAT','REAL','DATE','DATETIME2','TIME','UNIQUEIDENTIFIER','VARBINARY'],
+  oracle:['NUMBER','BINARY_DOUBLE','BINARY_FLOAT','VARCHAR2','NVARCHAR2','CHAR','NCHAR','CLOB','NCLOB','BLOB','RAW','DATE','TIMESTAMP'],
 };
 export const emptyDesignerColumn = ():DesignerColumn=>({name:'',type:'TEXT',length:0,precision:0,scale:0,nullable:true,defaultValue:'',hasDefault:false,primaryKey:false,autoIncrement:false,unique:false,refTable:'',refColumn:'',onDelete:'',onUpdate:''});
 export interface RestorePreview { filePath:string; bytes:number; statementCount:number; tables:string[]; destructiveCount:number; destructivePreview:string[]; kinds:string[]; warnings:string[]; targetProfile:string; targetReadOnly:boolean; targetProduction:boolean; requiresExtraConfirm:boolean }
@@ -806,6 +808,14 @@ let mockProfiles: Profile[] = [
   },
   {
     ...mockProfileBase,
+    id: 8, name: 'erp-oracle', driver: 'oracle',
+    host: 'oracle.easyzay.com', port: 1521, database: 'FREEPDB1',
+    username: 'easyzay_app', schema: '', tlsMode: 'preferred',
+    secretRef: 'mock-secret-8', hasPassword: true,
+    group: 'EasyZay', color: 'staging',
+  },
+  {
+    ...mockProfileBase,
     id: 6, name: 'cache-redis', driver: 'redis',
     host: '127.0.0.1', port: 6379, database: '0',
     group: 'Local', color: 'local',
@@ -827,6 +837,7 @@ const mockVersions: Record<string, string> = {
   mysql: '8.4.0',
   postgres: '16.4',
   sqlserver: '16.0.1000.6',
+  oracle: 'Oracle Database 23ai Free Release 23.0.0.0.0',
   redis: '7.4.1',
   mongodb: '8.0.4',
 };
@@ -1737,13 +1748,18 @@ const mockApi: Api = {
       ? 'mysql'
       : scheme === 'postgres' || scheme === 'postgresql'
         ? 'postgres'
-        : '';
+        : scheme === 'sqlserver' || scheme === 'mssql'
+          ? 'sqlserver'
+          : scheme === 'oracle'
+            ? 'oracle'
+            : '';
     if (!driver) {
-      throw new Error(`unsupported_scheme: Only mysql:// and postgres:// URLs are supported (got ${scheme}://)`);
+      throw new Error(`unsupported_scheme: Only mysql://, postgres://, sqlserver:// and oracle:// URLs are supported (got ${scheme}://)`);
     }
     const host = url.hostname;
     if (!host) throw new Error('invalid_url: Connection URL has no host');
-    const database = decodeURIComponent(url.pathname.replace(/^\//, ''));
+    const sid = url.searchParams.get('sid');
+    const database = sid ? `sid:${sid}` : decodeURIComponent(url.pathname.replace(/^\//, ''));
     const passwordSet = Boolean(url.password);
     const sslMode = (url.searchParams.get('sslmode') ?? url.searchParams.get('ssl-mode') ?? '').toLowerCase();
     const tlsMode: TlsMode = sslMode === 'disable' || sslMode === 'disabled'
@@ -1759,12 +1775,16 @@ const mockApi: Api = {
       name: database ? `${database}-${isProd ? 'prod' : isStaging ? 'staging' : 'local'}` : host,
       driver,
       host,
-      port: url.port ? Number(url.port) : driver === 'mysql' ? 3306 : 5432,
+      port: url.port ? Number(url.port) : driver === 'mysql' ? 3306 : driver === 'sqlserver' ? 1433 : driver === 'oracle' ? 1521 : 5432,
       database,
       username: decodeURIComponent(url.username),
       schema: driver === 'postgres'
         ? url.searchParams.get('schema') ?? url.searchParams.get('search_path') ?? 'public'
-        : '',
+        : driver === 'sqlserver'
+          ? url.searchParams.get('schema') ?? 'dbo'
+          : driver === 'oracle'
+            ? url.searchParams.get('schema') ?? ''
+            : '',
       tlsMode,
       color: isProd ? 'prod' : isStaging ? 'staging' : 'local',
       readOnly: isProd,

@@ -25,7 +25,7 @@ func ValidateSSH(p model.Profile, sshPassword, keyPassphrase string) error {
 	driver := strings.ToLower(strings.TrimSpace(p.Driver))
 	if driver == "" || driver == "sqlite" {
 		return model.NewError("invalid_ssh",
-			"SSH tunnel is only available for MySQL, PostgreSQL and SQL Server profiles (SQLite is a local file)", "", false)
+			"SSH tunnel is only available for MySQL, PostgreSQL, SQL Server and Oracle profiles (SQLite is a local file)", "", false)
 	}
 	if driver == "redis" || driver == "mongodb" {
 		return model.NewError("invalid_ssh",

@@ -71,13 +71,14 @@ const emptyProfile = (): Profile => ({
 const isRemote = (driver: string): boolean => driver !== 'sqlite';
 /** SQL-session drivers that support SSH tunnels. */
 const isSqlServer = (driver: string): boolean =>
-  driver === 'mysql' || driver === 'postgres' || driver === 'sqlserver';
+  driver === 'mysql' || driver === 'postgres' || driver === 'sqlserver' || driver === 'oracle';
 /** Redis/MongoDB have no SQL session — they open in Explore. */
 const isNoSQL = (driver: string): boolean => driver === 'redis' || driver === 'mongodb';
 const defaultPort = (driver: string): number =>
   driver === 'mysql' ? 3306
     : driver === 'postgres' ? 5432
       : driver === 'sqlserver' ? 1433
+        : driver === 'oracle' ? 1521
         : driver === 'redis' ? 6379
           : driver === 'mongodb' ? 27017 : 0;
 
@@ -85,6 +86,7 @@ function driverLabel(driver: string): string {
   if (driver === 'mysql') return 'MySQL';
   if (driver === 'postgres') return 'PostgreSQL';
   if (driver === 'sqlserver') return 'SQL Server';
+  if (driver === 'oracle') return 'Oracle';
   if (driver === 'redis') return 'Redis';
   if (driver === 'mongodb') return 'MongoDB';
   return 'SQLite';
@@ -94,6 +96,7 @@ function driverShort(driver: string): string {
   if (driver === 'mysql') return 'MySQL';
   if (driver === 'postgres') return 'PG';
   if (driver === 'sqlserver') return 'MSSQL';
+  if (driver === 'oracle') return 'Oracle';
   if (driver === 'redis') return 'Redis';
   if (driver === 'mongodb') return 'Mongo';
   return 'SQLite';
@@ -115,6 +118,7 @@ function profileSummary(p: Profile): string {
   const auth = p.username ? `${p.username}@` : '';
   const schema = (p.driver === 'postgres' && p.schema && p.schema !== 'public')
     || (p.driver === 'sqlserver' && p.schema && p.schema !== 'dbo')
+    || (p.driver === 'oracle' && p.schema)
     ? ` · schema ${p.schema}` : '';
   const db = p.driver === 'redis' ? ` · DB ${p.database || '0'}` : `/${p.database}`;
   return `${auth}${p.host}:${p.port || defaultPort(p.driver)}${db}${schema}${via}`;
@@ -1051,7 +1055,8 @@ export default function App() {
       tlsMode: isRemote(driver) && !f.tlsMode ? 'preferred' : f.tlsMode,
       schema: driver === 'postgres' ? (f.schema && f.schema !== 'dbo' ? f.schema : 'public')
         : driver === 'sqlserver' ? (f.schema && f.schema !== 'public' ? f.schema : 'dbo')
-          : f.schema,
+          : driver === 'oracle' ? (f.schema === 'public' || f.schema === 'dbo' ? '' : f.schema)
+            : f.schema,
       database: driver === 'redis' && !/^\d+$/.test(f.database) ? '0' : f.database,
       sshEnabled: isSqlServer(driver) ? f.sshEnabled : false,
     }));
@@ -1348,6 +1353,9 @@ export default function App() {
         <option value="preferred">Preferred (TLS if server supports it)</option>
         <option value="required">Required (verify with CA)</option>
       </select>
+      {form.driver === 'oracle' && (
+        <p className="hint">Oracle: Preferred connects plain (go-ora cannot try TCPS then fall back). Required uses TCPS with verification; the CA path below is the Oracle wallet directory.</p>
+      )}
     </div>
   );
 
@@ -1355,7 +1363,7 @@ export default function App() {
     <div className="field">
       <label htmlFor="fld-app-2">CA certificate path</label>
       <input id="fld-app-2"
-        value={form.tlsCaPath} placeholder="/path/to/ca.pem (blank = system CA)"
+        value={form.tlsCaPath} placeholder={form.driver === 'oracle' ? '/path/to/wallet (Oracle wallet directory)' : '/path/to/ca.pem (blank = system CA)'}
         onChange={(e) => setForm({ ...form, tlsCaPath: e.target.value })}
       />
     </div>
@@ -1600,7 +1608,7 @@ export default function App() {
                     <p>
                       {session
                         ? 'Choose a table from the sidebar, or press Ctrl+K to search tables and columns.'
-                        : 'Connect to SQLite, MySQL, PostgreSQL or SQL Server — or open Redis, MongoDB and data files in Explore. You can also drop a .db file onto this window.'}
+                        : 'Connect to SQLite, MySQL, PostgreSQL, SQL Server or Oracle — or open Redis, MongoDB and data files in Explore. You can also drop a .db file onto this window.'}
                     </p>
                     {session && (
                       <div className="empty-actions">
@@ -2128,14 +2136,14 @@ export default function App() {
               <div className="card">
                 <h3>{form.id ? 'Edit profile' : 'New connection'} ({driverLabel(form.driver)})</h3>
                 <p>
-                  SQLite, MySQL, PostgreSQL and SQL Server open as SQL sessions.
+                  SQLite, MySQL, PostgreSQL, SQL Server and Oracle open as SQL sessions.
                   Redis and MongoDB open in the Explore tab (no SQL session).
                   Passwords are stored only in the OS keyring — never inside the profile.
                   You can also drop a .db file onto the window to open it right away.
                 </p>
 
                 <div className="field">
-                  <label htmlFor="fld-app-3">Paste a connection URL (mysql://… · postgres://…)</label>
+                  <label htmlFor="fld-app-3">Paste a connection URL (mysql://… · postgres://… · oracle://…)</label>
                   <div className="url-row">
                     <input id="fld-app-3"
                       value={urlInput} placeholder="mysql://user:password@host:3306/database"
@@ -2169,6 +2177,7 @@ export default function App() {
                       <option value="mysql">MySQL</option>
                       <option value="postgres">PostgreSQL</option>
                       <option value="sqlserver">SQL Server</option>
+                      <option value="oracle">Oracle</option>
                       <option value="redis">Redis (Explore browser)</option>
                       <option value="mongodb">MongoDB (Explore browser)</option>
                     </select>
@@ -2223,10 +2232,10 @@ export default function App() {
                     </div>
                     <div className="form-grid">
                       <div className="field">
-                        <label htmlFor="fld-app-9">{form.driver === 'redis' ? 'Redis DB index' : form.driver === 'mongodb' ? 'MongoDB database' : 'Database'}</label>
+                        <label htmlFor="fld-app-9">{form.driver === 'redis' ? 'Redis DB index' : form.driver === 'mongodb' ? 'MongoDB database' : form.driver === 'oracle' ? 'Service name' : 'Database'}</label>
                         <input id="fld-app-9"
                           value={form.database}
-                          placeholder={form.driver === 'redis' ? '0' : form.driver === 'mongodb' ? 'atuthin' : 'easyzay'}
+                          placeholder={form.driver === 'redis' ? '0' : form.driver === 'mongodb' ? 'atuthin' : form.driver === 'oracle' ? 'FREEPDB1' : 'easyzay'}
                           inputMode={form.driver === 'redis' ? 'numeric' : undefined}
                           autoComplete="off"
                           onChange={(e) => setForm({ ...form, database: e.target.value })} />
@@ -2235,7 +2244,9 @@ export default function App() {
                             ? 'Numeric index, usually 0–15.'
                             : form.driver === 'mongodb'
                               ? 'Database name; also used as the auth source.'
-                              : 'Database to open on connect.'}
+                              : form.driver === 'oracle'
+                                ? 'Service name (e.g. FREEPDB1), or sid:ORCL for a SID connection.'
+                                : 'Database to open on connect.'}
                         </p>
                       </div>
                       <div className="field">
@@ -2262,14 +2273,16 @@ export default function App() {
                     <details className="advanced-box">
                       <summary>Advanced — TLS, schema, timeouts{isSqlServer(form.driver) ? ', SSH tunnel' : ''}</summary>
                       <div className="form-grid">
-                        {(form.driver === 'postgres' || form.driver === 'sqlserver') && (
+                        {(form.driver === 'postgres' || form.driver === 'sqlserver' || form.driver === 'oracle') && (
                           <div className="field">
-                            <label htmlFor="fld-app-12">Schema</label>
+                            <label htmlFor="fld-app-12">{form.driver === 'oracle' ? 'Owner (schema)' : 'Schema'}</label>
                             <input id="fld-app-12" value={form.schema}
-                              placeholder={form.driver === 'sqlserver' ? 'dbo' : 'public'}
+                              placeholder={form.driver === 'sqlserver' ? 'dbo' : form.driver === 'oracle' ? 'login user' : 'public'}
                               autoComplete="off"
                               onChange={(e) => setForm({ ...form, schema: e.target.value })} />
-                            <p className="hint">Default {form.driver === 'sqlserver' ? 'dbo' : 'public'}.</p>
+                            <p className="hint">{form.driver === 'oracle'
+                              ? 'Owner whose tables are browsed. Blank = your login user.'
+                              : `Default ${form.driver === 'sqlserver' ? 'dbo' : 'public'}.`}</p>
                           </div>
                         )}
                         {tlsField}
@@ -2776,7 +2789,7 @@ function OnboardingDialog({ onDismiss, onConnect, onDataFile }: {
             <div className="onboard-step">
               <span className="step-num" aria-hidden="true">1</span>
               <h4>Connect</h4>
-              <p>Add a SQLite file, MySQL, PostgreSQL or SQL Server profile — or Redis / MongoDB for the Explore browsers. Passwords go to the OS keyring.</p>
+              <p>Add a SQLite file, MySQL, PostgreSQL, SQL Server or Oracle profile — or Redis / MongoDB for the Explore browsers. Passwords go to the OS keyring.</p>
             </div>
             <div className="onboard-step">
               <span className="step-num" aria-hidden="true">2</span>

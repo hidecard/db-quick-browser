@@ -32,6 +32,8 @@ func For(p model.Profile) (Dialect, error) {
 			schemaName = "public"
 		}
 		return Postgres{Schema: schemaName}, nil
+	case "oracle":
+		return Oracle{Schema: p.Schema, Username: p.Username}, nil
 	case "sqlserver":
 		schemaName := p.Schema
 		if schemaName == "" {

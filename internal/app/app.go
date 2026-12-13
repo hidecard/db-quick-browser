@@ -162,6 +162,7 @@ func mapError(err error) error {
 		strings.Contains(lower, "authentication failed"),
 		strings.Contains(lower, "authenticationfailed"),
 		strings.Contains(lower, "login failed for user"),
+		strings.Contains(lower, "ora-01017"),
 		strings.Contains(lower, "wrongpass"),
 		strings.Contains(lower, "noauth"),
 		strings.Contains(lower, "no password supplied"):
@@ -181,6 +182,10 @@ func mapError(err error) error {
 	case recovery.IsConnectionLost(err):
 		return model.NewError("connection_lost",
 			"Connection lost — the server may have restarted or the network dropped. Reconnect to continue; writes are never retried automatically, so verify any write that was in flight.", msg, true)
+	case strings.Contains(lower, "ora-12514"),
+		strings.Contains(lower, "ora-12505"):
+		return model.NewError("unknown_database",
+			"Oracle listener does not know that service name/SID — check the service name (Database field)", msg, false)
 	case strings.Contains(lower, "unknown database"),
 		strings.Contains(lower, "cannot open database"),
 		strings.Contains(lower, "does not exist") && strings.Contains(lower, "database"):

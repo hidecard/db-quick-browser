@@ -130,7 +130,7 @@ func TestTestConnectionSQLite(t *testing.T) {
 	if err != nil || !result.OK || result.Database != path {
 		t.Fatalf("TestConnection = %+v err=%v", result, err)
 	}
-	if _, err := a.ParseConnectionURL("oracle://x"); err == nil {
+	if _, err := a.ParseConnectionURL("duckdb://x"); err == nil {
 		t.Fatal("unsupported scheme accepted")
 	}
 }
