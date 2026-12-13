@@ -132,7 +132,7 @@
 
 ## Roadmap — deferred drivers
 
-- Oracle: deferred. `sijms/go-ora/v2` is a pure-Go driver (no CGO / no Oracle Instant Client), so it is technically addable, but it is a large third-party protocol implementation with its own type/TNS/wallet surface and this project has no Oracle server to verify introspection, paging, read-only behaviour or error mapping against. Adding an unverified dialect would break the safety story; revisit when a test Oracle instance (e.g. Oracle XE/Free in Docker) is available to run env-gated live tests like the other drivers.
+- Oracle: DONE in v0.10 Group A (below; CI Oracle Free 23ai matrix). Was deferred: `sijms/go-ora/v2` is a pure-Go driver (no CGO / no Oracle Instant Client), so it is technically addable, but it is a large third-party protocol implementation with its own type/TNS/wallet surface and this project has no Oracle server to verify introspection, paging, read-only behaviour or error mapping against. Adding an unverified dialect would break the safety story; revisit when a test Oracle instance (e.g. Oracle XE/Free in Docker) is available to run env-gated live tests like the other drivers.
 - DuckDB: not added — its Go driver requires CGO; file-query mode above is the pure-Go substitute.
 
 ## Phase 9 — Group E docs, preview, full verification
@@ -146,7 +146,7 @@
 
 ## Roadmap — deferred / unverified (Phase 9 close-out)
 
-- Oracle driver: deferred (see above — pure-Go `go-ora` exists, no server to verify against; revisit with Oracle XE/Free test instance).
+- Oracle driver: DONE in v0.10 Group A (see below).
 - Native DuckDB: deferred (CGO); Parquet/CSV/JSON file-query into temp SQLite is the substitute.
 - Live-server verification still owed: SQL Server, Redis, MongoDB (env-gated tests written), PostGIS/pgvector extensions, Oracle MySQL, TLS-enabled server, real SSH host, real OS keyring, Windows/macOS packaged builds + `dbqb` binaries on real machines.
 
@@ -322,3 +322,31 @@ here), not when the code merely exists. Released as v0.9.0 on
       release assets incl. SBOM + `SHA256SUMS`, 2026-12-13;
       packaging manifests updated via
       `scripts/update-packaging.sh --version 0.9.0`)
+
+### v0.10 Group A — Oracle, replica routing, cross-database (this batch)
+
+- [x] Oracle dialect (pure-Go go-ora v2): ALL_* introspection,
+      quoting/:N binds/OFFSET-FETCH paging, DDL/import/export/
+      explain/backup/perf/users dialect bits, oracle:// URL paste,
+      SSH tunnel, read-only = pinned connection +
+      SET TRANSACTION READ ONLY + layers 1-2 (documented; no
+      session switch exists), TLS required = TCPS + wallet,
+      preferred = plain (documented, no driver fallback)
+- [x] CI live matrix: Oracle Free 23ai
+      (gvenzl/oracle-free:23-slim-faststart) + env-gated live tests
+      (drivers/app/perfstats); docker-compose matrix profile
+- [x] Read-replica routing: profile replica links (schema v10),
+      routing decision package + tests, reads (grid/search/
+      SELECT/EXPLAIN/global search/export) to first reachable
+      replica, writes/DDL/import/restore/backup to primary,
+      badges/pills, fallback with notice, SQLite two-file tests
+- [x] Cross-database: SQLite ATTACH (read-only, schema-qualified
+      browse/query, SELECT-only) + federated in-memory join
+      (cap/progress/cancel, CSV/JSON export), Explore UI
+- [x] Docs EN+MY (README + user guide), CHANGELOG Unreleased,
+      ui-preview Oracle/replica/cross-db sample; English UI, SVG
+      icons, responsive 390
+- [ ] Real Wails window check of Oracle/replica/cross-db on a
+      desktop; Oracle TCPS/wallet + SSH-to-Oracle against a real
+      server; replica routing against real MySQL/PostgreSQL
+      replication

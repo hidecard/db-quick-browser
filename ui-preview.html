@@ -112,7 +112,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
 <button class="dev-btn on" data-w="1280">1280 Desktop</button>
 <button class="dev-btn" data-w="768">768 Tablet / split</button>
 <button class="dev-btn" data-w="390">390 Phone</button></div>
-<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Builder / FK preview / Connections / Phase 7 / Power / Explore</b> (Phase 9: global search, data quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding). All numbers are sample data. The amber banner is the sample connection-lost/reconnect state. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
+<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Builder / FK preview / Connections / Phase 7 / Power / Explore / Oracle + replica + cross-DB</b> (Phase 9: global search, data quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding). All numbers are sample data. The amber banner is the sample connection-lost/reconnect state. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
 <div class="frame-wrap"><div class="win" id="win">
   <div class="titlebar">
     <button class="burger" id="burger" aria-label="Toggle sidebar"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -131,6 +131,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
     <button class="tab" data-v="power" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg> Power</button>
     <button class="tab" data-v="explore" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg> Explore</button>
     <button class="tab" data-v="groupc" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Snapshots + workspace</button>
+    <button class="tab" data-v="v010" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg> Oracle + replica + cross-DB</button>
     <button class="tab" data-v="empty" role="tab">Empty state</button>
   </nav>
   <div class="body">
@@ -139,6 +140,8 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
       <div class="conn on" data-prod="0" data-name="atuthin-local" data-driver="SQLite">atuthin-local <span class="pill local">LOCAL</span></div>
       <div class="conn" data-prod="0" data-name="easyzay-dev" data-driver="PostgreSQL">easyzay-dev <span class="pill driver">PG</span></div>
       <div class="conn" data-prod="1" data-name="easyzay-prod" data-driver="MySQL">easyzay-prod <span class="pill prod">PROD · RO</span></div>
+      <div class="conn" data-prod="0" data-name="easyzay-replica" data-driver="MySQL">easyzay-replica <span class="pill driver">REPLICA</span></div>
+      <div class="conn" data-prod="1" data-name="erp-oracle" data-driver="Oracle">erp-oracle <span class="pill prod">ORACLE · RO</span></div>
       <h4>PINNED</h4>
       <div class="tbl" data-t="orders">orders <span>48,291</span></div>
       <h4>TABLES (4)</h4>
@@ -287,12 +290,12 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
 
       <section class="view" id="v-conn">
         <div class="card"><h3>New connection (MySQL)</h3>
-          <p>SQLite, MySQL, PostgreSQL, SQL Server, Redis or MongoDB. Basic fields first; TLS / schema / timeouts / SSH under <b>Advanced</b> (Redis/MongoDB: no SSH tunnel). Passwords only in the OS keyring.</p>
-          <div class="field"><label>Paste a connection URL (mysql://… · postgres://…)</label>
+          <p>SQLite, MySQL, PostgreSQL, SQL Server, Oracle, Redis or MongoDB. Basic fields first; TLS / schema / timeouts / SSH under <b>Advanced</b> (Redis/MongoDB: no SSH tunnel). Passwords only in the OS keyring.</p>
+          <div class="field"><label>Paste a connection URL (mysql://… · postgres://… · oracle://…)</label>
             <input placeholder="mysql://user:password@host:3306/database"></div>
           <div class="row2">
             <div class="field"><label>Name</label><input value="easyzay-prod"></div>
-            <div class="field"><label>Driver</label><select><option>MySQL</option><option>PostgreSQL</option><option>SQL Server</option><option>Redis</option><option>MongoDB</option><option>SQLite file</option></select></div>
+            <div class="field"><label>Driver</label><select><option>MySQL</option><option>PostgreSQL</option><option>SQL Server</option><option>Oracle</option><option>Redis</option><option>MongoDB</option><option>SQLite file</option></select></div>
             <div class="field"><label>Host</label><input value="db.example.com"></div>
             <div class="field"><label>Database</label><input value="easyzay"></div>
             <div class="field"><label>Color label</label><select><option>Production (red)</option><option>Staging (yellow)</option><option>Local (green)</option></select></div>
@@ -441,7 +444,7 @@ public function down(): void {
 
 
       <section class="view" id="v-explore">
-        <div class="toolbar"><span class="name">Explore</span><span class="meta">13 sections · sample data · atuthin-local</span></div>
+        <div class="toolbar"><span class="name">Explore</span><span class="meta">14 sections · sample data · atuthin-local</span></div>
         <div class="checks" style="margin:0 0 12px"><span><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Search</span><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Quality</span><span><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Schema docs</span><span><svg class="icon" aria-hidden="true"><use href="#i-notebook"/></svg> Notebook</span><span><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg> Format &amp; lint</span><span><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg> Geo map</span><span><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg> Vector</span><span><svg class="icon" aria-hidden="true"><use href="#i-git"/></svg> Git sync</span><span><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Redis</span><span><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg> MongoDB</span><span><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Data files</span><span><svg class="icon" aria-hidden="true"><use href="#i-chart-line"/></svg> Performance</span><span><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> Users &amp; grants</span></div>
 
         <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Global search — Ctrl+Shift+F</h3>
@@ -538,6 +541,40 @@ ALTER TABLE "users" ADD COLUMN "phone" TEXT;</pre>
             </svg>
             <p class="meta">8 runs · 1 error (red) · avg 66 ms · p95 210 ms · max 210 ms — local history only.</p></div>
         </div>
+      </section>
+
+      <section class="view" id="v-v010">
+        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg> Oracle connection — erp-oracle (sample data)</h3>
+          <p>Pure-Go <code>go-ora</code> dialect: <code>"ident"</code> quoting, <code>:N</code> binds, OFFSET/FETCH paging, <code>ALL_*</code> introspection. Database field = service name (<code>FREEPDB1</code>) or <code>sid:&lt;SID&gt;</code>; owner defaults to the login user. Read-only pins one connection under <code>SET TRANSACTION READ ONLY</code>; TLS required = TCPS + wallet directory, preferred connects plain.</p>
+          <div class="gridwrap"><table><thead><tr><th>Table (owner ERP)</th><th>Rows (estimate)</th><th>Columns</th></tr></thead><tbody>
+          <tr><td><b>EMPLOYEES</b></td><td class="num">1,204</td><td>EMPLOYEE_ID NUMBER(10) PK · NAME VARCHAR2(100) · HIRED DATE</td></tr>
+          <tr><td><b>ORDERS</b></td><td class="num">48,291</td><td>ORDER_ID NUMBER(19) PK · TOTAL NUMBER(12,2) · STATUS VARCHAR2(20)</td></tr>
+          </tbody></table></div>
+          <pre class="sql" style="margin-top:10px">SELECT "ORDER_ID", "TOTAL" FROM "ERP"."ORDERS"
+WHERE UPPER("STATUS") LIKE UPPER(:1) ESCAPE '\'
+ORDER BY "ORDER_ID" OFFSET :2 ROWS FETCH NEXT :3 ROWS ONLY</pre>
+          <p class="meta" style="margin-top:8px">Sample only. Empty string is NULL in Oracle; EXPLAIN writes PLAN_TABLE (refused on read-only).</p></div>
+
+        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Read-replica routing — easyzay-prod (sample data)</h3>
+          <p>Reads run on the first reachable replica (forced read-only); writes, DDL, import, restore and backup stay on the primary. <span class="pill driver">reads → easyzay-replica</span></p>
+          <div class="gridwrap"><table><thead><tr><th>Operation</th><th>Ran on</th><th>Note</th></tr></thead><tbody>
+          <tr><td>Grid page + search (orders)</td><td><span class="pill driver">replica</span></td><td>50 rows · 12 ms</td></tr>
+          <tr><td>SELECT in SQL Runner</td><td><span class="pill driver">replica</span></td><td>Result pill shows the replica name</td></tr>
+          <tr><td>UPDATE (safe editing)</td><td><b>primary</b></td><td>Preview → confirm → transaction, as always</td></tr>
+          <tr><td>Export CSV</td><td><span class="pill driver">replica</span></td><td>Replica down? Falls back to primary with a notice</td></tr>
+          </tbody></table></div>
+          <p class="meta" style="margin-top:8px">Replication lag is the operator's — a replica can be behind. CLI stays primary-only. (Sample)</p></div>
+
+        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Cross-database — Explore (sample data)</h3>
+          <p>Attach extra SQLite files (always read-only) for schema-qualified queries, or hash-join a table/SELECT from two profiles in memory (cap 10,000/side default; over-cap is an error, never a partial join).</p>
+          <pre class="sql">SELECT o.id, u.name FROM main.orders o
+JOIN aux.users u ON u.id = o.user_id  -- aux = archive-2025.db, read-only</pre>
+          <div class="gridwrap" style="margin-top:10px"><table><thead><tr><th>left.id</th><th>left.name</th><th>right.id</th><th>right.total</th></tr></thead><tbody>
+          <tr><td class="num">10</td><td>Aye Chan</td><td class="num">10</td><td class="num">152,000</td></tr>
+          <tr><td class="num">20</td><td>Bo Bo</td><td class="num">20</td><td class="num">98,500</td></tr>
+          </tbody></table></div>
+          <div class="toolbar" style="margin:10px 0 0"><button class="btn primary">Run federated join</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export CSV</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export JSON</button>
+          <span class="meta">Left 12,408 rows · right 9,870 rows · inner join on id · sample</span></div></div>
       </section>
 
       <section class="view" id="v-empty">

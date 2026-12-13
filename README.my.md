@@ -10,7 +10,7 @@
 
 [User Guide (English)](docs/USER_GUIDE.md) · [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) · [Changelog](CHANGELOG.md)
 
-SQLite, MySQL, PostgreSQL နဲ့ SQL Server အတွက် မြန်ပြီး default အနေနဲ့
+SQLite, MySQL, PostgreSQL, SQL Server နဲ့ Oracle အတွက် မြန်ပြီး default အနေနဲ့
 လုံခြုံအောင် တည်ဆောက်ထားတဲ့ **local database quick-browser** ပါ။
 Redis နဲ့ MongoDB အတွက် သီးသန့် browser တွေအပြင် Parquet/CSV/JSON
 data file တွေကို query လုပ်နိုင်တဲ့ mode လည်း ပါပါတယ်။ **Go + Wails v2**
@@ -19,7 +19,12 @@ pure-Go `dbqb` command-line companion လည်း ပါဝင်ပါတယ�
 အသုံးပြုဖို့ ရည်ရွယ်ထားတာပါ — database ဖွင့်၊ table တွေကြည့်၊ query
 တစ်ခု run၊ ပြီးရင် ထွက်။ DBeaver clone မဟုတ်ပါဘူး။
 
-> **အခြေအနေ: v0.9.0 ထုတ်ပြီးပါပြီ — Phase 11 hardening.** v0.9.0 သည်
+> **အခြေအနေ: v0.9.0 ထုတ်ပြီးပါပြီ; v0.10 Group A က main ပေါ်မှာ
+> ရှိပါတယ် (မထုတ်ရသေးပါ)။** Group A မှာ **Oracle** dialect
+> (pure-Go `go-ora`)၊ **read-replica routing** (read တွေကို link
+> ထားတဲ့ replica ဆီ၊ write တွေကို primary ဆီ၊ badge + fallback
+> notice နဲ့) နဲ့ **cross-database** read များ (SQLite ATTACH +
+> federated in-memory join) ပါဝင်ပါတယ်။ v0.9.0 သည်
 > stability, security & reliability release ဖြစ်ပါတယ် — schema
 > snapshot / versioning၊ advanced query workspace၊ monitoring +
 > health score၊ CI မှာ database version ၁၂ မျိုးစစ်တဲ့ compatibility
@@ -104,7 +109,7 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 | **Redis** | Explore ထဲက သီးသန့် browser: type/TTL ပါတဲ့ SCAN page များ၊ cap ထားတဲ့ string/hash/list/set/zset value များ၊ confirm လုပ်ပြီးမှ set/delete/TTL | read-only profile မှာ mutation ငြင်းပါတယ် + confirm + audit log | SQL session မရှိ၊ grid/SQL tab မရှိ၊ SSH tunnel မရှိ; TLS က mode `required` ဖြစ်မှသာ; Redis 7 မှာ live စမ်းပြီးသား |
 | **MongoDB** | Explore ထဲက သီးသန့် browser: collection များ + estimated count များ၊ extended-JSON find (cap 200), confirm လုပ်ပြီးမှ insert/update/delete | Redis နဲ့ အတူတူပါပဲ | SQL session မရှိ၊ SSH tunnel မရှိ; TLS က `required` ဖြစ်မှသာ; authSource = database သို့မဟုတ် `admin`; MongoDB 8 မှာ live စမ်းပြီးသား |
 | **Data file များ** (Parquet / CSV / JSON) | File ဖွင့်လိုက်ရင် temporary read-only SQLite profile ထဲ import လုပ်ပြီး grid + SQL ပုံမှန်အတိုင်း သုံးနိုင်ပါတယ် | Temporary profile က read-only ပါ | ဒါက import ပါ (cap 500,000 rows, truncation ကို အစီရင်ခံပါတယ်)၊ native DuckDB **မဟုတ်ပါ** — DuckDB ရဲ့ Go driver က CGO လိုပြီး ဒီ build က pure Go ပါ; temp file တွေကို OS cleanup အတွက် ထားခဲ့ပါတယ် |
-| Oracle | — | — | **Roadmap, ရွှေ့ဆိုင်းထားပါတယ်:** `go-ora` က pure Go ဖြစ်ပေမယ့် introspection/paging/read-only ကို စမ်းသပ်ဖို့ Oracle server ဒီမှာ မရှိပါ၊ မစမ်းရသေးတဲ့ dialect က safety story ကို ပျက်စီးစေပါလိမ့်မယ် |
+| **Oracle** | SQL dialect မှတစ်ဆင့် grid, SQL, editing, designer (`"ident"` quoting, `:N` bind များ, OFFSET/FETCH, `ALL_*` introspection, owner = schema field သို့မဟုတ် login user, service name သို့မဟုတ် `sid:<SID>`), SSH tunnel | UI + backend layer များ၊ အပိုအနေနဲ့ pinned single connection ပေါ်မှာ `SET TRANSACTION READ ONLY` — Oracle မှာ session read-only switch မရှိပါ၊ ဒါကြောင့် SELECT-only user က hard guarantee အဖြစ် ဆက်ရှိနေပါတယ် | Pure-Go `go-ora`; TLS `required` = wallet directory နဲ့ TCPS, `preferred` က plain ချိတ်ပါတယ် (try-then-fallback မရှိပါ); EXPLAIN က `PLAN_TABLE` ကို ရေးပါတယ် (read-only မှာ ငြင်းပါတယ်); backup `DROP … IF EXISTS` က 23ai+ လိုပါတယ်; Oracle မှာ empty string က NULL ပါ; CI မှာ Oracle Free 23ai နဲ့ live စမ်းထားပါတယ် |
 | DuckDB (native) | — | — | **Roadmap, ရွှေ့ဆိုင်းထားပါတယ်:** CGO လိုအပ်ပါတယ်; အထက်က file-query mode က အစားထိုးပါ |
 
 <a id="features"></a>
@@ -117,8 +122,8 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 
 - **Connection profile များ** — SQLite file များ (native picker သို့မဟုတ်
   `.db` file ကို window ပေါ် drag & drop), MySQL, PostgreSQL, SQL Server,
-  Redis နဲ့ MongoDB (host/port/database/user၊ driver အလိုက် default port
-  3306/5432/1433/6379/27017၊ PG/SQL Server schema၊ TLS
+  Oracle, Redis နဲ့ MongoDB (host/port/database/user၊ driver အလိုက် default port
+  3306/5432/1433/1521/6379/27017၊ PG/SQL Server schema / Oracle owner၊ TLS
   disable/preferred/required + custom CA)။ Form ကို **Basic / Advanced**
   ခွဲထားပါတယ် (TLS, schema, timeout နဲ့ SSH ကို Advanced အောက်မှာ
   ခေါက်ထားပါတယ်; Redis မှာ DB-index field၊ MongoDB မှာ သူ့ database
@@ -128,7 +133,8 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   SQLite ကိုတော့ လုပ်ပါတယ်။ Test Connection က server version,
   ကြာချိန်နဲ့ read-only အခြေအနေကို အစီရင်ခံပါတယ်။
 - **Connection URL paste လုပ်ခြင်း** — `postgres://…` / `mysql://…` /
-  `sqlserver://…` က form ကို အလိုအလျောက် ဖြည့်ပေးပါတယ်; password ကို
+  `sqlserver://…` / `oracle://user:pass@host:1521/service`
+  (`?sid=`, `?schema=OWNER`, `?wallet=`) က form ကို အလိုအလျောက် ဖြည့်ပေးပါတယ်; password ကို
   server ဘက်မှာ one-time draft token နောက်ကွယ်ကနေ ထုတ်ယူပြီး UI ဆီ
   ဘယ်တော့မှ ပြန်မပို့ပါ။ `prod` hostname ဆိုရင် read-only + အနီရောင်
   label ကို အလိုအလျောက် အကြံပြုပါတယ်။
@@ -136,7 +142,7 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   (Local / Staging / Prod / custom)၊ group အလိုက် အရောင်နဲ့၊ sidebar ကို
   group အလိုက် filter လုပ်ပါ၊ profile ရဲ့ group ကို ပြင်ပြီး (suggestion
   များနဲ့) ရွှေ့ပါ။
-- **SSH tunnel** — MySQL/PostgreSQL/SQL Server ကို bastion host မှတစ်ဆင့်
+- **SSH tunnel** — MySQL/PostgreSQL/SQL Server/Oracle ကို bastion host မှတစ်ဆင့်
   (key file သို့မဟုတ် password auth၊ password က OS keyring ထဲမှာ)၊
   `~/.ssh/known_hosts` နဲ့ host-key verification (strict, သို့မဟုတ်
   accept-new TOFU; ပြောင်းသွားတဲ့ key ကို အမြဲ ငြင်းပါတယ်; Redis/MongoDB
@@ -147,6 +153,18 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   passphrase ကို OS keyring (သို့မဟုတ် encrypted-file fallback) ထဲမှာပဲ
   သိမ်းပါတယ်၊ ပြန်ပြမပေးဘဲ **Clear passphrase** နဲ့ ဖျက်လို့ရပါတယ်။
   Passphrase မပါတဲ့ key ဆိုရင် field အပို မပြပါ။
+- **Read-replica routing** — primary profile တစ်ခုကို same-driver
+  replica profile တွေနဲ့ link လုပ်ပါ (Advanced → Read replicas)။
+  Grid, search, SELECT, EXPLAIN, global search နဲ့ export တွေက
+  ပထမဆုံး ရောက်နိုင်တဲ့ replica ပေါ်မှာ run ပါတယ် (forced
+  read-only, chain မလုပ်ပါ); write, DDL, import, restore နဲ့
+  backup တွေက primary ပေါ်မှာပဲ အမြဲ run ပါတယ်။ `reads →
+  <replica>` badge နဲ့ result pill တွေက query ဘယ်မှာ run သလဲ
+  ပြပါတယ်; replica down ဖြစ်နေရင် read က primary ဆီ notice
+  နဲ့အတူ fallback လုပ်ပါတယ် (SQL error တွေကို ဘယ်တော့မှ
+  retry မလုပ်ပါ)။ Replication lag က operator ရဲ့ တာဝန်ပါ —
+  replica က နောက်ကျနေနိုင်ပါတယ်။ `dbqb` CLI က primary-only
+  အဖြစ် ဆက်ရှိနေပါတယ်။
 - **Password များ OS keyring ထဲမှာ** — Windows Credential Manager /
   macOS Keychain / Linux Secret Service၊ `app.db` ထဲမှာဖြစ်စေ plaintext
   အနေနဲ့ဖြစ်စေ ဘယ်တော့မှ မထားပါ
@@ -402,7 +420,7 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 
 ### Explore
 
-Tab တစ်ခု, section 13 ခု, တစ်ခုစီမှာ connect-first empty state,
+Tab တစ်ခု, section 14 ခု, တစ်ခုစီမှာ connect-first empty state,
 confirm-gated mutation များ, read-only disabling နဲ့ နောက်တစ်ဆင့်ပါ
 plain-language backend message များ ပါပါတယ်:
 
@@ -454,8 +472,18 @@ plain-language backend message များ ပါပါတယ်:
   ပြထားပါတယ်; တိုင်းမရတဲ့ category က n/a ဖြစ်ပြီး overall
   mean ထဲ မပါပါ၊ ဘယ်တော့မှ မှန်းမပြောပါ။
 - **Users & grants** — read-only viewer (PG role များ + grant summary,
-  MySQL user များ + `SHOW GRANTS`, SQL Server principal/permission များ;
-  SQLite က ရိုးသားစွာ n/a)။
+  MySQL user များ + `SHOW GRANTS`, SQL Server principal/permission များ,
+  Oracle user များ + table privilege များ; SQLite က ရိုးသားစွာ n/a)။
+- **Cross-database** — SQLite session တစ်ခုကို SQLite file အပိုတွေ
+  attach လုပ်ပါ (အမြဲ read-only) ပြီး schema-qualified နာမည်တွေနဲ့
+  (`aux.users`) browse/query လုပ်ပါ၊ အပိုအနေနဲ့ **federated join**:
+  profile နှစ်ခုက table သို့မဟုတ် SELECT ကို key column တွေပေါ်မှာ
+  memory ထဲ hash-join လုပ်ပါတယ် (inner/left, NULL key တွေ ဘယ်တော့မှ
+  မmatch ပါ, per-side cap default 10,000 / max 50,000 — cap ကျော်တဲ့
+  side က error ပါ၊ partial join ဘယ်တော့မှ မဟုတ်ပါ; progress +
+  cancel; CSV/JSON export)။ ဒီနေရာက အရာအားလုံး read-only ပါ;
+  federated side တွေကို profile တစ်ခုစီရဲ့ primary ကနေ fetch
+  လုပ်ပါတယ်။
 
 <a id="command-line-companion-dbqb"></a>
 
@@ -550,7 +578,12 @@ Read-only profile တစ်ခုကို **layer သုံးခု**နဲ့
    ကို run ပါတယ်။ SQL Server မှာ session read-only switch မရှိတာမို့
    အဲဒီမှာ layer 3 က best-effort သက်သက်ပါ (Availability Group များ
    အတွက် `ApplicationIntent=ReadOnly`) နဲ့ layer 1–2 က အာမခံချက်ကို
-   ထမ်းထားပါတယ် — အဲဒီမှာ မာကျောတဲ့ အာမခံချက်လိုရင် (နေရာတိုင်းမှာ
+   ထမ်းထားပါတယ်။ Oracle မှာလည်း session switch မရှိပါ:
+   read-only Oracle session တွေက connection တစ်ခုတည်းကို pin
+   လုပ်ပြီး `SET TRANSACTION READ ONLY` run ပါတယ်၊ ဒါကြောင့်
+   server ကိုယ်တိုင်က အဲဒီ transaction ထဲမှာ write တွေကို
+   ငြင်းပါတယ် (COMMIT/ROLLBACK ကို layer 2 က ငြင်းပါတယ်)။
+   အဲဒီမှာ မာကျောတဲ့ အာမခံချက်လိုရင် (နေရာတိုင်းမှာ
    defence-in-depth အဖြစ်လည်း) **SELECT-only account** နဲ့ ချိတ်ပါ၊
    database အလိုက် ဥပမာတွေကို
    [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md#18-safety-read-only-means-read-only)
@@ -865,8 +898,11 @@ window ထဲက native file/folder/save dialog များနဲ့ progress e
 (unsigned; SmartScreen/Gatekeeper warning များ မျှော်လင့်ရပါတယ်),
 desktop ပေါ်က တကယ့် OS keyring (VM မှာ Secret Service မရှိ; encrypted-file
 fallback run ခဲ့ပါတယ်), TLS-enabled server များနဲ့ TLS handshake များ,
-တကယ့် SSH host end-to-end, Oracle MySQL, Oracle driver ကိုယ်တိုင်
-(ရွှေ့ဆိုင်းထားပါတယ် — စမ်းသပ်ဖို့ server မရှိ), desktop ပေါ်မှာ
+တကယ့် SSH host end-to-end, Oracle MySQL, တကယ့် server နဲ့ Oracle
+TCPS/wallet နဲ့ SSH-to-Oracle (CI က plain Oracle Free 23ai ကို
+cover လုပ်ပါတယ်), တကယ့် MySQL/PostgreSQL replication setup နဲ့
+replica routing (unit + two-file SQLite test တွေက routing logic
+ကို cover လုပ်ပါတယ်), desktop ပေါ်မှာ
 scheduled-export အချိန်နဲ့အမျှ fire လုပ်ခြင်း, WebView ထဲက ERD PNG
 rendering, နဲ့ တကယ့် editor ထဲက Vim mode။ ဒါတွေအတွက် ပထမဆုံး
 real-machine run က စစ်ဆေးမှုပါ — ပျက်တာရှိရင် screenshot နဲ့

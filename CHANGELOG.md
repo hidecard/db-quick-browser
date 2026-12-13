@@ -12,6 +12,38 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Added
+
+- **Oracle driver** — fifth SQL dialect via pure-Go `go-ora`
+  (no Oracle client, no CGO): `ALL_*` introspection (tables/views,
+  columns, PKs, indexes, FKs), `"ident"` quoting, `:N` binds,
+  OFFSET/FETCH paging, DDL designer (identity columns, honest
+  refusals for `ON UPDATE`/`SET DEFAULT`), CSV import, SQL export
+  (single-row INSERTs, `TIMESTAMP`/`HEXTORAW` literals), EXPLAIN
+  PLAN + `DBMS_XPLAN`, reconstructed backup, performance/users
+  viewers, `oracle://` URL paste (`?sid=`, `?schema=`, `?wallet=`),
+  SSH tunnel. Service name in the Database field (`sid:<SID>` for
+  SID), owner defaults to the login user. Read-only profiles pin
+  one connection under `SET TRANSACTION READ ONLY`; TLS `required`
+  is TCPS + wallet directory, `preferred` connects plain (no
+  fallback in the driver — stated in the UI). CI live matrix gains
+  Oracle Free 23ai (`gvenzl/oracle-free:23-slim-faststart`).
+- **Read-replica routing** — a profile can link same-driver replica
+  profiles (app.db schema v10). Grid/search/SELECT/EXPLAIN/global
+  search/exports run on the first reachable replica (forced
+  read-only, no chaining); writes/DDL/import/restore/backup stay on
+  the primary. Header badge + per-result pills show where a query
+  ran; an unreachable or dying replica falls back to the primary
+  with a notice (SQL errors never retried; a mid-export failure
+  removes the partial file). CLI stays primary-only.
+- **Cross-database reads** (Explore) — attach extra SQLite files
+  to a SQLite session (always read-only) for schema-qualified
+  browsing and SELECT-only cross queries, plus a federated
+  in-memory hash join between a table/SELECT from two profiles
+  (inner/left, NULL keys never match, numeric keys compare by
+  value, per-side cap default 10,000 / max 50,000 with an honest
+  over-cap error, progress + cancel, CSV/JSON export).
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

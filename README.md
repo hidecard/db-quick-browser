@@ -12,14 +12,18 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 
 A fast, safe-by-default **local database quick-browser** for SQLite,
-MySQL, PostgreSQL and SQL Server, with standalone Redis and MongoDB
+MySQL, PostgreSQL, SQL Server and Oracle, with standalone Redis and MongoDB
 browsers and a Parquet/CSV/JSON data-file query mode — built with
 **Go + Wails v2** and a **React + TypeScript** UI (English
 interface), plus a pure-Go `dbqb` command-line companion. Made for
 daily quick use: open a database, browse tables, run a query, get
 out. Not a DBeaver clone.
 
-> **Status: v0.9.0 released — Phase 11 hardening.** v0.9.0 is a
+> **Status: v0.9.0 released; v0.10 Group A on main (unreleased).**
+> Group A adds the **Oracle** dialect (pure-Go `go-ora`), **read-replica
+> routing** (reads to a linked replica, writes to the primary, badge +
+> fallback notice) and **cross-database** reads (SQLite ATTACH +
+> federated in-memory join). v0.9.0 is a
 > stability, security & reliability release: schema snapshots /
 > versioning, the advanced query workspace, monitoring + health
 > score, a 12-version database compatibility matrix in CI,
@@ -95,7 +99,7 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 | **Redis** | Standalone browser in Explore: SCAN pages with type/TTL, capped string/hash/list/set/zset values, confirmed set/delete/TTL | Mutations rejected on read-only profiles + confirm + audit log | No SQL session, no grid/SQL tabs, no SSH tunnel; TLS only when mode is `required`; verified live on Redis 7 |
 | **MongoDB** | Standalone browser in Explore: collections + estimated counts, extended-JSON find (cap 200), confirmed insert/update/delete | Same as Redis | No SQL session, no SSH tunnel; TLS only when `required`; authSource = database or `admin`; verified live on MongoDB 8 |
 | **Data files** (Parquet / CSV / JSON) | Open a file → imported into a temporary read-only SQLite profile, then grid + SQL as usual | Temporary profile is read-only | This is an import (cap 500,000 rows, truncation reported), **not** native DuckDB — DuckDB's Go driver needs CGO and this build is pure Go; temp files are left for OS cleanup |
-| Oracle | — | — | **Roadmap, deferred:** `go-ora` is pure Go, but there is no Oracle server here to verify introspection/paging/read-only against, and an unverified dialect would break the safety story |
+| **Oracle** | Grid, SQL, editing, designer via the SQL dialect (`"ident"` quoting, `:N` binds, OFFSET/FETCH, `ALL_*` introspection, owner = schema field or login user, service name or `sid:<SID>`), SSH tunnel | UI + backend layers, plus `SET TRANSACTION READ ONLY` on a pinned single connection — Oracle has no session read-only switch, so a SELECT-only user is still the hard guarantee | Pure-Go `go-ora`; TLS `required` = TCPS with an Oracle wallet directory, `preferred` connects plain (no try-then-fallback); EXPLAIN writes `PLAN_TABLE` (refused on read-only); backup `DROP … IF EXISTS` needs 23ai+; empty string is NULL in Oracle; live-tested in CI against Oracle Free 23ai |
 | DuckDB (native) | — | — | **Roadmap, deferred:** needs CGO; file-query mode above is the substitute |
 
 ## Features
@@ -104,8 +108,9 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 
 - **Connection profiles** — SQLite files (native picker or drag &
   drop a `.db` onto the window), MySQL, PostgreSQL, SQL Server,
-  Redis and MongoDB (host/port/database/user with per-driver default
-  ports 3306/5432/1433/6379/27017, PG/SQL Server schema, TLS
+  Oracle, Redis and MongoDB (host/port/database/user with per-driver default
+  ports 3306/5432/1433/1521/6379/27017, PG/SQL Server schema / Oracle
+  owner, TLS
   disable/preferred/required + custom CA). The form splits into
   **Basic / Advanced** (TLS, schema, timeouts and SSH collapsed under
   Advanced; Redis shows a DB-index field, MongoDB its database).
@@ -114,14 +119,15 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   auto-connect, local SQLite does. Test Connection reports server
   version, duration and read-only state.
 - **Connection URL paste** — `postgres://…` / `mysql://…` /
-  `sqlserver://…` auto-fills
+  `sqlserver://…` / `oracle://user:pass@host:1521/service`
+  (`?sid=`, `?schema=OWNER`, `?wallet=`) auto-fills
   the form; the password is extracted server-side behind a one-time
   draft token and never sent back to the UI. A `prod` hostname
   suggests read-only + red label automatically.
 - **Connection groups & tags** — group profiles (Local / Staging /
   Prod / custom) with a per-group color, filter the sidebar by
   group, move a profile by editing its group (with suggestions).
-- **SSH tunnel** — MySQL/PostgreSQL/SQL Server through a bastion host
+- **SSH tunnel** — MySQL/PostgreSQL/SQL Server/Oracle through a bastion host
   (key file
   or password auth, password in the OS keyring), host-key verification
   against `~/.ssh/known_hosts` (strict, or accept-new TOFU; a changed
@@ -132,6 +138,16 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   field; the passphrase is stored only in the OS keyring (or the
   encrypted-file fallback), never shown again, and removable via
   **Clear passphrase**. Unencrypted keys show no extra field.
+- **Read-replica routing** — link one or more same-driver replica
+  profiles to a primary profile (Advanced → Read replicas). Grid,
+  search, SELECTs, EXPLAIN, global search and exports run on the
+  first reachable replica (forced read-only, never chained); writes,
+  DDL, import, restore and backup always run on the primary. A
+  `reads → <replica>` badge plus per-result pills show where a query
+  ran; if the replica is down the read falls back to the primary
+  with a notice (SQL errors are never retried). Replication lag is
+  the operator's — a replica can be behind. The `dbqb` CLI stays
+  primary-only.
 - **Passwords in the OS keyring** — Windows Credential Manager /
   macOS Keychain / Linux Secret Service, never in `app.db` or
   plaintext (see [Safety](#safety-read-only-means-read-only)).
@@ -345,7 +361,7 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 
 ### Explore
 
-One tab, 13 sections, each with a connect-first empty state,
+One tab, 14 sections, each with a connect-first empty state,
 confirm-gated mutations, read-only disabling and plain-language
 backend messages with a next step:
 
@@ -393,8 +409,16 @@ backend messages with a next step:
   exact formula shown; unmeasurable categories are n/a and
   excluded from the overall mean, never guessed.
 - **Users & grants** — read-only viewer (PG roles + grant summary,
-  MySQL users + `SHOW GRANTS`, SQL Server principals/permissions;
-  SQLite honestly n/a).
+  MySQL users + `SHOW GRANTS`, SQL Server principals/permissions,
+  Oracle users + table privileges; SQLite honestly n/a).
+- **Cross-database** — attach extra SQLite files to a SQLite session
+  (always read-only) and browse/query with schema-qualified names
+  (`aux.users`), plus a **federated join**: a table or SELECT from
+  two profiles hash-joined in memory on key columns (inner/left,
+  NULL keys never match, per-side cap default 10,000 / max 50,000 —
+  a side over the cap is an error, never a partial join; progress +
+  cancel; export CSV/JSON). Everything here is read-only; federated
+  sides are fetched from each profile's primary.
 
 ## Command-line companion (`dbqb`)
 
@@ -477,7 +501,11 @@ database cannot be modified even if one layer has a bug:
    runs `SET SESSION TRANSACTION READ ONLY` before it can be used.
    SQL Server has no session read-only switch, so layer 3 there is
    best-effort only (`ApplicationIntent=ReadOnly` for Availability
-   Groups) and layers 1–2 carry the guarantee — for a hard
+   Groups) and layers 1–2 carry the guarantee. Oracle likewise has
+   no session switch: read-only Oracle sessions pin one connection
+   and run `SET TRANSACTION READ ONLY`, so the server itself refuses
+   writes in that transaction (COMMIT/ROLLBACK are rejected by
+   layer 2). For a hard
    guarantee there (and as defence-in-depth everywhere), connect
    with a **SELECT-only account**; see the
    [user guide](docs/USER_GUIDE.md#18-safety-read-only-means-read-only)
@@ -767,8 +795,11 @@ Windows/macOS packaged builds + installers on real machines
 (unsigned; SmartScreen/Gatekeeper warnings expected), a real OS
 keyring on a desktop (VM has no Secret Service; encrypted-file
 fallback ran), TLS handshakes against a TLS-enabled server, a real
-SSH host end-to-end, Oracle MySQL, the Oracle driver itself
-(deferred — no server to verify against), scheduled-export firing
+SSH host end-to-end, Oracle MySQL, Oracle TCPS/wallet and
+SSH-to-Oracle against a real server (CI covers plain Oracle Free
+23ai), replica routing against a real MySQL/PostgreSQL replication
+setup (unit + two-file SQLite tests cover the routing logic),
+scheduled-export firing
 over time on a desktop, ERD PNG rendering in WebView, and Vim mode
 in the real editor. First real-machine run is the check for these —
 please report anything that breaks with a screenshot.

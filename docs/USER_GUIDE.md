@@ -122,6 +122,7 @@ Supported drivers and default ports:
 | MySQL / MariaDB | 3306 | TLS + SSH tunnel supported |
 | PostgreSQL | 5432 | Schema field, TLS + SSH tunnel; PostGIS/pgvector tools in Explore |
 | SQL Server | 1433 | Default schema `dbo`; read-only note in [§18](#18-safety-read-only-means-read-only) |
+| Oracle | 1521 | Database field = **service name** (or `sid:<SID>`); Advanced owner field defaults to the login user; see [§3.8](#38-oracle) |
 | Redis | 6379 | Standalone browser in Explore; DB index field |
 | MongoDB | 27017 | Standalone browser in Explore; database field |
 
@@ -141,7 +142,8 @@ Steps:
 
 ### 3.2 Paste a connection URL
 
-Paste a `postgres://…`, `mysql://…` or `sqlserver://…` URL into the
+Paste a `postgres://…`, `mysql://…`, `sqlserver://…` or
+`oracle://user:pass@host:1521/service` URL into the
 URL field and the form fills itself. The password is extracted on
 the backend behind a one-time draft token and is **never sent back
 to the UI**. If the hostname contains `prod`, read-only + a red
@@ -167,11 +169,14 @@ and the SQL Server caveat: [§18](#18-safety-read-only-means-read-only).
 For MySQL/PostgreSQL/SQL Server choose TLS **disable / preferred /
 required** and optionally a custom CA file. Redis/MongoDB use TLS
 only when the mode is `required`. With an SSH tunnel, TLS-required
-MySQL still verifies against the real hostname.
+MySQL still verifies against the real hostname. **Oracle** is
+different: the pure-Go driver cannot try TCPS then fall back, so
+`preferred`/`disable` connect plain and `required` uses TCPS with
+the **wallet directory** in the CA field.
 
 ### 3.6 SSH tunnel
 
-MySQL, PostgreSQL and SQL Server can connect through a bastion host:
+MySQL, PostgreSQL, SQL Server and Oracle can connect through a bastion host:
 
 1. In **Advanced → SSH tunnel**, enable the tunnel.
 2. Enter SSH host/port/user and choose **key file** or **password**
@@ -192,6 +197,47 @@ passphrase gives a clear connection error; fix it in the profile
 and reconnect.
 
 Limits: Redis/MongoDB profiles have no SSH tunnel.
+
+### 3.8 Oracle
+
+- The **Database** field is the Oracle **service name** (for
+  example `FREEPDB1`); write `sid:<SID>` to connect by SID instead.
+- Tables are listed for one **owner** (schema): the Advanced owner
+  field, or your login user when blank. Set it to browse another
+  schema you have grants on.
+- URL paste: `oracle://user:pass@host:1521/service`, with optional
+  `?sid=ORCL`, `?schema=OWNER`, `?wallet=/path/to/wallet`.
+- Read-only Oracle profiles pin a single connection and run
+  `SET TRANSACTION READ ONLY` — the server refuses writes in that
+  transaction. There is no session-level switch, so a SELECT-only
+  user is still the hard guarantee ([§18](#18-safety-read-only-means-read-only)).
+- Honest limits: an empty string is NULL in Oracle; EXPLAIN writes
+  to `PLAN_TABLE` (so it is refused on read-only profiles and the
+  app says so); backup files use `DROP TABLE IF EXISTS … CASCADE
+  CONSTRAINTS` (23ai+) — remove those lines for older versions, and
+  prefer Data Pump for real Oracle backups; DDL commits implicitly;
+  foreign keys have no `ON UPDATE` action.
+
+### 3.9 Read replicas
+
+In **Advanced → Read replicas**, tick saved same-driver profiles to
+link as replicas of this (primary) profile. When you connect:
+
+- Grid browsing, search, SELECTs, EXPLAIN, global search and
+  exports run on the **first reachable replica** — forced
+  read-only, and replicas never chain to their own replicas.
+- Writes, DDL, import, restore and backup always run on the
+  **primary**.
+- The header shows a `reads → <replica>` badge and results carry a
+  replica pill, so you can see where a query ran.
+- If no replica is reachable — or one dies mid-read — reads fall
+  back to the primary and a notice says so. SQL errors are never
+  retried on the primary. (An export that dies mid-stream fails
+  instead of silently restarting; the partial file is removed.)
+- Replication lag is yours to manage: a replica can be behind the
+  primary, so just-written rows may not appear in reads yet.
+- Redis/MongoDB profiles cannot have replicas, and the `dbqb` CLI
+  always uses the primary.
 
 ### 3.7 Where passwords live
 
@@ -561,7 +607,7 @@ of a profile's schema:
 ![Explore](images/explore.png)
 *Sample data from the UI preview.*
 
-One tab, 13 sections. Each shows a connect-first empty state when
+One tab, 14 sections. Each shows a connect-first empty state when
 nothing is connected; mutations are confirm-gated and disabled on
 read-only profiles.
 
@@ -627,7 +673,20 @@ read-only profiles.
     are excluded from the overall score — they are never guessed.
 - **Users & grants** — read-only viewer: PostgreSQL roles + grant
   summary, MySQL users + `SHOW GRANTS`, SQL Server
-  principals/permissions. SQLite is honestly n/a.
+  principals/permissions, Oracle users + table privileges. SQLite
+  is honestly n/a.
+- **Cross-database** — with a SQLite session, **attach** extra
+  SQLite files (always read-only) under an alias and browse/query
+  with schema-qualified names (`SELECT … FROM main.orders JOIN
+  aux.users …`); detach when done. Cross queries are SELECT-only.
+  The **federated join** takes a table or SELECT from two profiles
+  (any SQL drivers), fetches each side up to the row cap (default
+  10,000, max 50,000), and hash-joins in memory on the key columns
+  (inner or left; NULL keys never match; `1` matches `1.0`). A side
+  over the cap is an error — raise the cap or filter the SELECT;
+  the app never joins a partial side silently. Progress and Cancel
+  are shown while fetching; export the result as CSV or JSON.
+  Federated sides are fetched from each profile's primary.
 - **Redis / MongoDB browsers** and **data files** — next sections.
 
 ## 13. Redis and MongoDB
@@ -976,8 +1035,10 @@ sent to a cloud.
 
 ### Does it support Oracle / native DuckDB?
 
-Not yet — both are roadmap items. Oracle needs a test server to
-verify against before shipping; DuckDB's Go driver needs CGO.
+Oracle is supported (pure-Go `go-ora` driver, live-tested in CI
+against Oracle Free 23ai) — see [§3.8](#38-oracle) for service
+name vs SID, owner, wallet TLS and the read-only model. Native
+DuckDB is still a roadmap item (its Go driver needs CGO);
 Parquet/CSV/JSON files work today via file-query mode
 ([§14](#14-data-files-parquet--csv--json)).
 

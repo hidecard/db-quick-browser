@@ -97,6 +97,7 @@ Support လုပ်တဲ့ driver တွေနဲ့ default port မျာ�
 | MySQL / MariaDB | 3306 | TLS + SSH tunnel support လုပ်ပါတယ် |
 | PostgreSQL | 5432 | Schema field၊ TLS + SSH tunnel၊ Explore မှာ PostGIS/pgvector tool တွေ ပါပါတယ် |
 | SQL Server | 1433 | Default schema က `dbo`၊ read-only မှတ်ချက်ကို [§18](#18-safety-read-only-means-read-only) မှာ ကြည့်ပါ |
+| Oracle | 1521 | Database field = **service name** (သို့မဟုတ် `sid:<SID>`)၊ Advanced owner field က default login user ပါ၊ [§3.8](#38-oracle) ကို ကြည့်ပါ |
 | Redis | 6379 | Explore ထဲက standalone browser၊ DB index field ပါပါတယ် |
 | MongoDB | 27017 | Explore ထဲက standalone browser၊ database field ပါပါတယ် |
 
@@ -113,7 +114,8 @@ Support လုပ်တဲ့ driver တွေနဲ့ default port မျာ�
 <a id="32-paste-a-connection-url"></a>
 ### 3.2 Connection URL paste လုပ်ခြင်း
 
-`postgres://…`၊ `mysql://…` ဒါမှမဟုတ် `sqlserver://…` URL ကို URL field ထဲ paste လုပ်လိုက်ရင် form က အလိုအလျောက် ဖြည့်သွားပါမယ်။ Password ကို backend ဘက်မှာ one-time draft token တစ်ခုနဲ့ ထုတ်ယူထားပြီး **UI ဆီ ဘယ်တော့မှ ပြန်မပို့ပါဘူး**။ Hostname ထဲမှာ `prod` ပါရင် read-only + အနီရောင် label ကို အလိုအလျောက် အကြံပြုပေးပါမယ် — သေချာတယ်ဆိုမှသာ ဖြုတ်ပါ။
+`postgres://…`၊ `mysql://…`၊ `sqlserver://…` ဒါမှမဟုတ်
+`oracle://user:pass@host:1521/service` URL ကို URL field ထဲ paste လုပ်လိုက်ရင် form က အလိုအလျောက် ဖြည့်သွားပါမယ်။ Password ကို backend ဘက်မှာ one-time draft token တစ်ခုနဲ့ ထုတ်ယူထားပြီး **UI ဆီ ဘယ်တော့မှ ပြန်မပို့ပါဘူး**။ Hostname ထဲမှာ `prod` ပါရင် read-only + အနီရောင် label ကို အလိုအလျောက် အကြံပြုပေးပါမယ် — သေချာတယ်ဆိုမှသာ ဖြုတ်ပါ။
 
 <a id="33-read-only-profiles"></a>
 ### 3.3 Read-only profile များ
@@ -131,12 +133,12 @@ Support လုပ်တဲ့ driver တွေနဲ့ default port မျာ�
 <a id="35-tls"></a>
 ### 3.5 TLS
 
-MySQL/PostgreSQL/SQL Server အတွက် TLS ကို **disable / preferred / required** ရွေးပြီး လိုချင်ရင် custom CA file ပေးလို့ရပါတယ်။ Redis/MongoDB ကတော့ mode က `required` ဖြစ်မှသာ TLS သုံးပါတယ်။ SSH tunnel နဲ့ ချိတ်ထားရင်တောင် TLS-required MySQL က တကယ့် hostname နဲ့ verify လုပ်နေပါသေးတယ်။
+MySQL/PostgreSQL/SQL Server အတွက် TLS ကို **disable / preferred / required** ရွေးပြီး လိုချင်ရင် custom CA file ပေးလို့ရပါတယ်။ Redis/MongoDB ကတော့ mode က `required` ဖြစ်မှသာ TLS သုံးပါတယ်။ SSH tunnel နဲ့ ချိတ်ထားရင်တောင် TLS-required MySQL က တကယ့် hostname နဲ့ verify လုပ်နေပါသေးတယ်။ **Oracle** က မတူပါ — pure-Go driver က TCPS ကို စမ်းပြီး fallback ပြန်မလုပ်နိုင်ပါ၊ ဒါကြောင့် `preferred`/`disable` က plain ချိတ်ပြီး `required` က CA field ထဲက **wallet directory** နဲ့ TCPS သုံးပါတယ်။
 
 <a id="36-ssh-tunnel"></a>
 ### 3.6 SSH tunnel
 
-MySQL၊ PostgreSQL နဲ့ SQL Server တို့ကို bastion host ကနေတစ်ဆင့် ချိတ်လို့ရပါတယ် —
+MySQL၊ PostgreSQL၊ SQL Server နဲ့ Oracle တို့ကို bastion host ကနေတစ်ဆင့် ချိတ်လို့ရပါတယ် —
 
 1. **Advanced → SSH tunnel** မှာ tunnel ကို enable လုပ်ပါ။
 2. SSH host/port/user ထည့်ပြီး **key file** ဒါမှမဟုတ် **password** auth ရွေးပါ (SSH password ကလည်း OS keyring ထဲပဲ သွားပါတယ်)။
@@ -153,6 +155,57 @@ Passphrase မပါတဲ့ key ဆိုရင် field အပို မပ�
 connect လုပ်ပါ။
 
 ကန့်သတ်ချက်များ — Redis/MongoDB profile တွေမှာ SSH tunnel မရှိပါဘူး။
+
+<a id="38-oracle"></a>
+### 3.8 Oracle
+
+- **Database** field က Oracle **service name** ပါ (ဥပမာ
+  `FREEPDB1`)၊ SID နဲ့ ချိတ်ချင်ရင် `sid:<SID>` လို့ ရေးပါ။
+- Table တွေကို **owner** (schema) တစ်ခုအတွက် စာရင်းပြပါတယ် —
+  Advanced owner field၊ သို့မဟုတ် အလွတ်ထားရင် login user ပါ။
+  Grant ရှိတဲ့ အခြား schema ကို ကြည့်ချင်ရင် သတ်မှတ်ပါ။
+- URL paste — `oracle://user:pass@host:1521/service`၊ လိုချင်ရင်
+  `?sid=ORCL`၊ `?schema=OWNER`၊ `?wallet=/path/to/wallet` ပါ။
+- Read-only Oracle profile တွေက connection တစ်ခုတည်းကို pin
+  လုပ်ပြီး `SET TRANSACTION READ ONLY` run ပါတယ် — server က
+  အဲဒီ transaction ထဲမှာ write တွေကို ငြင်းပါတယ်။
+  Session-level switch မရှိပါ၊ ဒါကြောင့် SELECT-only user က hard
+  guarantee အဖြစ် ဆက်ရှိနေပါတယ် ([§18](#18-safety-read-only-means-read-only))။
+- ရိုးသားတဲ့ ကန့်သတ်ချက်များ — Oracle မှာ empty string က NULL
+  ပါ၊ EXPLAIN က `PLAN_TABLE` ကို ရေးပါတယ် (ဒါကြောင့်
+  read-only profile မှာ ငြင်းပြီး app က ပြောပြပါတယ်)၊ backup
+  file တွေက `DROP TABLE IF EXISTS … CASCADE CONSTRAINTS`
+  (23ai+) သုံးပါတယ် — version အဟောင်းတွေအတွက် အဲဒီ line
+  တွေ ဖယ်ပါ၊ တကယ့် Oracle backup အတွက် Data Pump ကို
+  ပိုနှစ်သက်ပါ၊ DDL က implicitly commit လုပ်ပါတယ်၊ foreign
+  key တွေမှာ `ON UPDATE` action မရှိပါ။
+
+<a id="39-read-replicas"></a>
+### 3.9 Read replica များ
+
+**Advanced → Read replicas** မှာ ဒီ (primary) profile ရဲ့ replica
+အဖြစ် save လုပ်ထားတဲ့ same-driver profile တွေကို အမှန်ခြစ်ပါ။
+Connect လုပ်တဲ့အခါ —
+
+- Grid browsing, search, SELECT, EXPLAIN, global search နဲ့
+  export တွေက **ပထမဆုံး ရောက်နိုင်တဲ့ replica** ပေါ်မှာ run
+  ပါတယ် — forced read-only ဖြစ်ပြီး replica တွေက သူတို့ရဲ့
+  replica တွေဆီ ဘယ်တော့မှ chain မလုပ်ပါ။
+- Write, DDL, import, restore နဲ့ backup တွေက **primary**
+  ပေါ်မှာပဲ အမြဲ run ပါတယ်။
+- Header က `reads → <replica>` badge ပြပြီး result တွေမှာ
+  replica pill ပါပါတယ်၊ ဒါကြောင့် query ဘယ်မှာ run သလဲ
+  မြင်နိုင်ပါတယ်။
+- Replica တစ်ခုမှ မရောက်နိုင်ရင် — သို့မဟုတ် read အလယ်မှာ
+  သေသွားရင် — read တွေက primary ဆီ fallback လုပ်ပြီး notice
+  က ပြောပြပါတယ်။ SQL error တွေကို primary ပေါ်မှာ ဘယ်တော့မှ
+  retry မလုပ်ပါ။ (Export က stream အလယ်မှာ သေသွားရင် တိတ်တိတ်
+  restart မလုပ်ဘဲ fail ဖြစ်ပါတယ်၊ partial file ကို ဖယ်ပါတယ်။)
+- Replication lag က သင် စီမံရမှာပါ — replica က primary ထက်
+  နောက်ကျနေနိုင်ပါတယ်၊ ဒါကြောင့် အခုမှ ရေးလိုက်တဲ့ row တွေ
+  read တွေမှာ မပေါ်သေးနိုင်ပါ။
+- Redis/MongoDB profile တွေမှာ replica မရှိနိုင်ပါ၊ `dbqb` CLI
+  က primary ကိုပဲ အမြဲ သုံးပါတယ်။
 
 <a id="37-where-passwords-live"></a>
 ### 3.7 Password တွေ ဘယ်မှာ သိမ်းသလဲ
@@ -361,7 +414,7 @@ Schema compare အောက်က **Schema snapshots** က profile တစ်ခ�
 ![Explore](images/explore.png)
 *UI preview က sample data ပါ။*
 
-Tab တစ်ခုတည်းမှာ section ၁၃ ခု ပါပါတယ်။ ဘာမှ မချိတ်ထားရင် section တိုင်းက connect-first empty state ကို ပြပေးပါတယ်။ Mutation တွေက confirm-gated ဖြစ်ပြီး read-only profile တွေမှာ ပိတ်ထားပါတယ်။
+Tab တစ်ခုတည်းမှာ section ၁၄ ခု ပါပါတယ်။ ဘာမှ မချိတ်ထားရင် section တိုင်းက connect-first empty state ကို ပြပေးပါတယ်။ Mutation တွေက confirm-gated ဖြစ်ပြီး read-only profile တွေမှာ ပိတ်ထားပါတယ်။
 
 - **Global search** (`Ctrl+Shift+F`) — text value တစ်ခုကို table တိုင်းမှာ ရှာပါ။ View တွေကို ကျော်သွားပါတယ်။ Cap တွေက table 200 / column 50 / hit 500 ပါ။ 60s timeout နဲ့ cancel လုပ်လို့ရပါတယ်။ Hit တစ်ခုကို နှိပ်ရင် search ကို ကြိုဖြည့်ထားပြီး table ကို ဖွင့်ပေးပါမယ်။
 - **Data quality** — table အလိုက် — NULL/empty %၊ duplicate group တွေ၊ orphan foreign-key အရေအတွက်တွေ၊ email/phone pattern မကိုက်တာတွေ (sample ယူထားပြီး နည်းလမ်းကို ဖော်ပြထားပါတယ်)။ JSON/CSV export လုပ်ပါ။
@@ -375,7 +428,8 @@ Tab တစ်ခုတည်းမှာ section ၁၃ ခု ပါပါတ�
   - **Running queries**: ဒီ database မှာ လက်ရှိပြေးနေသော statement တွေ (account က မြင်ခွင့်ရှိရင် အခြား session များပါ — MySQL မှာ အခြား session အတွက် `PROCESS`၊ SQL Server မှာ `VIEW SERVER STATE` လိုပါတယ်)။ Query တစ်ခုက **long-query threshold** (default 30 စက္ကန့်; dashboard မှာတင် သို့မဟုတ် Settings → Monitoring မှာ ပြင်နိုင်) ကျော်ပြေးရင် warning banner ပြပါတယ်။
   - **Size history**: database/table size snapshot တွေကို app.db မှာ (size ပဲ၊ row data ဘယ်တော့မှ မပါ; profile တစ်ခုလျှင် နောက်ဆုံး 200) dashboard ကြည့်ချိန် — ၁၀ မိနစ်တစ်ခါအများဆုံး — နဲ့ Settings → Monitoring schedule (default နေ့စဉ်) အတိုင်း app ဖွင့်ထားစဉ် connected session များအတွက် သိမ်းပါတယ်။ Snapshot အတွက် remote profile ကို အလိုအလျောက် connect မလုပ်သလို app ပိတ်ထားချိန်မှာလည်း ဘာမှ မပြေးပါ။ Database နဲ့ table အလိုက် growth chart ကို သိမ်းထားတဲ့ snapshot တွေက ဆွဲပြပါတယ်။
   - **Health score**: category ငါးခု — connection (server connection limit ရဲ့ အချိုး), index (primary key မရှိတဲ့ table များ, usage stat ရှိရင် unused index များ), data quality (orphan foreign-key row များ, FK 20 ခုအထိ စစ်), slow query (worst average နဲ့ threshold ကျော်ပြေးနေသော query များ) နဲ့ size growth (snapshot များအကြား)။ Category တိုင်းမှာ evidence စာရင်းပါပြီး formula အတိအကျကို dashboard မှာ တစ်ချက်နှိပ်ကြည့်နိုင်ပါတယ်။ တိုင်းမရတဲ့ category က n/a ပြပြီး overall score ထဲ မပါပါ — ဘယ်တော့မှ မှန်းမပြောပါ။
-- **Users & grants** — read-only viewer ပါ — PostgreSQL role တွေ + grant summary၊ MySQL user တွေ + `SHOW GRANTS`၊ SQL Server principal/permission တွေပါ။ SQLite ကတော့ ရိုးရိုးသားသား n/a ပါ။
+- **Users & grants** — read-only viewer ပါ — PostgreSQL role တွေ + grant summary၊ MySQL user တွေ + `SHOW GRANTS`၊ SQL Server principal/permission တွေ၊ Oracle user တွေ + table privilege တွေပါ။ SQLite ကတော့ ရိုးရိုးသားသား n/a ပါ။
+- **Cross-database** — SQLite session နဲ့ SQLite file အပိုတွေကို **attach** လုပ်ပါ (အမြဲ read-only) alias တစ်ခုအောက်မှာ ထားပြီး schema-qualified နာမည်တွေနဲ့ browse/query လုပ်ပါ (`SELECT … FROM main.orders JOIN aux.users …`)၊ ပြီးရင် detach လုပ်ပါ။ Cross query တွေက SELECT-only ပါ။ **Federated join** က profile နှစ်ခုက table သို့မဟုတ် SELECT ကို ယူပြီး side တစ်ခုစီကို row cap အထိ (default 10,000၊ max 50,000) fetch လုပ်ကာ key column တွေပေါ်မှာ memory ထဲ hash-join လုပ်ပါတယ် (inner သို့မဟုတ် left၊ NULL key တွေ ဘယ်တော့မှ မmatch ပါ၊ `1` က `1.0` နဲ့ match ဖြစ်ပါတယ်)။ Cap ကျော်တဲ့ side က error ပါ — cap ကို မြှင့်ပါ သို့မဟုတ် SELECT ကို filter လုပ်ပါ၊ app က partial side ကို တိတ်တိတ် ဘယ်တော့မှ join မလုပ်ပါ။ Fetch လုပ်နေစဉ် progress နဲ့ Cancel ပြပါတယ်၊ result ကို CSV သို့မဟုတ် JSON အဖြစ် export လုပ်ပါ။ Federated side တွေကို profile တစ်ခုစီရဲ့ primary ကနေ fetch လုပ်ပါတယ်။
 - **Redis / MongoDB browser များ** နှင့် **data file များ** — နောက် section တွေမှာ ကြည့်ပါ။
 
 <a id="13-redis-and-mongodb"></a>
@@ -646,7 +700,7 @@ Profile၊ history၊ audit log၊ settings၊ schedule နဲ့ bookmark တ�
 <a id="does-it-support-oracle--native-duckdb"></a>
 ### Oracle / native DuckDB ကို support လုပ်သလား။
 
-အခုထိ မလုပ်သေးပါဘူး — နှစ်ခုလုံးက roadmap item တွေပါ။ Oracle က ship မလုပ်ခင် verify လုပ်ဖို့ test server တစ်ခု လိုပါတယ်။ DuckDB ရဲ့ Go driver က CGO လိုပါတယ်။ Parquet/CSV/JSON file တွေကတော့ file-query mode နဲ့ ဒီနေ့ အလုပ်လုပ်နေပါပြီ ([§14](#14-data-files-parquet--csv--json))။
+Oracle ကို support လုပ်ပါတယ် (pure-Go `go-ora` driver၊ CI မှာ Oracle Free 23ai နဲ့ live စမ်းထားပါတယ်) — service name နဲ့ SID၊ owner၊ wallet TLS နဲ့ read-only model အတွက် [§3.8](#38-oracle) ကို ကြည့်ပါ။ Native DuckDB က roadmap item အဖြစ် ဆက်ရှိနေပါတယ် (သူ့ Go driver က CGO လိုပါတယ်)၊ Parquet/CSV/JSON file တွေကတော့ file-query mode နဲ့ ဒီနေ့ အလုပ်လုပ်နေပါပြီ ([§14](#14-data-files-parquet--csv--json))။
 
 <a id="20-glossary"></a>
 ## 20. ဝေါဟာရ ရှင်းလင်းချက်
