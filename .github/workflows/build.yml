@@ -216,7 +216,7 @@ jobs:
                 -e MARIADB_DATABASE=dbqb_test -e MARIADB_USER=dbqb \
                 -e MARIADB_PASSWORD=dbqb-pass "$IMAGE"
               check() { docker exec dbqb-matrix sh -c \
-                'mysqladmin ping -h127.0.0.1 -uroot -pDbqbRoot123 >/dev/null 2>&1 || mariadb-admin ping -h127.0.0.1 -uroot -pDbqbRoot123 >/dev/null 2>&1'; }
+                'mysqladmin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1 || mariadb-admin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1'; }
               ;;
             redis)
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
