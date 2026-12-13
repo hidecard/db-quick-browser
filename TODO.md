@@ -420,6 +420,15 @@ here), not when the code merely exists. Released as v0.9.0 on
       persistence, app-level export/fake/theme flow with samples
 - [x] Docs EN+MY (README + user guide + PLUGINS), CHANGELOG
       Unreleased, ui-preview plugin-manager sample
+- [x] CI evidence: first push f76bf65 — Build + CodeQL green,
+      Security failed only on gosec G115 (int->byte in faker
+      pattern rendering), fixed in 4c935c8 (full gosec clean
+      locally); second push — Security + CodeQL green, Build Test +
+      live primary + all 13 live-matrix jobs (incl. Oracle Free
+      23ai) + Windows/Ubuntu builds green, macOS .dmg step failed
+      (same code built green on the previous head; retrying via
+      this docs commit — result recorded in the batch report).
+      Pages workflow untouched (owner enable still pending)
 - [ ] Real Wails window check of the plugin manager / pickers /
       theme application on a desktop machine; open-folder file
       manager behaviour per OS
