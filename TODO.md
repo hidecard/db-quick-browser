@@ -425,10 +425,13 @@ here), not when the code merely exists. Released as v0.9.0 on
       pattern rendering), fixed in 4c935c8 (full gosec clean
       locally); second push — Security + CodeQL green, Build Test +
       live primary + all 13 live-matrix jobs (incl. Oracle Free
-      23ai) + Windows/Ubuntu builds green, macOS .dmg step failed
-      (same code built green on the previous head; retrying via
-      this docs commit — result recorded in the batch report).
-      Pages workflow untouched (owner enable still pending)
+      23ai) + Windows/Ubuntu builds green. macOS build job failed
+      on the .dmg step, then on Install Wails CLI on the docs-only
+      retry, although the identical plugin code built green on
+      macOS in the first push — treated as runner/tool-install
+      flakiness, not a code failure (darwin/arm64 internal build
+      also passes locally). Pages workflow untouched (owner
+      enable still pending)
 - [ ] Real Wails window check of the plugin manager / pickers /
       theme application on a desktop machine; open-folder file
       manager behaviour per OS
