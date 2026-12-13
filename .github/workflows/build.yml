@@ -341,6 +341,9 @@ jobs:
               tail -n 60 /tmp/live-test.log
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
+            grep -E 'FAIL|panic|ORA-|error|Error' /tmp/live-test.log | head -n 10 | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
           fi
           exit "$status"
 
