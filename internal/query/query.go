@@ -308,13 +308,21 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 		strings.Contains(strings.ToUpper(trimmed), "RETURNING")
 	if returnsRows {
 		rows, err := db.QueryContext(ctx, trimmed)
-		if err != nil && readOnly && d.Name() == "oracle" &&
-			strings.Contains(err.Error(), "ORA-01466") {
-			// Table definition changed after the read-only
-			// snapshot: restart it and retry once.
-			if rerr := drivers.RefreshReadOnly(ctx, db, d); rerr == nil {
-				rows, err = db.QueryContext(ctx, trimmed)
+		// ORA-01466: table definition changed after the
+		// read-only snapshot (DDL/stats racing the snapshot).
+		// Restart the snapshot and retry a few times with a
+		// short pause so the new definition settles.
+		for attempt := 0; err != nil && readOnly &&
+			d.Name() == "oracle" && attempt < 3 &&
+			strings.Contains(err.Error(), "ORA-01466"); attempt++ {
+			select {
+			case <-ctx.Done():
+			case <-time.After(time.Second):
 			}
+			if rerr := drivers.RefreshReadOnly(ctx, db, d); rerr != nil {
+				break
+			}
+			rows, err = db.QueryContext(ctx, trimmed)
 		}
 		if err != nil {
 			return result, wrapExecError(ctx, err)
