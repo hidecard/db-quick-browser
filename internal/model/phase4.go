@@ -30,7 +30,7 @@ type StatementResult struct {
 // settings table). PinnedTables/RecentTables hold "profileID:table"
 // strings managed by the frontend; the backend only persists them.
 type Settings struct {
-	Theme               string   `json:"theme"` // system | dark | light
+	Theme               string   `json:"theme"` // system|dark|light|dracula|nord|solarized-*|plugin:<id>
 	DefaultPageSize     int      `json:"defaultPageSize"`
 	QueryTimeoutSec     int      `json:"queryTimeoutSec"`
 	ResultCap           int      `json:"resultCap"`
@@ -78,7 +78,14 @@ func NormalizeSettings(s Settings) Settings {
 	switch s.Theme {
 	case "system", "dark", "light", "dracula", "nord", "solarized-dark", "solarized-light":
 	default:
-		s.Theme = d.Theme
+		// Plugin themes persist as "plugin:<id>" (id charset mirrors
+		// internal/plugin). Whether that plugin is still installed
+		// and enabled is checked where the theme is applied; a
+		// missing/disabled plugin theme falls back for display
+		// without erasing the saved choice.
+		if !validPluginTheme(s.Theme) {
+			s.Theme = d.Theme
+		}
 	}
 	if s.DefaultPageSize <= 0 {
 		s.DefaultPageSize = d.DefaultPageSize
@@ -148,13 +155,14 @@ type QueryTab struct {
 // ExportRequest describes one streaming export job. Scope is "page"
 // (the PageRequest page as-is), "filtered" (every row matching the
 // PageRequest search/filters/sort, streamed in chunks) or "query"
-// (req.SQL, SELECT only, streamed). Format is csv|json|ndjson|sql|xlsx; the SQL
+// (req.SQL, SELECT only, streamed). Format is csv|json|ndjson|sql|xlsx or
+// "plugin:<id>" for an enabled exporter plugin; the SQL
 // format inserts into Table (or Page.Table, or "query_result").
 // FilePath may be empty in the desktop window, in which case a native
 // save dialog asks for it; JobID keys progress events and CancelJob.
 type ExportRequest struct {
 	JobID    string      `json:"jobId"`
-	Format   string      `json:"format"` // csv | json | ndjson | sql | xlsx
+	Format   string      `json:"format"` // csv|json|ndjson|sql|xlsx|plugin:<id>
 	Scope    string      `json:"scope"`  // page | filtered | query
 	Table    string      `json:"table"`
 	Page     PageRequest `json:"page"`
@@ -212,4 +220,22 @@ type BackupResult struct {
 	Tables   int    `json:"tables"`
 	Rows     int64  `json:"rows"`
 	Bytes    int64  `json:"bytes"`
+}
+
+// validPluginTheme reports whether theme is "plugin:<id>" with a
+// plugin-id-shaped suffix (lowercase letters, digits, hyphens).
+func validPluginTheme(theme string) bool {
+	const prefix = "plugin:"
+	if len(theme) <= len(prefix)+1 || theme[:len(prefix)] != prefix {
+		return false
+	}
+	for i, r := range theme[len(prefix):] {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+		case r == '-' && i > 0:
+		default:
+			return false
+		}
+	}
+	return len(theme)-len(prefix) <= 64
 }

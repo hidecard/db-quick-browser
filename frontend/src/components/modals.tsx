@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import {
   api, errorMessage, onProgress,
   type BackupResult, type ColumnStats, type ExportRequest, type ExportResult,
-  type PageRequest, type ProgressEvent, type Settings,
+  type PageRequest, type PluginInfo, type ProgressEvent, type Settings,
 } from '../lib/api';
 import { copyText } from './editing';
 import { useFocusTrap } from '../lib/focusTrap';
@@ -80,7 +80,23 @@ export function ExportModal({
   const [progress, setProgress] = useState<ProgressEvent | null>(null);
   const [result, setResult] = useState<ExportResult | null>(null);
   const [error, setError] = useState('');
+  const [exporterPlugins, setExporterPlugins] = useState<PluginInfo[]>([]);
   const jobRef = useRef('');
+
+  // Enabled exporter plugins join the format list; disabled ones
+  // disappear (the backend also refuses them).
+  useEffect(() => {
+    let alive = true;
+    void api.ListPlugins()
+      .then((list) => {
+        if (alive) {
+          setExporterPlugins((list.plugins ?? [])
+            .filter((p) => p.type === 'exporter' && p.enabled && !p.error));
+        }
+      })
+      .catch(() => { /* built-in formats still work */ });
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => onProgress('export:progress', (e) => {
     if (e.jobId === jobRef.current) setProgress(e);
@@ -144,6 +160,11 @@ export function ExportModal({
             <option value="json">JSON (array)</option>
             <option value="ndjson">JSON Lines (.ndjson)</option>
             <option value="sql">SQL INSERT</option>
+            {exporterPlugins.map((p) => (
+              <option key={p.id} value={`plugin:${p.id}`}>
+                {p.name} (.{p.extension}) — plugin
+              </option>
+            ))}
           </select>
         </div>
         <div className="field">
@@ -158,10 +179,10 @@ export function ExportModal({
       {scope === 'query' && ctx.sql && <pre className="stmt-sql block">{ctx.sql}</pre>}
       <div className="field">
         <label htmlFor="fld-modals-3">File path (blank = backend save dialog / default location)</label>
-        <input id="fld-modals-3" value={filePath} disabled={running} placeholder={`~/Downloads/export.${format}`} spellCheck={false}
+        <input id="fld-modals-3" value={filePath} disabled={running} placeholder={`~/Downloads/export.${exporterPlugins.find((p) => format === `plugin:${p.id}`)?.extension ?? format}`} spellCheck={false}
           onChange={(e) => setFilePath(e.target.value)} />
       </div>
-      <p className="hint">Streaming export — rows are written by the backend, not loaded into the UI. CSV cells starting with = + - @ are escaped.</p>
+      <p className="hint">Streaming export — rows are written by the backend, not loaded into the UI. CSV cells starting with = + - @ are escaped. Plugin exporters are declarative templates; values are escaped for their format.</p>
       {(running || progress) && <ProgressBar progress={progress} />}
     </ModalShell>
   );
@@ -359,6 +380,7 @@ export function ColumnStatsPopover({
 
 export function SettingsModal({
   settings, isProd, onSave, onClose, aiSection, updateSection,
+  pluginThemes, pluginSection,
 }: {
   settings: Settings;
   isProd: boolean;
@@ -368,6 +390,10 @@ export function SettingsModal({
   aiSection?: React.ReactNode;
   /** Phase 7 About/update check (injected to avoid import cycle). */
   updateSection?: React.ReactNode;
+  /** Enabled theme plugins for the theme picker. */
+  pluginThemes?: PluginInfo[];
+  /** Plugin manager (own actions; injected to avoid import cycle). */
+  pluginSection?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<Settings>({ ...settings });
   const [query, setQuery] = useState('');
@@ -407,6 +433,15 @@ export function SettingsModal({
             <option value="nord">Nord</option>
             <option value="solarized-dark">Solarized Dark</option>
             <option value="solarized-light">Solarized Light</option>
+            {(pluginThemes ?? []).map((p) => (
+              <option key={p.id} value={`plugin:${p.id}`}>{p.name} — plugin</option>
+            ))}
+            {draft.theme.startsWith('plugin:')
+              && !(pluginThemes ?? []).some((p) => draft.theme === `plugin:${p.id}`) && (
+              <option value={draft.theme}>
+                {draft.theme.slice('plugin:'.length)} — plugin (disabled or removed)
+              </option>
+            )}
           </select>
         </div>
         )}
@@ -503,7 +538,7 @@ export function SettingsModal({
         <span className="meta">Normal/insert/visual modes via CodeMirror Vim; Ctrl+Enter still runs</span>
       </label>
       )}
-      {q && !['theme','page','timeout','cap','font','delete','update','vim','appearance','query','editor','safety','monitoring','long','snapshot','health','performance']
+      {q && !['theme','page','timeout','cap','font','delete','update','vim','appearance','query','editor','safety','monitoring','long','snapshot','health','performance','plugin','exporter','faker']
         .some((k) => k.includes(q) || q.includes(k)) && (
         <p className="hint">No settings match “{query}” — try “theme”, “timeout” or “vim”.</p>
       )}
@@ -511,6 +546,7 @@ export function SettingsModal({
         History and saved queries are stored locally only (app.db on this machine).
         Avoid pasting secrets into SQL — history keeps what you ran.
       </p>
+      {show('plugins exporter faker theme install') && pluginSection}
       {aiSection}
       {updateSection}
     </ModalShell>

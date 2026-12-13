@@ -74,9 +74,13 @@ func (a *App) PreviewFakeRows(req model.FakeRequest) (model.FakePreview, error) 
 	if err != nil {
 		return model.FakePreview{}, mapError(err)
 	}
+	locale, err := a.resolveFakerLocale(req.Locale)
+	if err != nil {
+		return model.FakePreview{}, err
+	}
 	ctx, cancel := s.queryContext()
 	defer cancel()
-	preview, err := fakedata.Preview(ctx, s.db, s.dialect, detail, req)
+	preview, err := fakedata.PreviewWithLocale(ctx, s.db, s.dialect, detail, req, locale)
 	if err != nil {
 		return model.FakePreview{}, jobError(ctx, err)
 	}
@@ -118,8 +122,12 @@ func (a *App) GenerateFakeRows(req model.FakeRequest) (model.FakeResult, error) 
 		runtime.EventsEmit(a.ctx, "fake:progress",
 			map[string]any{"done": done, "total": total})
 	}
-	result, err := fakedata.Generate(ctx, s.db, s.dialect, detail, req,
-		s.profile.ReadOnly, progress)
+	locale, err := a.resolveFakerLocale(req.Locale)
+	if err != nil {
+		return model.FakeResult{}, err
+	}
+	result, err := fakedata.GenerateWithLocale(ctx, s.db, s.dialect, detail, req,
+		s.profile.ReadOnly, progress, locale)
 	if err != nil {
 		return model.FakeResult{}, jobError(ctx, err)
 	}

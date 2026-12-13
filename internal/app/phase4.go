@@ -13,7 +13,10 @@ import (
 	"dbquickbrowser/internal/codegen"
 	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/export"
+	"io"
+
 	"dbquickbrowser/internal/model"
+	"dbquickbrowser/internal/plugin"
 	"dbquickbrowser/internal/query"
 	"dbquickbrowser/internal/routing"
 
@@ -367,11 +370,22 @@ func (a *App) ExportData(sessionID string, req model.ExportRequest) (model.Expor
 	}
 	req.Format = strings.ToLower(strings.TrimSpace(req.Format))
 	req.Scope = strings.ToLower(strings.TrimSpace(req.Scope))
+	ext := req.Format
 	switch req.Format {
 	case "csv", "json", "ndjson", "sql", "xlsx":
 	default:
-		return model.ExportResult{}, model.NewError("invalid_export",
-			"Unknown export format: "+req.Format, "expected csv, json, ndjson, sql or xlsx", false)
+		// Exporter plugin: format is "plugin:<id>"; the file
+		// extension comes from the validated manifest.
+		if !strings.HasPrefix(req.Format, "plugin:") {
+			return model.ExportResult{}, model.NewError("invalid_export",
+				"Unknown export format: "+req.Format,
+				"expected csv, json, ndjson, sql, xlsx or plugin:<id>", false)
+		}
+		manifest, err := a.resolveExporterPlugin(req.Format)
+		if err != nil {
+			return model.ExportResult{}, err
+		}
+		ext = manifest.Exporter.Extension
 	}
 	switch req.Scope {
 	case "page", "filtered", "query":
@@ -389,10 +403,10 @@ func (a *App) ExportData(sessionID string, req model.ExportRequest) (model.Expor
 		}
 		path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
 			Title:           "Export data",
-			DefaultFilename: exportDefaultFilename(req),
+			DefaultFilename: exportDefaultFilename(req, ext),
 			Filters: []runtime.FileFilter{
-				{DisplayName: strings.ToUpper(req.Format) + " files (*." + req.Format + ")",
-					Pattern: "*." + req.Format},
+				{DisplayName: strings.ToUpper(ext) + " files (*." + ext + ")",
+					Pattern: "*." + ext},
 				{DisplayName: "All files (*.*)", Pattern: "*.*"},
 			},
 			CanCreateDirectories: true,
@@ -408,7 +422,7 @@ func (a *App) ExportData(sessionID string, req model.ExportRequest) (model.Expor
 	return a.exportToPath(s, req)
 }
 
-func exportDefaultFilename(req model.ExportRequest) string {
+func exportDefaultFilename(req model.ExportRequest, ext string) string {
 	base := req.Table
 	if base == "" {
 		base = req.Page.Table
@@ -417,7 +431,7 @@ func exportDefaultFilename(req model.ExportRequest) string {
 		base = "query-result"
 	}
 	return sanitizeFilename(base) + "-" +
-		time.Now().Format("20060102-150405") + "." + req.Format
+		time.Now().Format("20060102-150405") + "." + ext
 }
 
 func sanitizeFilename(name string) string {
@@ -462,13 +476,44 @@ func (a *App) exportToPath(s *session, req model.ExportRequest) (model.ExportRes
 		progress.emit(0, 0, false, mapped.Error())
 		return model.ExportResult{}, mapped
 	}
+	// rowStream is the shared shape of export.Stream and
+	// plugin.ExporterStream.
+	type rowStream interface {
+		WriteRow(raw []any) error
+		Close() error
+		Flush() error
+		Bytes() int64
+	}
+	var exporterManifest *plugin.Manifest
+	if strings.HasPrefix(req.Format, "plugin:") {
+		manifest, err := a.resolveExporterPlugin(req.Format)
+		if err != nil {
+			progress.emit(0, 0, false, err.Error())
+			return model.ExportResult{}, err
+		}
+		exporterManifest = &manifest
+		// Validate templates against the actual columns before
+		// creating the file (unknown {{col:…}} fails cleanly).
+		if _, err := plugin.NewExporterStream(io.Discard, manifest,
+			exportDialect, source.sqlTable, source.columns); err != nil {
+			mapped := mapError(err)
+			progress.emit(0, 0, false, mapped.Error())
+			return model.ExportResult{}, mapped
+		}
+	}
 	file, err := os.Create(req.FilePath)
 	if err != nil {
 		mapped := mapError(err)
 		progress.emit(0, 0, false, mapped.Error())
 		return model.ExportResult{}, mapped
 	}
-	stream, err := export.New(file, req.Format, exportDialect, source.sqlTable, source.columns)
+	var stream rowStream
+	if exporterManifest != nil {
+		stream, err = plugin.NewExporterStream(file, *exporterManifest,
+			exportDialect, source.sqlTable, source.columns)
+	} else {
+		stream, err = export.New(file, req.Format, exportDialect, source.sqlTable, source.columns)
+	}
 	if err != nil {
 		file.Close()
 		os.Remove(req.FilePath)

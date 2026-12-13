@@ -376,3 +376,62 @@ here), not when the code merely exists. Released as v0.9.0 on
       Source = GitHub Actions), then verify the Pages run goes
       green and https://hidecard.github.io/db-quick-browser/
       + /demo/ load; remove "pending" wording from READMEs
+
+### v0.10 Group C — declarative plugin system (this batch, final)
+
+- [x] `internal/plugin`: single-`manifest.json` plugins in
+      `plugins/` next to app.db; types exporter (header/row/footer
+      templates, `{{col:name}}`/`{{#each sep=…}}` placeholders,
+      per-format escaping XML/HTML/Markdown/SQL/JSON, typed
+      `{{valueJson}}`/`{{valueSql}}`, rowSeparator), faker (locale
+      word lists + bounded pattern DSL — no regex), theme
+      (allowlisted colour tokens, plain colours only, dark/light
+      base)
+- [x] Validation + security boundary: unknown fields/placeholders/
+      tokens rejected, size caps (manifest 256 KiB, template
+      32 KiB, zip 1 MiB/16 entries, lists 500×100), folder name =
+      manifest id, install copies only `manifest.json` atomically,
+      install-over-existing refused, zip-slip/symlink/traversal
+      rejection before any write, enable/disable persisted in
+      `plugins/state.json`; documented EN+MY in docs/PLUGINS.md /
+      docs/PLUGINS.my.md (no code exec, no network, no file access
+      beyond the manifest)
+- [x] Plugin manager UI (Settings → Plugins + Ctrl+K): list with
+      type/detail/author, enable/disable, install from folder/.zip
+      (pickers + path), remove with confirm, open plugins folder,
+      invalid manifests shown with their error; English UI, SVG
+      icons, responsive 390
+- [x] Integration: enabled exporter plugins in the export dialog
+      (`plugin:<id>` format, manifest extension, unknown-column
+      template fails before file creation), faker locales in the
+      fake-data picker (`FakeRequest.locale`, unknown/disabled/
+      ambiguous locale = clear error, unique phone/address via
+      pattern slots), theme plugins in the settings theme picker
+      (`plugin:<id>` persisted, disabled/removed falls back for
+      display without erasing the choice); disabled plugins
+      disappear from all three
+- [x] Samples in `examples/plugins/` (XML exporter, Markdown
+      exporter, Thai faker th-TH, Midnight Teal theme) + README;
+      sample validity covered by tests
+- [x] Tests: manifest validation matrix, template rendering +
+      escaping per format, unknown-column failure, faker locale
+      generation/determinism/unique patterns, theme validation,
+      zip install + traversal rejection, enable/disable
+      persistence, app-level export/fake/theme flow with samples
+- [x] Docs EN+MY (README + user guide + PLUGINS), CHANGELOG
+      Unreleased, ui-preview plugin-manager sample
+- [ ] Real Wails window check of the plugin manager / pickers /
+      theme application on a desktop machine; open-folder file
+      manager behaviour per OS
+
+### v0.10 — complete (Groups A+B+C, unreleased)
+
+- [x] Group A: Oracle dialect, read-replica routing,
+      cross-database reads (above)
+- [x] Group B: product website, GitHub Pages workflow, WASM demo
+      (above; Pages enable is owner-only, still pending)
+- [x] Group C: declarative plugin system (above)
+- [ ] Release v0.10.0 — not tagged/released in this batch; needs
+      Smith's go-ahead (version bump + tag + assets), plus the
+      owner-only Pages enable and real-machine checks listed per
+      group

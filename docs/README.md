@@ -7,6 +7,8 @@
 | [README](../README.md) | English |
 | [README (မြန်မာ)](../README.my.md) | မြန်မာ (Myanmar) |
 | [CHANGELOG](../CHANGELOG.md) | English (release history) |
+| [Plugins](PLUGINS.md) | English (declarative plugin format + security boundary) |
+| [Plugins (မြန်မာ)](PLUGINS.my.md) | မြန်မာ (Myanmar) |
 | [Packaging](PACKAGING.md) | English (package-manager manifests + owner steps) |
 | [Real-machine checklist](REAL_MACHINE_CHECKLIST.md) | English + Myanmar summary (manual release verification) |
 | [SPEC](../SPEC.md) | English (design spec) |

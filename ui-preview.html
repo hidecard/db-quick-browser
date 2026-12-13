@@ -112,7 +112,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
 <button class="dev-btn on" data-w="1280">1280 Desktop</button>
 <button class="dev-btn" data-w="768">768 Tablet / split</button>
 <button class="dev-btn" data-w="390">390 Phone</button></div>
-<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Builder / FK preview / Connections / Phase 7 / Power / Explore / Oracle + replica + cross-DB</b> (Phase 9: global search, data quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding). All numbers are sample data. The amber banner is the sample connection-lost/reconnect state. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
+<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Builder / FK preview / Connections / Phase 7 / Power / Explore / Oracle + replica + cross-DB / Plugins</b> (Phase 9: global search, data quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding). All numbers are sample data. The amber banner is the sample connection-lost/reconnect state. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
 <div class="frame-wrap"><div class="win" id="win">
   <div class="titlebar">
     <button class="burger" id="burger" aria-label="Toggle sidebar"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -132,6 +132,7 @@ pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:1
     <button class="tab" data-v="explore" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg> Explore</button>
     <button class="tab" data-v="groupc" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Snapshots + workspace</button>
     <button class="tab" data-v="v010" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg> Oracle + replica + cross-DB</button>
+    <button class="tab" data-v="plugins" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Plugins</button>
     <button class="tab" data-v="empty" role="tab">Empty state</button>
   </nav>
   <div class="body">
@@ -575,6 +576,26 @@ JOIN aux.users u ON u.id = o.user_id  -- aux = archive-2025.db, read-only</pre>
           </tbody></table></div>
           <div class="toolbar" style="margin:10px 0 0"><button class="btn primary">Run federated join</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export CSV</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export JSON</button>
           <span class="meta">Left 12,408 rows · right 9,870 rows · inner join on id · sample</span></div></div>
+      </section>
+
+      <section class="view" id="v-plugins">
+        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Plugins — Settings (sample data)</h3>
+          <p>Plugins are declarative JSON manifests only — exporter templates, faker locales and theme colours. No plugin code ever runs, and plugins get no network or file access. Sample plugins ship in <code>examples/plugins/</code>.</p>
+          <div class="toolbar" style="flex-wrap:wrap">
+            <input class="search" value="examples/plugins/markdown-exporter" aria-label="Plugin folder or zip path" style="flex:1 1 220px;min-width:0">
+            <button class="btn primary"><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Install</button>
+            <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Choose .zip…</button>
+            <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Choose folder…</button>
+            <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Open plugins folder</button>
+          </div>
+          <p class="meta">~/.config/db-quick-browser/plugins (next to app.db) · sample path</p>
+          <div class="gridwrap"><table><thead><tr><th>Plugin</th><th>Type</th><th>Detail</th><th>State</th><th></th></tr></thead><tbody>
+          <tr><td><b>XML Exporter</b> <span class="meta">v1.0.0 · by DB Quick-Browser examples</span><br><span class="meta">Exports rows as XML; values are XML-escaped.</span></td><td><span class="badge">Exporter</span></td><td>xml template · .xml files · id <code>xml-exporter</code></td><td><label><input type="checkbox" checked> Enabled</label></td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
+          <tr><td><b>Thai Faker Locale</b> <span class="meta">v1.0.0</span><br><span class="meta">Thai names, cities, phone numbers and addresses.</span></td><td><span class="badge">Faker locale</span></td><td>Thai (Thailand) · th-TH · id <code>thai-faker</code></td><td><label><input type="checkbox" checked> Enabled</label></td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
+          <tr><td><b>Midnight Teal</b> <span class="meta">v1.0.0</span><br><span class="meta">A deep-teal dark theme.</span></td><td><span class="badge">Theme</span></td><td>Dark base · 20 colour tokens · id <code>midnight-teal-theme</code></td><td><label><input type="checkbox"> Disabled</label></td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
+          <tr><td><b>broken-demo</b><br><span class="meta"><svg class="icon ic-warn" aria-hidden="true"><use href="#i-warn"/></svg> This plugin is not loaded: Plugin manifest is missing required field "name" (sample)</span></td><td>—</td><td>id <code>broken-demo</code></td><td>Not loaded</td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
+          </tbody></table></div>
+          <p class="meta" style="margin-top:8px">Enabled exporter plugins join the export dialog format list; faker locales join the fake-data locale picker; themes join Settings → Theme. Disabled plugins disappear from all three. (Sample)</p></div>
       </section>
 
       <section class="view" id="v-empty">

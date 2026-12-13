@@ -1,0 +1,15 @@
+{
+  "id": "markdown-exporter",
+  "name": "Markdown Table Exporter",
+  "version": "1.0.0",
+  "type": "exporter",
+  "author": "DB Quick-Browser examples",
+  "description": "Exports rows as a GitHub-flavoured Markdown table. Pipes and newlines in values are escaped.",
+  "exporter": {
+    "format": "markdown",
+    "extension": "md",
+    "header": "| {{#each sep=\" | \"}}{{name}}{{/each}} |\n| {{#each sep=\" | \"}}---{{/each}} |\n",
+    "row": "| {{#each sep=\" | \"}}{{value}}{{/each}} |\n",
+    "footer": ""
+  }
+}

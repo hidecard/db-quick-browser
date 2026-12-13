@@ -14,6 +14,26 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Declarative plugin system** — JSON-manifest plugins in
+  `plugins/` next to `app.db`, managed in Settings → Plugins
+  (install from folder/.zip, enable/disable persisted in
+  `plugins/state.json`, remove, open folder; invalid manifests
+  listed with their error). Three types, **no code execution, no
+  network, no file access beyond the manifest**: **exporter**
+  (header/row/footer templates with `{{col:name}}`/`{{#each}}`
+  placeholders and per-format escaping — XML/HTML/Markdown/SQL/
+  JSON variants, in the export dialog), **faker** (locale word
+  lists + bounded pattern DSL instead of regex, in the fake-data
+  locale picker; built-in stays Myanmar `my-MM`), **theme**
+  (allowlisted colour tokens over the dark/light base, in the
+  theme picker). Validation: unknown fields/placeholders/tokens
+  rejected, size caps (manifest 256 KiB, templates 32 KiB), plain
+  colours only, zip-slip/symlink/entry/size checks before install,
+  only `manifest.json` copied, install-over-existing refused.
+  Disabled plugins disappear from export/fake-data/themes.
+  Samples in `examples/plugins/` (XML + Markdown exporters, Thai
+  faker th-TH, Midnight Teal theme); format + security boundary in
+  `docs/PLUGINS.md` / `docs/PLUGINS.my.md`.
 - **Oracle driver** — fifth SQL dialect via pure-Go `go-ora`
   (no Oracle client, no CGO): `ALL_*` introspection (tables/views,
   columns, PKs, indexes, FKs), `"ident"` quoting, `:N` binds,

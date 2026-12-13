@@ -288,6 +288,7 @@ type generator struct {
 	col    model.ColumnInfo
 	plan   model.FakeColumnPlan
 	unique bool
+	locale *LocaleData // nil = built-in Myanmar
 }
 
 func (g *generator) pick(list []string) string {
@@ -295,6 +296,12 @@ func (g *generator) pick(list []string) string {
 }
 
 func (g *generator) personName() string {
+	if g.locale != nil && g.locale.NamePattern != "" {
+		return g.renderPattern(g.locale.NamePattern, -1)
+	}
+	if g.locale != nil {
+		return g.givenName() + " " + g.familyName()
+	}
 	name := g.pick(myanmarGivenNames)
 	if g.rng.IntN(3) != 0 {
 		name += " " + g.pick(myanmarNameParts)
@@ -314,9 +321,18 @@ func (g *generator) value(seq int) string {
 			v += " " + strconv.Itoa(seq+1)
 		}
 	case GenEmail:
-		first := strings.ToLower(strings.Fields(g.pick(myanmarGivenNames))[0])
-		last := strings.ToLower(g.pick(myanmarNameParts))
-		local := first + "." + last
+		first := asciiLocalPart(strings.Fields(g.givenName())[0])
+		last := asciiLocalPart(g.familyName())
+		if first == "" {
+			first = asciiLocalPart(g.pick(g.words()))
+		}
+		if first == "" {
+			first = "user"
+		}
+		local := first
+		if last != "" {
+			local += "." + last
+		}
 		if g.unique {
 			local += strconv.Itoa(seq + 1)
 		} else {
@@ -324,31 +340,46 @@ func (g *generator) value(seq int) string {
 		}
 		v = local + "@example.com"
 	case GenPhone:
-		// Myanmar mobile: 09 + 7-9 digits.
-		if g.unique {
+		if g.locale != nil && g.locale.PhonePattern != "" {
+			if g.unique {
+				v = g.renderPattern(g.locale.PhonePattern, seq)
+			} else {
+				v = g.renderPattern(g.locale.PhonePattern, -1)
+			}
+		} else if g.unique {
+			// Myanmar mobile: 09 + 9 digits.
 			v = fmt.Sprintf("09%09d", 100000000+seq)
 		} else {
 			v = fmt.Sprintf("09%08d", g.rng.IntN(100000000))
 		}
 	case GenCity:
-		v = g.pick(myanmarCities)
+		v = g.cityName()
 		if g.unique {
 			v += " " + strconv.Itoa(seq+1)
 		}
 	case GenCompany:
-		v = g.pick(companyWords) + " " + g.pick(companyKinds) + " Co., Ltd"
+		v = g.companyName()
 		if g.unique {
 			v += " " + strconv.Itoa(seq+1)
 		}
 	case GenLorem:
-		v = g.lorem()
+		if g.locale != nil && g.locale.AddressPattern != "" &&
+			strings.Contains(strings.ToLower(g.col.Name), "address") {
+			if g.unique {
+				v = g.renderPattern(g.locale.AddressPattern, seq)
+			} else {
+				v = g.renderPattern(g.locale.AddressPattern, -1)
+			}
+		} else {
+			v = g.lorem()
+		}
 	case GenText:
 		if strings.Contains(strings.ToLower(g.col.Type), "json") {
 			v = fmt.Sprintf(`{"key":%q,"value":%d}`,
-				g.pick(textWords), g.rng.IntN(10000))
+				g.pick(g.words()), g.rng.IntN(10000))
 			break
 		}
-		v = g.pick(textWords) + "-" + g.pick(textWords)
+		v = g.pick(g.words()) + "-" + g.pick(g.words())
 		if g.unique {
 			v += "-" + strconv.Itoa(seq+1)
 		} else {
@@ -437,10 +468,17 @@ func (g *generator) lorem() string {
 		words := 5 + g.rng.IntN(8)
 		ws := make([]string, words)
 		for j := range ws {
-			ws[j] = g.pick(loremWords)
+			if g.locale != nil && len(g.locale.Words) > 0 {
+				ws[j] = g.pick(g.locale.Words)
+			} else {
+				ws[j] = g.pick(loremWords)
+			}
 		}
 		sentence := strings.Join(ws, " ")
-		parts[i] = strings.ToUpper(sentence[:1]) + sentence[1:] + "."
+		if sentence != "" && sentence[0] < 0x80 {
+			sentence = strings.ToUpper(sentence[:1]) + sentence[1:]
+		}
+		parts[i] = sentence + "."
 	}
 	return strings.Join(parts, " ")
 }
@@ -470,14 +508,17 @@ func (g *generator) uuid(seq int) string {
 // the base is truncated so base+suffix fits.
 func truncateToColumn(v string, col model.ColumnInfo, unique bool, seq int) string {
 	limit := columnLength(col.Type)
-	if limit <= 0 || len(v) <= limit {
+	if limit <= 0 || len([]rune(v)) <= limit {
 		return v
 	}
+	// Rune-safe: locale names may be multibyte (varchar(n) counts
+	// characters on PostgreSQL/MySQL).
+	runes := []rune(v)
 	if unique {
 		suffix := strconv.Itoa(seq + 1)
 		if strings.HasSuffix(v, suffix) && len(suffix) < limit {
-			return v[:limit-len(suffix)] + suffix
+			return string(runes[:limit-len(suffix)]) + suffix
 		}
 	}
-	return v[:limit]
+	return string(runes[:limit])
 }

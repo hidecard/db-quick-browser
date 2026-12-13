@@ -464,7 +464,9 @@ tab; close individual tabs or keep only the latest.
 
 Export the current page, the filtered set, or a SELECT result to
 **CSV / Excel `.xlsx`** (typed cells, bold frozen header) /
-**JSON array / NDJSON / SQL INSERT**. Exports stream with progress
+**JSON array / NDJSON / SQL INSERT** — plus any enabled
+**exporter plugin** formats (see [Plugins](#15-themes-and-settings)).
+Exports stream with progress
 + cancel; partial files are removed on cancel. Spreadsheet
 formula-injection escaping is applied to CSV/Excel cells.
 
@@ -732,8 +734,10 @@ Settings has search and sections: **Appearance**, **Query &
 safety**, **Updates**, **Editor**.
 
 - **Themes**: System / Dark / Light / Dracula / Nord / Solarized
-  Dark / Solarized Light. Editor, grid and ERD follow the theme;
-  every theme passes WCAG 4.5:1 body-text contrast.
+  Dark / Solarized Light, plus enabled **theme plugins**. Editor,
+  grid and ERD follow the theme; every built-in theme passes WCAG
+  4.5:1 body-text contrast (plugin themes are the author's
+  responsibility).
 - **Query & safety**: page size, query timeout, result cap, font
   size, destructive-guard behaviour.
 - **Editor**: Vim keybindings toggle.
@@ -748,6 +752,27 @@ safety**, **Updates**, **Editor**.
   focus-visible outlines, modal focus trap, grid arrow-key
   navigation, aria labels, reduced-motion support. Shortcuts:
   [§17](#17-keyboard-shortcuts).
+
+### Plugins
+
+Settings → **Plugins** (or `Ctrl+K` → Plugins) manages declarative
+JSON-manifest plugins stored in `plugins/` next to `app.db`:
+**exporter** templates (XML/HTML/Markdown/SQL/JSON variants in the
+export dialog), **faker** locales (in the fake-data generator's
+locale picker; built-in is Myanmar `my-MM`), and **theme** colours
+(in the theme picker above). Install from a folder or `.zip`,
+enable/disable, remove, or open the plugins folder. Disabled
+plugins disappear from all three pickers; a broken manifest is
+listed with its exact error and never used.
+
+**No plugin code ever runs.** A plugin is one `manifest.json` of
+data — no scripts, no network, no file access beyond the manifest.
+Manifests are validated (size caps, known placeholders/tokens,
+plain colours only, faker patterns are a bounded DSL not regex) and
+zip installs are checked for path traversal before anything is
+copied. Samples (XML + Markdown exporters, Thai faker, Midnight
+Teal theme) are in `examples/plugins/`; the full format and
+security boundary are in [PLUGINS.md](PLUGINS.md).
 
 
 ## 16. Command line (`dbqb`)

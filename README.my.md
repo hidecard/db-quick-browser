@@ -24,8 +24,13 @@ pure-Go `dbqb` command-line companion လည်း ပါဝင်ပါတယ�
 အသုံးပြုဖို့ ရည်ရွယ်ထားတာပါ — database ဖွင့်၊ table တွေကြည့်၊ query
 တစ်ခု run၊ ပြီးရင် ထွက်။ DBeaver clone မဟုတ်ပါဘူး။
 
-> **အခြေအနေ: v0.9.0 ထုတ်ပြီးပါပြီ; v0.10 Group A က main ပေါ်မှာ
-> ရှိပါတယ် (မထုတ်ရသေးပါ)။** Group A မှာ **Oracle** dialect
+> **အခြေအနေ: v0.9.0 ထုတ်ပြီးပါပြီ; v0.10 Group A+B+C က main ပေါ်မှာ
+> ရှိပါတယ် (မထုတ်ရသေးပါ)။** Group C မှာ **declarative plugin
+> system** (exporter template များ၊ faker locale များ၊ theme
+> အရောင်များ — JSON manifest သက်သက်၊ code မ run ပါ) ပါဝင်ပါတယ်။
+> Group B မှာ product website + WASM web demo (`website/`၊ GitHub
+> Pages deploy က owner enable လုပ်ဖို့ စောင့်နေပါတယ်) ပါဝင်ပါတယ်။
+> Group A မှာ **Oracle** dialect
 > (pure-Go `go-ora`)၊ **read-replica routing** (read တွေကို link
 > ထားတဲ့ replica ဆီ၊ write တွေကို primary ဆီ၊ badge + fallback
 > notice နဲ့) နဲ့ **cross-database** read များ (SQLite ATTACH +
@@ -420,6 +425,28 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   entry chunk 189 kB)။
 - **Browser mock** — Wails အပြင်မှာ (`npm run dev`) UI က design preview
   အတွက် in-memory sample data နဲ့ run ပါတယ်။
+
+### Plugins (declarative၊ code မရှိ)
+
+- **JSON-manifest plugin များ** ကို `app.db` ဘေးရှိ `plugins/`
+  ထဲမှာ ထားပြီး Settings → Plugins မှာ စီမံသည် (folder/.zip မှ
+  install၊ enable/disable၊ remove၊ open folder; မမှန်သော manifest
+  များကို error နှင့်အတူ ပြသည်)။ အမျိုးအစား သုံးမျိုး —
+  **exporter** (`{{col:name}}` / `{{#each}}` placeholder ပါသော
+  header/row/footer template များ၊ တန်ဖိုးများကို format အလိုက်
+  escape လုပ်သည် — XML/HTML/Markdown/SQL/JSON variant များ)၊
+  **faker** (locale စကားလုံးစာရင်းများ + bounded pattern DSL၊
+  regex မရှိ)၊ **theme** (dark/light base အပေါ် allowlist ထဲက
+  အရောင် token များ)။ Disable လုပ်ထားသော plugin များသည် export
+  menu၊ fake-data locale များနှင့် theme picker မှ ပျောက်သွားသည်။
+- **လုံခြုံရေး နယ်နိမိတ်** — code execution မရှိ၊ network မရှိ၊
+  manifest မှလွဲ၍ ဖိုင် ဖတ်ခွင့်မရှိ၊ အရွယ်အစား ကန့်သတ်ချက်များ၊
+  မသိသော field/placeholder ပယ်ချခြင်း၊ install တွင် zip-slip/
+  symlink ကာကွယ်မှု၊ `manifest.json` ကိုသာ ကူးယူခြင်း။ Format
+  အပြည့်အစုံ + နယ်နိမိတ် — [docs/PLUGINS.my.md](docs/PLUGINS.my.md) /
+  [English](docs/PLUGINS.md); နမူနာများ (XML + Markdown exporter၊
+  Thai faker၊ Midnight Teal theme) ကို
+  [examples/plugins/](examples/plugins/) တွင် ထားသည်။
 
 <a id="explore"></a>
 
@@ -847,8 +874,10 @@ docs/images/             Screenshots (UI preview, sample data)
 Build environment မှာ စမ်းသပ်အတည်ပြုထားပါတယ် (Go 1.27.5, Node 24):
 
 - `gofmt` / `go vet ./...` — clean ဖြစ်ပါတယ်။
-- `go test ./...` — **package 27 ခုမှာ top-level test 211 ခု pass,
-  failure 0 ခု** (quality batch နောက်ဆုံး စစ်ဆေးမှု), recovery
+- `go test ./...` — **test ပါသော package 33 ခုလုံး pass,
+  failure 0 ခု** (v0.10 Group C နောက်ဆုံး စစ်ဆေးမှု; server မရှိပါက
+  env-gated live test များ skip သည်), plugin manifest/template/
+  zip-traversal/enable-disable test များအပါအဝင် recovery
   classification/backoff, app.db backup/corruption-restore, session
   persist/restore နဲ့ reconnect test များ အပါအဝင်, အပြင် Phase 1–9
   coverage အပြည့်အစုံ (safe-editing transaction များ, dialect အလိုက်

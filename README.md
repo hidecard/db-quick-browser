@@ -24,7 +24,9 @@ interface), plus a pure-Go `dbqb` command-line companion. Made for
 daily quick use: open a database, browse tables, run a query, get
 out. Not a DBeaver clone.
 
-> **Status: v0.9.0 released; v0.10 Groups A+B on main (unreleased).**
+> **Status: v0.9.0 released; v0.10 Groups A+B+C on main (unreleased).**
+> Group C adds the **declarative plugin system** (exporter templates,
+> faker locales, theme colours — JSON manifests only, no code runs).
 > Group B adds the product website + WASM web demo in
 > [website/](website/) (GitHub Pages deploy pending owner enable).
 > Group A adds the **Oracle** dialect (pure-Go `go-ora`), **read-replica
@@ -268,6 +270,7 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   frozen header) / JSON array / NDJSON / SQL INSERT (page, filtered,
   or SELECT result) with progress + cancel and spreadsheet
   formula-injection escaping. Partial files removed on cancel.
+  Enabled **exporter plugins** (below) join the format list.
 - **Scheduled export** — hourly/daily/weekly schedules (table or
   query, CSV/JSON/XLSX/SQL dump, folder, `{table}_{date}_{time}`
   filenames), run-now, last-run status + run history. **Runs while
@@ -365,6 +368,27 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   load on demand (initial JS entry chunk 189 kB).
 - **Browser mock** — outside Wails (`npm run dev`) the UI runs
   against in-memory sample data for design preview.
+
+### Plugins (declarative, no code)
+
+- **JSON-manifest plugins** in `plugins/` next to `app.db`, managed
+  in Settings → Plugins (install from folder/.zip, enable/disable,
+  remove, open folder; invalid manifests shown with their error).
+  Three types: **exporter** (header/row/footer templates with
+  `{{col:name}}` / `{{#each}}` placeholders, values escaped per
+  format — XML/HTML/Markdown/SQL/JSON variants), **faker** (locale
+  word lists + a bounded pattern DSL, no regex), **theme** (colour
+  tokens from an allowlist over the dark/light base). Disabled
+  plugins disappear from the export menu, fake-data locales and
+  theme picker.
+- **Security boundary** — no code execution, no network, no file
+  access beyond the manifest; size caps, unknown-field/placeholder
+  rejection, zip-slip/symlink protection on install, only
+  `manifest.json` is ever copied. Full format + boundary:
+  [docs/PLUGINS.md](docs/PLUGINS.md) /
+  [မြန်မာ](docs/PLUGINS.my.md); samples (XML + Markdown exporters,
+  Thai faker, Midnight Teal theme) in
+  [examples/plugins/](examples/plugins/).
 
 ### Explore
 
@@ -713,7 +737,9 @@ internal/app        Wails bound methods, session registry, error mapping,
    │                      masking, schedule math, analytics, ERD SVG
    ├── internal/advisor   Index suggestions + usage analysis
    ├── internal/explain   EXPLAIN plan parsing per dialect
-   ├── internal/fakedata  Seeded fake-row generation
+   ├── internal/fakedata  Seeded fake-row generation (+ plugin locales)
+   ├── internal/plugin    Declarative plugins: manifest validation,
+   │                      exporter templates, install (zip-slip safe)
    ├── internal/aiassist  BYOK AI SQL (schema metadata only)
    ├── internal/codegen   Laravel Model / Go struct / TypeScript
    ├── internal/sshtunnel SSH tunnel + host-key verification
@@ -749,8 +775,10 @@ docs/images/             Screenshots (UI preview, sample data)
 Verified in the build environment (Go 1.27.5, Node 24):
 
 - `gofmt` / `go vet ./...` — clean.
-- `go test ./...` — **211 top-level tests pass across 27 packages,
-  0 failures** (quality batch final check), including recovery
+- `go test ./...` — **passes across 33 packages with tests,
+  0 failures** (v0.10 Group C final check; env-gated live tests
+  skip without servers), including plugin manifest/template/
+  zip-traversal/enable-disable tests, recovery
   classification/backoff, app.db backup/corruption-restore, session
   persist/restore and reconnect tests, plus the full Phase 1–9
   coverage (safe-editing transactions, DDL per dialect, XLSX/JSON

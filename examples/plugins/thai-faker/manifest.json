@@ -1,0 +1,21 @@
+{
+  "id": "thai-faker",
+  "name": "Thai Faker Locale",
+  "version": "1.0.0",
+  "type": "faker",
+  "author": "DB Quick-Browser examples",
+  "description": "Thai names, cities, phone numbers and addresses for the fake-data generator (locale th-TH).",
+  "faker": {
+    "locale": "th-TH",
+    "localeName": "Thai (Thailand)",
+    "givenNames": ["Somchai", "Somsri", "Anan", "Niran", "Kanya", "Preecha", "Malee", "Wichai", "Suda", "Chai", "Nattaya", "Krit", "Araya", "Thanom", "Pim", "Suriya", "Ladda", "Ekkarat", "Siriporn", "Worachet"],
+    "familyNames": ["Jaidee", "Srisai", "Thongchai", "Kaewta", "Wongsa", "Phromma", "Chaiyo", "Sukhum", "Rattana", "Boonmee", "Kamol", "Panya", "Sombat", "Thani", "Wattana"],
+    "cities": ["Bangkok", "Chiang Mai", "Phuket", "Khon Kaen", "Hat Yai", "Nakhon Ratchasima", "Udon Thani", "Chon Buri", "Surat Thani", "Ayutthaya", "Kanchanaburi", "Lampang"],
+    "companyWords": ["Siam", "Bangkok", "Chao Phraya", "Lotus", "Orchid", "Golden", "River", "Summit"],
+    "companyKinds": ["Trading", "Foods", "Logistics", "Travel", "Electronics", "Textiles"],
+    "words": ["river", "temple", "market", "garden", "harbor", "lotus", "orchid", "bamboo", "monsoon", "island"],
+    "phonePattern": "08#-###-####",
+    "addressPattern": "{number} {word} Road, {city}",
+    "namePattern": "{given} {family}"
+  }
+}

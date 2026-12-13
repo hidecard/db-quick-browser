@@ -327,7 +327,7 @@ export interface ExplainResult { dialect:string; analyze:boolean; sql:string; ro
 export const FAKE_GENERATORS = ['name','email','phone','city','company','lorem','text','int','float','decimal','money','date','datetime','bool','uuid','enum','fk','skip'] as const;
 export type FakeGenerator = typeof FAKE_GENERATORS[number];
 export interface FakeColumnPlan { column:string; generator:string; enumValues?:string[] }
-export interface FakeRequest { sessionId:string; table:string; count:number; seed:number; columns:FakeColumnPlan[] }
+export interface FakeRequest { sessionId:string; table:string; count:number; seed:number; columns:FakeColumnPlan[]; locale?:string }
 export interface FakePreview { table:string; columns:string[]; plans:FakeColumnPlan[]; rows:string[][] }
 export interface FakeResult { inserted:number; durationMs:number }
 export interface FakeProgressEvent { done:number; total:number }
@@ -460,6 +460,10 @@ export interface QBCondition { table:string; column:string; aggregate:string; op
 export interface QBOrder { table:string; column:string; aggregate:string; desc:boolean }
 export interface QueryBuilderRequest { dialect:string; schema:string; table:string; tableAlias:string; distinct:boolean; columns:QBColumn[]; joins:QBJoin[]; where:QBCondition[]; groupBy:QBColumn[]; having:QBCondition[]; orderBy:QBOrder[]; limit:number; offset:number }
 export interface QueryBuilderResult { dialect:string; sql:string; parameterizedSql:string; params:QBValue[] }
+
+// --- Plugins (declarative JSON manifests; see docs/PLUGINS.md) ---
+export interface PluginInfo { id:string; name:string; version:string; type:string; author:string; description:string; enabled:boolean; error?:string; format?:string; extension?:string; locale?:string; localeName?:string; dark?:boolean; tokens?:Record<string,string> }
+export interface PluginList { dir:string; plugins:PluginInfo[] }
 
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
@@ -611,6 +615,14 @@ export interface Api {
   DiffQueryResults(req:QueryDiffRequest):Promise<QueryDiffResult>;
   BuildVisualQuery(req:QueryBuilderRequest):Promise<QueryBuilderResult>;
   BuildVisualQueryForSession(sessionId:string,req:QueryBuilderRequest):Promise<QueryBuilderResult>;
+  // Plugins
+  ListPlugins():Promise<PluginList>;
+  InstallPlugin(sourcePath:string):Promise<PluginInfo>;
+  PickPluginZip():Promise<string>;
+  PickPluginFolder():Promise<string>;
+  SetPluginEnabled(id:string,enabled:boolean):Promise<void>;
+  RemovePlugin(id:string):Promise<void>;
+  OpenPluginsFolder():Promise<string>;
 }
 
 declare global {
@@ -1095,6 +1107,17 @@ let mockSaved:SavedQuery[]=lsGet('saved',[
 ]);
 let mockSettings:Settings={...defaultSettings(),...lsGet<Partial<Settings>>('settings',{})};
 let mockTabs:QueryTab[]=lsGet('tabs',[]);
+// Browser-mock plugins mirror examples/plugins/ (sample data).
+const MOCK_PLUGIN_SAMPLES:PluginInfo[]=[
+ {id:'xml-exporter',name:'XML Exporter',version:'1.0.0',type:'exporter',author:'DB Quick-Browser examples',description:'Exports rows as XML: one <row> per record, one <field> per column. Values are XML-escaped.',enabled:true,format:'xml',extension:'xml'},
+ {id:'markdown-exporter',name:'Markdown Table Exporter',version:'1.0.0',type:'exporter',author:'DB Quick-Browser examples',description:'Exports rows as a GitHub-flavoured Markdown table.',enabled:true,format:'markdown',extension:'md'},
+ {id:'thai-faker',name:'Thai Faker Locale',version:'1.0.0',type:'faker',author:'DB Quick-Browser examples',description:'Thai names, cities, phone numbers and addresses for the fake-data generator (locale th-TH).',enabled:true,locale:'th-TH',localeName:'Thai (Thailand)'},
+ {id:'midnight-teal-theme',name:'Midnight Teal',version:'1.0.0',type:'theme',author:'DB Quick-Browser examples',description:'A deep-teal dark theme.',enabled:true,dark:true,tokens:{bg:'#06202a','bg-deep':'#03141b',surface:'#0a2e3b','surface-2':'#0e3a4a',hover:'#12485c',border:'#1b5a72','border-soft':'#12485c',text:'#e6f6f9','text-2':'#c4e6ec','text-3':'#a3d2dc',muted:'#7fb3bf','muted-2':'#93c2cd',accent:'#0e7490','accent-bright':'#22d3ee','accent-soft-bg':'#083344','accent-soft-text':'#a5f3fc','editor-bg':'#041a23','editor-active':'#0e3a4a','editor-selection':'#155e75','row-hover':'#0e3a4a'}},
+];
+let mockPlugins:PluginInfo[]=lsGet('plugins',[
+ MOCK_PLUGIN_SAMPLES[0],MOCK_PLUGIN_SAMPLES[2],MOCK_PLUGIN_SAMPLES[3],
+ {id:'broken-demo',name:'broken-demo',version:'',type:'',author:'',description:'',enabled:true,error:'invalid_plugin: Plugin manifest is missing required field "name" (sample of how a broken plugin is shown)'},
+]);
 const mockCancelledJobs=new Set<string>();
 const mockCancelledTabs=new Set<string>();
 function mockSplit(sql:string):SplitSpan[]{
@@ -1193,15 +1216,16 @@ function mockResolvePlans(table: string, requested: FakeColumnPlan[]): FakeColum
   });
 }
 
-function mockFakeValue(table: string, plan: FakeColumnPlan, rnd: () => number, i: number): string {
+function mockFakeValue(table: string, plan: FakeColumnPlan, rnd: () => number, i: number, locale?: string): string {
+  const thai = locale === 'th-TH';
   const pick = <T,>(arr: T[]): T => arr[Math.floor(rnd() * arr.length)];
   const t = mockTables[table];
   switch (plan.generator) {
     case 'skip': return '';
-    case 'name': return `${pick(MOCK_FIRST)} ${pick(MOCK_LAST)}`;
+    case 'name': return thai ? `${pick(['Somchai','Malee','Anan','Kanya','Niran'])} ${pick(['Jaidee','Srisai','Thongchai'])}` : `${pick(MOCK_FIRST)} ${pick(MOCK_LAST)}`;
     case 'email': return `user${i + 1}.${Math.floor(rnd() * 900 + 100)}@example.com`;
-    case 'phone': return `09-${Math.floor(rnd() * 900 + 100)}-${Math.floor(rnd() * 900000 + 100000)}`;
-    case 'city': return pick(MOCK_CITIES);
+    case 'phone': return thai ? `08${Math.floor(rnd()*10)}-${Math.floor(rnd()*900+100)}-${Math.floor(rnd()*9000+1000)}` : `09-${Math.floor(rnd() * 900 + 100)}-${Math.floor(rnd() * 900000 + 100000)}`;
+    case 'city': return thai ? pick(['Bangkok','Chiang Mai','Phuket','Khon Kaen']) : pick(MOCK_CITIES);
     case 'company': return pick(MOCK_COMPANIES);
     case 'lorem': return Array.from({ length: 8 }, () => pick(MOCK_WORDS)).join(' ') + '.';
     case 'text': return `${pick(MOCK_WORDS)} ${pick(MOCK_WORDS)} ${i + 1}`;
@@ -1237,9 +1261,9 @@ function mockFakeValue(table: string, plan: FakeColumnPlan, rnd: () => number, i
   }
 }
 
-function mockFakeRows(table: string, plans: FakeColumnPlan[], seed: number, count: number): string[][] {
+function mockFakeRows(table: string, plans: FakeColumnPlan[], seed: number, count: number, locale?: string): string[][] {
   const rnd = mulberry32(seed);
-  return Array.from({ length: count }, (_, i) => plans.map((p) => mockFakeValue(table, p, rnd, i)));
+  return Array.from({ length: count }, (_, i) => plans.map((p) => mockFakeValue(table, p, rnd, i, locale)));
 }
 
 function mockExplain(sql: string, analyze: boolean): ExplainResult {
@@ -1981,7 +2005,9 @@ const mockApi: Api = {
   async ExportData(_sessionId,req){
     const rows=req.scope==='page'?(req.page?.pageSize??100):req.scope==='query'?2:(mockTables[req.table]?.rows.length??0)*40;
     await mockJob('export:progress',req.jobId,rows);
-    const ext=req.format;
+    const plugin=mockPlugins.find(p=>req.format===`plugin:${p.id}`&&p.enabled);
+    if(req.format.startsWith('plugin:')&&!plugin) throw new Error(`plugin_disabled: Exporter plugin ${req.format.slice(7)} is not installed or is disabled`);
+    const ext=plugin?.extension??req.format;
     return {filePath:req.filePath||`~/Downloads/${req.table||'query'}-export.${ext}`,rows,bytes:rows*64,format:req.format};
   },
   async CancelJob(jobId){ mockCancelledJobs.add(jobId); },
@@ -2089,7 +2115,7 @@ const mockApi: Api = {
     const n = Math.min(10, Math.max(1, req.count || 10));
     return {
       table: req.table, columns: t.columns.map((c) => c.name), plans,
-      rows: mockFakeRows(req.table, plans, req.seed, n),
+      rows: mockFakeRows(req.table, plans, req.seed, n, req.locale),
     };
   },
   async GenerateFakeRows(req) {
@@ -2114,7 +2140,7 @@ const mockApi: Api = {
       emitMockFakeProgress({ done: Math.round((req.count * i) / steps), total: req.count });
     }
     // Materialise (capped in the mock so the grid stays light).
-    const rows = mockFakeRows(req.table, plans, req.seed, Math.min(req.count, 500));
+    const rows = mockFakeRows(req.table, plans, req.seed, Math.min(req.count, 500), req.locale);
     for (const values of rows) {
       t.rows.push(t.columns.map((col, idx) => {
         if (plans[idx].generator === 'skip') {
@@ -2982,6 +3008,28 @@ const mockApi: Api = {
     const driver = mockSessionProfile?.driver ?? 'sqlite';
     return mockBuildVisualQuery({ ...req, dialect: driver === 'postgres' ? 'postgres' : driver });
   },
+  async ListPlugins(){ return {dir:'~/db-quick-browser/plugins (mock)',plugins:mockPlugins.map(p=>({...p}))}; },
+  async InstallPlugin(sourcePath){
+    const sample=MOCK_PLUGIN_SAMPLES.find(p=>sourcePath.includes(p.id));
+    if(!sample) throw new Error('invalid_plugin: Mock install only knows the examples/plugins samples (xml-exporter, markdown-exporter, thai-faker, midnight-teal-theme) — the desktop app validates any folder/.zip manifest');
+    if(mockPlugins.some(p=>p.id===sample.id)) throw new Error(`plugin_exists: Plugin "${sample.name}" (${sample.id}) is already installed`);
+    const installed={...sample,enabled:true};
+    mockPlugins=[...mockPlugins,installed]; lsSet('plugins',mockPlugins);
+    return {...installed};
+  },
+  async PickPluginZip(){ return 'examples/plugins/markdown-exporter.zip'; },
+  async PickPluginFolder(){ return 'examples/plugins/markdown-exporter'; },
+  async SetPluginEnabled(id,enabled){
+    const plugin=mockPlugins.find(p=>p.id===id);
+    if(!plugin) throw new Error(`plugin_not_found: Plugin "${id}" is not installed`);
+    if(plugin.error) throw new Error(plugin.error);
+    mockPlugins=mockPlugins.map(p=>p.id===id?{...p,enabled}:p); lsSet('plugins',mockPlugins);
+  },
+  async RemovePlugin(id){
+    if(!mockPlugins.some(p=>p.id===id)) throw new Error(`plugin_not_found: Plugin "${id}" is not installed`);
+    mockPlugins=mockPlugins.filter(p=>p.id!==id); lsSet('plugins',mockPlugins);
+  },
+  async OpenPluginsFolder(){ return '~/db-quick-browser/plugins (mock)'; },
 };
 
 // Mock visual-builder SQL generation (mirrors the backend shapes:

@@ -462,6 +462,9 @@ export function FakeDataModal({
 }) {
   const [count, setCount] = useState(100);
   const [seed, setSeed] = useState(42);
+  const [locale, setLocale] = useState('');
+  const localeRef = useRef('');
+  const [fakerPlugins, setFakerPlugins] = useState<{ locale: string; label: string }[]>([]);
   const [plans, setPlans] = useState<FakeColumnPlan[]>([]);
   const [preview, setPreview] = useState<FakePreview | null>(null);
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -477,6 +480,31 @@ export function FakeDataModal({
 
   useEffect(() => onFakeProgress((e) => setProgress(e)), []);
 
+  // Enabled faker-plugin locales join the locale picker; disabled
+  // ones disappear (the backend also refuses them).
+  useEffect(() => {
+    let alive = true;
+    void api.ListPlugins()
+      .then((list) => {
+        if (!alive) return;
+        const seen = new Set<string>();
+        const options: { locale: string; label: string }[] = [];
+        for (const p of list.plugins ?? []) {
+          if (p.type === 'faker' && p.enabled && !p.error && p.locale
+            && !seen.has(p.locale)) {
+            seen.add(p.locale);
+            options.push({
+              locale: p.locale,
+              label: `${p.localeName ? `${p.localeName} (${p.locale})` : p.locale} — ${p.name}`,
+            });
+          }
+        }
+        setFakerPlugins(options);
+      })
+      .catch(() => { /* built-in locale still works */ });
+    return () => { alive = false; };
+  }, []);
+
   const runPreview = useCallback(async (nextPlans: FakeColumnPlan[], nextSeed: number) => {
     const seq = ++previewSeq.current;
     setPreviewBusy(true);
@@ -485,6 +513,7 @@ export function FakeDataModal({
         sessionId, table,
         count: Math.min(10, Math.max(1, countRef.current || 10)),
         seed: nextSeed, columns: nextPlans,
+        locale: localeRef.current || undefined,
       });
       if (seq !== previewSeq.current) return;
       setPreview({ ...pv, columns: pv.columns ?? [], plans: pv.plans ?? [], rows: pv.rows ?? [] });
@@ -528,6 +557,7 @@ export function FakeDataModal({
     try {
       const res = await api.GenerateFakeRows({
         sessionId, table, count, seed, columns: plansRef.current,
+        locale: localeRef.current || undefined,
       });
       setResult(res);
       onGenerated?.(res);
@@ -599,6 +629,20 @@ export function FakeDataModal({
             type="number" step={1} value={seed} disabled={running}
             onChange={(e) => onSeed(Number(e.target.value) || 0)}
           />
+        </div>
+        <div className="field">
+          <label htmlFor="fld-fake-locale">Locale</label>
+          <select id="fld-fake-locale" value={locale} disabled={running}
+            onChange={(e) => {
+              setLocale(e.target.value);
+              localeRef.current = e.target.value;
+              void runPreview(plansRef.current, seed);
+            }}>
+            <option value="">Myanmar (built-in, my-MM)</option>
+            {fakerPlugins.map((o) => (
+              <option key={o.locale} value={o.locale}>{o.label}</option>
+            ))}
+          </select>
         </div>
       </div>
 

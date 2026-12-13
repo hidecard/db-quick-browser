@@ -7,7 +7,7 @@ import {
   type ChangeSet, type ColumnInfo, type Filter,
   type KeyValue, type Page, type Profile,
   type ReferencedBy, type SavedQuery, type SecretStoreInfo,
-  type DataFileResult, type SessionInfo, type Settings, type SSHKeyInfo, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
+  type DataFileResult, type PluginInfo, type SessionInfo, type Settings, type SSHKeyInfo, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
 } from './lib/api';
 import SqlWorkspace from './components/SqlWorkspace';
 import { FkPreview } from './components/fkPreview';
@@ -41,6 +41,7 @@ const RestoreModal = lazy(() => import('./components/phase7').then((m) => ({ def
 const UpdateSettingsSection = lazy(() => import('./components/phase7').then((m) => ({ default: m.UpdateSettingsSection })));
 const PowerView = lazy(() => import('./components/phase8').then((m) => ({ default: m.PowerView })));
 const QueryBuilderView = lazy(() => import('./components/v080').then((m) => ({ default: m.QueryBuilderView })));
+const PluginManagerSection = lazy(() => import('./components/plugins').then((m) => ({ default: m.PluginManagerSection })));
 
 interface NavEntry {
   table: string;
@@ -232,6 +233,8 @@ export default function App() {
   const [applyBusy, setApplyBusy] = useState(false);
   // --- Phase 4 state ---
   const [settings, setSettings] = useState<Settings>(defaultSettings());
+  const [plugins, setPlugins] = useState<PluginInfo[]>([]);
+  const appliedThemeTokens = useRef<string[]>([]);
   const settingsRef = useRef<Settings>(defaultSettings());
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? true,
@@ -343,9 +346,25 @@ export default function App() {
     }
   }, []);
 
+  const refreshPlugins = useCallback(async () => {
+    try {
+      const list = await api.ListPlugins();
+      setPlugins(list.plugins ?? []);
+    } catch {
+      // Plugins are optional; built-in themes/formats still work.
+    }
+  }, []);
+  // A plugin theme applies only while its plugin is installed and
+  // enabled; otherwise display falls back (saved choice is kept, so
+  // re-enabling the plugin restores the theme).
+  const pluginTheme = settings.theme.startsWith('plugin:')
+    ? plugins.find((p) => p.type === 'theme' && p.enabled && !p.error
+      && settings.theme === `plugin:${p.id}`)
+    : undefined;
   const darkThemes = ['dark', 'dracula', 'nord', 'solarized-dark'];
   const dark = darkThemes.includes(settings.theme)
-    || (settings.theme === 'system' && systemDark);
+    || (settings.theme === 'system' && systemDark)
+    || (pluginTheme ? Boolean(pluginTheme.dark) : false);
   const sessionProfile = profiles.find((p) => p.id === session?.profileId);
   const isProd = sessionProfile?.color === 'prod';
 
@@ -355,12 +374,29 @@ export default function App() {
     void api.SaveSettings(next).catch((e) => setError(errorMessage(e)));
   }, []);
 
-  // Theme + grid font apply.
+  // Theme + grid font apply. Plugin themes layer validated colour
+  // tokens over the built-in dark/light base; token names/values
+  // are re-checked here as defence in depth (backend validates too).
   useEffect(() => {
-    document.documentElement.dataset.theme =
-      settings.theme === 'system' ? (dark ? 'dark' : 'light') : settings.theme;
-    document.documentElement.style.setProperty('--grid-font', `${settings.gridFontSize}px`);
-  }, [dark, settings.gridFontSize, settings.theme]);
+    const root = document.documentElement;
+    root.dataset.theme = settings.theme === 'system' || settings.theme.startsWith('plugin:')
+      ? (dark ? 'dark' : 'light')
+      : settings.theme;
+    for (const key of appliedThemeTokens.current) {
+      root.style.removeProperty(`--${key}`);
+    }
+    appliedThemeTokens.current = [];
+    if (pluginTheme?.tokens) {
+      for (const [key, value] of Object.entries(pluginTheme.tokens)) {
+        if (/^[a-z0-9-]+$/.test(key)
+          && /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9.,\s]+\))$/.test(value)) {
+          root.style.setProperty(`--${key}`, value);
+          appliedThemeTokens.current.push(key);
+        }
+      }
+    }
+    root.style.setProperty('--grid-font', `${settings.gridFontSize}px`);
+  }, [dark, settings.gridFontSize, settings.theme, pluginTheme]);
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -383,6 +419,7 @@ export default function App() {
         // older backend without settings: defaults apply
       }
       void refreshSaved();
+      void refreshPlugins();
       // Automatic update check: backend throttles to once/day, respects
       // the Settings toggle, and fails silently offline.
       void api.CheckForUpdates(false)
@@ -1337,7 +1374,7 @@ export default function App() {
     else if (id === 'power') changeTab('power');
     else if (id === 'builder') changeTab('builder');
     else if (id === 'querydiff') openExplore('querydiff');
-    else if (id === 'settings') setShowSettings(true);
+    else if (id === 'settings' || id === 'plugins') setShowSettings(true);
     else if (id === 'shortcuts') setShowShortcuts(true);
     else if (id === 'refresh') void refreshSchema();
   };
@@ -2661,7 +2698,7 @@ export default function App() {
             { id: 'explain', label: 'Explain current query', hint: 'plan tree, no execution' },
             { id: 'fake-data', label: 'Generate fake data…', hint: 'seeded rows for current table' },
             { id: 'ask-ai', label: 'Ask AI…', hint: 'SQL from a question (schema only)' },
-            { id: 'export', label: 'Export current table…', hint: 'CSV / Excel / JSON / NDJSON / SQL' },
+            { id: 'export', label: 'Export current table…', hint: 'CSV / Excel / JSON / NDJSON / SQL / plugin exporters' },
             { id: 'backup', label: 'Backup database…', hint: 'SQL dump / SQLite copy' },
             { id: 'restore', label: 'Restore from backup…', hint: 'preview + typed confirm' },
             { id: 'designer', label: 'Table designer…', hint: 'create/alter tables, columns, indexes, FKs' },
@@ -2684,6 +2721,7 @@ export default function App() {
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
             { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
             { id: 'settings', label: 'Settings…', hint: 'theme, page size, timeouts' },
+            { id: 'plugins', label: 'Plugins…', hint: 'exporter templates, faker locales, themes (declarative JSON)' },
             { id: 'shortcuts', label: 'Keyboard shortcuts', hint: '?' },
           ]}
           onOpenTable={openTableFromSidebar}
@@ -2795,6 +2833,12 @@ export default function App() {
           isProd={isProd}
           aiSection={<Suspense fallback={null}><AISettingsSection /></Suspense>}
           updateSection={<Suspense fallback={null}><UpdateSettingsSection /></Suspense>}
+          pluginThemes={plugins.filter((p) => p.type === 'theme' && p.enabled && !p.error)}
+          pluginSection={(
+            <Suspense fallback={null}>
+              <PluginManagerSection onPluginsChanged={() => void refreshPlugins()} />
+            </Suspense>
+          )}
           onSave={(next) => {
             saveSettings(next);
             if ([100, 500, 1000].includes(next.defaultPageSize)) {

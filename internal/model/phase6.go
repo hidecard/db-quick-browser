@@ -70,6 +70,11 @@ type FakeRequest struct {
 	Count     int              `json:"count"`
 	Seed      int64            `json:"seed"`
 	Columns   []FakeColumnPlan `json:"columns"`
+	// Locale selects a faker locale: "" or "my-MM" is the built-in
+	// Myanmar generator; any other value must match an enabled faker
+	// plugin's locale (e.g. "th-TH"). Unknown/disabled locales are an
+	// error, never a silent fallback.
+	Locale string `json:"locale,omitempty"`
 }
 
 // FakePreview is up to 10 generated rows (display strings, in table

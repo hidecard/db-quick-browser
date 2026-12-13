@@ -624,6 +624,16 @@ func jsonValue(col model.ColumnInfo, v any) []byte {
 	}
 }
 
+// TextValue renders one raw driver value in its plain text form
+// (NULL is ""). Exporter plugins (internal/plugin) use it as the
+// unescaped value their per-format escaping then processes.
+func TextValue(col model.ColumnInfo, v any) string { return textForm(col, v) }
+
+// JSONValue renders one raw driver value as a typed JSON value
+// (numbers stay numbers, NULL is null). Exporter plugins expose it
+// as {{valueJson}}.
+func JSONValue(col model.ColumnInfo, v any) []byte { return jsonValue(col, v) }
+
 // Literal escapes one raw driver value as a SQL literal for the
 // dialect: NULL, unquoted numbers, TRUE/FALSE on PostgreSQL (1/0
 // elsewhere), blob hex (X'..' on SQLite/MySQL, '\x..'::bytea on

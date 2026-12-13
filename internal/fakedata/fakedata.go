@@ -59,6 +59,13 @@ type resolvedColumn struct {
 // the same seed and plans.
 func Preview(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	detail model.TableDetail, req model.FakeRequest) (model.FakePreview, error) {
+	return PreviewWithLocale(ctx, db, d, detail, req, nil)
+}
+
+// PreviewWithLocale is Preview with a faker-plugin locale (nil =
+// built-in Myanmar).
+func PreviewWithLocale(ctx context.Context, db *sql.DB, d drivers.Dialect,
+	detail model.TableDetail, req model.FakeRequest, locale *LocaleData) (model.FakePreview, error) {
 	if err := validateCount(req.Count, true); err != nil {
 		return model.FakePreview{}, err
 	}
@@ -70,7 +77,7 @@ func Preview(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	if req.Count > 0 && req.Count < n {
 		n = req.Count
 	}
-	rows, err := generateRows(d, cols, req.Seed, n, req.Count)
+	rows, err := generateRows(d, cols, req.Seed, n, req.Count, locale)
 	if err != nil {
 		return model.FakePreview{}, err
 	}
@@ -100,6 +107,14 @@ func Preview(ctx context.Context, db *sql.DB, d drivers.Dialect,
 func Generate(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	detail model.TableDetail, req model.FakeRequest, readOnly bool,
 	progress ProgressFunc) (model.FakeResult, error) {
+	return GenerateWithLocale(ctx, db, d, detail, req, readOnly, progress, nil)
+}
+
+// GenerateWithLocale is Generate with a faker-plugin locale (nil =
+// built-in Myanmar).
+func GenerateWithLocale(ctx context.Context, db *sql.DB, d drivers.Dialect,
+	detail model.TableDetail, req model.FakeRequest, readOnly bool,
+	progress ProgressFunc, locale *LocaleData) (model.FakeResult, error) {
 	if readOnly {
 		return model.FakeResult{}, model.NewError("read_only",
 			"This connection is read-only — fake-data generation is disabled",
@@ -112,7 +127,7 @@ func Generate(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	if err != nil {
 		return model.FakeResult{}, err
 	}
-	rows, err := generateRows(d, cols, req.Seed, req.Count, req.Count)
+	rows, err := generateRows(d, cols, req.Seed, req.Count, req.Count, locale)
 	if err != nil {
 		return model.FakeResult{}, err
 	}
@@ -252,7 +267,7 @@ type cell struct {
 // 0 means previewing before a count was chosen (no capacity error,
 // sampled values simply cycle in the preview).
 func generateRows(d drivers.Dialect, cols []resolvedColumn,
-	seed int64, count, total int) ([][]cell, error) {
+	seed int64, count, total int, locale *LocaleData) ([][]cell, error) {
 	gens := make([]*generator, len(cols))
 	fkOrder := make([][]int, len(cols)) // shuffled sample indexes (unique FK)
 	for i, rc := range cols {
@@ -264,6 +279,7 @@ func generateRows(d drivers.Dialect, cols []resolvedColumn,
 			uint64(seed)^0xA0761D6478BD642F+uint64(i))) // #nosec G115
 		gens[i] = &generator{
 			rng: rng, col: rc.col, plan: rc.plan, unique: rc.unique,
+			locale: locale,
 		}
 		if rc.plan.Generator == GenFK && rc.unique && len(rc.samples) > 0 {
 			if total > len(rc.samples) {

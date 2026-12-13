@@ -1,0 +1,33 @@
+{
+  "id": "midnight-teal-theme",
+  "name": "Midnight Teal",
+  "version": "1.0.0",
+  "type": "theme",
+  "author": "DB Quick-Browser examples",
+  "description": "A deep-teal dark theme. Tokens not listed here keep the built-in dark values.",
+  "theme": {
+    "dark": true,
+    "tokens": {
+      "bg": "#06202a",
+      "bg-deep": "#03141b",
+      "surface": "#0a2e3b",
+      "surface-2": "#0e3a4a",
+      "hover": "#12485c",
+      "border": "#1b5a72",
+      "border-soft": "#12485c",
+      "text": "#e6f6f9",
+      "text-2": "#c4e6ec",
+      "text-3": "#a3d2dc",
+      "muted": "#7fb3bf",
+      "muted-2": "#93c2cd",
+      "accent": "#0e7490",
+      "accent-bright": "#22d3ee",
+      "accent-soft-bg": "#083344",
+      "accent-soft-text": "#a5f3fc",
+      "editor-bg": "#041a23",
+      "editor-active": "#0e3a4a",
+      "editor-selection": "#155e75",
+      "row-hover": "#0e3a4a"
+    }
+  }
+}

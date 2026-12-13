@@ -1,0 +1,15 @@
+{
+  "id": "xml-exporter",
+  "name": "XML Exporter",
+  "version": "1.0.0",
+  "type": "exporter",
+  "author": "DB Quick-Browser examples",
+  "description": "Exports rows as XML: one <row> per record, one <field> per column. Values are XML-escaped.",
+  "exporter": {
+    "format": "xml",
+    "extension": "xml",
+    "header": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rows table=\"{{table}}\">\n",
+    "row": "  <row number=\"{{rowNumber}}\">{{#each}}<field name=\"{{name}}\">{{value}}</field>{{/each}}</row>\n",
+    "footer": "</rows>\n"
+  }
+}

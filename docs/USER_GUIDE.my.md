@@ -468,12 +468,37 @@ Redis ဒါမှမဟုတ် MongoDB profile တစ်ခုကို အ�
 
 Settings မှာ search နဲ့ section တွေ ပါပါတယ် — **Appearance**၊ **Query & safety**၊ **Updates**၊ **Editor** တို့ပါ။
 
-- **Theme များ** — System / Dark / Light / Dracula / Nord / Solarized Dark / Solarized Light တို့ပါ။ Editor၊ grid နဲ့ ERD က theme အတိုင်း လိုက်ပါတယ်။ Theme တိုင်းက WCAG 4.5:1 body-text contrast ကို ကျော်ပါတယ်။
+- **Theme များ** — System / Dark / Light / Dracula / Nord / Solarized Dark / Solarized Light နှင့် enable လုပ်ထားသော **theme plugin** များပါ။ Editor၊ grid နဲ့ ERD က theme အတိုင်း လိုက်ပါတယ်။ Built-in theme တိုင်းက WCAG 4.5:1 body-text contrast ကို ကျော်ပါတယ် (plugin theme များသည် ရေးသူ၏ တာဝန်ဖြစ်သည်)။
 - **Query & safety** — page size၊ query timeout၊ result cap၊ font size၊ destructive-guard အပြုအမူတို့ပါ။
 - **Editor** — Vim keybinding toggle ပါ။
 - **Updates** — update check on/off ပါ။ ဖွင့်ထားရင် app က GitHub Releases ကို တစ်ရက်ကို အများဆုံး တစ်ကြိမ် စစ်ပြီး download link ပါတဲ့ ပိတ်လို့ရတဲ့ banner ပြပေးပါတယ် — **အလိုအလျောက် download လုပ်တာဖြစ်စေ install လုပ်တာဖြစ်စေ ဘယ်တော့မှ မလုပ်ပါဘူး**။ Manual check က Settings → About မှာ ရှိပါတယ်။ Unauthenticated request တစ်ခုတည်းဖြစ်ပြီး telemetry မရှိပါဘူး။
 - **Responsive** — ~390px window တွေအထိ သုံးလို့ရပါတယ် — sidebar drawer၊ full-screen modal sheet တွေ၊ priority status bar၊ touch target တွေပါ။
 - **Accessibility** — app တစ်ခုလုံးအတွက် keyboard-only လမ်းကြောင်း၊ focus-visible outline တွေ၊ modal focus trap၊ grid arrow-key navigation၊ aria label တွေ၊ reduced-motion support တို့ပါ။ Shortcut တွေအတွက် [§17](#17-keyboard-shortcuts) ကို ကြည့်ပါ။
+
+### Plugins
+
+Settings → **Plugins** (သို့မဟုတ် `Ctrl+K` → Plugins) သည် `app.db`
+ဘေးရှိ `plugins/` ထဲတွင် သိမ်းထားသော declarative JSON-manifest
+plugin များကို စီမံသည် — **exporter** template များ (export dialog
+ထဲက XML/HTML/Markdown/SQL/JSON variant များ)၊ **faker** locale များ
+(fake-data generator ၏ locale picker ထဲတွင်၊ built-in မှာ မြန်မာ
+`my-MM`) နှင့် **theme** အရောင်များ (အထက်ပါ theme picker ထဲတွင်)
+ဖြစ်သည်။ Folder သို့မဟုတ် `.zip` မှ install လုပ်ပါ၊ enable/disable
+လုပ်ပါ၊ ဖယ်ရှားပါ၊ သို့မဟုတ် plugins folder ကို ဖွင့်ပါ။ Disable
+လုပ်ထားသော plugin များသည် picker သုံးခုလုံးမှ ပျောက်သွားသည်။
+ပျက်နေသော manifest ကို ၎င်း၏ တိကျသော error နှင့်အတူ စာရင်းပြပြီး
+လုံးဝ မသုံးပါ။
+
+**Plugin code လုံးဝ မ run ပါ။** Plugin တစ်ခုသည် data ဖြစ်သော
+`manifest.json` တစ်ခုတည်းဖြစ်သည် — script မရှိ၊ network မရှိ၊
+manifest မှလွဲ၍ ဖိုင် ဖတ်ခွင့်မရှိပါ။ Manifest များကို စစ်ဆေးသည်
+(အရွယ်အစား ကန့်သတ်ချက်များ၊ သိရှိထားသော placeholder/token များ၊
+အရောင်သက်သက်သာ၊ faker pattern များသည် regex မဟုတ်ဘဲ bounded
+DSL ဖြစ်သည်)၊ zip install များကို မည်သည့်အရာမျှ မကူးခင် path
+traversal အတွက် စစ်ဆေးသည်။ နမူနာများ (XML + Markdown exporter၊
+Thai faker၊ Midnight Teal theme) ကို `examples/plugins/` တွင်
+ထားသည်။ Format အပြည့်အစုံနှင့် လုံခြုံရေး နယ်နိမိတ်ကို
+[PLUGINS.my.md](PLUGINS.my.md) တွင် ကြည့်ပါ။
 
 <a id="16-command-line-dbqb"></a>
 ## 16. Command line (`dbqb`)
