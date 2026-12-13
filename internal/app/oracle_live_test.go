@@ -78,6 +78,13 @@ func TestLiveOracleApp(t *testing.T) {
 	}
 	// Read-only guard: layer 2 rejects, layer 3 (SET TRANSACTION
 	// READ ONLY) is exercised by connecting at all.
+	// Commit any open writable transaction before the read-only
+	// snapshot starts.
+	_, _ = a.RunQuery(sessionID, "COMMIT")
+	if res, err := a.RunQuery(sessionID,
+		"SELECT TO_CHAR(last_ddl_time, 'YYYY-MM-DD HH24:MI:SS'), TO_CHAR(SYSDATE, 'YYYY-MM-DD HH24:MI:SS') FROM all_objects WHERE object_name = 'DBQB_P79_USERS'"); err == nil {
+		t.Logf("oracle ddl time vs sysdate: %+v", res.Rows)
+	}
 	roProfile := profile
 	roProfile.Name = "live-oracle-ro"
 	roProfile.ReadOnly = true
