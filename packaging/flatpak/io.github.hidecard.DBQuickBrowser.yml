@@ -1,8 +1,8 @@
 # Flatpak manifest DRAFT for DB Quick-Browser.
 #
 # Status: draft only — NOT submitted to Flathub and not yet verified
-# with flatpak-builder. PLACEHOLDERS: 0.9.0 and
-# 173e56bb3ed18e16d7916eac12b4403b11b66cb5e20928676e30ed9ee370411a / df865b2b08e58ea03731edc9eedeaa7ae61bd1b1c42d952e04bc3b036c6bf4e5 are filled by
+# with flatpak-builder. PLACEHOLDERS: 0.10.0 and
+# 6a13146c9e2af7dcf53cbce76872bec69a959c84b4851bd0306cec76989c7fcd / f8004cb1957470fda88ad80a9a34deaa9e928e7d9562ee24bd1230528ca601a8 are filled by
 # scripts/update-packaging.sh from the GitHub release assets.
 #
 # This draft repacks the prebuilt Linux release tarball. Flathub
@@ -32,17 +32,17 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 db-quick-browser /app/bin/db-quick-browser
-      - install -Dm755 dbqb_0.9.0_linux_amd64 /app/bin/dbqb
+      - install -Dm755 dbqb_0.10.0_linux_amd64 /app/bin/dbqb
       - install -Dm644 db-quick-browser.desktop /app/share/applications/io.github.hidecard.DBQuickBrowser.desktop
       - install -Dm644 db-quick-browser.png /app/share/icons/hicolor/512x512/apps/io.github.hidecard.DBQuickBrowser.png
     sources:
       - type: archive
-        url: https://github.com/hidecard/db-quick-browser/releases/download/v0.9.0/db-quick-browser_0.9.0_linux_amd64.tar.gz
-        sha256: 173e56bb3ed18e16d7916eac12b4403b11b66cb5e20928676e30ed9ee370411a
+        url: https://github.com/hidecard/db-quick-browser/releases/download/v0.10.0/db-quick-browser_0.10.0_linux_amd64.tar.gz
+        sha256: 6a13146c9e2af7dcf53cbce76872bec69a959c84b4851bd0306cec76989c7fcd
       - type: file
-        url: https://github.com/hidecard/db-quick-browser/releases/download/v0.9.0/dbqb_0.9.0_linux_amd64
-        sha256: df865b2b08e58ea03731edc9eedeaa7ae61bd1b1c42d952e04bc3b036c6bf4e5
-        dest-filename: dbqb_0.9.0_linux_amd64
+        url: https://github.com/hidecard/db-quick-browser/releases/download/v0.10.0/dbqb_0.10.0_linux_amd64
+        sha256: f8004cb1957470fda88ad80a9a34deaa9e928e7d9562ee24bd1230528ca601a8
+        dest-filename: dbqb_0.10.0_linux_amd64
       # TODO(owner): desktop file + icon + AppStream metainfo must be
       # added (from build/linux/ and build/appicon.png in the repo,
       # renamed to the app-id) before this can build or be submitted.

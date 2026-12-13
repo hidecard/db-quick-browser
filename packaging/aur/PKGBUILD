@@ -1,14 +1,14 @@
 # AUR package for DB Quick-Browser (binary release tarball).
 #
-# PLACEHOLDERS: 0.9.0, 173e56bb3ed18e16d7916eac12b4403b11b66cb5e20928676e30ed9ee370411a and
-# df865b2b08e58ea03731edc9eedeaa7ae61bd1b1c42d952e04bc3b036c6bf4e5 are filled by scripts/update-packaging.sh from
+# PLACEHOLDERS: 0.10.0, 6a13146c9e2af7dcf53cbce76872bec69a959c84b4851bd0306cec76989c7fcd and
+# f8004cb1957470fda88ad80a9a34deaa9e928e7d9562ee24bd1230528ca601a8 are filled by scripts/update-packaging.sh from
 # the GitHub release assets. Do not publish to the AUR with
 # placeholders still in it. Owner steps: docs/PACKAGING.md.
 #
 # Suggested AUR name: db-quick-browser-bin (prebuilt binary, so the
 # -bin suffix is required by AUR naming rules).
 pkgname=db-quick-browser-bin
-pkgver=0.9.0
+pkgver=0.10.0
 pkgrel=1
 pkgdesc="Fast, safe-by-default local database quick-browser (SQLite, MySQL, PostgreSQL, SQL Server, Redis, MongoDB) with dbqb CLI"
 arch=('x86_64')
@@ -22,8 +22,8 @@ source=(
   "dbqb_${pkgver}_linux_amd64::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/dbqb_${pkgver}_linux_amd64"
 )
 sha256sums=(
-  '173e56bb3ed18e16d7916eac12b4403b11b66cb5e20928676e30ed9ee370411a'
-  'df865b2b08e58ea03731edc9eedeaa7ae61bd1b1c42d952e04bc3b036c6bf4e5'
+  '6a13146c9e2af7dcf53cbce76872bec69a959c84b4851bd0306cec76989c7fcd'
+  'f8004cb1957470fda88ad80a9a34deaa9e928e7d9562ee24bd1230528ca601a8'
 )
 
 package() {
