@@ -13,7 +13,7 @@
     nav_demo: "Live demo",
     hero_title: "Database ဖွင့်။ ကြည့်။ Query လုပ်။ ထွက်။",
     hero_tag: "SQLite, MySQL, PostgreSQL, SQL Server နဲ့ Oracle အတွက် မြန်ပြီး default အနေနဲ့ လုံခြုံအောင် တည်ဆောက်ထားတဲ့ <strong>local database quick-browser</strong> ပါ။ Redis နဲ့ MongoDB အတွက် သီးသန့် browser တွေအပြင် Parquet/CSV/JSON data file query mode လည်း ပါပါတယ်။ Go + Wails နဲ့ React + TypeScript UI ဖြင့် တည်ဆောက်ထားပြီး pure-Go <code>dbqb</code> command-line companion လည်း ပါဝင်ပါတယ်။ နေ့စဉ် အမြန်အသုံးပြုဖို့ ရည်ရွယ်ထားတာပါ — DBeaver clone မဟုတ်ပါဘူး။",
-    hero_status: "နောက်ဆုံး release: <span id=\"latest-version\">v0.9.0</span> · MIT license · Cloud account မရှိ၊ telemetry မရှိ — အားလုံး သင့်စက်ပေါ်မှာပဲ run ပါတယ်။",
+    hero_status: "နောက်ဆုံး release: <span id=\"latest-version\">v0.10.0</span> · MIT license · Cloud account မရှိ၊ telemetry မရှိ — အားလုံး သင့်စက်ပေါ်မှာပဲ run ပါတယ်။",
     hero_download: "ဒေါင်းလုဒ်လုပ်ရန်",
     hero_demo: "Browser demo စမ်းကြည့်ရန်",
     hero_source: "GitHub မှာ source ကြည့်ရန်",

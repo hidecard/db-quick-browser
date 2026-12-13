@@ -443,7 +443,6 @@ here), not when the code merely exists. Released as v0.9.0 on
 - [x] Group B: product website, GitHub Pages workflow, WASM demo
       (above; Pages enable is owner-only, still pending)
 - [x] Group C: declarative plugin system (above)
-- [ ] Release v0.10.0 — not tagged/released in this batch; needs
-      Smith's go-ahead (version bump + tag + assets), plus the
-      owner-only Pages enable and real-machine checks listed per
-      group
+- [x] Release v0.10.0 (version bump 0.9.0 → 0.10.0 + `v0.10.0`
+      tag + release assets, 2026-12-13; owner-only Pages enable
+      and real-machine checks listed per group still pending)

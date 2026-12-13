@@ -2,7 +2,7 @@
 
 [English](USER_GUIDE.md) | **မြန်မာ** · [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-ဒီလမ်းညွှန်မှာ **DB Quick-Browser v0.9.0** ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ Power နဲ့ Explore tab တွေ၊ `dbqb` command-line companion၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
+ဒီလမ်းညွှန်မှာ **DB Quick-Browser v0.10.0** ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ Power နဲ့ Explore tab တွေ၊ `dbqb` command-line companion၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
 
 ဒီလမ်းညွှန်ထဲက screenshot တွေက interactive UI preview ကနေ ယူထားတာဖြစ်ပြီး **sample data (နမူနာ data)** သာ ပြထားပါတယ် — layout ကို ပြဖို့အတွက်ဖြစ်ပြီး တကယ့် database မဟုတ်ပါဘူး။
 
@@ -33,7 +33,7 @@
 <a id="1-install"></a>
 ## 1. Install လုပ်ခြင်း
 
-သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v0.9.0**)။
+သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v0.10.0**)။
 
 | Platform | File | Install လုပ်ပုံ |
 |---|---|---|
@@ -753,5 +753,5 @@ Oracle ကို support လုပ်ပါတယ် (pure-Go `go-ora` driver၊
 
 ---
 
-*DB Quick-Browser v0.9.0 · [README](../README.md) ·
+*DB Quick-Browser v0.10.0 · [README](../README.md) ·
 [English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ၊ MIT License ပါ။*
