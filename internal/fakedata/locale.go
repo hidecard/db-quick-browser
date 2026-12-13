@@ -102,11 +102,11 @@ func (g *generator) renderPattern(pattern string, seq int) string {
 			if seqDigits != "" {
 				b.WriteByte(seqDigits[slot])
 			} else {
-				b.WriteByte(byte('0' + g.rng.IntN(10)))
+				b.WriteByte("0123456789"[g.rng.IntN(10)])
 			}
 			slot++
 		case '@':
-			b.WriteByte(byte('a' + g.rng.IntN(26)))
+			b.WriteByte("abcdefghijklmnopqrstuvwxyz"[g.rng.IntN(26)])
 		case '{':
 			end := strings.IndexByte(pattern[i:], '}')
 			if end < 0 { // validated upstream; stay literal-safe
