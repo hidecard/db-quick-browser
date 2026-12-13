@@ -263,9 +263,9 @@ services:
     image: gvenzl/oracle-free:23-slim-faststart
     profiles: ["matrix"]
     environment:
-      ORACLE_PASSWORD: dbqb-root-pass
+      ORACLE_PASSWORD: DbqbRoot123
       APP_USER: dbqb
-      APP_USER_PASSWORD: dbqb-pass
+      APP_USER_PASSWORD: DbqbPass123
     ports: ["51521:1521"]
     healthcheck:
       test: ["CMD", "/opt/oracle/healthcheck.sh"]

@@ -216,7 +216,7 @@ jobs:
                 -e MARIADB_DATABASE=dbqb_test -e MARIADB_USER=dbqb \
                 -e MARIADB_PASSWORD=dbqb-pass "$IMAGE"
               check() { docker exec dbqb-matrix sh -c \
-                'mysqladmin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1 || mariadb-admin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1'; }
+                'mysqladmin ping -h127.0.0.1 -uroot -pDbqbRoot123 >/dev/null 2>&1 || mariadb-admin ping -h127.0.0.1 -uroot -pDbqbRoot123 >/dev/null 2>&1'; }
               ;;
             redis)
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
@@ -252,8 +252,8 @@ jobs:
               # healthcheck script. First start takes a while
               # even with the faststart variant.
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
-                -e ORACLE_PASSWORD=dbqb-root-pass \
-                -e APP_USER=dbqb -e APP_USER_PASSWORD=dbqb-pass \
+                -e ORACLE_PASSWORD=DbqbRoot123 \
+                -e APP_USER=dbqb -e APP_USER_PASSWORD=DbqbPass123 \
                 "$IMAGE"
               check() { docker exec dbqb-matrix /opt/oracle/healthcheck.sh >/dev/null 2>&1; }
               ;;
@@ -278,9 +278,7 @@ jobs:
       - name: Core live tests (${{ matrix.name }})
         run: |
           set -u
-          # Tee to a log so failures can be surfaced as an
-          # annotation (visible without log access).
-          exec > >(tee /tmp/live-test.log) 2>&1
+          run_tests() {
           case "$KIND" in
             postgres)
               export DBQB_LIVE_PG=1 DBQB_LIVE_PG_PORT="$HOST_PORT"
@@ -320,7 +318,7 @@ jobs:
             oracle)
               export DBQB_TEST_ORACLE_HOST=127.0.0.1 \
                 DBQB_TEST_ORACLE_PORT="$HOST_PORT" \
-                DBQB_TEST_ORACLE_USER=dbqb DBQB_TEST_ORACLE_PASS=dbqb-pass \
+                DBQB_TEST_ORACLE_USER=dbqb DBQB_TEST_ORACLE_PASS=DbqbPass123 \
                 DBQB_TEST_ORACLE_SERVICE=FREEPDB1
               go test -p 1 ./internal/drivers/ ./internal/app/ \
                 ./internal/perfstats/ \
@@ -328,12 +326,18 @@ jobs:
                 -v -count=1
               ;;
           esac
-          status=$?
+          }
+          # Tee to a log so failures can be surfaced in the step
+          # summary (visible without log access).
+          run_tests 2>&1 | tee /tmp/live-test.log
+          status=${PIPESTATUS[0]}
           if [ "$status" -ne 0 ]; then
-            sleep 2
-            grep -E 'FAIL|panic|ORA-|error|Error' /tmp/live-test.log | head -n 20 | while IFS= read -r line; do
-              echo "::error::${line//%/%25}"
-            done
+            {
+              echo "### Live matrix failure: ${{ matrix.name }}"
+              echo '```'
+              tail -n 60 /tmp/live-test.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
           exit "$status"
 
