@@ -277,7 +277,10 @@ jobs:
       # one throwaway database. Env vars match the live tests.
       - name: Core live tests (${{ matrix.name }})
         run: |
-          set -eu
+          set -u
+          # Tee to a log so failures can be surfaced as an
+          # annotation (visible without log access).
+          exec > >(tee /tmp/live-test.log) 2>&1
           case "$KIND" in
             postgres)
               export DBQB_LIVE_PG=1 DBQB_LIVE_PG_PORT="$HOST_PORT"
@@ -325,6 +328,14 @@ jobs:
                 -v -count=1
               ;;
           esac
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            sleep 2
+            grep -E 'FAIL|panic|ORA-|error|Error' /tmp/live-test.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::${line//%/%25}"
+            done
+          fi
+          exit "$status"
 
       - name: Server logs on failure
         if: failure()
