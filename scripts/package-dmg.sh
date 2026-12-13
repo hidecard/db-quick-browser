@@ -26,9 +26,22 @@ ln -s /Applications "$STAGE/Applications"
 
 DMG="$OUTDIR/db-quick-browser_${VERSION}_macos.dmg"
 rm -f "$DMG"
-hdiutil create \
+# hdiutil intermittently fails on CI runners ("Resource busy" /
+# "hdiutil: create failed - Resource temporarily unavailable")
+# even with identical inputs; retry a few times before giving up.
+attempt=1
+until hdiutil create \
   -volname "DB Quick-Browser" \
   -srcfolder "$STAGE" \
   -ov -format UDZO \
-  "$DMG"
+  "$DMG"; do
+  if [ "$attempt" -ge 3 ]; then
+    echo "error: hdiutil create failed after $attempt attempts" >&2
+    exit 1
+  fi
+  echo "hdiutil create failed (attempt $attempt), retrying..." >&2
+  attempt=$((attempt + 1))
+  rm -f "$DMG"
+  sleep 5
+done
 echo "Built $DMG"

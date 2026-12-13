@@ -405,7 +405,20 @@ jobs:
       - name: Install Wails CLI
         shell: bash
         run: |
-          go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"
+          # go install downloads from the module proxy; transient
+          # network failures on runners (seen on macOS) should not
+          # fail the whole build, so retry a few times.
+          for attempt in 1 2 3; do
+            if go install "github.com/wailsapp/wails/v2/cmd/wails@${WAILS_VERSION}"; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "error: wails install failed after 3 attempts" >&2
+              exit 1
+            fi
+            echo "wails install failed (attempt $attempt), retrying..."
+            sleep 10
+          done
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
       # wails build runs the frontend build itself (frontend:build in
