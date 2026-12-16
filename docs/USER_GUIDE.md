@@ -566,7 +566,7 @@ includes foreign keys). Progress + cancel; timestamped filename.
 > **partially applied**. The report says how far it got — check the
 > target before retrying. Always back up the target first.
 
-## 9. Table designer and ERD
+## 9. Schema Designer, table designer and ERD
 
 ### Table designer / DDL editor
 
@@ -583,12 +583,43 @@ includes foreign keys). Progress + cancel; timestamped filename.
   rebuilding — e.g. adding a foreign key to an existing SQLite
   table.
 
-### ERD
+### Schema Designer (visual canvas)
 
-The ERD view draws the foreign-key graph as SVG: pan/zoom (pinch
-included), search highlight, click a table to open it. Export
-**PNG** or **SVG**, or **Copy SVG**; the export background follows
-the current theme.
+Open **Schema Designer** with a connection active. The connected
+schema is reverse-engineered into a draft diagram: tables with
+PK/FK/unique/index badges, relationship edges labelled 1-1 or 1-N,
+views shown read-only.
+
+- **Arrange**: drag tables (grid snap optional), pan/zoom, **Fit**,
+  **Auto-layout**, minimap, Shift-click/Shift-drag multi-select,
+  search highlight (Enter jumps to the table), double-click a table
+  to open its data.
+- **Edit the draft**: **New table**, inspector column/index editor,
+  **Relationship** (1-N, 1-1 via a unique FK column, or M-N via a
+  junction table), or drag from a column handle to another column.
+  Delete stages a drop; **Undo/Redo** (Ctrl+Z / Ctrl+Y) covers every
+  edit. Keyboard alternatives: table list + arrow keys/nudge buttons,
+  relationship form, inspector forms — no drag required.
+- **Draft bar**: staged changes are listed with validation issues
+  (orphan foreign key, type mismatch, missing primary key).
+  **Preview SQL** shows the exact DDL; destructive changes need you
+  to type `DROP`; **Apply** runs in one transaction where the
+  dialect supports transactional DDL (MySQL/Oracle apply
+  sequentially and say so), optionally capturing a schema snapshot
+  first. Read-only connections can design and preview but never
+  apply. Existing-column type/nullability/default/PK changes and FK
+  removal are refused with a reason — they need a migration, not a
+  silent table rebuild.
+- **Save/load**: name the diagram and **Save diagram** (stored per
+  connection in app.db); load it later to see how it differs from
+  the live schema. **Schema history** lists/captures snapshots.
+- **Export**: PNG, SVG, or PDF (via print — choose Save as PDF in
+  the print dialog). **Generate SQL** renders the diagram as
+  CREATE TABLE/INDEX SQL for a chosen dialect (export only, never
+  executed by that button).
+
+The read-only ERD graph is replaced by this canvas; schema-doc
+export still embeds an ERD SVG.
 
 ## 10. Schema compare and migrations
 

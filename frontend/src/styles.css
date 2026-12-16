@@ -1407,3 +1407,79 @@ code, pre, .stmt-sql, .history-row code { font-family: var(--mono); }
   .param-row label:first-child { min-width: 0; }
   .tx-note { flex-basis: 100%; }
 }
+
+/* --- Studio Phase 4: Schema Designer (React Flow canvas) --- */
+.designer-tools, .designer-savebar { margin-bottom: 8px; }
+.designer-check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.designer-name-input { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 7px 10px; font-size: 13.5px; min-width: 180px; }
+.designer-draftbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; margin-bottom: 8px; }
+.designer-draftbar.dirty { border-color: var(--warn); background: var(--warn-bg); color: var(--warn-text); }
+.designer-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+.designer-canvas { position: relative; height: 580px; min-height: 440px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.designer-empty { position: absolute; inset: auto 16px 16px 16px; text-align: center; }
+.designer-node { background: var(--surface-2); border: 1.5px solid var(--border); border-radius: 9px; color: var(--text); font-size: 12px; box-shadow: 0 4px 14px var(--shadow); overflow: hidden; }
+.designer-node.selected { border-color: var(--accent-bright); box-shadow: 0 0 0 2px var(--accent); }
+.designer-node.dim { opacity: .25; }
+.designer-node-head { display: flex; align-items: center; gap: 6px; background: var(--accent-soft-bg); color: var(--text); padding: 7px 10px; font-weight: 700; font-size: 13px; }
+.designer-node-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.designer-badge { font-size: 9.5px; font-weight: 800; letter-spacing: .04em; padding: 1px 6px; border-radius: 99px; background: var(--hover); color: var(--muted-2); white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; }
+.designer-badge.new { background: var(--ok-bg); color: var(--ok-text); }
+.designer-badge.draft { background: var(--warn-bg); color: var(--warn-text); }
+.designer-badge.issue { background: var(--danger-bg); color: var(--danger-text); }
+.designer-node-cols { padding: 4px 0 6px; }
+.designer-node-col { position: relative; display: flex; align-items: center; gap: 6px; padding: 2px 10px; min-height: 21px; font-family: ui-monospace, Consolas, monospace; }
+.designer-col-badges { display: inline-flex; gap: 3px; flex: none; min-width: 0; }
+.designer-col-badge { font-size: 9px; font-weight: 800; padding: 0 4px; border-radius: 4px; background: var(--hover); color: var(--muted-2); }
+.designer-col-badge.b-pk { color: var(--pk); }
+.designer-col-badge.b-fk { color: var(--fk); }
+.designer-col-badge.b-uq { color: var(--accent-2); }
+.designer-col-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.designer-col-type { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.designer-node-more { padding: 2px 10px; color: var(--muted); font-size: 11px; }
+.designer-handle { width: 9px; height: 9px; background: var(--surface); border: 2px solid var(--fk); }
+.designer-handle:hover { background: var(--fk); }
+.designer-canvas .react-flow__edge-path { stroke: var(--fk); stroke-width: 1.6; }
+.designer-canvas .react-flow__edge.selected .react-flow__edge-path { stroke: var(--accent-bright); stroke-width: 2.6; }
+.designer-canvas .react-flow__edge-text { fill: var(--muted-2); font-size: 10.5px; font-family: ui-monospace, Consolas, monospace; }
+.designer-canvas .react-flow__edge-textbg { fill: var(--surface); }
+.designer-canvas .react-flow__controls { box-shadow: 0 4px 14px var(--shadow); border-radius: 8px; overflow: hidden; }
+.designer-canvas .react-flow__controls-button { background: var(--surface-2); border-bottom: 1px solid var(--border); color: var(--text); fill: var(--text); }
+.designer-canvas .react-flow__controls-button:hover { background: var(--hover); }
+.designer-canvas .react-flow__minimap { background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; }
+.designer-canvas .react-flow__minimap-mask { fill: var(--shadow); }
+.designer-canvas .react-flow__minimap-node { fill: var(--accent-soft-bg); stroke: var(--border); }
+.designer-canvas .react-flow__background { background: var(--surface); }
+.designer-canvas .react-flow__selection { background: var(--accent-soft-bg); border: 1px dashed var(--accent); opacity: .7; }
+.designer-inspector { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); padding: 12px; max-height: 580px; min-height: 440px; overflow-y: auto; }
+.designer-inspector h3 { font-size: 15px; margin-bottom: 8px; }
+.designer-inspector h4 { font-size: 11px; letter-spacing: .12em; color: var(--muted); margin: 16px 0 8px; text-transform: uppercase; }
+.designer-inspector .field select, .designer-inspector .field input { width: 100%; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 8px 10px; font-size: 13.5px; }
+.designer-inspector-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 10px 0; }
+.designer-nudge { display: inline-flex; gap: 2px; }
+.designer-deleted-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 0; font-size: 13.5px; color: var(--danger-soft); }
+.designer-column { border: 1px solid var(--border-soft); border-radius: 8px; padding: 8px; margin-bottom: 8px; min-width: 0; }
+.designer-column-row { display: flex; gap: 6px; }
+.designer-column-row input, .designer-column-row select { flex: 1; min-width: 0; background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 6px 8px; font-size: 13px; }
+.designer-column-flags { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 7px; font-size: 12.5px; color: var(--text-2); }
+.designer-column-flags label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.designer-num { width: 64px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 3px 6px; }
+.designer-fk-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 7px; font-size: 12.5px; color: var(--fk); }
+.designer-fk-row select { background: var(--surface-2); border: 1px solid var(--border); border-radius: 6px; color: var(--text); padding: 4px 6px; font-size: 12px; }
+.designer-index-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; font-size: 12.5px; color: var(--text-2); }
+.designer-index-row input[type="text"], .designer-index-row > input:not([type="checkbox"]) { flex: 1; min-width: 90px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 6px 8px; font-size: 12.5px; }
+.designer-inspector-note { margin-top: 14px; }
+.designer-changes { margin-top: 12px; }
+.designer-changes .diff-item { display: flex; gap: 7px; align-items: center; }
+.designer-sql { background: var(--editor-bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 12.5px; line-height: 1.6; color: var(--text-2); font-family: ui-monospace, Consolas, monospace; overflow: auto; max-height: 420px; white-space: pre; margin: 10px 0; }
+@media (max-width: 1400px) {
+  /* Studio sidebars + global inspector leave ~540px at 1280: stack the
+     designer inspector under the canvas instead of squeezing both. */
+  .designer-main { grid-template-columns: minmax(0, 1fr); }
+  .designer-inspector { max-height: none; min-height: 0; }
+}
+@media (max-width: 900px) {
+  .designer-main { grid-template-columns: minmax(0, 1fr); }
+  .designer-canvas { height: 52vh; min-height: 340px; }
+  .designer-inspector { max-height: none; min-height: 0; }
+  .designer-name-input { min-width: 150px; flex: 1 1 150px; }
+}

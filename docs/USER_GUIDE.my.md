@@ -372,7 +372,7 @@ Toolbar ရဲ့ **More** menu ကနေ လုပ်ပါ — SQLite က cons
 > ⚠️ MySQL DDL က implicit commit လုပ်တာကြောင့် မအောင်မြင်တဲ့ MySQL restore တစ်ခုက **တစ်စိတ်တစ်ပိုင်း apply ဖြစ်သွားနိုင်ပါတယ်**။ Report က ဘယ်လောက်ထိ ရောက်သွားပြီလဲ ပြောပြပါမယ် — ပြန်မကြိုးစားခင် target ကို စစ်ပါ။ Target ကို အမြဲ အရင် backup ယူထားပါ။
 
 <a id="9-table-designer-and-erd"></a>
-## 9. Table designer နှင့် ERD
+## 9. Schema Designer, table designer နှင့် ERD
 
 <a id="table-designer--ddl-editor"></a>
 ### Table designer / DDL editor
@@ -383,9 +383,46 @@ Toolbar ရဲ့ **More** menu ကနေ လုပ်ပါ — SQLite က cons
 - Support မလုပ်တဲ့ alter တွေကို တိတ်တိတ်လေး rebuild လုပ်မယ့်အစား အကြောင်းရင်းနဲ့တကွ ငြင်းပယ်ပါတယ် — ဥပမာ ရှိပြီးသား SQLite table တစ်ခုထဲ foreign key ထည့်တာမျိုးပါ။
 
 <a id="erd"></a>
-### ERD
+### Schema Designer (visual canvas)
 
-ERD view က foreign-key graph ကို SVG အဖြစ် ဆွဲပြပါတယ် — pan/zoom (pinch အပါအဝင်)၊ search highlight၊ table တစ်ခုကို နှိပ်ရင် ဖွင့်ပေးပါတယ်။ **PNG** ဒါမှမဟုတ် **SVG** export လုပ်ပါ၊ ဒါမှမဟုတ် **Copy SVG** လုပ်ပါ။ Export background က လက်ရှိ theme အတိုင်း လိုက်ပါမယ်။
+Connection ဖွင့်ထားပြီး **Schema Designer** ကို ဖွင့်ပါ။ ချိတ်ထားတဲ့
+schema ကို draft diagram အဖြစ် reverse-engineer လုပ်ပေးပါတယ် — PK/FK/
+unique/index badge ပါတဲ့ table တွေ၊ 1-1 / 1-N label ပါတဲ့ relationship
+edge တွေ၊ view တွေကို read-only အဖြစ် ပြပေးပါတယ်။
+
+- **စီစဉ်ခြင်း** — table တွေကို drag လုပ်ပါ (grid snap ရွေးလို့ရပါတယ်)၊
+  pan/zoom၊ **Fit**၊ **Auto-layout**၊ minimap၊ Shift-click/Shift-drag
+  multi-select၊ search highlight (Enter နှိပ်ရင် table ဆီ ခုန်သွားပါတယ်)၊
+  table ကို double-click လုပ်ရင် data ဖွင့်ပေးပါတယ်။
+- **Draft ပြင်ခြင်း** — **New table**၊ inspector column/index editor၊
+  **Relationship** (1-N၊ unique FK column နဲ့ 1-1၊ junction table နဲ့
+  M-N)၊ ဒါမှမဟုတ် column handle ကနေ တခြား column ဆီ drag လုပ်ပါ။
+  Delete က drop ကို stage လုပ်ပြီး **Undo/Redo** (Ctrl+Z / Ctrl+Y) က
+  ပြင်သမျှကို cover လုပ်ပါတယ်။ Keyboard အစားထိုး — table list +
+  arrow key/nudge button၊ relationship form၊ inspector form တွေရှိလို့
+  drag မလိုပါဘူး။
+- **Draft bar** — stage လုပ်ထားတဲ့ အပြောင်းအလဲတွေကို validation
+  issue တွေနဲ့အတူ (orphan foreign key၊ type မကိုက်ညီမှု၊ primary key
+  မရှိမှု) ပြပေးပါတယ်။ **Preview SQL** က DDL အတိအကျကို ပြပေးပြီး
+  destructive change တွေအတွက် `DROP` လို့ ရိုက်ထည့်ရပါမယ်။
+  **Apply** က dialect က support လုပ်ရင် transaction တစ်ခုတည်းနဲ့
+  run ပါတယ် (MySQL/Oracle က အစဉ်လိုက် apply လုပ်ပြီး အဲဒီအတိုင်း
+  ပြောပြပါတယ်)၊ မတိုင်ခင် schema snapshot ဖမ်းထားဖို့ ရွေးလို့ရပါတယ်။
+  Read-only connection တွေက design/preview လုပ်လို့ရပေမယ့် apply
+  လုပ်လို့ မရပါဘူး။ ရှိပြီးသား column ရဲ့ type/nullability/default/PK
+  ပြောင်းတာနဲ့ FK ဖြုတ်တာကို အကြောင်းရင်းနဲ့တကွ ငြင်းပယ်ပါတယ် —
+  တိတ်တိတ်လေး table rebuild လုပ်မယ့်အစား migration လိုပါတယ်။
+- **Save/load** — diagram ကို နာမည်ပေးပြီး **Save diagram** လုပ်ပါ
+  (connection အလိုက် app.db ထဲ သိမ်းပါတယ်)၊ နောက်မှ load လုပ်ပြီး
+  live schema နဲ့ ဘယ်လို ကွာခြားလဲ ကြည့်ပါ။ **Schema history** က
+  snapshot တွေကို ပြပေး/ဖမ်းပေးပါတယ်။
+- **Export** — PNG၊ SVG၊ ဒါမှမဟုတ် PDF (via print — print dialog ထဲမှာ
+  Save as PDF ရွေးပါ)။ **Generate SQL** က diagram ကို ရွေးထားတဲ့
+  dialect အတွက် CREATE TABLE/INDEX SQL အဖြစ် ထုတ်ပေးပါတယ်
+  (export သက်သက်ပါ၊ အဲဒီ button က execute မလုပ်ပါဘူး)။
+
+Read-only ERD graph ကို ဒီ canvas နဲ့ အစားထိုးထားပါတယ်၊ schema-doc
+export မှာတော့ ERD SVG ပါနေတုန်းပါပဲ။
 
 <a id="10-schema-compare-and-migrations"></a>
 ## 10. Schema compare နှင့် migration များ

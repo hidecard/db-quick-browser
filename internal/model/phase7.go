@@ -37,7 +37,7 @@ type DesignerForeignKey struct {
 
 // DDLRequest is one structured designer operation.
 type DDLRequest struct {
-	Action       string             `json:"action"` // create_table|add_column|drop_column|rename_column|rename_table|add_index|drop_index|add_foreign_key
+	Action       string             `json:"action"` // create_table|drop_table|add_column|drop_column|rename_column|rename_table|add_index|drop_index|add_foreign_key
 	Table        string             `json:"table"`
 	NewName      string             `json:"newName"`
 	Columns      []DesignerColumn   `json:"columns"`

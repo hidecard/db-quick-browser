@@ -2,8 +2,8 @@
 
 > **Status:** Approved by Smith 2026-12-16 (all defaults) — Phase 1 implementation basis.
 > Phase 1 (shell + dashboard + rename B), Phase 2 (Connection &
-> Explorer) and Phase 3 (SQL Studio) implemented from this spec;
-> later phases per §9.
+> Explorer), Phase 3 (SQL Studio) and Phase 4 (Schema Designer)
+> implemented from this spec; later phases per §9.
 > **Base:** `hidecard/db-quick-browser` v0.11.0 (main `f869a30`). Existing
 > features are **not rewritten** — this spec re-frames the existing
 > Go + Wails v2 + React/TypeScript engine as a professional platform and
@@ -673,6 +673,26 @@ Verdict: time-boxed spike at Phase 4 start with a 60-table schema;
 adopt only if pan/drag stays smooth in the real Wails WebView and
 export still works. Either way the draft-change model (§4.5) is ours.
 
+**Spike evidence (Phase 4, 2026-12-17) — ADOPTED.** Minimal Vite app,
+`@xyflow/react` 12.12.1 behind `React.lazy`, 60 tables x 8 columns,
+86 FK edges, custom table nodes, minimap + snap + multi-select on.
+Lazy designer chunk 184.1 kB raw / 58.9 kB gzip + 15.4/2.6 kB CSS;
+entry chunk unchanged and the designer chunk is not fetched until
+opened (verified via resource timing). Headless Chromium (CDP,
+1280x800, synthetic pointer events — not the real Wails WebView):
+chunk load + first render 391 ms from a local server; 2 s synthetic
+pan drag and 2 s node drag both 60 fps average, p95 frame 16.7-16.8 ms,
+0 frames over 50 ms, one 62 ms long task (initial render). All 60
+nodes/86 edges in DOM. In the shipped app the lazy designer chunk is
+220.3 kB / 69.8 kB gzip (includes our designer UI) + 15.4/2.6 kB CSS;
+main index chunk 228.4 kB, unchanged from pre-Phase-4. Bundled locally
+— no CDN, works offline. Caveats: headless Chromium is a proxy for
+WebView2/WKWebView/WebKitGTK, synthetic events are not a human hand,
+and >120-table diagrams switch to visible-elements-only rendering.
+Export is ours (draft-aware SVG generated from the diagram model),
+so the export criterion does not depend on xyflow. The draft-change
+model (§4.5) is ours, in `internal/designer`, reusing `internal/ddl`.
+
 ### 7.3 Parquet
 
 `parquet-go` already vendored for file-query. Import-to-table and
@@ -722,10 +742,10 @@ Evidence points at packages/components/TODO records, not marketing copy.
 | 24 | Result grid (edit/export/paginate) | Exists | Typed cells, pending changes, CSV/JSON/XLSX export |
 | 25 | Query history + analytics | Exists | History, slowest/most-run, timeline |
 | 26 | ERD view + PNG/SVG export | Exists | SVG FK graph, pan/zoom/search, export |
-| 27 | Visual schema editing (drag/draft) | Partial | Table designer forms + DDL preview exist; no canvas draft model |
-| 28 | Designer undo/redo/minimap/snap | Missing | Not in current ERD |
-| 29 | Diagram save + version history | Partial | Schema snapshots exist; diagram layout persistence does not |
-| 30 | ERD PDF export | Missing | PNG/SVG only (§7.4 plan) |
+| 27 | Visual schema editing (drag/draft) | Exists (Phase 4) | React Flow canvas + draft model (`internal/designer`), preview/confirm/apply, read-only cannot apply |
+| 28 | Designer undo/redo/minimap/snap | Exists (Phase 4) | Undo/redo history, minimap, grid snap, multi-select, auto-layout, keyboard alternatives |
+| 29 | Diagram save + version history | Exists (Phase 4) | Diagrams saved per profile in app.db (schema v12); snapshots wired as version history + pre-apply checkpoint |
+| 30 | ERD PDF export | Exists (Phase 4) | PNG/SVG + PDF (via print) honest label per §7.4 |
 | 31 | Visual query builder | Exists | `internal/querybuilder`, FK joins, generated SQL |
 | 32 | SQL → visual (subset) | Missing | Builder is visual → SQL only |
 | 33 | Schema compare + visual diff | Exists | `internal/compare`, snapshots diff |
@@ -789,7 +809,7 @@ feature; UI moves are mapping-checked (§2.2).
 | 1. UI/UX redesign (shell) | Design tokens, menu bar, 13-item sidebar, TabManager, inspector, bottom panel, status bar; feature-mapping checklist; preview approved before push | All v0.11.0 features reachable; 390/1280 light/dark screenshot-verified; axe 0 |
 | 2. Connection & Explorer | Dashboard (§4.1), favourites, duplicate, failed tracking, routines/triggers introspection, inspector properties | Dashboard real-data only; explorer context menus complete |
 | 3. SQL Studio | Tab binding polish, transaction controls, completion quality, bottom-panel results option | Per-connection isolation tested; txn state visible |
-| 4. Schema Designer | React Flow spike → canvas draft model, undo/redo, minimap, validation, diagram save, PDF-via-print | Draft→preview→apply only; 60-table perf check in WebView |
+| 4. Schema Designer | React Flow spike → canvas draft model, undo/redo, minimap, validation, diagram save, PDF-via-print | **Done 2026-12-17** — spike adopted (§7.2 evidence); draft→preview→apply only; 60-table check in headless Chromium (real WebView still to confirm on a desktop build) |
 | 5. Schema Diff | Ignore changes, save comparison, HTML/PDF report, dev-vs-prod preset | Diff → migration handoff works |
 | 6. Migration Studio | Runner, history/status, checksum, checkpoint backup, support matrix in UI, recovery guidance | Apply/verify/rollback-honesty per driver; live tests |
 | 7. Data Studio | Parquet import/export, transform rules, bulk-edit polish | Preview-before-import for all formats |

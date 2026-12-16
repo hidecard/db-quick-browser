@@ -364,6 +364,21 @@ export const DESIGNER_TYPES: Record<string,string[]> = {
   oracle:['NUMBER','BINARY_DOUBLE','BINARY_FLOAT','VARCHAR2','NVARCHAR2','CHAR','NCHAR','CLOB','NCLOB','BLOB','RAW','DATE','TIMESTAMP'],
 };
 export const emptyDesignerColumn = ():DesignerColumn=>({name:'',type:'TEXT',length:0,precision:0,scale:0,nullable:true,defaultValue:'',hasDefault:false,primaryKey:false,autoIncrement:false,unique:false,refTable:'',refColumn:'',onDelete:'',onUpdate:''});
+// --- Studio Phase 4: Schema Designer draft model ---
+// originalName = live name the object came from ('' = created in draft).
+// The canvas edits this draft only; apply goes through the backend
+// re-plan + validation + confirm path. See internal/designer.
+export interface DiagramColumn extends DesignerColumn { id:string; originalName:string }
+export interface DiagramIndex { id:string; originalName:string; name:string; columns:string[]; unique:boolean }
+export interface DiagramTable { id:string; originalName:string; name:string; type:string; x:number; y:number; deleted:boolean; columns:DiagramColumn[]; indexes:DiagramIndex[] }
+export interface Diagram { id:number; profileId:number; name:string; driver:string; tables:DiagramTable[]; updatedAt?:string }
+export interface SavedDiagram { id:number; profileId:number; name:string; driver:string; tableCount:number; updatedAt:string }
+export interface DiagramIssue { severity:'error'|'warning'; table?:string; message:string }
+export interface DraftChange { kind:string; table:string; detail:string; destructive:boolean }
+export interface DraftPreview { statements:string[]; changes:DraftChange[]; issues:DiagramIssue[]; warnings:string[]; destructive:boolean; confirmText:string; transactional:boolean; readOnly:boolean; valid:boolean }
+export interface DraftApplyRequest { diagram:Diagram; confirmText:string; snapshotBefore:boolean }
+export interface DraftApplyResult { statements:number; durationMs:number; snapshotId?:number; snapshotName?:string }
+export interface DiagramSQL { dialect:string; sql:string; issues:DiagramIssue[] }
 export interface RestorePreview { filePath:string; bytes:number; statementCount:number; tables:string[]; destructiveCount:number; destructivePreview:string[]; kinds:string[]; warnings:string[]; targetProfile:string; targetReadOnly:boolean; targetProduction:boolean; requiresExtraConfirm:boolean }
 export interface RestoreRequest { jobId:string; filePath:string; confirmText:string; extraConfirm:boolean }
 export interface RestoreResult { filePath:string; executed:number; total:number; durationMs:number; error?:string }
@@ -547,6 +562,15 @@ export interface Api {
   ValidateJSON(text:string):Promise<ValidateJSONResult>;
   PreviewDDL(sessionId:string,req:DDLRequest):Promise<DDLPreview>;
   ApplyDDL(sessionId:string,req:DDLRequest):Promise<DDLResult>;
+  // Studio Phase 4 Schema Designer
+  LoadDiagram(sessionId:string):Promise<Diagram>;
+  PreviewDiagramDraft(sessionId:string,diagram:Diagram):Promise<DraftPreview>;
+  ApplyDiagramDraft(sessionId:string,req:DraftApplyRequest):Promise<DraftApplyResult>;
+  GenerateDiagramSQL(diagram:Diagram,dialect:string):Promise<DiagramSQL>;
+  SaveDiagram(diagram:Diagram):Promise<Diagram>;
+  ListDiagrams(profileId:number):Promise<SavedDiagram[]>;
+  GetDiagram(id:number):Promise<Diagram>;
+  DeleteDiagram(id:number):Promise<void>;
   PickImportFile():Promise<string>;
   PreviewImport(filePath:string,format:string,sheet:string):Promise<CSVPreview>;
   ImportData(sessionId:string,req:ImportCSVRequest):Promise<ImportCSVResult>;
@@ -1697,6 +1721,137 @@ function mockSelect(sqlIn: string): QueryResult | null {
   };
 }
 
+// --- Studio Phase 4 mock Schema Designer ---
+// Mirrors internal/designer semantics closely enough for browser
+// preview/screenshots: reverse-engineer mockTables, diff the draft,
+// destructive confirm "DROP", read-only cannot apply.
+let mockDiagrams: Diagram[] = [];
+let mockDiagramSeq = 0;
+function mockLoadDiagram(): Diagram {
+  const names = Object.keys(mockTables);
+  const depth = new Map(names.map((n) => [n, 0]));
+  for (let pass = 0; pass < names.length; pass += 1) {
+    for (const n of names) {
+      for (const fk of mockForeignKeys[n] ?? []) {
+        if (fk.toTable !== n && depth.has(fk.toTable)) {
+          depth.set(n, Math.max(depth.get(n) ?? 0, (depth.get(fk.toTable) ?? 0) + 1));
+        }
+      }
+    }
+  }
+  const layerY = new Map<number, number>();
+  const tables: DiagramTable[] = names
+    .slice()
+    .sort((a, b) => (depth.get(a) ?? 0) - (depth.get(b) ?? 0) || a.localeCompare(b))
+    .map((name) => {
+      const t = mockTables[name];
+      const d = depth.get(name) ?? 0;
+      const y = layerY.get(d) ?? 0;
+      layerY.set(d, y + 44 + Math.min(t.columns.length, 10) * 20 + 36);
+      return {
+        id: 't:' + name, originalName: name, name, type: t.type ?? 'table',
+        x: 24 + d * 312, y: 24 + y, deleted: false,
+        columns: t.columns.map((c) => {
+          const fk = (mockForeignKeys[name] ?? []).find((f) => f.fromColumn === c.name);
+          return {
+            ...emptyDesignerColumn(), id: `c:${name}.${c.name}`, originalName: c.name,
+            name: c.name, type: c.type.replace(/\(.*\)$/, ''), nullable: !c.notNull,
+            primaryKey: c.pk, hasDefault: c.hasDefault, defaultValue: c.defaultValue ?? '',
+            refTable: fk?.toTable ?? '', refColumn: fk?.toColumn ?? '',
+            onDelete: fk?.onDelete ?? '', onUpdate: fk?.onUpdate ?? '',
+          };
+        }),
+        indexes: (mockIndexes[name] ?? []).map((ix) => ({
+          id: `i:${name}.${ix.name}`, originalName: ix.name, name: ix.name,
+          columns: [...ix.columns], unique: ix.unique,
+        })),
+      };
+    });
+  return {
+    id: 0, profileId: mockSessionProfile?.id ?? 1,
+    name: (mockSessionProfile?.name ?? 'mock') + ' schema',
+    driver: mockSessionProfile?.driver ?? 'sqlite', tables,
+  };
+}
+function mockDraftPreview(diagram: Diagram): DraftPreview {
+  const q = quoteIdent;
+  const changes: DraftChange[] = [];
+  const statements: string[] = [];
+  const issues: DiagramIssue[] = [];
+  const finalNames = new Set(diagram.tables.filter((t) => !t.deleted).map((t) => t.name.toLowerCase()));
+  const colSql = (c: DiagramColumn) => `${q(c.name)} ${c.type}${c.length && /CHAR/.test(c.type) ? `(${c.length})` : ''}${c.primaryKey ? ' PRIMARY KEY' : ''}${c.autoIncrement ? ' AUTOINCREMENT' : ''}${!c.nullable || c.primaryKey ? ' NOT NULL' : ''}${c.unique && !c.primaryKey ? ' UNIQUE' : ''}${c.refTable ? ` REFERENCES ${q(c.refTable)} (${q(c.refColumn)})${c.onDelete && c.onDelete !== 'NO ACTION' ? ' ON DELETE ' + c.onDelete : ''}` : ''}`;
+  for (const t of diagram.tables) {
+    if (t.deleted) {
+      if (t.originalName) {
+        changes.push({ kind: 'drop_table', table: t.originalName, detail: `Drop table ${t.originalName} (all rows deleted)`, destructive: true });
+        statements.push(`DROP TABLE ${q(t.originalName)};`);
+      }
+      continue;
+    }
+    if (!t.columns.some((c) => c.primaryKey) && t.type !== 'view') {
+      issues.push({ severity: 'warning', table: t.name, message: `Table ${t.name} has no primary key` });
+    }
+    for (const c of t.columns) {
+      if (c.refTable && !finalNames.has(c.refTable.toLowerCase())) {
+        issues.push({ severity: 'error', table: t.name, message: `Relationship ${t.name}.${c.name} references missing table ${c.refTable} (orphan foreign key)` });
+      }
+    }
+    if (!t.originalName) {
+      changes.push({ kind: 'create_table', table: t.name, detail: `Create table ${t.name} (${t.columns.length} columns)`, destructive: false });
+      statements.push(`CREATE TABLE ${q(t.name)} (\n${t.columns.map((c) => '    ' + colSql(c)).join(',\n')}\n);`);
+      for (const ix of t.indexes) {
+        changes.push({ kind: 'add_index', table: t.name, detail: `Create ${ix.unique ? 'unique ' : ''}index ${ix.name} on ${t.name} (${ix.columns.join(', ')})`, destructive: false });
+        statements.push(`CREATE ${ix.unique ? 'UNIQUE ' : ''}INDEX ${q(ix.name)} ON ${q(t.name)} (${ix.columns.map(q).join(', ')});`);
+      }
+      continue;
+    }
+    if (t.name !== t.originalName) {
+      changes.push({ kind: 'rename_table', table: t.name, detail: `Rename table ${t.originalName} to ${t.name}`, destructive: false });
+      statements.push(`ALTER TABLE ${q(t.originalName)} RENAME TO ${q(t.name)};`);
+    }
+    const live = mockTables[t.originalName];
+    if (!live) continue;
+    for (const c of t.columns) {
+      if (!c.originalName) {
+        changes.push({ kind: 'add_column', table: t.name, detail: `Add column ${t.name}.${c.name} ${c.type}${c.refTable ? ` -> ${c.refTable}.${c.refColumn} (${c.unique || c.primaryKey ? '1-1' : '1-N'})` : ''}`, destructive: false });
+        statements.push(`ALTER TABLE ${q(t.name)} ADD COLUMN ${colSql(c)};`);
+      } else if (c.name !== c.originalName) {
+        changes.push({ kind: 'rename_column', table: t.name, detail: `Rename column ${t.name}.${c.originalName} to ${c.name}`, destructive: false });
+        statements.push(`ALTER TABLE ${q(t.name)} RENAME COLUMN ${q(c.originalName)} TO ${q(c.name)};`);
+      }
+    }
+    const kept = new Set(t.columns.map((c) => c.originalName).filter(Boolean));
+    for (const lc of live.columns) {
+      if (!kept.has(lc.name)) {
+        changes.push({ kind: 'drop_column', table: t.name, detail: `Drop column ${t.name}.${lc.name} (data deleted)`, destructive: true });
+        statements.push(`ALTER TABLE ${q(t.name)} DROP COLUMN ${q(lc.name)};`);
+      }
+    }
+    const keptIx = new Set(t.indexes.map((ix) => ix.originalName).filter(Boolean));
+    for (const ix of mockIndexes[t.originalName] ?? []) {
+      if (!keptIx.has(ix.name)) {
+        changes.push({ kind: 'drop_index', table: t.name, detail: `Drop index ${ix.name} on ${t.name}`, destructive: true });
+        statements.push(`DROP INDEX ${q(ix.name)};`);
+      }
+    }
+    for (const ix of t.indexes) {
+      if (!ix.originalName) {
+        changes.push({ kind: 'add_index', table: t.name, detail: `Create ${ix.unique ? 'unique ' : ''}index ${ix.name} on ${t.name} (${ix.columns.join(', ')})`, destructive: false });
+        statements.push(`CREATE ${ix.unique ? 'UNIQUE ' : ''}INDEX ${q(ix.name)} ON ${q(t.name)} (${ix.columns.map(q).join(', ')});`);
+      }
+    }
+  }
+  const destructive = changes.some((c) => c.destructive);
+  const valid = !issues.some((i) => i.severity === 'error');
+  return {
+    statements: valid ? statements : [], changes, issues,
+    warnings: destructive ? ['Destructive changes delete data. Type DROP to confirm.'] : [],
+    destructive, confirmText: destructive ? 'DROP' : '',
+    transactional: (mockSessionProfile?.driver ?? 'sqlite') !== 'mysql',
+    readOnly: mockSessionProfile?.readOnly ?? false, valid,
+  };
+}
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -2377,6 +2532,9 @@ const mockApi: Api = {
       case 'drop_index':
         destructive = true; confirmText = req.indexName;
         statements = [`DROP INDEX ${q(req.indexName)};`]; break;
+      case 'drop_table':
+        destructive = true; confirmText = req.table;
+        statements = [`DROP TABLE ${q(req.table)};`]; break;
       case 'add_foreign_key':
         if ((mockSessionProfile?.driver ?? 'sqlite') === 'sqlite') {
           throw new Error('invalid_ddl: SQLite cannot add a foreign key to an existing table without rebuilding it');
@@ -2429,6 +2587,90 @@ const mockApi: Api = {
     mockAudit = [{ id: mockAuditSeq, profileId: mockSessionProfile?.id ?? 0, profileName: mockSessionProfile?.name ?? '(mock)', table: preview.table, kind: 'ddl', affected: preview.statements.length, sqlPreview: preview.statements.join('\n'), createdAt: new Date().toISOString() }, ...mockAudit];
     return { table: preview.table, statements: preview.statements.length, durationMs: 2 };
   },
+  async LoadDiagram() { return mockLoadDiagram(); },
+  async PreviewDiagramDraft(_sessionId, diagram) { return mockDraftPreview(diagram); },
+  async ApplyDiagramDraft(_sessionId, req) {
+    if (mockSessionProfile?.readOnly) throw new Error('read_only: This connection is read-only — designer changes cannot be applied');
+    const preview = mockDraftPreview(req.diagram);
+    if (!preview.valid) throw new Error('invalid_draft: Draft has validation errors — fix them before applying');
+    if (preview.confirmText && req.confirmText !== preview.confirmText) {
+      throw new Error(`confirm_required: Type ${preview.confirmText} to confirm the destructive changes in this draft`);
+    }
+    // Rebuild mock schema from the draft, preserving rows by original name.
+    const nextTables: Record<string, MockTable> = {};
+    const nextFKs: Record<string, FKInfo[]> = {};
+    const nextIndexes: Record<string, IndexInfo[]> = {};
+    for (const t of req.diagram.tables) {
+      if (t.deleted) continue;
+      const live = t.originalName ? mockTables[t.originalName] : undefined;
+      nextTables[t.name] = {
+        type: t.type,
+        columns: t.columns.map((c) => ({
+          name: c.name, type: c.type, notNull: !c.nullable || c.primaryKey,
+          hasDefault: c.hasDefault, defaultValue: c.defaultValue, pk: c.primaryKey,
+        })),
+        rows: (live?.rows ?? []).map((row) => t.columns.map((c) => {
+          const i = live ? live.columns.findIndex((lc) => lc.name === (c.originalName || c.name)) : -1;
+          return i >= 0 ? row[i] : { kind: 'null', value: '' };
+        })),
+      };
+      nextFKs[t.name] = t.columns.filter((c) => c.refTable).map((c, i) => ({
+        id: i, fromColumn: c.name, toTable: c.refTable, toColumn: c.refColumn,
+        onUpdate: c.onUpdate || 'NO ACTION', onDelete: c.onDelete || 'NO ACTION',
+      }));
+      nextIndexes[t.name] = t.indexes.map((ix) => ({ name: ix.name, unique: ix.unique, columns: ix.columns }));
+    }
+    for (const k of Object.keys(mockTables)) delete mockTables[k];
+    Object.assign(mockTables, nextTables);
+    for (const k of Object.keys(mockForeignKeys)) delete mockForeignKeys[k];
+    Object.assign(mockForeignKeys, nextFKs);
+    for (const k of Object.keys(mockIndexes)) delete mockIndexes[k];
+    Object.assign(mockIndexes, nextIndexes);
+    mockAuditSeq += 1;
+    mockAudit = [{ id: mockAuditSeq, profileId: mockSessionProfile?.id ?? 0, profileName: mockSessionProfile?.name ?? '(mock)', table: 'schema designer', kind: 'designer', affected: preview.statements.length, sqlPreview: preview.statements.join('\n'), createdAt: new Date().toISOString() }, ...mockAudit];
+    return {
+      statements: preview.statements.length, durationMs: 3,
+      ...(req.snapshotBefore ? { snapshotId: 900 + mockAuditSeq, snapshotName: 'Before designer apply (mock)' } : {}),
+    };
+  },
+  async GenerateDiagramSQL(diagram, dialect) {
+    const stripped: Diagram = {
+      ...diagram,
+      tables: diagram.tables.filter((t) => !t.deleted && t.type !== 'view').map((t) => ({
+        ...t, originalName: '',
+        columns: t.columns.map((c) => ({ ...c, originalName: '' })),
+        indexes: t.indexes.map((ix) => ({ ...ix, originalName: '' })),
+      })),
+    };
+    const preview = mockDraftPreview(stripped);
+    return {
+      dialect,
+      sql: `-- Schema diagram SQL (${dialect}) — generated by DB Quick-Browser Schema Designer.\n\n` + preview.statements.join('\n\n') + '\n',
+      issues: preview.issues,
+    };
+  },
+  async SaveDiagram(diagram) {
+    const saved: Diagram = JSON.parse(JSON.stringify(diagram)) as Diagram;
+    saved.updatedAt = new Date().toISOString();
+    if (!saved.id) { mockDiagramSeq += 1; saved.id = mockDiagramSeq; mockDiagrams.push(saved); }
+    else {
+      const i = mockDiagrams.findIndex((d) => d.id === saved.id);
+      if (i >= 0) mockDiagrams[i] = saved; else mockDiagrams.push(saved);
+    }
+    return JSON.parse(JSON.stringify(saved)) as Diagram;
+  },
+  async ListDiagrams(profileId) {
+    return mockDiagrams
+      .filter((d) => !profileId || d.profileId === profileId)
+      .map((d) => ({ id: d.id, profileId: d.profileId, name: d.name, driver: d.driver, tableCount: d.tables.length, updatedAt: d.updatedAt ?? '' }))
+      .reverse();
+  },
+  async GetDiagram(id) {
+    const found = mockDiagrams.find((d) => d.id === id);
+    if (!found) throw new Error('diagram_not_found: Saved diagram no longer exists');
+    return JSON.parse(JSON.stringify(found)) as Diagram;
+  },
+  async DeleteDiagram(id) { mockDiagrams = mockDiagrams.filter((d) => d.id !== id); },
   async PickImportFile() { return '~/Downloads/customers.xlsx'; },
   async PreviewImport(filePath, _format, sheet) {
     const base = await mockApi.PreviewCSV(filePath);

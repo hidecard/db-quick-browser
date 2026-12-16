@@ -588,6 +588,19 @@ func Preview(d drivers.Dialect, req model.DDLRequest, existing *model.TableDetai
 		preview.Warnings = append(preview.Warnings,
 			"Adding a foreign key validates existing rows and will fail if orphan references exist.")
 		preview.Statements = append(preview.Statements, stmt)
+	case "drop_table":
+		// Studio Phase 4: the schema designer stages table drops in its
+		// draft model; the drop itself goes through this same structured
+		// path (destructive + typed confirm + audit at the app layer).
+		if err := requireExisting(); err != nil {
+			return preview, err
+		}
+		preview.Destructive = true
+		preview.ConfirmText = table
+		preview.Warnings = append(preview.Warnings,
+			"Dropping table "+table+" permanently deletes the table and all its rows. Foreign keys in other tables referencing it may make the database reject this operation.")
+		preview.Statements = append(preview.Statements,
+			"DROP TABLE "+d.QuoteIdent(table)+";")
 	default:
 		return preview, invalid("Unknown designer action: %s", req.Action)
 	}

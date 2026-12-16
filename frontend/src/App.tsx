@@ -18,7 +18,9 @@ import { useFocusTrap } from './lib/focusTrap';
 import { EXPLORE_SECTIONS } from './components/exploreSections';
 // Heavy/rare views are code-split: they load on first open, keeping the
 // initial bundle (grid + SQL runner) lean.
-const ErdView = lazy(() => import('./components/v15').then((m) => ({ default: m.ErdView })));
+// Studio Phase 4: unified Schema Designer canvas (React Flow) replaces
+// the read-only ERD view; lazy so @xyflow/react stays out of the main bundle.
+const DesignerView = lazy(() => import('./components/designer').then((m) => ({ default: m.DesignerView })));
 const CompareView = lazy(() => import('./components/v15').then((m) => ({ default: m.CompareView })));
 const SnapshotView = lazy(() => import('./components/groupc').then((m) => ({ default: m.SnapshotView })));
 const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ default: m.CsvImportModal })));
@@ -2135,7 +2137,7 @@ export default function App() {
               <h3 className="tools-group">Design &amp; document</h3>
               <div className="conn-cards">
                 <button type="button" className="tool-card" onClick={() => changeTab('erd')}>
-                  <Icon name="hexagon" size={20} /><span className="tool-card-name">ER diagram</span><span className="hint">Tables and relationships, export PNG or SVG.</span>
+                  <Icon name="hexagon" size={20} /><span className="tool-card-name">Schema Designer</span><span className="hint">Draft tables and relationships on a canvas, preview SQL, then apply.</span>
                 </button>
                 <button type="button" className="tool-card" onClick={() => { setCompareOpened(true); changeTab('compare'); }}>
                   <Icon name="compare" size={20} /><span className="tool-card-name">Compare &amp; snapshots</span><span className="hint">Schema diff, snapshots and migration preview.</span>
@@ -2660,8 +2662,12 @@ export default function App() {
           )}
 
           {tab === 'erd' && (
-            <Suspense fallback={<p className="hint" role="status">Loading ERD…</p>}>
-              <ErdView session={session} onOpenTable={openTableFromSidebar} />
+            <Suspense fallback={<p className="hint" role="status">Loading Schema Designer…</p>}>
+              <DesignerView session={session} onOpenTable={openTableFromSidebar}
+                onError={setError} onNotice={setNotice}
+                onSchemaChanged={() => {
+                  if (session) void api.ListTables(session.id).then(setTables).catch(() => undefined);
+                }} />
             </Suspense>
           )}
           {/* Kept mounted once opened so compare sessions/results survive tab switches */}
@@ -3247,7 +3253,7 @@ export default function App() {
             { id: 'designer', label: 'Table designer…', hint: 'create/alter tables, columns, indexes, FKs' },
             { id: 'advisor', label: 'Index advisor…', hint: 'usage, duplicates, suggestions' },
             { id: 'import', label: 'Import data…', hint: 'CSV / Excel / JSON wizard' },
-            { id: 'erd', label: 'Open ERD diagram', hint: 'foreign-key graph' },
+            { id: 'erd', label: 'Open Schema Designer', hint: 'draft canvas, relationships, preview SQL' },
             { id: 'compare', label: 'Compare schemas…', hint: 'diff + migration SQL preview' },
             { id: 'power', label: 'Power tools…', hint: 'data diff, migration, anonymize, schedules, analytics' },
             { id: 'builder', label: 'Visual query builder…', hint: 'drag tables, auto JOINs, generated SELECT' },

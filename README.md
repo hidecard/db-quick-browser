@@ -349,9 +349,24 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   raw DDL), SQL preview before apply, typed confirm for drops,
   read-only rejected, audit-logged; unsupported alters (e.g. adding
   an FK to an existing SQLite table) refused with a reason.
-- **ERD view + export** — FK graph (SVG, pan/zoom incl. pinch,
-  search highlight, click table to open) with **PNG / SVG export**
-  and **Copy SVG**; export background follows the current theme.
+- **Schema Designer (visual canvas)** — reverse-engineers the
+  connected schema into a draft diagram (React Flow, lazy-loaded):
+  drag tables, create/edit/delete tables and columns, 1-1 / 1-N /
+  M-N (junction) relationships, PK/FK/unique/index badges, zoom/fit/
+  auto-layout/grid-snap/minimap/multi-select, undo/redo, search
+  highlight, keyboard alternatives for every drag action, and
+  PNG / SVG / PDF (via print) export. Editing is **draft-only**: a
+  draft bar lists staged changes, Preview SQL shows the generated
+  DDL with validation (orphan FK, type mismatch, missing PK,
+  unsupported alters refused with a reason), destructive changes
+  need a typed confirm, Apply runs in one transaction where the
+  dialect supports it (MySQL/Oracle sequential, honestly reported),
+  read-only connections cannot apply, and every apply is
+  audit-logged with an optional schema-snapshot checkpoint.
+  Diagram layouts/drafts save per connection in app.db; diagram →
+  SQL generation per dialect; schema version history via snapshots.
+  The table designer form above remains the precise single-table
+  editor.
 - **Schema compare** — diff two connections
   (tables/columns/indexes/FKs) with migration-SQL preview only.
 - **Migration generator** — from schema compare, generate **plain

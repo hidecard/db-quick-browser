@@ -374,7 +374,7 @@ export function Inspector({ session, profile, detail, tableCount, pool, objectPr
           )}
           <div className="inspector-actions">
             <button type="button" className="btn small" onClick={onOpenData}><Icon name="grid" size={14} /> Open data</button>
-            <button type="button" className="btn small" onClick={onOpenErd}><Icon name="hexagon" size={14} /> ER diagram</button>
+            <button type="button" className="btn small" onClick={onOpenErd}><Icon name="hexagon" size={14} /> Schema Designer</button>
             <button type="button" className="btn small" disabled={session.readOnly}
               title={session.readOnly ? 'Read-only connection — designer is disabled' : undefined}
               onClick={onDesigner}><Icon name="tools" size={14} /> Table designer</button>
@@ -520,7 +520,7 @@ export function Dashboard(p: DashboardProps) {
     ['plus', 'New connection', p.onNewConnection, false, ''],
     ['code', 'New SQL query', p.onNewSql, false, ''],
     ['folder', 'Open project', p.onOpenProject, false, 'Projects arrive in Phase 12 — see the Projects screen'],
-    ['hexagon', 'Create ER diagram', p.onCreateErd, !p.session, 'Connect first'],
+    ['hexagon', 'Open Schema Designer', p.onCreateErd, !p.session, 'Connect first'],
     ['upload', 'Import data', p.onImport, !p.session, 'Connect first'],
     ['compare', 'Compare schema', p.onCompare, false, ''],
   ];

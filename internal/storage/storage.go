@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 11
+const schemaVersion = 12
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -361,6 +361,20 @@ func (s *Store) migrate() error {
 			updated_at TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_query_presets_bookmark ON query_presets(bookmarked DESC, updated_at DESC)`,
+		// v12: Studio Phase 4 schema diagrams — layout + draft model
+		// per connection profile. Schema metadata only, never row data
+		// or secrets.
+		`CREATE TABLE IF NOT EXISTS diagrams (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			name TEXT NOT NULL,
+			driver TEXT NOT NULL DEFAULT '',
+			table_count INTEGER NOT NULL DEFAULT 0,
+			diagram_json TEXT NOT NULL DEFAULT '{}',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_diagrams_profile ON diagrams(profile_id, id DESC)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
 	}

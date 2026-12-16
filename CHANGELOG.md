@@ -14,6 +14,28 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Database Engineering Studio — Phase 4 (Schema Designer).** Visual
+  canvas (React Flow `@xyflow/react`, lazy-loaded chunk ~220 kB /
+  ~70 kB gzip, main bundle unchanged; 60-table spike evidence in
+  `docs/STUDIO_SPEC.md` §7.2) replacing the read-only ERD view:
+  reverse-engineer the connected schema into a draft diagram, drag
+  tables, create/edit/delete tables and columns, 1-1 / 1-N / M-N
+  (junction) relationships, PK/FK/unique/index visualization,
+  zoom/fit/auto-layout/grid-snap/minimap/multi-select, undo/redo,
+  search highlight, keyboard alternatives for drag actions, and
+  PNG/SVG/PDF (via print) export. Draft-only editing: draft bar +
+  change list, Preview SQL with validation (orphan FK, type
+  mismatch, missing PK, unsupported existing-column alters refused
+  with a reason), typed `DROP` confirm for destructive changes,
+  apply in one transaction where the dialect supports transactional
+  DDL (MySQL/Oracle sequential with honest partial reporting),
+  read-only connections cannot apply, audit-logged, optional
+  pre-apply schema snapshot checkpoint. Diagrams save/load per
+  connection in app.db (storage schema v12); diagram → SQL generation
+  per dialect; schema version history via existing snapshots. New
+  `internal/designer` package reuses the structured `internal/ddl`
+  path (plus a new `drop_table` action); the frontend never sends
+  SQL text.
 - **Database Engineering Studio — Phase 2 (Connection & Explorer).**
   Connection favourites (persisted in `app.db`, star on cards/dashboard,
   favourites-first sorting, group/favourites/search filters in

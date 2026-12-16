@@ -10,11 +10,11 @@ export type IconName =
   | 'leaf' | 'layers' | 'window' | 'wave' | 'check' | 'warn' | 'x' | 'info'
   | 'arrow-right' | 'arrow-up' | 'arrow-down' | 'arrow-up-right' | 'download'
   | 'upload' | 'play' | 'stop' | 'refresh' | 'chevron-down' | 'chevron-up'
-  | 'chevron-right' | 'chevron-left' | 'plus' | 'minus' | 'link' | 'undo'
+  | 'chevron-right' | 'chevron-left' | 'plus' | 'minus' | 'link' | 'undo' | 'redo'
   | 'copy' | 'edit' | 'menu' | 'palette' | 'keyboard' | 'package' | 'clock'
   | 'history' | 'grid' | 'hexagon' | 'compare' | 'sliders' | 'git' | 'shuffle'
   | 'calendar-clock' | 'tools' | 'table' | 'code' | 'home'
-  | 'bell' | 'gauge' | 'flask' | 'archive' | 'activity' | 'branch'
+  | 'bell' | 'gauge' | 'flask' | 'archive' | 'activity' | 'branch' | 'camera'
   | 'shield' | 'panel-right' | 'panel-bottom' | 'star' | 'sun' | 'moon';
 
 const P: Record<IconName, ReactNode> = {
@@ -72,6 +72,7 @@ const P: Record<IconName, ReactNode> = {
   minus: <path d="M5 12h14" />,
   link: <><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></>,
   undo: <><path d="M8 5 4 9l4 4" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></>,
+  redo: <><path d="m16 5 4 4-4 4" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></>,
   copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>,
   edit: <><path d="M16.5 4.5 19.5 7.5 8 19H5v-3z" /><path d="m14.5 6.5 3 3" /></>,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
@@ -102,6 +103,7 @@ const P: Record<IconName, ReactNode> = {
   sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>,
   moon: <path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z" />,
   table: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></>,
+  camera: <><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" /><circle cx="12" cy="14" r="3.5" /></>,
 };
 
 export function Icon({ name, size = 16, className = '' }: { name: IconName; size?: number; className?: string }) {
