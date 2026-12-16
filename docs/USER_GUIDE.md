@@ -910,6 +910,46 @@ Honest note: this is an import, **not native DuckDB** — DuckDB's Go
 driver needs CGO and this build is pure Go. Temporary files are
 left for OS cleanup.
 
+## 14a. Data Engineering pipelines and Testing Studio
+
+**Data Engineering** (sidebar) holds saved pipelines. A pipeline has
+a source (a table on the connected session, or a CSV / JSON /
+Parquet / SQL-dump file — dump INSERT rows are read as data, never
+executed), column mappings with transform chains (`trim | title`,
+`null-if-empty`, `date:iso`, `round:2`, …), target types (the
+preview shows the dialect type-mapping table), data-cleaning options
+(trim, collapse whitespace, fill NULL/empty, remove duplicates) and
+validation rules (required, unique, regex, range, length, enum,
+type). Choose whether invalid rows are skipped (and reported) or
+fail the whole run. **Preview (dry run)** shows sample mapped rows,
+scanned/valid/invalid/duplicate counts, per-row errors and the
+parameterised INSERT that will run — nothing is written. Tick the
+confirm box, then **Run pipeline**: rows write in transaction
+batches with progress; **Pause between batches** and **Cancel** act
+between batches (committed batches stay committed and are reported).
+Execution history lists every run with per-batch results; a failed
+batch keeps its rows so **Retry failed batch** can re-insert exactly
+that batch — writes are never auto-retried. A read-only target
+connection refuses the run. Pipelines save in app.db and export to a
+project folder's `pipelines/` (import reads them back).
+
+**Testing Studio** (sidebar) holds saved test suites. Test kinds:
+schema (table, columns, optional `name:TYPE`, primary key),
+constraint (foreign-key orphans and unique-index duplicates),
+duplicates, nulls, integrity (row-count bounds plus FK checks),
+custom SQL assertions and migration tests. SQL assertions must be a
+single read-only SELECT — the classifier refuses anything else and
+it is never executed; expectations are `truthy`, `no-error`,
+`rows=N`, `rows>=N`, `rows<=N` or `scalar=value`. Migration tests
+apply up/down SQL on a scratch in-memory SQLite database only, never
+on your connection. Disabled tests report as skipped. **Run suite**
+shows pass/fail/skip/error with durations and details; reports
+export as HTML or JSON and stay in run history. Seed profiles
+generate deterministic fake rows (Myanmar names) — preview first,
+tick confirm, then insert; read-only connections refuse the insert.
+Suites export to a project `tests/` folder and run in CI with
+`dbes test run --profile <name> --suite tests/suite.json`.
+
 ## 15. Themes and settings
 
 Settings has search and sections: **Appearance**, **Query &

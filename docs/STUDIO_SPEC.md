@@ -765,11 +765,11 @@ Evidence points at packages/components/TODO records, not marketing copy.
 | 47 | Seq-scan detection / slow queries | Exists | Explain warnings + history analytics |
 | 48 | Data diff/sync + anonymize | Exists | `internal/power`, deterministic seed |
 | 49 | Cross-DB query / federated join | Exists | `internal/crossdb`, ATTACH + capped join |
-| 50 | Pipelines (save/run/retry/history) | Missing | Parts exist; no pipeline definition/runner |
+| 50 | Pipelines (save/run/retry/history) | Exists (Phase 9) | `internal/pipeline` definitions/runner/history/retry, app.db v16, project `pipelines/*.json` |
 | 51 | Scheduled export | Exists | App-open scheduler, run history, honest no-daemon note |
 | 52 | Data-quality checks | Exists | NULL/dup/orphan/regex (`internal/phase9/quality.go`) |
-| 53 | Test suites + assertions + reports | Missing | Quality checks exist; suite/assertion/report model does not |
-| 54 | Seed/test data generator | Exists | `internal/fakedata`, seeded, FK-aware, Myanmar names |
+| 53 | Test suites + assertions + reports | Exists (Phase 10) | `internal/teststudio` suites/assertions/reports, app.db v16, project `tests/*.json`, `dbes test run --suite` |
+| 54 | Seed/test data generator | Exists | `internal/fakedata`, seeded, FK-aware, Myanmar names; saved seed profiles in suites (Phase 10) |
 | 55 | Backup + restore (preview/confirm) | Exists | `internal/backup`, `internal/restore` |
 | 56 | Backup verify / restore test | Missing | No integrity/restore-test verification state |
 | 57 | Backup encryption + retention | Missing | No encrypted backup or retention policy |
@@ -789,11 +789,11 @@ Evidence points at packages/components/TODO records, not marketing copy.
 | 71 | Real-machine verification | Partial | CI matrix 13/13; real Wails window/installers still unverified |
 | 72 | Distribution (stores/tap/bucket) | Partial | Manifests ready + script; nothing submitted; unsigned builds |
 
-**Summary: 72 capabilities — 32 Exists, 17 Partial, 23 Missing.**
-The centre of gravity is clear: the engine (drivers, safety, query,
-compare, data tools) largely exists; the missing mass is the IDE shell,
-migration runner, projects/pipelines/testing framing, backup
-verification, and commercialisation.
+**Summary (v0.11.0 baseline): 72 capabilities — 32 Exists, 17
+Partial, 23 Missing.** Rows are updated inline as phases land
+(Phases 1–13 done as of 2026-12-17; the remaining Missing rows are
+Team collaboration and Licensing/editions, both pending decisions —
+§9 rows 14/15).
 
 ---
 
@@ -814,13 +814,13 @@ feature; UI moves are mapping-checked (§2.2).
 | 6. Migration Studio | Runner, history/status, checksum, checkpoint backup, support matrix in UI, recovery guidance | **Done 2026-12-17** — versioned up/down in app.db (v13), SHA-256 checksum + duplicate prevention, validate/checkpoint/typed-confirm/execute/verify/rollback, support matrix in UI, recovery guidance; execute/verify/rollback/failure tested on real SQLite, live PG/MySQL tests gated (no local servers in this environment) |
 | 7. Data Studio | Parquet import/export, transform rules, bulk-edit polish | **Done 2026-12-17** — Parquet import/export (pure-Go parquet-go, typed int/double/bool, decimal/date/JSON exact text, nested labelled JSON text), transform chains + duplicate removal + dry-run plan preview for CSV/XLSX/JSON/Parquet (SQL dumps via restore preview), bulk edit via pending→preview→tx, multi-column sort, column reorder/resize/pin |
 | 8. Performance | Studio framing, bottleneck ranking, index-usage drill-down | **Done 2026-12-17** — evidence-ranked bottlenecks, query-time stats, explain box (plan tree/cost bars/seq-scan detection), table+index sizes, index drill-down (incl. SQL Server usage stats), per-driver capability list; recommendations copy-only, never auto-created. Honest subsets: SQLite no index usage/plan costs, SQL Server plan XML not parsed, Oracle cache/slow not collected, NoSQL n/a |
-| 9. Data Engineering | Pipeline definitions/runner/history/retry over existing parts | Save/run/cancel/retry with logs |
-| 10. Testing Studio | Suites, SQL assertions, reports, seed profiles | Read-only default; CI-runnable |
+| 9. Data Engineering | Pipeline definitions/runner/history/retry over existing parts | **Done 2026-12-17** — pipelines (table/CSV/JSON/Parquet/SQL-dump source → mapping/transforms/cleaning/validation → table or CSV/JSON file target), dry-run preview + confirm, transaction batches with progress/pause-between-batches/cancel, history + per-batch error reports + explicit failed-batch retry (never auto-retry), read-only target refused, audit, app.db v16 + project `pipelines/*.json`; run/retry/cancel/validation tested on real SQLite |
+| 10. Testing Studio | Suites, SQL assertions, reports, seed profiles | **Done 2026-12-17** — suites (schema/constraint-FK/duplicate/null/integrity, classifier-gated read-only SQL assertions, migration up/down on scratch SQLite), seed profiles (deterministic, Myanmar names, preview+confirm insert), pass/fail/skip/error reports + HTML/JSON export, app.db v16 + project `tests/*.json`, `dbes test run --suite` CI wiring with exit-code contract; assertion refusal, seed determinism and report counts tested |
 | 11. Backup & Restore | Catalogue, verify + restore test, encryption, retention, jobs | **Done 2026-12-17** — catalogue/history (app.db v14) + manifest sidecars, full/table backup (SQLite file, SQL dump others with fidelity notes), gzip, AES-256-GCM + Argon2id passphrase encryption (passphrase never stored; scheduled jobs therefore cannot encrypt), SHA-256 + integrity verify, restore test into scratch SQLite with table/row-count comparison (server dumps: checksum+parse, restore test honestly not-run), manifest comparison, restore preview / typed-confirm restore (read-only refused) / restore to new SQLite DB, scheduled jobs (app-open) + retention (keep-N or keep-days), audit entries; encrypt/verify/restore-test/retention tested on real SQLite |
 | 12. Projects | Folder model, env profiles, git integration, recent projects | **Done 2026-12-17** — git-friendly folder (project.json + database/{schema,migrations,seeds} + queries/diagrams/pipelines/tests), create/open, dev/staging/prod environment profiles mapped to connection references only (secret-shaped project.json fields rejected on load and save; profile password proven absent from the whole folder in tests), schema snapshot/migration/query/diagram artifact export, read-only git status/history (branch, dirty files, ahead/behind with honest unknown, last commit; never auto-commits), recent projects (app.db v15) on Dashboard + Projects screen, dashboard Open Project wired |
 | 13. CLI & Automation | `dbes` command set, uniform `--json`, CI examples | **Done 2026-12-17** — `connection list\|test`, `schema inspect\|diff` (CI `--fail-on-diff`), `migration generate\|status\|validate` (apply desktop-only), `data export`, `backup create\|verify` (passphrase via env, manifest + catalogue, restore test), `test run` (read-only SQL assertions + basic quality tests); uniform `--json`, non-interactive explicit `--yes` guards, secrets never printed, `dbqb` alias kept; exit-code contract 0/1/2/3 documented (docs/CLI.md EN+MY, CI examples) and tested |
-| 14. Team Collaboration | Self-hosted design + roles/review (later; separate spec) | Only after 1–13 stable |
-| 15. Licensing & Distribution | Editions decision (§10), signing, store/tap/bucket submits, Pages live | Signed builds; owner submits done |
+| 14. Team Collaboration | Self-hosted design + roles/review (later; separate spec) | **Pending — later phase, skipped in the 1–13 build** (separate spec; only after 1–13 stable) |
+| 15. Licensing & Distribution | Editions decision (§10), signing, store/tap/bucket submits, Pages live | **Pending Smith's editions decision (§10.3)** — repo stays public MIT at v0.11.0 until he decides; signing/store submits/Pages enable are owner actions |
 
 Realistic note: Phases 1–3 are the visible transformation; 4–6 are the
 differentiation; 7–13 deepen. Each phase is a releasable increment

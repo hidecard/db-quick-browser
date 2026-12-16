@@ -14,6 +14,35 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Database Engineering Studio — Phase 9 (Data Engineering) and
+  Phase 10 (Testing Studio)** — the final in-scope phases; the two
+  placeholder hubs are replaced by real studios and no placeholder
+  screens remain. **Pipelines** (app.db v16): source = connection
+  table or CSV/JSON/Parquet/SQL-dump file (dump INSERT rows parsed
+  as data, never executed), target = connection table or CSV/JSON
+  file; column mapping with Data Studio transform chains, target
+  types + dialect type-mapping table, data cleaning (trim/collapse/
+  NULL-fill/duplicate removal), validation rules (required/unique/
+  regex/range/length/enum/type, skip-or-fail), dry-run preview
+  (sample, counts, per-row errors, parameterised INSERT preview),
+  confirm-gated batched runs (transaction per batch, progress,
+  pause-between-batches, cancel), execution history with per-batch
+  error reports and explicit failed-batch retry (writes are never
+  auto-retried), read-only target refused, audit-logged, project
+  `pipelines/*.json` export/import. **Testing Studio** (app.db v16):
+  saved suites with schema, constraint/FK, duplicate, null and
+  integrity checks, custom SQL assertions (single read-only SELECT
+  enforced by the classifier — anything else refused, never
+  executed), migration tests on scratch in-memory SQLite, seed
+  profiles (deterministic fake data with Myanmar names, preview +
+  confirm insert, read-only refused), pass/fail/skip/error reports
+  with durations, HTML/JSON report export, project `tests/*.json`
+  export/import, and CI wiring: `dbes test run --suite
+  tests/suite.json [--report report.html] [--json]` (exit 1 on
+  failure/error). Phase 14 (Team Collaboration) stays a later
+  phase and Phase 15 (Licensing & Distribution) stays pending
+  Smith's editions decision — both noted honestly, neither built.
+
 - **Database Engineering Studio — Phase 13 (CLI & Automation).**
   The `dbes` command set (`dbqb` alias kept, identical commands):
   `connection list|test`, `schema inspect|diff` (with CI

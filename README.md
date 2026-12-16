@@ -362,6 +362,38 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   status (branch, dirty files, ahead/behind, last commit — never
   auto-commits), recent projects on the dashboard.
 
+### Data Engineering (Phase 9) and Testing Studio (Phase 10)
+
+- **Pipelines** — saved source → target definitions: source is a
+  connection table or a CSV / JSON / Parquet / SQL-dump file (INSERT
+  rows are parsed as data, never executed); target is a connection
+  table or a CSV/JSON file. Column mapping with Data Studio transform
+  chains (`trim | title`, `date:iso`, …), target types with a
+  dialect type-mapping table, data cleaning (trim, collapse
+  whitespace, NULL fill, duplicate removal), validation rules
+  (required, unique, regex, range, length, enum, type) with
+  skip-or-fail behaviour, and a **dry-run preview** (sample rows,
+  scanned/valid/invalid/duplicate counts, per-row errors,
+  parameterised INSERT preview) before a confirm step. Runs write in
+  **transaction batches** with progress, pause-between-batches and
+  cancel; execution history keeps per-batch error reports, and a
+  failed batch can be **retried explicitly** (writes are never
+  auto-retried). Read-only targets are refused; runs/retries are
+  audit-logged. Pipelines save in app.db and export/import as project
+  `pipelines/*.json`.
+- **Testing Studio** — saved test suites: schema validation
+  (table/columns/types/PK), constraint/FK orphan checks, duplicate
+  detection, NULL validation, data-integrity checks (row-count
+  bounds + FK), **custom SQL assertions** (a single read-only SELECT
+  only — anything else is refused by the classifier and never
+  executed), and **migration tests** (up/down applied on a scratch
+  in-memory SQLite database, never on your connection). Seed/test
+  data profiles use the deterministic fake-data generator (Myanmar
+  names) with preview + confirm insert. Run reports show
+  pass/fail/skip/error with durations and details, export as
+  HTML/JSON, and suites save in app.db or project `tests/*.json` —
+  CI runs them with `dbes test run --suite tests/suite.json`.
+
 ### Design / compare
 
 - **Table designer / DDL editor** — create tables (per-dialect types,
@@ -599,7 +631,7 @@ dbes migration generate --source staging --target prod --name add_users --out da
 dbes migration validate --dir database/migrations --json
 dbes backup create --profile shop --out backups/shop.db.gz.enc --compress --passphrase-env BACKUP_PASSPHRASE
 dbes backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
-dbes test run --profile shop --file tests.json --json
+dbes test run --profile shop --suite tests/suite.json --report report.html --json
 ```
 
 Full reference + CI examples: [docs/CLI.md](docs/CLI.md) (English +

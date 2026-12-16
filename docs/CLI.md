@@ -48,7 +48,8 @@ BACKUP_PASSPHRASE='…' dbes backup create --profile shop \
 BACKUP_PASSPHRASE='…' dbes backup verify --file backups/shop.db.gz.enc \
   --passphrase-env BACKUP_PASSPHRASE --restore-test --json   # exit 1 on failure
 
-# Tests (read-only SQL assertions, or basic quality checks)
+# Tests (Testing Studio suite, read-only SQL assertions, or basic quality checks)
+dbes test run --profile shop --suite tests/suite.json --report report.html --json
 dbes test run --profile shop --file tests.json --json        # exit 1 on failure
 dbes test run --profile shop --table orders --json
 ```
@@ -66,6 +67,14 @@ dbes test run --profile shop --table orders --json
 `scalar==VALUE` · `scalar!=VALUE`. Non-SELECT statements are refused
 per test, never executed.
 
+`--suite` runs a Testing Studio suite file (project `tests/*.json`,
+Phase 10): schema, constraint/FK, duplicate, null and integrity
+checks, read-only SQL assertions (`truthy` / `rows=N` / `rows>=N` /
+`scalar=value`) and migration tests on scratch SQLite. It prints
+pass/fail/skip/error per test (or the full report with `--json`),
+writes an HTML/JSON report with `--report file.html|file.json`, and
+exits 1 when any test fails or errors.
+
 ## CI examples
 
 ```yaml
@@ -76,7 +85,7 @@ per test, never executed.
 - name: Migration checksums
   run: dbes migration validate --dir database/migrations --json
 - name: Data tests
-  run: dbes test run --profile shop --file tests.json --json
+  run: dbes test run --profile shop --suite tests/suite.json --report report.html --json
 - name: Backup + verify
   env:
     BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -131,8 +140,11 @@ Overwrite နှင့် destructive action များအတွက် `--yes`
 `schema inspect|diff`, `migration generate|status|validate`
 (apply သည် desktop-only, typed confirm), `data export`,
 `backup create|verify` (passphrase ကို env var မှ ယူသည်, argv မှ
-မဟုတ်; manifest sidecar + catalogue), `test run` (read-only SQL
-assertion သို့မဟုတ် basic quality check, မအောင်မြင်ရင် exit 1)။
+မဟုတ်; manifest sidecar + catalogue), `test run` (Testing Studio
+suite `--suite tests/suite.json` — schema/constraint/duplicate/null/
+integrity စစ်ဆေးမှု၊ read-only SQL assertion၊ scratch SQLite တွင်
+migration test; `--report report.html` ဖြင့် HTML/JSON report ထုတ်နိုင်;
+မအောင်မြင်ရင် exit 1)။
 
 Classic command များ (`profiles list`, `ping`, `query`, `export`,
 `schema-doc`, `diff`, `search`, `quality`, `redis`, `mongo`) ကို

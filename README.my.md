@@ -414,6 +414,36 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 
 <a id="design--compare"></a>
 
+### Data Engineering (Phase 9) နှင့် Testing Studio (Phase 10)
+
+- **Pipeline များ** — သိမ်းထားနိုင်သော source → target အဓိပ္ပာယ်ဖွင့်ဆိုချက်များ။
+  Source သည် connection table သို့မဟုတ် CSV / JSON / Parquet / SQL-dump file
+  (INSERT row များကို data အဖြစ်သာ ဖတ်သည်၊ ဘယ်တော့မှ execute မလုပ်ပါ)။
+  Target သည် connection table သို့မဟုတ် CSV/JSON file ဖြစ်သည်။ Column mapping၊
+  Data Studio transform chain များ (`trim | title`, `date:iso` စသည်)၊ target type
+  နှင့် dialect type-mapping table၊ data cleaning (trim၊ whitespace စုစည်းခြင်း၊
+  NULL ဖြည့်ခြင်း၊ duplicate ဖယ်ခြင်း)၊ validation rule များ (required, unique,
+  regex, range, length, enum, type) နှင့် skip-or-fail ရွေးချယ်မှု၊ ထို့နောက်
+  confirm မတိုင်မီ **dry-run preview** (sample row၊ scanned/valid/invalid/duplicate
+  အရေအတွက်၊ row အလိုက် error၊ parameterised INSERT preview) ပါဝင်သည်။
+  Run များသည် **transaction batch** များဖြင့် progress၊ batch ကြား pause နှင့်
+  cancel ပါဝင်ပြီး execution history တွင် batch အလိုက် error report ရှိသည်။
+  Failed batch ကို **ကိုယ်တိုင် retry** လုပ်နိုင်သည် (write များကို auto-retry
+  ဘယ်တော့မှ မလုပ်ပါ)။ Read-only target ကို ငြင်းပယ်ပြီး run/retry များကို
+  audit log တွင် မှတ်တမ်းတင်သည်။ Pipeline များကို app.db နှင့် project
+  `pipelines/*.json` အဖြစ် သိမ်း/ထုတ်/သွင်း နိုင်သည်။
+- **Testing Studio** — သိမ်းထားနိုင်သော test suite များ။ Schema validation
+  (table/column/type/PK)၊ constraint/FK orphan စစ်ဆေးမှု၊ duplicate ရှာဖွေမှု၊
+  NULL validation၊ data-integrity စစ်ဆေးမှု (row-count အပိုင်းအခြား + FK)၊
+  **custom SQL assertion** (read-only SELECT တစ်ခုတည်းသာ — အခြားအရာကို
+  classifier က ငြင်းပယ်ပြီး ဘယ်တော့မှ execute မလုပ်ပါ) နှင့် **migration test**
+  (up/down ကို scratch in-memory SQLite တွင်သာ စမ်းသည်၊ သင့် connection တွင်
+  မစမ်းပါ) ပါဝင်သည်။ Seed/test data profile များသည် deterministic fake-data
+  generator (မြန်မာအမည်များ) ကို preview + confirm insert ဖြင့် သုံးသည်။
+  Run report တွင် pass/fail/skip/error၊ ကြာချိန်နှင့် အသေးစိတ်ပါပြီး HTML/JSON
+  ထုတ်နိုင်သည်။ Suite များကို app.db သို့မဟုတ် project `tests/*.json` တွင်
+  သိမ်းပြီး CI တွင် `dbes test run --suite tests/suite.json` ဖြင့် run နိုင်သည်။
+
 ### Design / compare
 
 - **Table designer / DDL editor** — table များ ဖန်တီးပါ (dialect အလိုက်

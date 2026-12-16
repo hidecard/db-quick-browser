@@ -446,3 +446,41 @@ here), not when the code merely exists. Released as v0.9.0 on
 - [x] Release v0.10.0 (version bump 0.9.0 → 0.10.0 + `v0.10.0`
       tag + release assets, 2026-12-13; owner-only Pages enable
       and real-machine checks listed per group still pending)
+
+
+## Database Engineering Studio — Phases 1–13 (final sweep 2026-12-17)
+
+- [x] Phase 1 shell/dashboard, Phase 2 Connections/Explorer,
+      Phase 3 SQL Studio, Phase 4 Schema Designer, Phase 5 Schema
+      Diff, Phase 6 Migration Studio, Phase 7 Data Studio,
+      Phase 8 Performance, Phase 11 Backup & Restore, Phase 12
+      Projects, Phase 13 CLI & Automation (see docs/STUDIO_SPEC.md
+      §9 for per-phase evidence)
+- [x] Phase 9 Data Engineering: pipelines (connection-table or
+      CSV/JSON/Parquet/SQL-dump source -> mapping/transforms/
+      cleaning/validation -> table or CSV/JSON file target),
+      dry-run preview + confirm, transaction batches with
+      progress/pause-between-batches/cancel, execution history,
+      per-batch error reports, explicit failed-batch retry (never
+      auto-retry), read-only target refused, audit, app.db v16,
+      project `pipelines/*.json` export/import; placeholder hub
+      replaced
+- [x] Phase 10 Testing Studio: suites (schema, constraint/FK,
+      duplicate, null, integrity, classifier-gated read-only SQL
+      assertions, migration up/down on scratch SQLite), seed
+      profiles (deterministic, Myanmar names, preview + confirm
+      insert), pass/fail/skip/error reports, HTML/JSON export,
+      app.db v16, project `tests/*.json`, `dbes test run --suite`
+      CI wiring; placeholder hub replaced — no placeholder screens
+      remain (HubScreen component removed)
+- [ ] Phase 14 Team Collaboration — later phase, separate spec,
+      skipped until Smith reopens it
+- [ ] Phase 15 Licensing & Distribution — pending Smith's
+      editions decision (docs/STUDIO_SPEC.md §10.3); repo stays
+      public MIT, version stays 0.11.0, no tag/release until he
+      decides
+- [ ] **[Smith only]** Enable GitHub Pages (Settings -> Pages ->
+      Source = GitHub Actions) for website/demo; real-desktop
+      (Windows/macOS/Linux Wails window) verification; signing
+      certificates + store/tap/bucket submits; v1.0 release
+      decision (criteria in docs/STUDIO_SPEC.md §10.2)

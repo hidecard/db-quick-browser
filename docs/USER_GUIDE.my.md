@@ -565,6 +565,49 @@ Redis ဒါမှမဟုတ် MongoDB profile တစ်ခုကို အ�
 ရိုးရိုးသားသား မှတ်ချက်တစ်ခု — ဒါက import လုပ်တာဖြစ်ပြီး **native DuckDB မဟုတ်ပါဘူး** — DuckDB ရဲ့ Go driver က CGO လိုပြီး ဒီ build က pure Go ပါ။ ယာယီ file တွေကို OS cleanup အတွက် ထားခဲ့ပါတယ်။
 
 <a id="15-themes-and-settings"></a>
+## 14a. Data Engineering pipeline များနှင့် Testing Studio
+
+**Data Engineering** (sidebar) တွင် သိမ်းထားသော pipeline များရှိသည်။
+Pipeline တစ်ခုတွင် source (ချိတ်ထားသော session မှ table သို့မဟုတ် CSV /
+JSON / Parquet / SQL-dump file — dump INSERT row များကို data အဖြစ်သာ
+ဖတ်သည်၊ ဘယ်တော့မှ execute မလုပ်ပါ)၊ transform chain ပါသော column
+mapping များ (`trim | title`, `null-if-empty`, `date:iso`, `round:2` စသည်)၊
+target type များ (preview တွင် dialect type-mapping table ပြသည်)၊ data
+cleaning ရွေးချယ်မှုများ (trim၊ whitespace စုစည်းခြင်း၊ NULL/empty ဖြည့်ခြင်း၊
+duplicate ဖယ်ခြင်း) နှင့် validation rule များ (required, unique, regex,
+range, length, enum, type) ပါဝင်သည်။ Invalid row များကို ကျော်သွားမလား
+(မှတ်တမ်းတင်ထားမည်) သို့မဟုတ် run တစ်ခုလုံး fail လုပ်မလား ရွေးပါ။
+**Preview (dry run)** တွင် sample mapped row၊ scanned/valid/invalid/
+duplicate အရေအတွက်၊ row အလိုက် error နှင့် run မည့် parameterised INSERT
+ကို ပြသည် — ဘာမှ မရေးသေးပါ။ Confirm box ကို အမှတ်ခြစ်ပြီး **Run
+pipeline** ကို နှိပ်ပါ။ Row များကို transaction batch များဖြင့် progress
+ပြပြီး ရေးသည်။ **Pause between batches** နှင့် **Cancel** သည် batch
+ကြားတွင်သာ အလုပ်လုပ်သည် (commit ပြီးသော batch များ ဆက်ရှိနေပြီး
+မှတ်တမ်းပြသည်)။ Execution history တွင် run တိုင်းနှင့် batch အလိုက်
+ရလဒ်ရှိသည်။ Failed batch သည် ၎င်း၏ row များကို သိမ်းထားသဖြင့်
+**Retry failed batch** ဖြင့် ထို batch ကိုသာ ပြန်သွင်းနိုင်သည် — write
+များကို auto-retry ဘယ်တော့မှ မလုပ်ပါ။ Read-only target connection က
+run ကို ငြင်းပယ်သည်။ Pipeline များကို app.db တွင် သိမ်းပြီး project
+folder ၏ `pipelines/` သို့ ထုတ်/ပြန်သွင်း နိုင်သည်။
+
+**Testing Studio** (sidebar) တွင် သိမ်းထားသော test suite များရှိသည်။
+Test အမျိုးအစားများ — schema (table၊ column၊ ရွေးချယ်နိုင်သော `name:TYPE`၊
+primary key)၊ constraint (foreign-key orphan နှင့် unique-index duplicate)၊
+duplicates၊ nulls၊ integrity (row-count အပိုင်းအခြားနှင့် FK စစ်ဆေးမှု)၊
+custom SQL assertion နှင့် migration test။ SQL assertion သည် read-only
+SELECT တစ်ခုတည်းသာ ဖြစ်ရမည် — အခြားအရာကို classifier က ငြင်းပယ်ပြီး
+ဘယ်တော့မှ execute မလုပ်ပါ။ Expectation များမှာ `truthy`, `no-error`,
+`rows=N`, `rows>=N`, `rows<=N` သို့မဟုတ် `scalar=value` ဖြစ်သည်။
+Migration test များသည် up/down SQL ကို scratch in-memory SQLite
+တွင်သာ စမ်းသည်၊ သင့် connection တွင် မစမ်းပါ။ Disabled test များသည်
+skipped အဖြစ် ပြသည်။ **Run suite** တွင် pass/fail/skip/error၊ ကြာချိန်နှင့်
+အသေးစိတ် ပြသည်။ Report များကို HTML သို့မဟုတ် JSON ထုတ်နိုင်ပြီး run
+history တွင် ရှိသည်။ Seed profile များသည် deterministic fake row
+များ (မြန်မာအမည်များ) ထုတ်သည် — အရင် preview ကြည့်၊ confirm အမှတ်ခြစ်၊
+ထို့နောက် insert လုပ်ပါ။ Read-only connection က insert ကို ငြင်းပယ်သည်။
+Suite များကို project `tests/` folder သို့ ထုတ်ပြီး CI တွင်
+`dbes test run --profile <name> --suite tests/suite.json` ဖြင့် run နိုင်သည်။
+
 ## 15. Theme နှင့် settings
 
 Settings မှာ search နဲ့ section တွေ ပါပါတယ် — **Appearance**၊ **Query & safety**၊ **Updates**၊ **Editor** တို့ပါ။
