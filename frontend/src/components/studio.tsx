@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, DriverIcon, type IconName } from './Icon';
 import type {
-  AuditEntry, HistoryEntry, Page, Profile, SessionInfo, TableDetail, TableInfo,
+  AuditEntry, HistoryEntry, ObjectProperties, Page, PoolStatus, Profile,
+  SessionInfo, TableDetail, TableInfo,
 } from '../lib/api';
 
 export type StudioTab =
@@ -252,15 +253,19 @@ export function WorkspaceTabs({ tabs, active, sessionName, readOnly, dirty, onSe
 
 // --- Inspector ----------------------------------------------------------------
 
-export function Inspector({ session, profile, detail, tableCount, onClose, onOpenErd, onDesigner, onOpenData }: {
+export function Inspector({ session, profile, detail, tableCount, pool, objectProps, onClose, onOpenErd, onDesigner, onOpenData, onReconnect, onRefreshPool }: {
   session: SessionInfo | null;
   profile: Profile | undefined;
   detail: TableDetail | null;
   tableCount: number;
+  pool?: PoolStatus | null;
+  objectProps?: ObjectProperties | null;
   onClose: () => void;
   onOpenErd: () => void;
   onDesigner: () => void;
   onOpenData: () => void;
+  onReconnect?: () => void;
+  onRefreshPool?: () => void;
 }) {
   return (
     <aside className="inspector" aria-label="Inspector">
@@ -291,7 +296,28 @@ export function Inspector({ session, profile, detail, tableCount, onClose, onOpe
             {profile && <div><dt>Environment</dt><dd>{profile.color === 'prod' ? 'PROD' : profile.color === 'staging' ? 'STAGING' : 'LOCAL'}{profile.group ? ` · ${profile.group}` : ''}</dd></div>}
             {session.replicaName && <div><dt>Reads route to</dt><dd>{session.replicaName}</dd></div>}
             <div><dt>Objects</dt><dd>{tableCount} tables / views</dd></div>
+            {profile && (
+              <div><dt>Timeouts</dt><dd>connect {profile.connectTimeoutSec}s · query {profile.queryTimeoutSec}s</dd></div>
+            )}
+            <div><dt>Pool</dt><dd>
+              {pool?.supported
+                ? `${pool.open} open · ${pool.inUse} in use · ${pool.idle} idle${pool.waitCount > 0 ? ` · waited ${pool.waitCount}× (${pool.waitDurationMs} ms)` : ' · no waits'}`
+                : 'n/a'}
+            </dd></div>
           </dl>
+          {pool?.note && <p className="hint">{pool.note}</p>}
+          <div className="inspector-actions">
+            {onReconnect && (
+              <button type="button" className="btn small" onClick={onReconnect}>
+                <Icon name="refresh" size={14} /> Reconnect
+              </button>
+            )}
+            {onRefreshPool && (
+              <button type="button" className="btn small" onClick={onRefreshPool}>
+                <Icon name="gauge" size={14} /> Pool status
+              </button>
+            )}
+          </div>
         </>
       )}
       {session && detail && (
@@ -300,16 +326,29 @@ export function Inspector({ session, profile, detail, tableCount, onClose, onOpe
           <dl className="inspector-dl">
             <div><dt>Type</dt><dd>{detail.table.type}</dd></div>
             <div><dt>Rows (est.)</dt><dd>{detail.table.rowEstimate >= 0 ? detail.table.rowEstimate.toLocaleString() : 'n/a'}</dd></div>
+            <div><dt>Size</dt><dd>
+              {objectProps && objectProps.detail.table.name === detail.table.name
+                ? (objectProps.sizeBytes >= 0
+                  ? `${(objectProps.sizeBytes / 1024).toLocaleString(undefined, { maximumFractionDigits: 1 })} KiB`
+                  : 'n/a')
+                : '…'}
+            </dd></div>
             <div><dt>Editable</dt><dd>{detail.editable ? `Yes — key: ${detail.keyColumns.join(', ') || 'PK'}` : `No — ${detail.editReason ?? 'no key'}`}</dd></div>
           </dl>
           <h3>Columns ({detail.columns.length})</h3>
           <ul className="inspector-cols">
-            {detail.columns.map((c) => (
-              <li key={c.name}>
-                <span className="inspector-col-name">{c.name}</span>
-                <span className="hint">{c.type}{c.pk ? ' · PK' : ''}{c.notNull ? ' · NOT NULL' : ''}</span>
-              </li>
-            ))}
+            {detail.columns.map((c) => {
+              const fk = detail.foreignKeys.find((f) => f.fromColumn === c.name);
+              return (
+                <li key={c.name}>
+                  <span className="inspector-col-name">{c.name}</span>
+                  <span className="hint">
+                    {c.type}{c.pk ? ' · PK' : ''}{fk ? ` · FK → ${fk.toTable}.${fk.toColumn}` : ''}
+                    {c.notNull ? ' · NOT NULL' : ''}{c.hasDefault ? ` · default ${c.defaultValue ?? ''}` : ''}
+                  </span>
+                </li>
+              );
+            })}
           </ul>
           {detail.indexes.length > 0 && (
             <>
@@ -449,6 +488,7 @@ export interface DashboardProps {
   onCompare: () => void;
   onConnect: (p: Profile, tab?: StudioTab) => void;
   onEdit: (p: Profile) => void;
+  onToggleFavourite?: (p: Profile) => void;
   onOpenConnections: () => void;
   onOpenActivity: () => void;
   onOpenPerformance: () => void;
@@ -456,8 +496,11 @@ export interface DashboardProps {
 }
 
 export function Dashboard(p: DashboardProps) {
+  const favourites = p.profiles.filter((prof) => prof.favourite);
+  const failed = p.profiles.filter((prof) => prof.lastTestAt && !prof.lastTestOk);
   const recent = [...p.profiles]
-    .sort((a, b) => (b.lastUsedAt || '').localeCompare(a.lastUsedAt || ''))
+    .sort((a, b) => Number(b.favourite) - Number(a.favourite)
+      || (b.lastUsedAt || '').localeCompare(a.lastUsedAt || ''))
     .slice(0, 4);
   const tableCount = p.tables.filter((t) => t.type !== 'view').length;
   const viewCount = p.tables.filter((t) => t.type === 'view').length;
@@ -524,10 +567,15 @@ export function Dashboard(p: DashboardProps) {
             <div className="dash-stats">
               <div><b>{p.profiles.length}</b><span>Total</span></div>
               <div><b>{p.session ? 1 : 0}</b><span>Active</span></div>
-              <div><b>—</b><span>Failed (last test)</span></div>
-              <div><b>—</b><span>Favourites</span></div>
+              <div><b>{failed.length}</b><span>Failed (last test)</span></div>
+              <div><b>{favourites.length}</b><span>Favourites</span></div>
             </div>
-            <p className="hint">Failed-test tracking and favourites arrive in Phase 2 (Connection &amp; Explorer) — shown as —, never guessed.</p>
+            <p className="hint">
+              {failed.length > 0
+                ? `Last test failed: ${failed.map((prof) => prof.name).join(', ')}. `
+                : 'No failed connection tests recorded. '}
+              Star a connection to pin it here and in Connections.
+            </p>
             <button type="button" className="btn small" onClick={p.onOpenConnections}>Manage connections</button>
           </article>
 
@@ -561,8 +609,8 @@ export function Dashboard(p: DashboardProps) {
             </dl>
           </article>
 
-          <article className="dash-card dash-wide" aria-label="Recent connections">
-            <h3><Icon name="clock" size={16} /> Recent connections</h3>
+          <article className="dash-card dash-wide" aria-label="Favourite and recent connections">
+            <h3><Icon name="star" size={16} /> Favourite &amp; recent connections</h3>
             <div className="conn-cards dash-conns">
               {recent.map((prof) => (
                 <article key={prof.id} className={p.session?.profileId === prof.id ? 'conn-card on' : 'conn-card'}>
@@ -573,12 +621,24 @@ export function Dashboard(p: DashboardProps) {
                       <span className="hint">{p.driverLabel(prof.driver)}{prof.group ? ` · ${prof.group}` : ''}</span>
                     </div>
                     {p.colorPill(prof)}
+                    {p.onToggleFavourite && (
+                      <button type="button"
+                        className={prof.favourite ? 'icon-btn fav-on' : 'icon-btn'}
+                        aria-pressed={prof.favourite}
+                        aria-label={`${prof.favourite ? 'Remove favourite' : 'Mark favourite'} ${prof.name}`}
+                        title={prof.favourite ? 'Favourite — click to remove' : 'Mark as favourite'}
+                        onClick={() => p.onToggleFavourite?.(prof)}>
+                        <Icon name="star" size={16} />
+                      </button>
+                    )}
                   </div>
                   <p className="conn-card-meta" title={p.profileSummary(prof)}>{p.profileSummary(prof)}</p>
                   <p className="hint">
                     {p.session?.profileId === prof.id ? 'Connected now'
                       : prof.lastUsedAt ? `Last used ${new Date(prof.lastUsedAt).toLocaleString()}` : 'Not used yet'}
                     {prof.readOnly ? ' · read-only' : ''}
+                    {prof.lastTestAt && !prof.lastTestOk
+                      ? ` · last test failed${prof.lastTestError ? `: ${prof.lastTestError}` : ''}` : ''}
                   </p>
                   <div className="conn-card-actions">
                     <button type="button" className="btn primary" disabled={p.busy} onClick={() => p.onConnect(prof)}>

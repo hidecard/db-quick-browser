@@ -48,7 +48,7 @@ func TestAnalyzeStatement(t *testing.T) {
 		// CTE-wrapped delete: WHERE at depth 0 after the CTE counts.
 		{"WITH a AS (SELECT id FROM t WHERE x = 1) DELETE FROM users WHERE id IN (SELECT id FROM a)",
 			"delete", true, "", ""},
-		{"INSERT INTO users(name) VALUES ('x')", "insert", false, "", ""},
+		{"INSERT INTO users(name) VALUES ('x')", "insert", false, "users", ""}, // target for audit log (Studio Phase 3)
 	}
 	for _, tc := range cases {
 		got := AnalyzeStatement(tc.sql)

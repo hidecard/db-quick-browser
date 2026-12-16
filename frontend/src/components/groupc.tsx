@@ -7,7 +7,7 @@ import { Icon } from './Icon';
 import {
   api, errorMessage,
   type ExecutionTimeline, type MigrationResult, type PlanComparison, type PlanLine,
-  type Profile, type QueryParameter, type QueryPreset, type SchemaCompareResult,
+  type ParamValue, type Profile, type QueryParameter, type QueryPreset, type SchemaCompareResult,
   type SchemaSnapshotMeta, type SessionInfo,
 } from '../lib/api';
 
@@ -382,6 +382,9 @@ export interface WorkspacePanelProps {
   currentSql: string;
   onInsert(sql: string): void;
   onRun(sql: string): void;
+  /** Bound-parameter run (Studio Phase 3): values bind as driver
+   *  arguments, never interpolated into the SQL text. */
+  onRunParams?(sql: string, params: ParamValue[]): void;
   getSessionId(): Promise<string | null>;
   onError(msg: string): void;
   onNotice(msg: string): void;
@@ -492,8 +495,8 @@ function PresetsSection(props: WorkspacePanelProps) {
     <div>
       <p className="hint" style={{ marginTop: 0 }}>
         Bookmarks pin to the top, tags filter, templates are starting points.
-        Use <code>:name</code> in SQL for prompted parameters — values are rendered as
-        escaped literals and shown before anything runs.
+        Use <code>:name</code> in SQL for prompted parameters — values bind as driver
+        parameters (never interpolated into the SQL text).
       </p>
       <div className="preset-form">
         <input value={form.name} placeholder="Preset name for current tab…" aria-label="Preset name"
@@ -628,13 +631,26 @@ function PresetsSection(props: WorkspacePanelProps) {
               </button>
               <span className="sp" />
               <button className="btn" onClick={() => setPrompt(null)}>Cancel</button>
-              <button className="btn primary" onClick={() => void renderPrompt()
-                .then((sql) => { if (sql) { setPrompt(null); props.onRun(sql); } })
-                .catch((e) => props.onError(errorMessage(e)))}>
-                <Icon name="play" size={13} /> Run
+              <button className="btn primary" onClick={() => {
+                if (props.onRunParams) {
+                  const params: ParamValue[] = prompt.preset.parameters.map((param) => ({
+                    name: param.name, position: 0, type: param.type || 'text',
+                    value: prompt.values[param.name] ?? param.defaultValue ?? '',
+                    isNull: false,
+                  }));
+                  const sql = prompt.preset.sql;
+                  setPrompt(null);
+                  props.onRunParams(sql, params);
+                  return;
+                }
+                void renderPrompt()
+                  .then((sql) => { if (sql) { setPrompt(null); props.onRun(sql); } })
+                  .catch((e) => props.onError(errorMessage(e)));
+              }}>
+                <Icon name="play" size={13} /> Run (bound parameters)
               </button>
             </div>
-            <p className="hint">Values become escaped SQL literals; the rendered statement still passes the normal classifier and read-only checks.</p>
+            <p className="hint">Run binds values as driver parameters — they never enter the SQL text, history or audit log. Preview/Insert rendered shows an escaped-literal rendering for review only. Classifier and read-only checks still apply.</p>
           </div>
         </div>
       )}

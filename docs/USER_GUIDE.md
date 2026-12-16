@@ -168,6 +168,33 @@ and the SQL Server caveat: [§18](#18-safety-read-only-means-read-only).
 - Recent connections sort first; pin frequently used tables in the
   sidebar.
 
+### 3.4a Connections manager, favourites, explorer (Studio Phase 2)
+
+- **Connections** studio: search, filter by group or **Favourites
+  only** (favourites sort first, here and on the dashboard). Star a
+  card to favourite it — persisted in `app.db`.
+- **Duplicate** copies a profile as "<name> copy"; the password is
+  copied inside the OS keyring under a fresh reference and is never
+  shown. Replica links and last-used/test state are not copied.
+- **Test** records the last result per profile; cards and the
+  dashboard show failures with the mapped error message (never a
+  secret). Connect/reconnect outcomes update the same record.
+- The connected card and the right inspector show live **pool
+  status** (open / in use / idle / waits) and a **Reconnect**
+  button; connect/query timeouts are on each card and edited under
+  Advanced in the profile form. Pool status is n/a when not
+  connected — never guessed.
+- **Database Explorer** (sidebar): connection → database/schema →
+  Tables / Views / Functions / Procedures / Triggers → columns.
+  Routines and columns lazy-load when expanded; the note under the
+  routines group states the honest per-driver subset (SQLite:
+  triggers only). Filter objects by name; large schemas page with
+  "Show more". Right-click a table (or its menu button) for Open
+  data / New query / ER diagram / Compare / Copy name /
+  Properties. Properties open the inspector: columns with types
+  and PK/FK badges, indexes, row estimate, and size where the
+  driver catalog reports it (otherwise n/a).
+
 ### 3.5 TLS
 
 For MySQL/PostgreSQL/SQL Server choose TLS **disable / preferred /
@@ -330,17 +357,45 @@ Rules and limits:
 *Sample data from the UI preview.*
 
 - **Editor** — CodeMirror 6 with per-driver dialect and
-  schema-aware autocomplete. Optional **Vim keybindings** in
-  Settings (normal/insert/visual; `Ctrl+Enter` still runs).
+  schema-aware autocomplete (tables, columns, functions), folding
+  gutter, find & replace (`Ctrl+F`), comment toggle (`Ctrl+/`).
+  Optional **Vim keybindings** in Settings (normal/insert/visual;
+  `Ctrl+Enter` still runs).
 - **Run** — `Ctrl+Enter` runs all / the selection / the statement
   under the cursor. Multi-statement scripts are split safely per
   dialect; results show per statement, stopping on error.
 - **Cancel** a running query from the toolbar; telemetry shows
   milliseconds, rows and statement kind. A configurable result cap
   protects the UI from huge results.
-- **Tabs** — multi-tab scratchpad bound to a profile, auto-restored;
-  `Ctrl+T`/`Ctrl+W` new/close, `F2` rename. **Saved queries** with
-  search/pin (`Ctrl+S` saves). **History** is searchable.
+- **Tabs** — multi-tab scratchpad, each tab **bound to one
+  connection** (chip shows the connection, READ-ONLY badge and
+  environment; switching tabs never retargets a tab — execution
+  uses the tab's bound connection only, reconnecting to it if
+  needed). Auto-restored; `Ctrl+T`/`Ctrl+W` new/close, `F2`
+  rename. **Saved queries** with search/pin (`Ctrl+S` saves).
+  **History** is searchable. A per-tab **timeout (s)** override sits
+  in the toolbar (0/empty = profile/settings default, capped by
+  the profile timeout).
+- **Parameters** — write `:name` or `?` placeholders and running
+  prompts for each value (text/number/bool/date, or NULL). Values
+  bind as **driver parameters**: they are never interpolated into
+  the SQL text and never written to history or the audit log.
+- **Transactions** — **Begin transaction** pins an explicit
+  transaction to the tab and its bound connection; statements in
+  that tab run inside it (result pill: `transaction`) until
+  **Commit** or **Rollback**. The bar shows the connection,
+  statement count and start time, plus the driver honesty note
+  (PostgreSQL/SQLite: DDL is transactional; MySQL/Oracle: DDL
+  implicitly commits; SQL Server: partial). Closing the tab,
+  disconnecting or reconnecting **rolls back** automatically.
+  Read-only connections cannot start a write transaction.
+  Rebinding a tab to another connection is blocked while its
+  transaction is open. Begin/commit/rollback and SQL-runner
+  mutations are written to the audit log (placeholders only).
+- **Result grid** — click a column header to sort, filter rows,
+  page through results, toggle column visibility, click a cell to
+  copy it, or copy a whole row. Results are read-only here; edit
+  in Data Studio through the structured preview flow.
 - **Command palette** — `Ctrl+K` jumps to tables, columns, saved
   queries and actions, with shortcuts shown.
 - **Format** button formats SQL (keyword casing, clause layout);
@@ -428,12 +483,12 @@ Below the editor, the **Query workspace** card has three sections:
   can be inserted or saved as your own templates.
 - **Parameterized presets** — write `:name` placeholders in the SQL
   (for example `WHERE city = :city AND total > :min_total`). When
-  you run the preset, the app prompts for each parameter, renders
-  the values as escaped SQL literals, and lets you preview the
-  rendered SQL, insert it, or run it. Rendering is literal-safe:
-  text is quoted/escaped, numbers must parse as numbers, and the
-  rendered statement still passes the destructive-statement guard
-  and read-only checks. Prompted values are never saved. Note that
+  you run the preset, the app prompts for each parameter and
+  **binds the values as driver parameters** — they never enter the
+  SQL text, history or audit log. Preview/Insert rendered shows an
+  escaped-literal rendering for review only. Numbers must parse as
+  numbers, and the statement still passes the destructive-statement
+  guard and read-only checks. Prompted values are never saved. Note that
   `:table_name`-style placeholders in templates are for identifiers
   — replace those by hand after inserting; prompts are for values.
 - **Plan compare** — enter statement B (A defaults to the current

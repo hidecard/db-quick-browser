@@ -44,6 +44,9 @@ func (r *replicaConn) close() {
 
 // close releases the primary and replica connections.
 func (s *session) close() error {
+	// Studio Phase 3: open tab transactions roll back on
+	// disconnect/reconnect/shutdown — never a silent commit.
+	s.rollbackAllTx()
 	err := s.db.Close()
 	if s.tunnel != nil {
 		if terr := s.tunnel.Close(); err == nil {

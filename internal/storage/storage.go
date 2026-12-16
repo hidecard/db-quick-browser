@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 10
+const schemaVersion = 11
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -235,6 +235,10 @@ func (s *Store) migrate() error {
 			ssh_secret_ref TEXT NOT NULL DEFAULT '',
 			ssh_key_passphrase_ref TEXT NOT NULL DEFAULT '',
 			replica_profile_ids TEXT NOT NULL DEFAULT '[]',
+			favourite INTEGER NOT NULL DEFAULT 0,
+			last_test_at TEXT NOT NULL DEFAULT '',
+			last_test_ok INTEGER NOT NULL DEFAULT 0,
+			last_test_error TEXT NOT NULL DEFAULT '',
 			last_used_at TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
@@ -413,6 +417,13 @@ func (s *Store) migrate() error {
 		// v10: read-replica profile links (JSON array of profile
 		// IDs; same-driver checked at connect time).
 		"replica_profile_ids": "TEXT NOT NULL DEFAULT '[]'",
+		// v11: Studio Phase 2 connection favourites + last
+		// connection-test outcome (short mapped message only,
+		// never a secret).
+		"favourite":       "INTEGER NOT NULL DEFAULT 0",
+		"last_test_at":    "TEXT NOT NULL DEFAULT ''",
+		"last_test_ok":    "INTEGER NOT NULL DEFAULT 0",
+		"last_test_error": "TEXT NOT NULL DEFAULT ''",
 	} {
 		if profileColsNow[col] {
 			continue
@@ -462,19 +473,22 @@ const profileCols = `id, name, driver, path, host, port, database_name, username
 	group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
 	schema_name, tls_mode, tls_ca_path, secret_ref,
 	ssh_enabled, ssh_host, ssh_port, ssh_user, ssh_key_path, ssh_host_key_policy,
-	ssh_secret_ref, ssh_key_passphrase_ref, replica_profile_ids, last_used_at, created_at, updated_at`
+	ssh_secret_ref, ssh_key_passphrase_ref, replica_profile_ids,
+	favourite, last_test_at, last_test_ok, last_test_error,
+	last_used_at, created_at, updated_at`
 
 func scanProfile(rows interface{ Scan(...any) error }) (model.Profile, error) {
 	var p model.Profile
-	var readOnly, sshEnabled int
+	var readOnly, sshEnabled, favourite, lastTestOK int
 	var replicaJSON string
 	err := rows.Scan(&p.ID, &p.Name, &p.Driver, &p.Path, &p.Host, &p.Port,
 		&p.Database, &p.Username, &p.Group, &p.Color, &readOnly,
 		&p.ConnectTimeoutSec, &p.QueryTimeoutSec,
 		&p.Schema, &p.TLSMode, &p.TLSCAPath, &p.SecretRef,
 		&sshEnabled, &p.SSHHost, &p.SSHPort, &p.SSHUser, &p.SSHKeyPath,
-		&p.SSHHostKeyPolicy, &p.SSHSecretRef, &p.SSHKeyPassphraseRef, &replicaJSON, &p.LastUsedAt,
-		&p.CreatedAt, &p.UpdatedAt)
+		&p.SSHHostKeyPolicy, &p.SSHSecretRef, &p.SSHKeyPassphraseRef, &replicaJSON,
+		&favourite, &p.LastTestAt, &lastTestOK, &p.LastTestError,
+		&p.LastUsedAt, &p.CreatedAt, &p.UpdatedAt)
 	p.ReplicaProfileIDs = []int64{}
 	if replicaJSON != "" {
 		_ = json.Unmarshal([]byte(replicaJSON), &p.ReplicaProfileIDs)
@@ -483,6 +497,8 @@ func scanProfile(rows interface{ Scan(...any) error }) (model.Profile, error) {
 		}
 	}
 	p.ReadOnly = readOnly != 0
+	p.Favourite = favourite != 0
+	p.LastTestOK = lastTestOK != 0
 	p.SSHEnabled = sshEnabled != 0
 	p.HasPassword = p.SecretRef != ""
 	p.SSHHasPassword = p.SSHSecretRef != ""
@@ -594,13 +610,16 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 				group_name, color, read_only, connect_timeout_sec, query_timeout_sec,
 				schema_name, tls_mode, tls_ca_path, secret_ref,
 				ssh_enabled, ssh_host, ssh_port, ssh_user, ssh_key_path,
-				ssh_host_key_policy, ssh_secret_ref, ssh_key_passphrase_ref, replica_profile_ids, last_used_at, created_at, updated_at)
-			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+				ssh_host_key_policy, ssh_secret_ref, ssh_key_passphrase_ref, replica_profile_ids,
+				favourite, last_test_at, last_test_ok, last_test_error, last_used_at, created_at, updated_at)
+			VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
 			p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
 			p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef,
 			boolToInt(p.SSHEnabled), p.SSHHost, p.SSHPort, p.SSHUser, p.SSHKeyPath,
-			p.SSHHostKeyPolicy, p.SSHSecretRef, p.SSHKeyPassphraseRef, replicaJSON, p.LastUsedAt, ts, ts)
+			p.SSHHostKeyPolicy, p.SSHSecretRef, p.SSHKeyPassphraseRef, replicaJSON,
+			boolToInt(p.Favourite), p.LastTestAt, boolToInt(p.LastTestOK), p.LastTestError,
+			p.LastUsedAt, ts, ts)
 		if err != nil {
 			return p, err
 		}
@@ -617,13 +636,21 @@ func (s *Store) SaveProfile(p model.Profile) (model.Profile, error) {
 			query_timeout_sec=?, schema_name=?, tls_mode=?, tls_ca_path=?, secret_ref=?,
 			ssh_enabled=?, ssh_host=?, ssh_port=?, ssh_user=?, ssh_key_path=?,
 			ssh_host_key_policy=?, ssh_secret_ref=?, ssh_key_passphrase_ref=?, replica_profile_ids=?,
+			favourite=?,
+			last_test_at=CASE WHEN ? = '' THEN last_test_at ELSE ? END,
+			last_test_ok=CASE WHEN ? = '' THEN last_test_ok ELSE ? END,
+			last_test_error=CASE WHEN ? = '' THEN last_test_error ELSE ? END,
 			last_used_at=CASE WHEN ? = '' THEN last_used_at ELSE ? END,
 			updated_at=? WHERE id=?`,
 		p.Name, p.Driver, p.Path, p.Host, p.Port, p.Database, p.Username,
 		p.Group, p.Color, boolToInt(p.ReadOnly), p.ConnectTimeoutSec, p.QueryTimeoutSec,
 		p.Schema, p.TLSMode, p.TLSCAPath, p.SecretRef,
 		boolToInt(p.SSHEnabled), p.SSHHost, p.SSHPort, p.SSHUser, p.SSHKeyPath,
-		p.SSHHostKeyPolicy, p.SSHSecretRef, p.SSHKeyPassphraseRef, replicaJSON, p.LastUsedAt, p.LastUsedAt, ts, p.ID)
+		p.SSHHostKeyPolicy, p.SSHSecretRef, p.SSHKeyPassphraseRef, replicaJSON,
+		boolToInt(p.Favourite),
+		p.LastTestAt, p.LastTestAt, p.LastTestAt, boolToInt(p.LastTestOK),
+		p.LastTestAt, p.LastTestError,
+		p.LastUsedAt, p.LastUsedAt, ts, p.ID)
 	if err != nil {
 		return p, err
 	}
@@ -638,6 +665,36 @@ func (s *Store) DeleteProfile(id int64) error {
 // TouchProfile records a successful connection for recent-first ordering.
 func (s *Store) TouchProfile(id int64) error {
 	_, err := s.db.Exec(`UPDATE profiles SET last_used_at = ? WHERE id = ?`, now(), id)
+	return err
+}
+
+// SetFavourite persists the Studio Phase 2 favourite flag.
+func (s *Store) SetFavourite(id int64, favourite bool) (model.Profile, error) {
+	res, err := s.db.Exec(`UPDATE profiles SET favourite = ? WHERE id = ?`,
+		boolToInt(favourite), id)
+	if err != nil {
+		return model.Profile{}, err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return model.Profile{}, model.NewError("profile_not_found", "Profile not found", "", false)
+	}
+	return s.GetProfile(id)
+}
+
+// RecordTestResult stores the last connection-test/connect outcome so
+// the dashboard can show a real failed count. errText must already be
+// a short mapped message — callers never pass raw driver errors that
+// could embed credentials; it is truncated here as a second guard.
+func (s *Store) RecordTestResult(id int64, ok bool, errText string) error {
+	if len(errText) > 300 {
+		errText = errText[:300]
+	}
+	if ok {
+		errText = ""
+	}
+	_, err := s.db.Exec(
+		`UPDATE profiles SET last_test_at = ?, last_test_ok = ?, last_test_error = ? WHERE id = ?`,
+		now(), boolToInt(ok), errText, id)
 	return err
 }
 

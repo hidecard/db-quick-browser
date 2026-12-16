@@ -254,10 +254,29 @@ func RunQuery(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText string
 	return RunQueryCap(ctx, db, d, sqlText, readOnly, timeout, ResultCap)
 }
 
+// Executor is the subset of *sql.DB / *sql.Tx the runner needs, so a
+// statement can run on the pool or inside a tab's explicit
+// transaction (Studio Phase 3) through the exact same safety path.
+type Executor interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // RunQueryCap is RunQuery with a caller-chosen result cap (the Settings
 // result cap; <= 0 means ResultCap). Cancelling ctx aborts the running
 // statement and reports code "query_cancelled".
 func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText string, readOnly bool, timeout time.Duration, resultCap int) (model.QueryResult, error) {
+	return RunQueryExec(ctx, db, db, d, sqlText, nil, readOnly, timeout, resultCap)
+}
+
+// RunQueryExec is RunQueryCap on an explicit executor with bound
+// arguments. pool is the session pool used only for the read-only
+// session refresh (layer 3); pass nil inside a transaction, where
+// read-only profiles cannot be (write transactions are refused on
+// read-only connections before Begin). args are driver-bound values
+// for placeholders already rewritten by BindParameters — never
+// interpolated text.
+func RunQueryExec(ctx context.Context, exec Executor, pool *sql.DB, d drivers.Dialect, sqlText string, args []any, readOnly bool, timeout time.Duration, resultCap int) (model.QueryResult, error) {
 	if resultCap <= 0 {
 		resultCap = ResultCap
 	}
@@ -296,8 +315,8 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	if readOnly && kind == drivers.KindSelect {
-		if err := drivers.RefreshReadOnly(ctx, db, d); err != nil {
+	if readOnly && kind == drivers.KindSelect && pool != nil {
+		if err := drivers.RefreshReadOnly(ctx, pool, d); err != nil {
 			return model.QueryResult{}, wrapExecError(ctx, err)
 		}
 	}
@@ -307,7 +326,7 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 	returnsRows := kind == drivers.KindSelect ||
 		strings.Contains(strings.ToUpper(trimmed), "RETURNING")
 	if returnsRows {
-		rows, err := db.QueryContext(ctx, trimmed)
+		rows, err := exec.QueryContext(ctx, trimmed, args...)
 		// ORA-01466: table definition changed after the
 		// read-only snapshot (DDL/stats racing the snapshot).
 		// Restart the snapshot and retry a few times with a
@@ -319,10 +338,13 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 			case <-ctx.Done():
 			case <-time.After(time.Second):
 			}
-			if rerr := drivers.RefreshReadOnly(ctx, db, d); rerr != nil {
+			if pool == nil {
 				break
 			}
-			rows, err = db.QueryContext(ctx, trimmed)
+			if rerr := drivers.RefreshReadOnly(ctx, pool, d); rerr != nil {
+				break
+			}
+			rows, err = exec.QueryContext(ctx, trimmed, args...)
 		}
 		if err != nil {
 			return result, wrapExecError(ctx, err)
@@ -344,7 +366,7 @@ func RunQueryCap(ctx context.Context, db *sql.DB, d drivers.Dialect, sqlText str
 		result.Rows = cells
 		result.RowsReturned = len(cells)
 	} else {
-		res, err := db.ExecContext(ctx, trimmed)
+		res, err := exec.ExecContext(ctx, trimmed, args...)
 		if err != nil {
 			return result, wrapExecError(ctx, err)
 		}

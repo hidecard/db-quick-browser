@@ -5,11 +5,19 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { EditorState, Compartment, type Extension } from '@codemirror/state';
 import { EditorView, keymap, lineNumbers, highlightActiveLine, drawSelection } from '@codemirror/view';
-import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
+import {
+  defaultKeymap, history, historyKeymap, indentWithTab, toggleComment,
+} from '@codemirror/commands';
 import { sql, SQLite, MySQL, PostgreSQL, type SQLNamespace } from '@codemirror/lang-sql';
-import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
-import { bracketMatching, indentOnInput, syntaxHighlighting, HighlightStyle } from '@codemirror/language';
-import { searchKeymap, highlightSelectionMatches } from '@codemirror/search';
+import {
+  autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap,
+  type CompletionContext, type CompletionResult,
+} from '@codemirror/autocomplete';
+import {
+  bracketMatching, codeFolding, foldGutter, foldKeymap, indentOnInput,
+  syntaxHighlighting, HighlightStyle,
+} from '@codemirror/language';
+import { search, searchKeymap, highlightSelectionMatches } from '@codemirror/search';
 import { tags } from '@lezer/highlight';
 // Vim keybindings load on demand (Settings toggle) to keep the
 // initial bundle lean.
@@ -53,6 +61,29 @@ function sqlExtension(driver: string, schema: Record<string, string[]>, tables: 
     schema: merged as SQLNamespace,
     tables: tables.map((label) => ({ label, type: 'type' })),
   });
+}
+
+/** Common SQL functions offered by autocomplete alongside schema
+ *  tables/columns (Studio Phase 3). Detail text only — inserting a
+ *  function name never runs anything. */
+const SQL_FUNCTIONS = [
+  'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'COALESCE', 'NULLIF', 'CASE',
+  'CAST', 'LOWER', 'UPPER', 'LENGTH', 'TRIM', 'SUBSTRING', 'REPLACE',
+  'ROUND', 'ABS', 'NOW', 'CURRENT_DATE', 'CURRENT_TIMESTAMP', 'DATE',
+  'EXTRACT', 'ROW_NUMBER', 'RANK', 'DENSE_RANK', 'LAG', 'LEAD',
+  'STRING_AGG', 'GROUP_CONCAT', 'JSON_EXTRACT', 'EXISTS',
+];
+
+function functionCompletions(context: CompletionContext): CompletionResult | null {
+  const word = context.matchBefore(/[A-Za-z_]\w*/);
+  if (!word || (word.from === word.to && !context.explicit)) return null;
+  return {
+    from: word.from,
+    options: SQL_FUNCTIONS.map((name) => ({
+      label: name, type: 'function', detail: 'function', apply: `${name}(`,
+    })),
+    validFor: /^\w*$/,
+  };
 }
 
 function dialectFor(driver: string) {
@@ -176,6 +207,10 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor
       doc: value,
       extensions: [
         lineNumbers(),
+        foldGutter(),
+        codeFolding(),
+        search({ top: true }),
+        EditorState.languageData.of(() => [{ autocomplete: functionCompletions }]),
         history(),
         drawSelection(),
         highlightActiveLine(),
@@ -193,6 +228,8 @@ const SqlEditor = forwardRef<SqlEditorHandle, SqlEditorProps>(function SqlEditor
               return true;
             },
           },
+          { key: 'Mod-/', run: toggleComment },
+          ...foldKeymap,
           ...closeBracketsKeymap,
           ...defaultKeymap,
           ...historyKeymap,

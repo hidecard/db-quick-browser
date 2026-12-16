@@ -12,6 +12,50 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Added
+
+- **Database Engineering Studio — Phase 2 (Connection & Explorer).**
+  Connection favourites (persisted in `app.db`, star on cards/dashboard,
+  favourites-first sorting, group/favourites/search filters in
+  Connections and the sidebar), duplicate connection (password copied
+  inside the keyring under a fresh reference, never shown), last
+  connection-test/connect outcome tracked per profile (dashboard failed
+  count is real data now), live connection-pool status from
+  `database/sql` stats with honest n/a when disconnected, explicit
+  reconnect, and connect/query timeouts shown on cards/inspector.
+  Database Explorer tree (connection → database/schema → Tables /
+  Views / Functions / Procedures / Triggers → columns) with lazy
+  routine/column loading, object filter, capped rendering for large
+  schemas, pinned/recent sections, and context menus (open data, new
+  query, ER diagram, compare, copy name, properties). Routine
+  introspection is an honest per-driver subset (PostgreSQL/MySQL/SQL
+  Server/Oracle catalogs; SQLite triggers only, stated in the UI).
+  Inspector shows pool status, timeouts, reconnect, and object
+  properties (columns/types/PK/FK/indexes, row estimate, size where
+  the driver catalog reports it, else n/a). App storage schema v11
+  (favourite + last-test columns; migration keeps existing profiles).
+- **Database Engineering Studio — Phase 3 (SQL Studio).** Query tabs
+  show their bound connection with READ-ONLY badge and environment;
+  switching tabs never retargets a tab and execution uses the tab's
+  bound connection only (rebinding is blocked while a transaction is
+  open). Bound parameters: `:name` / `?` placeholders prompt for
+  values (text/number/bool/date/NULL) and bind as driver arguments —
+  never interpolated into SQL text, history or the audit log
+  (parameterized presets included; escaped-literal rendering remains
+  review/insert-only). Explicit per-tab transaction controls
+  (Begin/Commit/Rollback pinned to the tab's connection, visible
+  state, driver DDL honesty matrix, auto-rollback on tab close /
+  disconnect / reconnect, read-only connections refused in UI and
+  backend). Per-tab timeout override (capped by the profile timeout),
+  editor folding + find/replace + comment toggle + function
+  autocomplete, and a result grid with sort/filter/pagination/column
+  visibility/copy cell+row (editing stays in Data Studio's structured
+  preview flow). SQL-runner mutations and transaction begin/commit/
+  rollback are audit-logged with placeholders only. Explain/plan
+  visualisation, history/bookmarks/snippets/templates, formatter/
+  linter and schema autocomplete carry over wired in the new shell.
+  Version stays 0.11.0; no tag/release.
+
 ### Changed
 
 - **Database Engineering Studio — Phase 1 (rename B + IDE shell +

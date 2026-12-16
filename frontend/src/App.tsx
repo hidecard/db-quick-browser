@@ -7,8 +7,11 @@ import {
   type ChangeSet, type ColumnInfo, type Filter,
   type KeyValue, type Page, type Profile,
   type ReferencedBy, type SavedQuery, type SecretStoreInfo,
-  type DataFileResult, type PluginInfo, type SessionInfo, type Settings, type SSHKeyInfo, type TableDetail, type TableInfo, type UIState, type UpdateInfo,
+  type DataFileResult, type ObjectProperties, type PluginInfo, type PoolStatus,
+  type SessionInfo, type Settings, type SSHKeyInfo, type TableDetail, type TableInfo,
+  type UIState, type UpdateInfo,
 } from './lib/api';
+import { ExplorerTree } from './components/explorer';
 import SqlWorkspace from './components/SqlWorkspace';
 import { FkPreview } from './components/fkPreview';
 import { useFocusTrap } from './lib/focusTrap';
@@ -69,6 +72,7 @@ const emptyProfile = (): Profile => ({
   sshKeyPassphrase: '', sshHasKeyPassphrase: false, sshClearKeyPassphrase: false,
   group: '', color: 'local', readOnly: false,
   connectTimeoutSec: 5, queryTimeoutSec: 30, replicaProfileIds: [],
+  favourite: false, lastTestAt: '', lastTestOk: false, lastTestError: '',
   createdAt: '', updatedAt: '', lastUsedAt: '',
 });
 
@@ -277,9 +281,12 @@ export default function App() {
   const [showAdvisor, setShowAdvisor] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [compareOpened, setCompareOpened] = useState(false);
-  const [tableSearch, setTableSearch] = useState('');
   const [groupFilter, setGroupFilter] = useState('');
-  const [tableCap, setTableCap] = useState(200);
+  // Studio Phase 2: Connections manager filters + inspector pool/props.
+  const [connSearch, setConnSearch] = useState('');
+  const [connFavOnly, setConnFavOnly] = useState(false);
+  const [poolStatus, setPoolStatus] = useState<PoolStatus | null>(null);
+  const [objectProps, setObjectProps] = useState<ObjectProperties | null>(null);
   const [focusCell, setFocusCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   const [auditLoading, setAuditLoading] = useState(false);
   const [formTouched, setFormTouched] = useState(false);
@@ -846,6 +853,81 @@ export default function App() {
     void doReconnect(0);
   }, [doReconnect]);
 
+  // --- Studio Phase 2: favourites, duplicate, test, pool, properties ---
+  const toggleFavourite = useCallback(async (profile: Profile) => {
+    try {
+      const updated = await api.SetProfileFavourite(profile.id, !profile.favourite);
+      setProfiles((cur) => cur.map((x) => (x.id === updated.id ? normalizeProfile(updated) : x)));
+      setNotice(updated.favourite ? `Favourite: ${updated.name}` : `Removed favourite: ${updated.name}`);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, []);
+
+  const duplicateConnection = useCallback(async (profile: Profile) => {
+    try {
+      const dup = await api.DuplicateProfile(profile.id);
+      await refreshProfiles(true);
+      setNotice(`Duplicated as ${dup.name} (password copied in the keyring, never shown)`);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [refreshProfiles]);
+
+  const testConnectionCard = useCallback(async (profile: Profile) => {
+    try {
+      const result = await api.TestConnection(normalizeProfile(profile));
+      setNotice(`Test OK: ${profile.name} · ${result.message}`);
+    } catch (e) {
+      setError(`Test failed: ${profile.name} · ${errorMessage(e)}`);
+    } finally {
+      void refreshProfiles(true); // last-test outcome recorded backend-side
+    }
+  }, [refreshProfiles]);
+
+  const refreshPool = useCallback(async () => {
+    if (!session) { setPoolStatus(null); return; }
+    try {
+      setPoolStatus(await api.GetPoolStatus(session.id));
+    } catch {
+      setPoolStatus(null);
+    }
+  }, [session]);
+
+  useEffect(() => { void refreshPool(); }, [refreshPool, inspectorOpen]);
+
+  // Inspector object properties (size etc.) follow the selected table.
+  useEffect(() => {
+    if (!session || !detail) { setObjectProps(null); return undefined; }
+    let cancelled = false;
+    void api.GetObjectProperties(session.id, detail.table.name)
+      .then((props) => { if (!cancelled) setObjectProps(props); })
+      .catch(() => { if (!cancelled) setObjectProps(null); });
+    return () => { cancelled = true; };
+  }, [session, detail]);
+
+  const showProperties = useCallback(async (table: string) => {
+    if (!session) return;
+    try {
+      const props = await api.GetObjectProperties(session.id, table);
+      setDetail(props.detail);
+      setObjectProps(props);
+      setInspectorOpen(true);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }, [session]);
+
+  const newQueryForTable = useCallback((table: string) => {
+    const quote = session?.driver === 'mysql'
+      ? `\`${table.replace(/`/g, '``')}\``
+      : `"${table.replace(/"/g, '""')}"`;
+    changeTab('sql');
+    window.dispatchEvent(new CustomEvent('dbqb:new-query-tab', {
+      detail: `SELECT * FROM ${quote} LIMIT 100;`,
+    }));
+  }, [session, changeTab]);
+
   // --- Phase 3: pending edits, preview/apply, navigation ---
 
   const refreshAudit = useCallback(async () => {
@@ -1401,25 +1483,6 @@ export default function App() {
     }
   };
 
-  const renderTableRow = (t: TableInfo) => {
-    const pinned = pinnedNames.includes(t.name);
-    return (
-      <div
-        key={t.name}
-        className={detail?.table.name === t.name ? 'tbl on' : 'tbl'}
-      >
-        <button
-          className={pinned ? 'pin-btn pinned' : 'pin-btn'}
-          title={pinned ? 'Unpin table' : 'Pin table'} aria-label={`${pinned ? 'Unpin' : 'Pin'} table ${t.name}`} aria-pressed={pinned}
-          onClick={(e) => { e.stopPropagation(); togglePin(t.name); }}
-        ><Icon name="pin" size={14} /></button>
-        <button type="button" className="tbl-main" aria-current={detail?.table.name === t.name ? 'true' : undefined}
-          aria-label={`Open table ${t.name}`} onClick={() => openTableFromSidebar(t.name)}>{t.name}</button>
-        <span>{t.type === 'view' ? 'view' : t.rowEstimate >= 0 ? t.rowEstimate.toLocaleString() : '—'}</span>
-      </div>
-    );
-  };
-
   const gridExportCtx = (): ExportContext | null => (detail ? {
     table: detail.table.name,
     page: {
@@ -1676,13 +1739,18 @@ export default function App() {
             <select className="search side-search" aria-label="Filter by group" value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}>
               <option value="">All groups</option>
+              <option value="__favourites">Favourites</option>
               {[...new Set(profiles.map((p) => p.group).filter(Boolean))].map((g) => (
                 <option key={g} value={g}>{g}</option>
               ))}
             </select>
           )}
           {profiles.length === 0 && <p className="hint">No profiles yet — add one in the Connections tab.</p>}
-          {profiles.filter((p) => !groupFilter || p.group === groupFilter).map((p) => (
+          {[...profiles]
+            .sort((a, b) => Number(b.favourite) - Number(a.favourite))
+            .filter((p) => !groupFilter
+              || (groupFilter === '__favourites' ? p.favourite : p.group === groupFilter))
+            .map((p) => (
             <button
               type="button"
               key={p.id}
@@ -1701,6 +1769,7 @@ export default function App() {
             >
               <DriverIcon driver={p.driver} />
               <span className="conn-name">
+                {p.favourite && <Icon name="star" size={12} className="fav-star" />}
                 {p.name}
                 {p.group && <span className="conn-group" style={settings.groupColors?.[p.group] ? { borderColor: settings.groupColors[p.group], color: settings.groupColors[p.group] } : undefined}>{p.group}</span>}
               </span>
@@ -1711,50 +1780,24 @@ export default function App() {
               </span>
             </button>
           ))}
-          {session && (
-            <div className="side-actions">
-              <button className="btn small" onClick={() => void refreshSchema()} title="Refresh schema (F5)" aria-label="Refresh schema"><Icon name="refresh" size={14} /> Schema</button>
-              <button className="btn small" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Search all tables (global search)"><Icon name="search" size={15} /> Search all</button>
-            </div>
-          )}
-          {pinnedNames.length > 0 && (
-            <>
-              <h2><Icon name="pin" size={13} /> PINNED</h2>
-              {pinnedNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
-            </>
-          )}
-          {recentNames.length > 0 && (
-            <>
-              <h2><Icon name="history" size={13} /> RECENT</h2>
-              {recentNames.map((name) => renderTableRow(tables.find((t) => t.name === name) as TableInfo))}
-            </>
-          )}
-          <h2>TABLES{tables.length > 0 ? ` (${tables.length})` : ''}</h2>
-          {!session && <p className="hint">Select a connection above to see its tables.</p>}
-          {session && tables.length > 12 && (
-            <input
-              className="search side-search" placeholder="Filter tables…"
-              aria-label="Filter tables" value={tableSearch}
-              onChange={(e) => { setTableSearch(e.target.value); setTableCap(200); }}
-            />
-          )}
-          {(() => {
-            const q = tableSearch.trim().toLowerCase();
-            const filtered = q ? tables.filter((t) => t.name.toLowerCase().includes(q)) : tables;
-            const shown = filtered.slice(0, tableCap);
-            return (
-              <>
-                {shown.map((t) => renderTableRow(t))}
-                {filtered.length === 0 && tables.length > 0 && <p className="hint">No table matches “{tableSearch}”.</p>}
-                {filtered.length > shown.length && (
-                  <button className="btn small" style={{ marginTop: 6 }}
-                    onClick={() => setTableCap((c) => c + 200)}>
-                    Show more ({shown.length} / {filtered.length})
-                  </button>
-                )}
-              </>
-            );
-          })()}
+          <ExplorerTree
+            session={session}
+            profile={sessionProfile}
+            tables={tables}
+            detailName={detail?.table.name ?? ''}
+            pinnedNames={pinnedNames}
+            recentNames={recentNames}
+            onOpenTable={openTableFromSidebar}
+            onTogglePin={togglePin}
+            onNewQuery={newQueryForTable}
+            onOpenErd={() => changeTab('erd')}
+            onCompare={() => { setCompareOpened(true); changeTab('compare'); }}
+            onProperties={(name) => void showProperties(name)}
+            onRefresh={() => void refreshSchema()}
+            onSearchAll={() => openExplore('search')}
+            onNotice={setNotice}
+            onError={setError}
+          />
         </aside>
 
         <div className="ws-col">
@@ -1828,6 +1871,7 @@ export default function App() {
               onCompare={() => { setCompareOpened(true); changeTab('compare'); }}
               onConnect={(prof, target) => void connect(prof, target ? { tab: target } : undefined)}
               onEdit={(prof) => { setForm(normalizeProfile(prof)); changeTab('conn'); }}
+              onToggleFavourite={(prof) => void toggleFavourite(prof)}
               onOpenConnections={() => changeTab('connections')}
               onOpenActivity={() => changeTab('activity')}
               onOpenPerformance={() => openExplore('perf')}
@@ -1840,7 +1884,7 @@ export default function App() {
               <div className="home-head">
                 <div>
                   <h2>Connections</h2>
-                  <p className="hint">Connection manager — favourites and failed-test tracking arrive in Phase 2. Passwords stay in the OS keyring; read-only profiles are locked at the database session level.</p>
+                  <p className="hint">Connection manager — favourites, duplicate, test with last-result tracking, pool status and reconnect. Passwords stay in the OS keyring; read-only profiles are locked at the database session level.</p>
                 </div>
                 <button className="btn primary" onClick={() => { setForm(emptyProfile()); changeTab('conn'); }}>
                   <Icon name="plus" size={15} /> New connection
@@ -1854,38 +1898,118 @@ export default function App() {
                   <button className="btn primary" onClick={() => changeTab('conn')}><Icon name="plus" size={15} /> Add your first connection</button>
                 </div>
               ) : (
-                <div className="conn-cards">
-                  {profiles.map((prof) => (
-                    <article key={prof.id} className={session?.profileId === prof.id ? 'conn-card on' : 'conn-card'}>
-                      <div className="conn-card-top">
-                        <DriverIcon driver={prof.driver} />
-                        <div className="conn-card-name">
-                          <h3>{prof.name}</h3>
-                          <span className="hint">{driverLabel(prof.driver)}{prof.group ? ` · ${prof.group}` : ''}</span>
-                        </div>
-                        <ColorPill profile={prof} />
+                <>
+                  <div className="conn-filters" role="search" aria-label="Filter connections">
+                    <input className="search" placeholder="Search name, host, database, group…"
+                      aria-label="Search connections" value={connSearch}
+                      onChange={(e) => setConnSearch(e.target.value)} />
+                    <select className="search" aria-label="Filter by group" value={groupFilter}
+                      onChange={(e) => setGroupFilter(e.target.value)}>
+                      <option value="">All groups</option>
+                      <option value="__favourites">Favourites</option>
+                      {[...new Set(profiles.map((prof) => prof.group).filter(Boolean))].map((g) => (
+                        <option key={g} value={g}>{g}</option>
+                      ))}
+                    </select>
+                    <button type="button" className={connFavOnly ? 'btn primary' : 'btn'}
+                      aria-pressed={connFavOnly} onClick={() => setConnFavOnly((v) => !v)}>
+                      <Icon name="star" size={14} /> Favourites only
+                    </button>
+                  </div>
+                  {(() => {
+                    const q = connSearch.trim().toLowerCase();
+                    const shown = [...profiles]
+                      .sort((a, b) => Number(b.favourite) - Number(a.favourite)
+                        || (b.lastUsedAt || '').localeCompare(a.lastUsedAt || '')
+                        || a.name.localeCompare(b.name))
+                      .filter((prof) => (!connFavOnly || prof.favourite)
+                        && (!groupFilter || (groupFilter === '__favourites'
+                          ? prof.favourite : prof.group === groupFilter))
+                        && (!q || [prof.name, prof.host, prof.database, prof.group, prof.driver, prof.username]
+                          .join(' ').toLowerCase().includes(q)));
+                    if (shown.length === 0) {
+                      return <p className="hint">No connection matches the current filter.</p>;
+                    }
+                    return (
+                      <div className="conn-cards">
+                        {shown.map((prof) => {
+                          const active = session?.profileId === prof.id;
+                          return (
+                            <article key={prof.id} className={active ? 'conn-card on' : 'conn-card'}>
+                              <div className="conn-card-top">
+                                <DriverIcon driver={prof.driver} />
+                                <div className="conn-card-name">
+                                  <h3>{prof.name}</h3>
+                                  <span className="hint">{driverLabel(prof.driver)}{prof.group ? ` · ${prof.group}` : ''}</span>
+                                </div>
+                                <ColorPill profile={prof} />
+                                <button type="button"
+                                  className={prof.favourite ? 'icon-btn fav-on' : 'icon-btn'}
+                                  aria-pressed={prof.favourite}
+                                  aria-label={`${prof.favourite ? 'Remove favourite' : 'Mark favourite'} ${prof.name}`}
+                                  title={prof.favourite ? 'Favourite — click to remove' : 'Mark as favourite'}
+                                  onClick={() => void toggleFavourite(prof)}>
+                                  <Icon name="star" size={16} />
+                                </button>
+                              </div>
+                              <p className="conn-card-meta" title={profileSummary(prof)}>{profileSummary(prof)}</p>
+                              <p className="hint">
+                                {active ? 'Connected now' : prof.lastUsedAt ? `Last used ${new Date(prof.lastUsedAt).toLocaleString()}` : 'Not used yet'}
+                                {prof.readOnly ? ' · read-only' : ''}
+                                {` · timeouts connect ${prof.connectTimeoutSec}s / query ${prof.queryTimeoutSec}s`}
+                              </p>
+                              {prof.lastTestAt && (
+                                <p className={prof.lastTestOk ? 'hint' : 'hint conn-test-failed'}>
+                                  {prof.lastTestOk
+                                    ? `Last test OK · ${new Date(prof.lastTestAt).toLocaleString()}`
+                                    : `Last test failed · ${new Date(prof.lastTestAt).toLocaleString()}${prof.lastTestError ? ` · ${prof.lastTestError}` : ''}`}
+                                </p>
+                              )}
+                              {active && poolStatus && (
+                                <p className="hint" title={poolStatus.note}>
+                                  Pool: {poolStatus.supported
+                                    ? `${poolStatus.open} open · ${poolStatus.inUse} in use · ${poolStatus.idle} idle${poolStatus.waitCount > 0 ? ` · waited ${poolStatus.waitCount}× (${poolStatus.waitDurationMs} ms)` : ' · no waits'}`
+                                    : 'n/a'}
+                                </p>
+                              )}
+                              <div className="conn-card-actions">
+                                <button className="btn primary" disabled={busy} onClick={() => void connect(prof)}>
+                                  <Icon name="zap" size={14} /> Open
+                                </button>
+                                {!isNoSQL(prof.driver) && (
+                                  <button className="btn" disabled={busy} onClick={() => void connect(prof, { tab: 'sql' })}>
+                                    <Icon name="code" size={14} /> SQL
+                                  </button>
+                                )}
+                                <button className="btn" onClick={() => { setForm(normalizeProfile(prof)); changeTab('conn'); }}>
+                                  <Icon name="edit" size={14} /> Edit
+                                </button>
+                                <button className="btn" onClick={() => void duplicateConnection(prof)}
+                                  title="Duplicate this connection (password copied in the keyring, never shown)">
+                                  <Icon name="copy" size={14} /> Duplicate
+                                </button>
+                                <button className="btn" disabled={busy} onClick={() => void testConnectionCard(prof)}>
+                                  <Icon name="check" size={14} /> Test
+                                </button>
+                                {active && (
+                                  <>
+                                    <button className="btn" onClick={manualReconnect}
+                                      title="Reconnect this session (open transactions roll back)">
+                                      <Icon name="refresh" size={14} /> Reconnect
+                                    </button>
+                                    <button className="btn" onClick={() => void refreshPool()}>
+                                      <Icon name="gauge" size={14} /> Pool
+                                    </button>
+                                  </>
+                                )}
+                              </div>
+                            </article>
+                          );
+                        })}
                       </div>
-                      <p className="conn-card-meta" title={profileSummary(prof)}>{profileSummary(prof)}</p>
-                      <p className="hint">
-                        {session?.profileId === prof.id ? 'Connected now' : prof.lastUsedAt ? `Last used ${new Date(prof.lastUsedAt).toLocaleString()}` : 'Not used yet'}
-                        {prof.readOnly ? ' · read-only' : ''}
-                      </p>
-                      <div className="conn-card-actions">
-                        <button className="btn primary" disabled={busy} onClick={() => void connect(prof)}>
-                          <Icon name="zap" size={14} /> Open
-                        </button>
-                        {!isNoSQL(prof.driver) && (
-                          <button className="btn" disabled={busy} onClick={() => void connect(prof, { tab: 'sql' })}>
-                            <Icon name="code" size={14} /> SQL
-                          </button>
-                        )}
-                        <button className="btn" onClick={() => { setForm(normalizeProfile(prof)); changeTab('conn'); }}>
-                          <Icon name="edit" size={14} /> Edit
-                        </button>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                    );
+                  })()}
+                </>
               )}
             </section>
           )}
@@ -2949,7 +3073,7 @@ export default function App() {
               <div className="card">
                 <h3>Saved profiles</h3>
                 {profiles.length === 0 && <p className="hint">No profiles yet. Fill in the form above to create your first connection.</p>}
-                {profiles.filter((p) => !groupFilter || p.group === groupFilter).map((p) => (
+                {profiles.filter((p) => !groupFilter || (groupFilter === '__favourites' ? p.favourite : p.group === groupFilter)).map((p) => (
                   <div key={p.id} className="profile-row">
                     <span className="profile-main">
                       <DriverIcon driver={p.driver} /> <b>{p.name}</b>
@@ -2985,10 +3109,13 @@ export default function App() {
       </div>
       {inspectorOpen && (
         <Inspector session={session} profile={sessionProfile} detail={detail}
-          tableCount={tables.length} onClose={() => setInspectorOpen(false)}
+          tableCount={tables.length} pool={poolStatus} objectProps={objectProps}
+          onClose={() => setInspectorOpen(false)}
           onOpenErd={() => changeTab('erd')}
           onDesigner={() => setShowDesigner(true)}
-          onOpenData={() => changeTab('grid')} />
+          onOpenData={() => changeTab('grid')}
+          onReconnect={manualReconnect}
+          onRefreshPool={() => void refreshPool()} />
       )}
       </div>
 

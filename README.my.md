@@ -157,6 +157,16 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   (Local / Staging / Prod / custom)၊ group အလိုက် အရောင်နဲ့၊ sidebar ကို
   group အလိုက် filter လုပ်ပါ၊ profile ရဲ့ group ကို ပြင်ပြီး (suggestion
   များနဲ့) ရွှေ့ပါ။
+- **Connections manager (Studio Phase 2)** — search + group +
+  favourites filter (favourite တွေ အရင်စီပြီး dashboard မှာလည်း
+  ပေါ်ပါတယ်)၊ favourite star (`app.db` ထဲ သိမ်းပါတယ်)၊
+  **duplicate** (password ကို keyring ထဲမှာ reference အသစ်နဲ့
+  copy လုပ်ပြီး ဘယ်တော့မှ မပြပါ)၊ နောက်ဆုံး **test** ရလဒ်ကို
+  profile အလိုက် မှတ်ထားခြင်း (dashboard မှာ failed အရေအတွက်
+  အမှန်ပြပါတယ်)၊ live **connection-pool status**
+  (open/in-use/idle/waits; မချိတ်ထားရင် ရိုးသားစွာ n/a)၊
+  **reconnect** ခလုတ်၊ card တိုင်းမှာ connect/query timeout
+  ပြထားခြင်း (profile form ရဲ့ Advanced မှာ ပြင်ပါ)။
 - **SSH tunnel** — MySQL/PostgreSQL/SQL Server/Oracle ကို bastion host မှတစ်ဆင့်
   (key file သို့မဟုတ် password auth၊ password က OS keyring ထဲမှာ)၊
   `~/.ssh/known_hosts` နဲ့ host-key verification (strict, သို့မဟုတ်
@@ -189,9 +199,19 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 
 ### ကြည့်ရှုခြင်းနဲ့ ပြင်ဆင်ခြင်း (Browse & edit)
 
-- **Schema explorer** — row estimate ပါတဲ့ table/view များ (စာရင်းပြနေစဉ်
-  exact `COUNT(*)` ဘယ်တော့မှ မလုပ်ပါ)၊ per-session cache နဲ့ lazy
-  column/index/FK metadata၊ pin/recent table များ၊ table filter။
+- **Database Explorer (Studio Phase 2)** — tree ပုံစံ:
+  connection → database/schema → **Tables / Views / Functions /
+  Procedures / Triggers** → column များ (type, PK/FK/NOT NULL
+  badge)။ Routine နဲ့ column တွေက ချဲ့မှ lazy-load လုပ်ပြီး
+  driver အလိုက် ရိုးသားတဲ့ subset ကို note နဲ့ ပြပါတယ်
+  (PostgreSQL/MySQL/SQL Server/Oracle catalog; SQLite က trigger
+  ပဲရှိတယ်လို့ ပြောထားပါတယ်)။ Object filter၊ pin/recent၊
+  schema ကြီးရင် "show more" နဲ့ အကန့်အသတ်နဲ့ ပြခြင်း၊ context
+  menu (right-click): open data, new query, ER diagram, compare,
+  copy name, properties။ ညာဘက် **inspector** က connection
+  (driver, environment, timeout, pool status, reconnect) နဲ့
+  object properties (column/type, PK/FK, index, row estimate,
+  driver catalog က ပြရင် size, မပြရင် n/a) ကို ပြပါတယ်။
 - **Data grid** — structured pagination (`LIMIT pageSize+1` → hasMore)၊
   PK tie-breaker နဲ့ stable sort၊ quick search၊ typed cell များ
   (NULL ≠ empty, DECIMAL ကို string အနေနဲ့, BLOB က preview-only, JSON
@@ -236,15 +256,39 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 
 ### SQL
 
-- **SQL runner** — CodeMirror 6 (driver အလိုက် dialect, schema-aware
-  autocomplete), `Ctrl+Enter` နဲ့ အားလုံး / ရွေးထားတာ / cursor အောက်က
-  statement ကို run, dialect-safe multi-statement splitting,
-  stop-on-error နဲ့ per-statement result များ၊ **query cancellation**,
-  telemetry (ms, rows, kind), ပြင်ဆင်နိုင်တဲ့ result cap, ရှာဖွေနိုင်တဲ့
-  history။
-- **Multi-tab scratchpad** — profile တစ်ခုနဲ့ ချိတ်ထားတဲ့ tab များ,
-  auto-restore, search/pin ပါတဲ့ saved query များ, **Ctrl+K command
-  palette**။
+- **SQL Studio (Phase 3)** — CodeMirror 6 (driver အလိုက် dialect,
+  table/column/function autocomplete, folding, `Ctrl+F`
+  find & replace, `Ctrl+/` comment toggle), အားလုံး / ရွေးထားတာ /
+  cursor အောက်က statement ကို run, dialect-safe multi-statement
+  splitting, stop-on-error နဲ့ per-statement result များ၊
+  **query cancellation**, tab အလိုက် timeout override (profile
+  timeout နဲ့ ကန့်သတ်ထားပါတယ်), telemetry (ms, rows, kind),
+  ပြင်ဆင်နိုင်တဲ့ result cap, ရှာဖွေနိုင်တဲ့ history, formatter +
+  linter။
+- **Multi-tab scratchpad, bound connection** — tab တစ်ခုချင်းစီက
+  connection တစ်ခုတည်းနဲ့ ချိတ်ထားပါတယ် (chip မှာ နာမည် +
+  READ-ONLY badge + environment ပြပြီး tab ပြောင်းရုံနဲ့ tab ရဲ့
+  connection မပြောင်းပါ၊ execution က tab ရဲ့ bound connection
+  ပေါ်မှာပဲ run ပါတယ်), auto-restore, search/pin ပါတဲ့ saved
+  query များ, **Ctrl+K command palette**။
+- **Bound parameter များ** — `:name` သို့မဟုတ် `?` placeholder
+  ရေးပါ; run လုပ်ရင် တန်ဖိုးမေးပြီး (text/number/bool/date/NULL)
+  **driver argument အဖြစ် bind** လုပ်ပါတယ် — SQL စာသားထဲ
+  ဘယ်တော့မှ မထည့်ပါ၊ history/audit log ထဲလည်း မရေးပါ။
+- **Transaction control များ** — tab အလိုက် Begin/Commit/Rollback,
+  tab ရဲ့ bound connection မှာ pin ထားပြီး အခြေအနေကို မြင်ရအောင်
+  ပြပါတယ် (profile, statement အရေအတွက်, စတင်ချိန်)၊ driver
+  honesty matrix နဲ့အတူ (PostgreSQL/SQLite DDL transactional;
+  MySQL/Oracle DDL implicit commit; SQL Server partial)။ Tab ပိတ်၊
+  disconnect, reconnect လုပ်ရင် **rollback** လုပ်ပါတယ် — silent
+  commit ဘယ်တော့မှ မလုပ်ပါ။ Read-only connection က write
+  transaction စလို့ မရပါ (UI နဲ့ backend နှစ်ခုလုံးမှာ ငြင်းပါတယ်)။
+  Begin/commit/rollback နဲ့ SQL-runner mutation တွေကို audit log
+  ထဲ ရေးပါတယ် (placeholder ပဲ)။
+- **Result grid** — column အလိုက် sort, row filter, pagination,
+  column visibility, copy cell / copy row, chart, export။ Result
+  က ဒီမှာ read-only ပါ; ပြင်ချင်ရင် Data Studio ရဲ့ structured
+  preview → confirm → transaction လမ်းကြောင်းက သွားပါ။
 - **Vim keybinding များ** — ရွေးချယ်နိုင်ပါတယ် (Settings), တကယ့်
   CodeMirror Vim extension (normal/insert/visual); `Ctrl+Enter` က
   run ဆက်လုပ်ပါတယ်။
@@ -292,8 +336,9 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   saved query တွေအပေါ်မှာ bookmark (အပေါ်ဆုံးမှာ pin), tag filter နဲ့
   template (ကိုယ်ပိုင်ရော built-in ပါ) ထပ်ထည့်ပေးပါတယ်။
   **Parameterized preset**: SQL ထဲမှာ `:name` ရေးထားရင် app က တန်ဖိုးတွေ
-  မေးပါတယ် (text/number/bool/date)၊ escaped SQL literal အဖြစ် render
-  လုပ်ပြီး run မလုပ်ခင် rendered SQL ကို ပြပေးပါတယ် — ပုံမှန်
+  မေးပါတယ် (text/number/bool/date)၊ **driver parameter အဖြစ် bind**
+  လုပ်ပါတယ် (ဘယ်တော့မှ interpolate မလုပ်ပါ; escaped-literal
+  rendering က review/insert အတွက်ပဲ ရပါတယ်) — ပုံမှန်
   classifier/read-only guard ကနေပဲ သွားပြီး မေးထားတဲ့ တန်ဖိုးတွေကို
   ဘယ်တော့မှ မသိမ်းပါ။ **Plan compare** က plain EXPLAIN နှစ်ခု
   (ANALYZE ဘယ်တော့မှ မဟုတ်) ကို ဘေးချင်းယှဉ်ပြပြီး only-in-A /

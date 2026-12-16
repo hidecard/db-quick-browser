@@ -89,9 +89,16 @@ type Profile struct {
 	// replica, writes/DDL/import/restore always to this profile
 	// (the primary). Empty = no routing, everything local.
 	ReplicaProfileIDs []int64 `json:"replicaProfileIds"`
-	LastUsedAt        string  `json:"lastUsedAt"`
-	CreatedAt         string  `json:"createdAt"`
-	UpdatedAt         string  `json:"updatedAt"`
+	// Studio Phase 2: favourite flag + last connection-test outcome,
+	// persisted in app.db. LastTestError is a short mapped message
+	// (never a secret); LastTestAt is "" until first test/connect.
+	Favourite     bool   `json:"favourite"`
+	LastTestAt    string `json:"lastTestAt"`
+	LastTestOK    bool   `json:"lastTestOk"`
+	LastTestError string `json:"lastTestError,omitempty"`
+	LastUsedAt    string `json:"lastUsedAt"`
+	CreatedAt     string `json:"createdAt"`
+	UpdatedAt     string `json:"updatedAt"`
 }
 
 // ProfileDraft is the result of parsing a connection URL: the filled-in

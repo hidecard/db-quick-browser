@@ -145,11 +145,15 @@ func NormalizeSettings(s Settings) Settings {
 }
 
 // QueryTab is one persisted SQL scratchpad tab, restored on startup.
+// ProfileID binds the tab to exactly one connection (Studio §2.4);
+// TimeoutSec is the per-tab statement timeout override (0 = profile/
+// settings default, still capped by them).
 type QueryTab struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	SQL       string `json:"sql"`
-	ProfileID int64  `json:"profileId"`
+	ID         string `json:"id"`
+	Title      string `json:"title"`
+	SQL        string `json:"sql"`
+	ProfileID  int64  `json:"profileId"`
+	TimeoutSec int    `json:"timeoutSec,omitempty"`
 }
 
 // ExportRequest describes one streaming export job. Scope is "page"

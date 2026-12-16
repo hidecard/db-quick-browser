@@ -18,7 +18,6 @@ import (
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/plugin"
 	"dbquickbrowser/internal/query"
-	"dbquickbrowser/internal/routing"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -104,57 +103,14 @@ func (a *App) SplitSQL(sessionID, sqlText string) ([]model.StatementSpan, error)
 // RunQueryTab splits sqlText into statements and executes them
 // sequentially with the same safety/read-only/history rules as
 // RunQuery (one history entry per statement). It stops at the first
-// failing statement: that statement's Error is set and later
-// statements do not run. The top-level error is nil in that case —
-// per-statement errors live in the results. The whole tab is
-// cancellable via CancelQuery(tabID); each statement gets the
-// effective timeout (min of profile/settings) and the settings result
-// cap applies per statement.
+// failing statement. The whole tab is cancellable via
+// CancelQuery(tabID); each statement gets the effective timeout (min
+// of profile/settings) and the settings result cap per statement.
+// Studio Phase 3: when the tab has an open explicit transaction the
+// statements run inside it (see runQueryTab in studio.go, which also
+// serves RunQueryTabParams with bound parameters).
 func (a *App) RunQueryTab(sessionID, tabID, sqlText string) ([]model.StatementResult, error) {
-	s, err := a.getSession(sessionID)
-	if err != nil {
-		return nil, err
-	}
-	if tabID == "" {
-		tabID = fmt.Sprintf("tab-%d", a.counter.Add(1))
-	}
-	ctx, unregister := a.registerCancel(tabID)
-	defer unregister()
-
-	settings := a.settings()
-	timeout := effectiveTimeout(s.profile, settings)
-	spans := query.SplitStatements(s.dialect.Name(), sqlText)
-	results := []model.StatementResult{}
-	for i, span := range spans {
-		result, routedTo, note, runErr := runRead(s, routing.OpQuery,
-			s.dialect.Classify(span.SQL),
-			func(db *sql.DB, d drivers.Dialect) (model.QueryResult, error) {
-				return query.RunQueryCap(ctx, db, d, span.SQL,
-					s.profile.ReadOnly, timeout, settings.ResultCap)
-			})
-		result.RoutedTo, result.RoutingNote = routedTo, note
-		if result.Columns == nil {
-			result.Columns = []string{}
-		}
-		if result.Rows == nil {
-			result.Rows = [][]model.Cell{}
-		}
-		a.recordHistory(s, span.SQL, result, runErr)
-		entry := model.StatementResult{Index: i, SQL: span.SQL, Result: result}
-		if runErr != nil {
-			entry.Error = mapError(runErr).Error()
-			results = append(results, entry)
-			return results, nil
-		}
-		results = append(results, entry)
-		if result.Kind == string(drivers.KindDDL) {
-			s.schema.Invalidate()
-		}
-		if drivers.StmtKind(result.Kind).IsMutation() {
-			a.clearStatsCache(sessionID)
-		}
-	}
-	return results, nil
+	return a.runQueryTab(sessionID, tabID, sqlText, nil, 0)
 }
 
 // --- Saved queries & history search ---

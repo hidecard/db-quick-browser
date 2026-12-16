@@ -142,6 +142,16 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 - **Connection groups & tags** — group profiles (Local / Staging /
   Prod / custom) with a per-group color, filter the sidebar by
   group, move a profile by editing its group (with suggestions).
+- **Connections manager (Studio Phase 2)** — search + group +
+  favourites filter (favourites sort first and appear on the
+  dashboard), star/unstar favourites (persisted in `app.db`),
+  **duplicate** a connection (password copied inside the keyring
+  under a fresh reference, never shown), **test** with the last
+  result tracked per profile (dashboard shows a real failed count),
+  live **connection-pool status** (open/in-use/idle/waits from
+  `database/sql` stats; honest n/a when not connected), explicit
+  **reconnect**, and connect/query timeouts shown on each card
+  (edited in the profile form, Advanced).
 - **SSH tunnel** — MySQL/PostgreSQL/SQL Server/Oracle through a bastion host
   (key file
   or password auth, password in the OS keyring), host-key verification
@@ -169,9 +179,19 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 
 ### Browse & edit
 
-- **Schema explorer** — tables/views with row estimates (never an
-  exact `COUNT(*)` while listing), lazy column/index/FK metadata with
-  a per-session cache, pin/recent tables, table filter.
+- **Database Explorer (Studio Phase 2)** — tree:
+  connection → database/schema → **Tables / Views / Functions /
+  Procedures / Triggers** → columns (type, PK/FK/NOT NULL badges).
+  Routines lazy-load on expand with an honest per-driver subset
+  (PostgreSQL/MySQL/SQL Server/Oracle catalogs; SQLite is triggers
+  only and says so). Object filter, pinned/recent tables, capped
+  rendering with "show more" for large schemas, and a context menu
+  (right-click or row menu button): open data, new query, ER
+  diagram, compare, copy name, properties. The right **inspector**
+  shows connection (driver, environment, timeouts, pool status,
+  reconnect) and object properties (columns/types, PK/FK, indexes,
+  row estimate, size where the driver catalog reports it, else
+  honest n/a).
 - **Data grid** — structured pagination (`LIMIT pageSize+1` →
   hasMore), stable sort with PK tie-breaker, quick search, typed
   cells (NULL ≠ empty, DECIMAL as string, BLOB preview-only, JSON
@@ -208,13 +228,36 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 
 ### SQL
 
-- **SQL runner** — CodeMirror 6 (per-driver dialect, schema-aware
-  autocomplete), `Ctrl+Enter` run all / selected / statement under
-  cursor, dialect-safe multi-statement splitting, per-statement
-  results with stop-on-error, **query cancellation**, telemetry
-  (ms, rows, kind), configurable result cap, searchable history.
-- **Multi-tab scratchpad** — tabs bound to a profile, auto-restored,
-  saved queries with search/pin, **Ctrl+K command palette**.
+- **SQL Studio (Phase 3)** — CodeMirror 6 (per-driver dialect,
+  schema-aware autocomplete for tables/columns/functions, folding,
+  find & replace `Ctrl+F`, comment toggle `Ctrl+/`), run
+  all / selected / statement under cursor, dialect-safe
+  multi-statement splitting, per-statement results with
+  stop-on-error, **query cancellation**, per-tab timeout override
+  (capped by the profile timeout), telemetry (ms, rows, kind),
+  configurable result cap, searchable history, formatter + linter.
+- **Multi-tab scratchpad, bound connections** — each tab is bound to
+  exactly one connection (chip shows name + READ-ONLY badge +
+  environment; switching tabs never retargets a tab, execution uses
+  the tab's bound connection only), auto-restored, saved queries
+  with search/pin, **Ctrl+K command palette**.
+- **Bound parameters** — write `:name` or `?` placeholders; running
+  prompts for values (text/number/bool/date/NULL) and binds them as
+  **driver arguments — never interpolated into the SQL text**, and
+  never written to history or the audit log.
+- **Transaction controls** — Begin/Commit/Rollback per tab, pinned
+  to the tab's bound connection, with visible state (profile,
+  statement count, start time) and the driver honesty matrix
+  (PostgreSQL/SQLite transactional DDL; MySQL/Oracle DDL implicitly
+  commits; SQL Server partial). Closing the tab, disconnecting or
+  reconnecting **rolls back** — never a silent commit. Read-only
+  connections cannot start a write transaction (refused in UI and
+  backend). Begin/commit/rollback and SQL-runner mutations are
+  audit-logged (placeholders only).
+- **Result grid** — sort by column, filter rows, pagination, column
+  visibility, copy cell / copy row, chart, export. Results are
+  read-only here; editing goes through Data Studio's structured
+  preview → confirm → transaction flow.
 - **Vim keybindings** — optional (Settings), real CodeMirror Vim
   extension (normal/insert/visual); `Ctrl+Enter` still runs.
 - **EXPLAIN plan view** — plan tree with cost bars, row estimates,
@@ -256,10 +299,10 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   re-running. **Presets** add bookmarks (pinned first), tags with
   filtering, and templates (yours plus built-ins) on top of saved
   queries. **Parameterized presets**: write `:name` placeholders and
-  the app prompts for values (text/number/bool/date), renders them
-  as escaped SQL literals, and shows the rendered SQL before it runs
-  through the normal classifier/read-only guard — prompted values
-  are never stored. **Plan compare** runs two plain EXPLAINs
+  the app prompts for values (text/number/bool/date) and **binds
+  them as driver parameters** (never interpolated; an escaped-literal
+  rendering is available for review/insert only) through the normal
+  classifier/read-only guard — prompted values are never stored. **Plan compare** runs two plain EXPLAINs
   (never ANALYZE) side by side with only-in-A / only-in-B / changed
   node highlights and root-cost delta. **Execution timeline** charts
   local history durations (avg/p95/max, errors marked); click a run

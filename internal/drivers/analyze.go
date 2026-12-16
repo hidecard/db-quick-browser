@@ -65,7 +65,7 @@ func AnalyzeStatement(sqlText string) model.ClassifyResult {
 }
 
 // targetTable extracts the table named by UPDATE / DELETE FROM /
-// DROP TABLE / TRUNCATE / ALTER TABLE, stripping quoting and any schema
+// INSERT INTO / CREATE TABLE / DROP TABLE / TRUNCATE / ALTER TABLE, stripping quoting and any schema
 // prefix. Returns "" when the shape is not recognised.
 func targetTable(tokens []token, first string) string {
 	wordAt := func(i int) string {
@@ -126,6 +126,22 @@ func targetTable(tokens []token, first string) string {
 	case "TRUNCATE":
 		i := skip(1, "TABLE")
 		i = skip(i, "ONLY")
+		return identAt(i)
+	case "INSERT", "REPLACE":
+		// Audit-log target (Studio Phase 3); confirmation logic does
+		// not use INSERT targets.
+		i := skip(1, "INTO")
+		i = skip(i, "ONLY")
+		return identAt(i)
+	case "CREATE":
+		i := skip(1, "TEMP", "TEMPORARY", "UNLOGGED")
+		if wordAt(i) != "TABLE" {
+			return ""
+		}
+		i++
+		if wordAt(i) == "IF" && wordAt(i+1) == "NOT" && wordAt(i+2) == "EXISTS" {
+			i += 3
+		}
 		return identAt(i)
 	case "ALTER":
 		if wordAt(1) != "TABLE" {

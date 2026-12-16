@@ -38,6 +38,9 @@ type session struct {
 	tunnel  *sshtunnel.Tunnel    // nil unless the profile uses SSH
 	replica *replicaConn         // nil unless a read replica is connected
 	cross   *crossdb.Attachments // lazy SQLite ATTACH handle
+	// Studio Phase 3: explicit per-tab transactions on this session.
+	txMu sync.Mutex
+	txs  map[string]*tabTx
 }
 
 // draftEntry is a password parsed from a connection URL, held in memory
@@ -447,8 +450,15 @@ func (a *App) DeleteProfile(id int64) error {
 }
 
 // TestConnection opens a throwaway connection, pings it, and reports the
-// server version and read-only state.
+// server version and read-only state. For a saved profile the outcome
+// is recorded (Studio Phase 2 failed-test tracking).
 func (a *App) TestConnection(p model.Profile) (model.TestResult, error) {
+	result, err := a.testConnection(p)
+	a.recordTestOutcome(p.ID, err)
+	return result, err
+}
+
+func (a *App) testConnection(p model.Profile) (model.TestResult, error) {
 	if isNoSQLDriver(p.Driver) {
 		return a.testNoSQLConnection(p)
 	}
@@ -653,8 +663,10 @@ func (a *App) ConnectProfile(profileID int64) (model.SessionInfo, error) {
 	}
 	sess, err := a.establishSession(profile)
 	if err != nil {
+		a.recordTestOutcome(profile.ID, err)
 		return model.SessionInfo{}, err
 	}
+	a.recordTestOutcome(profile.ID, nil)
 	_ = store.TouchProfile(profile.ID)
 	id := fmt.Sprintf("session-%d", a.counter.Add(1))
 	sess.info.ID = id
@@ -701,8 +713,10 @@ func (a *App) ReconnectSession(sessionID string) (model.SessionInfo, error) {
 	}
 	fresh, err := a.establishSession(profile)
 	if err != nil {
+		a.recordTestOutcome(profile.ID, err)
 		return model.SessionInfo{}, err
 	}
+	a.recordTestOutcome(profile.ID, nil)
 	fresh.info.ID = sessionID
 	a.mu.Lock()
 	a.sessions[sessionID] = fresh

@@ -11,8 +11,9 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon';
 import {
   api, errorMessage, isConnectionLost,
-  type ClassifyResult, type ExplainResult, type IndexSuggestion, type HistoryEntry, type Profile, type QueryTab,
-  type SavedQuery, type SessionInfo, type StatementResult, type TableInfo,
+  type ClassifyResult, type ExplainResult, type IndexSuggestion, type HistoryEntry, type ParamValue,
+  type Profile, type QueryParameter, type QueryTab, type SavedQuery, type SessionInfo,
+  type StatementResult, type TableInfo, type TxState,
 } from '../lib/api';
 import SqlEditor, { jsIndexToRuneOffset, type SqlEditorHandle } from './SqlEditor';
 import { ResultChart, numericColumns } from './Chart';
@@ -50,6 +51,8 @@ function CellText({ cell }: { cell: { kind: string; value: string; preview?: str
   return <span title={cell.preview ? cell.value : undefined}>{cell.preview ?? cell.value}</span>;
 }
 
+const RESULT_PAGE_SIZE = 50;
+
 function StatementView({
   stmt, onExport, onExplain,
 }: {
@@ -58,8 +61,44 @@ function StatementView({
   onExplain(sql: string): void;
 }) {
   const [view, setView] = useState<'grid' | 'chart'>('grid');
+  const [sortCol, setSortCol] = useState(-1);
+  const [sortDesc, setSortDesc] = useState(false);
+  const [filter, setFilter] = useState('');
+  const [page, setPage] = useState(0);
+  const [hidden, setHidden] = useState<Record<number, boolean>>({});
+  const [copied, setCopied] = useState('');
   const r = stmt.result;
   const canChart = Boolean(r && r.columns.length > 0 && numericColumns(r.columns, r.rows).length > 0);
+
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(label);
+      window.setTimeout(() => setCopied(''), 1600);
+    } catch { /* clipboard unavailable */ }
+  };
+
+  const visibleCols = r ? r.columns.map((_, j) => j).filter((j) => !hidden[j]) : [];
+  let rows = r ? [...r.rows] : [];
+  if (filter.trim()) {
+    const q = filter.trim().toLowerCase();
+    rows = rows.filter((row) => row.some((c) => c.value.toLowerCase().includes(q)));
+  }
+  if (sortCol >= 0) {
+    rows.sort((a, b) => {
+      const av = a[sortCol]?.value ?? '';
+      const bv = b[sortCol]?.value ?? '';
+      const an = Number(av); const bn = Number(bv);
+      const cmp = av !== '' && bv !== '' && !Number.isNaN(an) && !Number.isNaN(bn)
+        ? an - bn
+        : av.localeCompare(bv, undefined, { numeric: true });
+      return sortDesc ? -cmp : cmp;
+    });
+  }
+  const pageCount = Math.max(1, Math.ceil(rows.length / RESULT_PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = rows.slice(safePage * RESULT_PAGE_SIZE, (safePage + 1) * RESULT_PAGE_SIZE);
+
   return (
     <div className={stmt.error ? 'stmt-result error' : 'stmt-result'}>
       <div className="toolbar" style={{ marginBottom: 6 }}>
@@ -69,7 +108,10 @@ function StatementView({
         {r && (
           <span className="meta">
             {r.kind} · {r.durationMs} ms ·{' '}
-            {r.routedTo && r.routedTo !== 'primary' && (
+            {r.routedTo === 'transaction' && (
+              <span className="pill stage" title="Ran inside this tab's open transaction">transaction</span>
+            )}
+            {r.routedTo && r.routedTo !== 'primary' && r.routedTo !== 'transaction' && (
               <span className="pill replica" title={r.routingNote ?? 'This read ran on the replica'}>
                 {r.routedTo.replace('replica:', 'replica · ')}
               </span>
@@ -94,20 +136,95 @@ function StatementView({
         </button>
       </div>
       {stmt.error && <div className="error-box"><Icon name="x" size={14} className="danger" /> Statement {stmt.index + 1} failed: {stmt.error}</div>}
+      {r && r.columns.length > 0 && view === 'grid' && (
+        <div className="toolbar result-tools" style={{ marginBottom: 6 }}>
+          <input className="search" placeholder="Filter result rows…"
+            aria-label="Filter result rows" value={filter}
+            onChange={(e) => { setFilter(e.target.value); setPage(0); }} />
+          <details className="col-vis">
+            <summary className="btn small">Columns</summary>
+            <div className="col-vis-menu">
+              {r.columns.map((c, j) => (
+                <label key={j} className="check-label">
+                  <input type="checkbox" checked={!hidden[j]}
+                    onChange={(e) => setHidden((cur) => ({ ...cur, [j]: !e.target.checked }))} />
+                  {c}
+                </label>
+              ))}
+            </div>
+          </details>
+          <span className="meta">
+            {rows.length} row(s){filter ? ' after filter' : ''}
+            {copied ? ` · copied ${copied}` : ' · click a cell to copy it'}
+          </span>
+          <span className="sp" />
+          <button type="button" className="btn small" disabled={safePage <= 0}
+            onClick={() => setPage(safePage - 1)}>Prev</button>
+          <span className="meta">Page {safePage + 1} / {pageCount}</span>
+          <button type="button" className="btn small" disabled={safePage >= pageCount - 1}
+            onClick={() => setPage(safePage + 1)}>Next</button>
+        </div>
+      )}
       {r && r.columns.length > 0 && (view === 'chart' && canChart ? (
         <ResultChart columns={r.columns} rows={r.rows} />
       ) : (
         <div className="gridwrap">
           <table>
-            <thead><tr>{r.columns.map((c, j) => <th key={j}>{c}</th>)}</tr></thead>
-            <tbody>
-              {r.rows.map((row, i) => (
-                <tr key={i}>{row.map((cell, j) => <td key={j}><CellText cell={cell} /></td>)}</tr>
+            <thead><tr>
+              {visibleCols.map((j) => (
+                <th key={j}>
+                  <button type="button" className="th-sort"
+                    aria-label={`Sort by ${r.columns[j]}`}
+                    title="Sort result rows"
+                    onClick={() => {
+                      if (sortCol === j) setSortDesc((v) => !v);
+                      else { setSortCol(j); setSortDesc(false); }
+                      setPage(0);
+                    }}>
+                    {r.columns[j]}
+                    {sortCol === j && <Icon name={sortDesc ? 'arrow-down' : 'arrow-up'} size={11} />}
+                  </button>
+                </th>
               ))}
+              <th aria-label="Row actions" />
+            </tr></thead>
+            <tbody>
+              {pageRows.map((row, i) => (
+                <tr key={safePage * RESULT_PAGE_SIZE + i}>
+                  {visibleCols.map((j) => (
+                    <td key={j}>
+                      <button type="button" className="cell-copy"
+                        title="Copy cell value"
+                        aria-label={`Copy cell ${r.columns[j]} row ${safePage * RESULT_PAGE_SIZE + i + 1}`}
+                        onClick={() => void copyText(row[j]?.kind === 'null' ? '' : row[j]?.value ?? '', 'cell')}>
+                        <CellText cell={row[j]} />
+                      </button>
+                    </td>
+                  ))}
+                  <td>
+                    <button type="button" className="btn small" title="Copy row (tab-separated)"
+                      aria-label={`Copy row ${safePage * RESULT_PAGE_SIZE + i + 1}`}
+                      onClick={() => void copyText(
+                        visibleCols.map((j) => (row[j]?.kind === 'null' ? '' : row[j]?.value ?? '')).join('\t'),
+                        'row')}>
+                      <Icon name="copy" size={13} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {pageRows.length === 0 && (
+                <tr><td colSpan={visibleCols.length + 1} className="hint">No rows match.</td></tr>
+              )}
             </tbody>
           </table>
         </div>
       ))}
+      {r && r.columns.length > 0 && (
+        <p className="hint" style={{ marginTop: 4 }}>
+          Result grid is read-only here — edit rows in Data Studio, where every change
+          goes through the structured preview → confirm → transaction flow.
+        </p>
+      )}
       {r && r.columns.length === 0 && !stmt.error && (
         <p className="hint"><Icon name="check" size={14} className="ok" /> {r.rowsAffected} row(s) affected</p>
       )}
@@ -153,11 +270,20 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     suggestions: IndexSuggestion[]; sessionId: string; readOnly: boolean;
   } | null>(null);
   const [showAI, setShowAI] = useState(false);
+  // Studio Phase 3: per-tab transaction state + parameter prompt.
+  const [txByTab, setTxByTab] = useState<Record<string, TxState>>({});
+  const [txBusy, setTxBusy] = useState(false);
+  const [paramPrompt, setParamPrompt] = useState<{
+    sql: string;
+    params: QueryParameter[];
+    values: Record<string, { value: string; type: string; isNull: boolean }>;
+  } | null>(null);
   const [showDiff, setShowDiff] = useState(false);
   const editorRef = useRef<SqlEditorHandle | null>(null);
   const restoredRef = useRef(false);
   const persistTimer = useRef<number | undefined>(undefined);
   const pendingRunRef = useRef<string>('');
+  const pendingParamsRef = useRef<ParamValue[]>([]);
   const propsRef = useRef(props);
   propsRef.current = props;
 
@@ -222,6 +348,19 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
   }, []);
 
   const closeTab = useCallback((id: string) => {
+    const tx = txByTab[id];
+    if (tx?.active) {
+      const ok = window.confirm(
+        `This tab has an open transaction on ${tx.profileName} (${tx.statements} statement(s)). ` +
+        'Closing the tab rolls it back. Continue?');
+      if (!ok) return;
+      void api.RollbackTransaction(tx.sessionId, id).catch(() => { /* auto-rollback on disconnect covers it */ });
+      setTxByTab((cur) => {
+        const next = { ...cur };
+        delete next[id];
+        return next;
+      });
+    }
     setTabs((cur) => {
       const idx = cur.findIndex((t) => t.id === id);
       const next = cur.filter((t) => t.id !== id);
@@ -244,7 +383,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       delete next[id];
       return next;
     });
-  }, []);
+  }, [txByTab]);
 
   const insertSql = useCallback((sql: string) => {
     propsRef.current.onActivate();
@@ -314,11 +453,21 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     setActiveRun((cur) => ({ ...cur, [tabId]: run.id }));
   }, []);
 
-  const execute = useCallback(async (sess: SessionInfo, tab: QueryTab, sqlText: string) => {
+  const refreshTx = useCallback(async (sess: SessionInfo | null, tabId: string) => {
+    if (!sess || !tabId) return;
+    try {
+      const state = await api.GetTransactionState(sess.id, tabId);
+      setTxByTab((cur) => ({ ...cur, [tabId]: state }));
+    } catch { /* session gone: state cleared by session effect */ }
+  }, []);
+
+  const execute = useCallback(async (
+    sess: SessionInfo, tab: QueryTab, sqlText: string, params: ParamValue[] = [],
+  ) => {
     setRunningId(tab.id);
     propsRef.current.onError('');
     try {
-      const out = await api.RunQueryTab(sess.id, tab.id, sqlText);
+      const out = await api.RunQueryTabParams(sess.id, tab.id, sqlText, params, tab.timeoutSec ?? 0);
       // Backend error statements carry a zero QueryResult (null slices).
       const normalized = (out ?? []).map((stmt) => ({
         ...stmt,
@@ -344,8 +493,9 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     } finally {
       setRunningId('');
       void refreshHistory(historyQuery);
+      void refreshTx(sess, tab.id);
     }
-  }, [refreshHistory, historyQuery, appendRun]);
+  }, [refreshHistory, historyQuery, appendRun, refreshTx]);
 
   /** Live session for the active tab, reconnecting to its profile if needed. */
   const ensureSessionForTab = useCallback(async (tab: QueryTab): Promise<SessionInfo | null> => {
@@ -385,6 +535,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           const classify = await api.ClassifyQuery(sess.id, span.sql);
           if (classify.needsConfirm) {
             pendingRunRef.current = sqlText;
+            pendingParamsRef.current = [];
             setClassifyState({ classify, sql: span.sql });
             return;
           }
@@ -394,7 +545,57 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       propsRef.current.onError(`Could not classify statement, not running it: ${errorMessage(e)}`);
       return;
     }
-    await execute(sess, tab, sqlText);
+    await maybePromptParams(sess, tab, sqlText);
+  }, [tabs, activeId, execute, ensureSessionForTab]);
+
+  /** Prompt for :name / ? parameters, then execute with bound values.
+   *  Values bind as driver arguments — never interpolated. */
+  const maybePromptParams = useCallback(async (
+    sess: SessionInfo, tab: QueryTab, sqlText: string, presetParams?: ParamValue[],
+  ) => {
+    if (presetParams) {
+      await execute(sess, tab, sqlText, presetParams);
+      return;
+    }
+    let detected: QueryParameter[] = [];
+    try {
+      detected = await api.DetectStatementParameters(sqlText);
+    } catch { detected = []; }
+    if (!detected || detected.length === 0) {
+      await execute(sess, tab, sqlText);
+      return;
+    }
+    const values: Record<string, { value: string; type: string; isNull: boolean }> = {};
+    for (const param of detected) {
+      values[param.name] = { value: param.defaultValue ?? '', type: param.type || 'text', isNull: false };
+    }
+    setParamPrompt({ sql: sqlText, params: detected, values });
+  }, [execute]);
+
+  /** Preset run with declared parameter types (groupc WorkspacePanel). */
+  const runWithParams = useCallback(async (sqlText: string, params: ParamValue[]) => {
+    const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
+    if (!tab) return;
+    const sess = await ensureSessionForTab(tab);
+    if (!sess) return;
+    if (!sess.readOnly) {
+      try {
+        const split = await api.SplitSQL(sess.id, sqlText);
+        for (const span of split ?? [{ sql: sqlText }]) {
+          const classify = await api.ClassifyQuery(sess.id, span.sql);
+          if (classify.needsConfirm) {
+            pendingRunRef.current = sqlText;
+            pendingParamsRef.current = params;
+            setClassifyState({ classify, sql: span.sql });
+            return;
+          }
+        }
+      } catch (e) {
+        propsRef.current.onError(`Could not classify statement, not running it: ${errorMessage(e)}`);
+        return;
+      }
+    }
+    await execute(sess, tab, sqlText, params);
   }, [tabs, activeId, execute, ensureSessionForTab]);
 
   /** Selected text, else the statement under the cursor, else whole tab. */
@@ -481,6 +682,55 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     };
   }, [runStatementUnderCursor, explainCurrent, openAI]);
 
+  // Transaction state follows the active tab + live session; a
+  // reconnect/disconnect auto-rolls-back backend-side, so re-read it
+  // whenever either changes (never show another tab's state).
+  const activeTabId = active?.id ?? '';
+  const liveSessionId = session?.id ?? '';
+  useEffect(() => {
+    if (!activeTabId) return;
+    if (!liveSessionId) {
+      setTxByTab((cur) => {
+        if (!cur[activeTabId]?.active) return cur;
+        const next = { ...cur };
+        delete next[activeTabId];
+        return next;
+      });
+      return;
+    }
+    void refreshTx(session, activeTabId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTabId, liveSessionId]);
+
+  const txAction = useCallback(async (action: 'begin' | 'commit' | 'rollback') => {
+    const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
+    if (!tab) return;
+    setTxBusy(true);
+    try {
+      const sess = await ensureSessionForTab(tab);
+      if (!sess) return;
+      const state = action === 'begin'
+        ? await api.BeginTransaction(sess.id, tab.id)
+        : action === 'commit'
+          ? await api.CommitTransaction(sess.id, tab.id)
+          : await api.RollbackTransaction(sess.id, tab.id);
+      setTxByTab((cur) => ({ ...cur, [tab.id]: state }));
+      propsRef.current.onNotice(
+        action === 'begin'
+          ? `Transaction started on ${state.profileName} — statements in this tab run inside it`
+          : action === 'commit'
+            ? `Transaction committed on ${state.profileName}`
+            : `Transaction rolled back on ${state.profileName}`);
+      propsRef.current.onSchemaChanged(sess);
+    } catch (e) {
+      propsRef.current.onError(errorMessage(e));
+      const sess = propsRef.current.session;
+      if (sess) void refreshTx(sess, tab.id);
+    } finally {
+      setTxBusy(false);
+    }
+  }, [tabs, activeId, ensureSessionForTab, refreshTx]);
+
   if (!active) return <p className="hint">Loading query tabs…</p>;
 
   const tabRuns = runs[active.id] ?? [];
@@ -530,7 +780,13 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
                 title="Double-click or F2 to rename">
                 <span>{t.title}</span>
                 <span className="meta">
-                  {profiles.find((p) => p.id === t.profileId)?.name ?? '—'}
+                  {profiles.find((p) => p.id === t.profileId)?.name ?? 'unbound'}
+                  {profiles.find((p) => p.id === t.profileId)?.readOnly && (
+                    <> <Icon name="lock" size={10} /> RO</>
+                  )}
+                  {txByTab[t.id]?.active && (
+                    <span className="pill stage" title="Open transaction in this tab">TX</span>
+                  )}
                 </span>
               </button>
             )}
@@ -545,21 +801,46 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       </div>
 
       <div className="toolbar">
-        <label className="meta">Profile
+        <label className="meta">Bound connection
           <select
             className="pagesize" value={active.profileId}
-            onChange={(e) => updateTab(active.id, { profileId: Number(e.target.value) })}
-            title="This tab runs against this profile (reconnects on run if needed — one live session at a time)"
+            onChange={(e) => {
+              if (txByTab[active.id]?.active) {
+                props.onError('Commit or roll back this tab\'s open transaction before rebinding it to another connection');
+                return;
+              }
+              updateTab(active.id, { profileId: Number(e.target.value) });
+            }}
+            title="This tab is bound to one connection; switching tabs never retargets it. Running reconnects to the bound profile if needed (one live session at a time)."
           >
-            <option value={0}>(current session)</option>
-            {profiles.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            <option value={0}>(bind on first run)</option>
+            {profiles.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}{p.readOnly ? ' (read-only)' : ''} · {p.color === 'prod' ? 'PROD' : p.color === 'staging' ? 'STAGING' : 'LOCAL'}
+              </option>
+            ))}
           </select>
         </label>
+        {activeProfile?.readOnly && (
+          <span className="pill prod" title="Read-only connection — writes and write transactions are refused">
+            <Icon name="lock" size={11} /> READ-ONLY
+          </span>
+        )}
         <span className="meta">
           {session
-            ? `live: ${session.profileName}${active.profileId && active.profileId !== session.profileId ? ' — running this tab will reconnect' : ''}`
+            ? `live: ${session.profileName}${active.profileId && active.profileId !== session.profileId ? ' — running this tab reconnects to its bound connection' : ''}`
             : 'not connected'}
         </span>
+        <label className="meta" title="Per-tab statement timeout in seconds (0 = profile/settings default; capped by the profile timeout)">
+          Timeout (s)
+          <input type="number" min={0} max={3600} className="timeout-input"
+            aria-label="Per-tab query timeout seconds"
+            value={active.timeoutSec ?? ''}
+            placeholder={String(activeProfile?.queryTimeoutSec ?? 30)}
+            onChange={(e) => updateTab(active.id, {
+              timeoutSec: Math.max(0, Math.min(3600, Number(e.target.value) || 0)),
+            })} />
+        </label>
         <span className="sp" />
         <button className="btn" disabled={explainState?.busy} onClick={() => void explainCurrent(false)}
           title="Explain plan for the selected / current statement (does not execute it)">
@@ -604,6 +885,41 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         )}
       </div>
 
+      <div className="toolbar tx-bar" aria-label="Transaction controls">
+        <span className="meta"><Icon name="layers" size={14} /> Transaction</span>
+        {txByTab[active.id]?.active ? (
+          <>
+            <span className="pill stage" role="status">
+              OPEN on {txByTab[active.id].profileName} · {txByTab[active.id].statements} statement(s)
+              {txByTab[active.id].startedAt
+                ? ` · since ${new Date(txByTab[active.id].startedAt ?? '').toLocaleTimeString()}` : ''}
+            </span>
+            <button type="button" className="btn small primary" disabled={txBusy || running}
+              onClick={() => void txAction('commit')}>
+              <Icon name="check" size={14} /> Commit
+            </button>
+            <button type="button" className="btn small danger" disabled={txBusy || running}
+              onClick={() => void txAction('rollback')}>
+              <Icon name="undo" size={14} /> Rollback
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn small" disabled={txBusy || running || Boolean(activeProfile?.readOnly)}
+            title={activeProfile?.readOnly
+              ? 'Read-only connection — write transactions cannot be started'
+              : 'Begin an explicit transaction pinned to this tab and its bound connection'}
+            onClick={() => void txAction('begin')}>
+            <Icon name="play" size={13} /> Begin transaction
+          </button>
+        )}
+        <span className="hint tx-note">
+          {activeProfile?.readOnly
+            ? 'Read-only connection: write transactions are refused (backend + session lock).'
+            : (txByTab[active.id]?.note
+              ?? 'Statements run inside the transaction until commit/rollback; closing the tab, disconnecting or reconnecting rolls back.')}
+        </span>
+      </div>
+
       {showDiff && (
         <div style={{ marginBottom: 12 }}>
           <Suspense fallback={<p className="hint" role="status">Loading query diff…</p>}>
@@ -631,7 +947,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         tables={tables.map((t) => t.name)}
       />
       <p className="hint" style={{ marginTop: 6 }}>
-        Ctrl+Enter run · Ctrl+S save · Ctrl+T new tab · Ctrl+Shift+F search all tables · tabs auto-restore
+        Ctrl+Enter run · Ctrl+S save · Ctrl+T new tab · Ctrl+F find/replace · Ctrl+/ comment · fold gutter · :name / ? parameters prompt and bind · tabs auto-restore
       </p>
 
       {tabRuns.length > 0 && (
@@ -730,6 +1046,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           currentSql={active.sql}
           onInsert={insertSql}
           onRun={(sql) => void run(sql)}
+          onRunParams={(sql, params) => void runWithParams(sql, params)}
           getSessionId={async () => {
             const sess = await ensureSessionForTab(active);
             return sess?.id ?? null;
@@ -800,16 +1117,91 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         /></Suspense>
       )}
 
+      {paramPrompt && (
+        <div className="modal-backdrop" role="presentation"
+          onClick={(e) => { if (e.target === e.currentTarget) setParamPrompt(null); }}>
+          <div className="modal" role="dialog" aria-modal="true" style={{ padding: 16 }}
+            aria-label="Query parameters">
+            <h3>Query parameters — {activeProfile?.name ?? session?.profileName ?? 'bound connection'}
+              {activeProfile?.readOnly ? ' (read-only)' : ''}</h3>
+            <p className="hint">
+              Values bind as driver parameters — they are never interpolated into the
+              SQL text, and never written to history or the audit log.
+            </p>
+            {paramPrompt.params.map((param) => {
+              const entry = paramPrompt.values[param.name];
+              const setEntry = (patch: Partial<{ value: string; type: string; isNull: boolean }>) =>
+                setParamPrompt((cur) => cur && ({
+                  ...cur,
+                  values: { ...cur.values, [param.name]: { ...cur.values[param.name], ...patch } },
+                }));
+              return (
+                <div key={param.name} className="param-row">
+                  <label htmlFor={`param-${param.name}`}>
+                    <code>{param.name.startsWith('?') ? param.name : `:${param.name}`}</code>
+                  </label>
+                  <select aria-label={`Type of parameter ${param.name}`} value={entry.type}
+                    onChange={(e) => setEntry({ type: e.target.value })}>
+                    <option value="text">text</option>
+                    <option value="number">number</option>
+                    <option value="bool">bool</option>
+                    <option value="date">date</option>
+                  </select>
+                  <input id={`param-${param.name}`} value={entry.value} disabled={entry.isNull}
+                    placeholder={entry.type === 'date' ? 'YYYY-MM-DD' : 'value'}
+                    onChange={(e) => setEntry({ value: e.target.value })} />
+                  <label className="check-label">
+                    <input type="checkbox" checked={entry.isNull}
+                      onChange={(e) => setEntry({ isNull: e.target.checked })} /> NULL
+                  </label>
+                </div>
+              );
+            })}
+            <div className="toolbar" style={{ marginTop: 12 }}>
+              <span className="sp" />
+              <button type="button" className="btn" onClick={() => setParamPrompt(null)}>Cancel</button>
+              <button type="button" className="btn primary" onClick={() => {
+                const prompt = paramPrompt;
+                setParamPrompt(null);
+                void (async () => {
+                  const sess = await ensureSessionForTab(active);
+                  if (!sess) return;
+                  const params: ParamValue[] = prompt.params.map((param) => {
+                    const entry = prompt.values[param.name];
+                    const positional = param.name.startsWith('?');
+                    return {
+                      name: positional ? param.name : param.name,
+                      position: positional ? Number(param.name.slice(1)) : 0,
+                      type: entry.type, value: entry.value, isNull: entry.isNull,
+                    };
+                  });
+                  await execute(sess, active, prompt.sql, params);
+                })();
+              }}>
+                <Icon name="play" size={13} /> Run with bound parameters
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {classifyState && (
         <ClassifyModal
           classify={classifyState.classify}
           sql={classifyState.sql}
           onConfirm={() => {
             const sqlText = pendingRunRef.current;
+            const presetParams = pendingParamsRef.current;
             setClassifyState(null);
-            const sess = propsRef.current.session;
             const tab = tabs.find((t) => t.id === activeId) ?? tabs[0];
-            if (sess && tab) void execute(sess, tab, sqlText);
+            if (tab) {
+              void (async () => {
+                const sess = await ensureSessionForTab(tab);
+                if (!sess) return;
+                if (presetParams.length > 0) await execute(sess, tab, sqlText, presetParams);
+                else await maybePromptParams(sess, tab, sqlText);
+              })();
+            }
           }}
           onCancel={() => setClassifyState(null)}
         />

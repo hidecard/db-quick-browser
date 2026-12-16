@@ -47,6 +47,11 @@ export interface Profile {
   connectTimeoutSec: number;
   queryTimeoutSec: number;
   replicaProfileIds: number[];
+  // Studio Phase 2: favourite + last connection-test outcome (app.db).
+  favourite: boolean;
+  lastTestAt: string;
+  lastTestOk: boolean;
+  lastTestError?: string;
   createdAt: string;
   updatedAt: string;
   lastUsedAt: string;
@@ -289,7 +294,7 @@ export interface SplitSpan { sql:string; start:number; end:number } // rune offs
 export interface SavedQuery { id:number; name:string; sql:string; profileId:number; createdAt:string; pinned?:boolean }
 export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; longQueryThresholdSec:number; sizeSnapshotHours:number; pinnedTables:string[]; recentTables:string[]; vimMode:boolean; pinnedColumns:Record<string,string[]>; groupColors:Record<string,string> }
 export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,longQueryThresholdSec:30,sizeSnapshotHours:24,pinnedTables:[],recentTables:[],vimMode:false,pinnedColumns:{},groupColors:{}});
-export interface QueryTab { id:string; title:string; sql:string; profileId:number }
+export interface QueryTab { id:string; title:string; sql:string; profileId:number; timeoutSec?:number }
 export interface ExportRequest { jobId:string; format:string; scope:string; table:string; page?:PageRequest; sql:string; filePath:string }
 export interface ExportResult { filePath:string; rows:number; bytes:number; format:string; routedTo?:string; routingNote?:string }
 export interface ColumnStats { table:string; column:string; totalRows:number; nullCount:number; distinctCount:number; nullPercent:number; min:string; max:string; maxLength:number; cached:boolean; fullScanHint:boolean }
@@ -465,6 +470,13 @@ export interface QueryBuilderResult { dialect:string; sql:string; parameterizedS
 export interface PluginInfo { id:string; name:string; version:string; type:string; author:string; description:string; enabled:boolean; error?:string; format?:string; extension?:string; locale?:string; localeName?:string; dark?:boolean; tokens?:Record<string,string> }
 export interface PluginList { dir:string; plugins:PluginInfo[] }
 
+// --- Studio Phase 2/3 contract ---
+export interface PoolStatus { supported:boolean; driver:string; open:number; inUse:number; idle:number; waitCount:number; waitDurationMs:number; maxOpen:number; note:string }
+export interface RoutineInfo { name:string; kind:string; schema:string; table?:string; returnType?:string; language?:string }
+export interface RoutinesResult { supported:boolean; driver:string; note:string; routines:RoutineInfo[] }
+export interface ObjectProperties { detail:TableDetail; sizeBytes:number; sizeNote:string }
+export interface ParamValue { name:string; position:number; type:string; value:string; isNull:boolean }
+export interface TxState { active:boolean; sessionId:string; tabId:string; profileId:number; profileName:string; driver:string; readOnly:boolean; startedAt?:string; statements:number; note:string }
 export interface Api {
   ListProfiles(): Promise<Profile[]>;
   SaveProfile(p: Profile): Promise<Profile>;
@@ -493,6 +505,18 @@ export interface Api {
   SetUIState(state: UIState): Promise<void>;
   SecretStoreInfo(): Promise<SecretStoreInfo>;
   RunQueryTab(sessionId:string,tabId:string,sql:string):Promise<StatementResult[]>;
+  // Studio Phase 2/3
+  SetProfileFavourite(id:number,favourite:boolean):Promise<Profile>;
+  DuplicateProfile(id:number):Promise<Profile>;
+  GetPoolStatus(sessionId:string):Promise<PoolStatus>;
+  ListRoutines(sessionId:string):Promise<RoutinesResult>;
+  GetObjectProperties(sessionId:string,table:string):Promise<ObjectProperties>;
+  DetectStatementParameters(sql:string):Promise<QueryParameter[]>;
+  RunQueryTabParams(sessionId:string,tabId:string,sql:string,params:ParamValue[],timeoutSec:number):Promise<StatementResult[]>;
+  BeginTransaction(sessionId:string,tabId:string):Promise<TxState>;
+  CommitTransaction(sessionId:string,tabId:string):Promise<TxState>;
+  RollbackTransaction(sessionId:string,tabId:string):Promise<TxState>;
+  GetTransactionState(sessionId:string,tabId:string):Promise<TxState>;
   SplitSQL(sessionId:string,sql:string):Promise<SplitSpan[]>;
   CancelQuery(tabId:string):Promise<void>;
   ListSavedQueries():Promise<SavedQuery[]>;
@@ -794,6 +818,7 @@ const mockProfileBase = {
   sshEnabled: false, sshHost: '', sshPort: 22, sshUser: '', sshKeyPath: '',
   sshHostKeyPolicy: 'strict' as Profile['sshHostKeyPolicy'], sshHasPassword: false, sshHasKeyPassphrase: false,
   connectTimeoutSec: 5, queryTimeoutSec: 30, replicaProfileIds: [] as number[],
+  favourite: false, lastTestAt: '', lastTestOk: false, lastTestError: '',
   createdAt: '', updatedAt: '', lastUsedAt: '',
 };
 
@@ -801,7 +826,8 @@ let mockProfiles: Profile[] = [
   {
     ...mockProfileBase,
     id: 1, name: 'atuthin-local', driver: 'sqlite', path: '~/atuthin.db',
-    group: 'AtuThin', color: 'local',
+    group: 'AtuThin', color: 'local', favourite: true,
+    lastTestAt: '2026-12-16T10:00:00Z', lastTestOk: true,
   },
   {
     ...mockProfileBase,
@@ -822,7 +848,8 @@ let mockProfiles: Profile[] = [
   },
   {
     ...mockProfileBase,
-    id: 4, name: 'atuthin-prod', driver: 'postgres',
+    id: 4, name: 'atuthin-prod', driver: 'postgres', favourite: true,
+    lastTestAt: '2026-12-16T09:00:00Z', lastTestOk: true,
     host: 'db-prod.atuthin.com', port: 5432, database: 'atuthin',
     username: 'atuthin_ro', schema: 'public', tlsMode: 'required',
     tlsCaPath: '/etc/ssl/certs/ca-certificates.crt',
@@ -840,6 +867,8 @@ let mockProfiles: Profile[] = [
   {
     ...mockProfileBase,
     id: 8, name: 'erp-oracle', driver: 'oracle',
+    lastTestAt: '2026-12-15T09:00:00Z', lastTestOk: false,
+    lastTestError: 'Connection timed out — check the host, port and network/VPN',
     host: 'oracle.easyzay.com', port: 1521, database: 'FREEPDB1',
     username: 'easyzay_app', schema: '', tlsMode: 'preferred',
     secretRef: 'mock-secret-8', hasPassword: true,
@@ -1349,9 +1378,26 @@ let mockPresets: QueryPreset[] = [
 const mockDetectParams = (sql:string): QueryParameter[] => {
   const names:string[] = [];
   const stripped = sql.replace(/'[^']*'/g,"''").replace(/--[^\n]*/g,'');
-  for (const m of stripped.matchAll(/:([A-Za-z_][A-Za-z0-9_]*)/g)) if (!names.includes(m[1])) names.push(m[1]);
+  let positional = 0;
+  for (const m of stripped.matchAll(/:([A-Za-z_][A-Za-z0-9_]*)|\?/g)) {
+    const name = m[1] ?? `?${++positional}`;
+    if (!names.includes(name)) names.push(name);
+  }
   return names.map((name)=>({name,type:'text',defaultValue:''}));
 };
+// Mock transaction state per tab (sample data; real backend pins a
+// *sql.Tx to the tab's connection).
+const mockTx = new Map<string, TxState>();
+const mockTxState = (sessionId:string, tabId:string): TxState =>
+  mockTx.get(tabId) ?? {
+    active:false, sessionId, tabId,
+    profileId: mockSessionProfile?.id ?? 0,
+    profileName: mockSessionProfile?.name ?? '',
+    driver: mockSessionProfile?.driver ?? 'sqlite',
+    readOnly: mockSessionProfile?.readOnly ?? false,
+    statements:0,
+    note:'SQLite: DDL is transactional. A write transaction locks the database file for other connections. (mock)',
+  };
 let mockBookmarks: RowBookmark[] = [{ id:1, profileId:1, table:'users', key:[{column:'id',value:{isNull:false,value:'1'}}], label:'First user', createdAt:'2026-12-12T00:00:00Z' }];
 // Phase 9 mock state: Redis keys + Mongo documents (sample data).
 interface MockRedisValue { type:string; ttl:number; value:string; entries?:RedisEntry[] }
@@ -1677,6 +1723,96 @@ const mockApi: Api = {
   async DeleteProfile(id) {
     mockProfiles = mockProfiles.filter((x) => x.id !== id);
   },
+  async SetProfileFavourite(id, favourite) {
+    const profile = mockProfiles.find((x) => x.id === id);
+    if (!profile) throw new Error('profile_not_found: Profile not found');
+    const updated = { ...profile, favourite };
+    mockProfiles = mockProfiles.map((x) => (x.id === id ? updated : x));
+    return updated;
+  },
+  async DuplicateProfile(id) {
+    const source = mockProfiles.find((x) => x.id === id);
+    if (!source) throw new Error('profile_not_found: Profile not found');
+    const taken = new Set(mockProfiles.map((x) => x.name.toLowerCase()));
+    let name = `${source.name} copy`;
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = `${source.name} copy ${n}`;
+    const dup: Profile = {
+      ...source, id: Math.max(0, ...mockProfiles.map((x) => x.id)) + 1, name,
+      favourite: false, lastUsedAt: '', lastTestAt: '', lastTestOk: false,
+      lastTestError: '', replicaProfileIds: [],
+      secretRef: source.secretRef ? `mock-secret-copy-${Date.now()}` : '',
+    };
+    mockProfiles = [...mockProfiles, dup];
+    return dup;
+  },
+  async GetPoolStatus(sessionId) {
+    if (!mockSessionProfile || !sessionId) {
+      return { supported:false, driver:'', open:0, inUse:0, idle:0, waitCount:0,
+        waitDurationMs:0, maxOpen:0, note:'Not connected — pool status n/a.' };
+    }
+    return { supported:true, driver:mockSessionProfile.driver, open:2, inUse:1, idle:1,
+      waitCount:0, waitDurationMs:0, maxOpen:0,
+      note:`Live pool of this app to ${mockSessionProfile.name} (mock sample data).` };
+  },
+  async ListRoutines() {
+    return {
+      supported:true, driver:mockSessionProfile?.driver ?? 'sqlite',
+      note:'SQLite supports triggers only — no stored functions or procedures. (mock sample data)',
+      routines:[
+        { name:'trg_orders_audit', kind:'trigger', schema:'', table:'orders' },
+        { name:'trg_users_touch', kind:'trigger', schema:'', table:'users' },
+      ],
+    };
+  },
+  async GetObjectProperties(sessionId, table) {
+    const detail = await mockApi.DescribeTable(sessionId, table);
+    return { detail, sizeBytes: detail.table.rowEstimate * 4096,
+      sizeNote:'Total size incl. indexes, from the driver catalog. (mock sample data)' };
+  },
+  async DetectStatementParameters(sql) { return mockDetectParams(sql); },
+  async RunQueryTabParams(sessionId, tabId, sql, params) {
+    // Mock only: substitute prompted values as quoted literals so the
+    // fake parser can run. The real backend binds driver arguments —
+    // values are never interpolated there.
+    let positional = 0;
+    const rendered = sql.replace(/:([A-Za-z_][A-Za-z0-9_]*)|\?/g, (_m, name) => {
+      const key = name ?? `?${++positional}`;
+      const value = params.find((x) => (x.position > 0 ? `?${x.position}` : x.name) === key);
+      if (!value) throw new Error(`invalid_parameter: Parameter ${key} needs a value`);
+      if (value.isNull) return 'NULL';
+      if (value.type === 'number') return String(Number(value.value));
+      if (value.type === 'bool') return value.value === 'true' ? '1' : '0';
+      return `'${value.value.replace(/'/g, "''")}'`;
+    });
+    const out = await mockApi.RunQueryTab(sessionId, tabId, rendered);
+    const tx = mockTx.get(tabId);
+    if (tx?.active) {
+      tx.statements += out.length;
+      out.forEach((stmt) => { if (stmt.result) stmt.result.routedTo = 'transaction'; });
+    }
+    return out;
+  },
+  async BeginTransaction(sessionId, tabId) {
+    if (mockSessionProfile?.readOnly) {
+      throw new Error('read_only: This connection is read-only — write transactions cannot be started on it');
+    }
+    if (mockTx.get(tabId)?.active) throw new Error('tx_active: This tab already has an open transaction — commit or roll back first');
+    const state = { ...mockTxState(sessionId, tabId), active:true,
+      startedAt:new Date().toISOString(), statements:0 };
+    mockTx.set(tabId, state);
+    return state;
+  },
+  async CommitTransaction(sessionId, tabId) {
+    if (!mockTx.get(tabId)?.active) throw new Error('tx_none: This tab has no open transaction');
+    mockTx.delete(tabId);
+    return mockTxState(sessionId, tabId);
+  },
+  async RollbackTransaction(sessionId, tabId) {
+    if (!mockTx.get(tabId)?.active) throw new Error('tx_none: This tab has no open transaction');
+    mockTx.delete(tabId);
+    return mockTxState(sessionId, tabId);
+  },
+  async GetTransactionState(sessionId, tabId) { return mockTxState(sessionId, tabId); },
   async TestConnection(p) {
     const version = mockVersions[p.driver] ?? '0.0.0';
     return {
@@ -1705,6 +1841,7 @@ const mockApi: Api = {
   },
   async Disconnect() {
     mockSessionProfile = null;
+    mockTx.clear(); // auto-rollback, like the real backend
   },
   async PingSession() { /* mock session never drops */ },
   async ReconnectSession(sessionId) {

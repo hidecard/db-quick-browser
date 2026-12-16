@@ -1,7 +1,9 @@
 # Database Engineering Studio — Product & UI Design Specification
 
 > **Status:** Approved by Smith 2026-12-16 (all defaults) — Phase 1 implementation basis.
-> Phase 1 (shell + dashboard + rename B) implemented from this spec; later phases per §9.
+> Phase 1 (shell + dashboard + rename B), Phase 2 (Connection &
+> Explorer) and Phase 3 (SQL Studio) implemented from this spec;
+> later phases per §9.
 > **Base:** `hidecard/db-quick-browser` v0.11.0 (main `f869a30`). Existing
 > features are **not rewritten** — this spec re-frames the existing
 > Go + Wails v2 + React/TypeScript engine as a professional platform and
