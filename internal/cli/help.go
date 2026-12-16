@@ -1,6 +1,7 @@
 package cli
 
-const helpText = `dbqb — command-line companion for DB Quick-Browser
+const helpText = `dbqb — command-line companion for Database Engineering Studio
+(formerly DB Quick-Browser; the old CLI name remains a deprecated alias)
 
 Usage:
   dbqb [--data-dir DIR] <command> [flags] [args]

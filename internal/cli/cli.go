@@ -1,5 +1,6 @@
-// Package cli implements dbqb, the command-line companion to the
-// DB Quick-Browser desktop app. It is pure Go (no Wails import) and
+// Package cli implements dbes (deprecated alias: dbqb), the
+// command-line companion to the Database Engineering Studio desktop
+// app (formerly DB Quick-Browser). It is pure Go (no Wails import) and
 // reuses the desktop backend packages — storage (app.db profiles),
 // secrets (OS keyring / encrypted fallback), drivers, connect (SSH
 // tunnels), query, schema, export, phase9 and power — so safety
@@ -60,6 +61,7 @@ func guardErr(format string, args ...any) error {
 var errHelp = errors.New("help requested")
 
 type env struct {
+	prog    string // invoked name: "dbes" (primary) or "dbqb" (alias)
 	stdout  io.Writer
 	stderr  io.Writer
 	dataDir string // --data-dir override, "" = DBQB_DATA_DIR / OS config dir
@@ -69,9 +71,19 @@ type env struct {
 	scrub   []string // secret values to redact from any output
 }
 
-// Run executes one dbqb invocation and returns the process exit code.
+// Run executes one dbes invocation and returns the process exit code.
 func Run(args []string, stdout, stderr io.Writer) int {
-	e := &env{stdout: stdout, stderr: stderr}
+	return RunAs("dbes", args, stdout, stderr)
+}
+
+// RunAs is Run with an explicit program name for usage/version output.
+// The dbqb binary passes "dbqb" so the deprecated alias stays honest in
+// its own help text; anything else is normalised to "dbes".
+func RunAs(prog string, args []string, stdout, stderr io.Writer) int {
+	if prog != "dbqb" {
+		prog = "dbes"
+	}
+	e := &env{prog: prog, stdout: stdout, stderr: stderr}
 	defer e.closeStore()
 
 	// Global flags before the subcommand: --data-dir, --help, --version.
@@ -91,10 +103,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 			if len(args) > 1 {
 				return e.commandHelp(args[1])
 			}
-			fmt.Fprint(stdout, helpText)
+			fmt.Fprint(stdout, e.help())
 			return exitOK
 		case a == "version" || a == "--version" || a == "-v":
-			fmt.Fprintf(stdout, "dbqb %s\n", version.Current)
+			fmt.Fprintf(stdout, "%s %s\n", e.prog, version.Current)
 			return exitOK
 		default:
 			goto dispatch
@@ -102,7 +114,7 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 dispatch:
 	if len(args) == 0 {
-		fmt.Fprint(stderr, helpText)
+		fmt.Fprint(stderr, e.help())
 		return exitUsage
 	}
 	cmd, rest := args[0], args[1:]
@@ -129,16 +141,27 @@ dispatch:
 		return e.cmdMongo(rest)
 	default:
 		fmt.Fprintf(stderr, "error: unknown command %q\n\n", cmd)
-		fmt.Fprint(stderr, helpText)
+		fmt.Fprint(stderr, e.help())
 		return exitUsage
 	}
 }
 
+// usage returns one command's help with the invoked program name.
+func (e *env) usage(cmd string) string {
+	return strings.ReplaceAll(commandHelpText[cmd], "dbqb", e.prog)
+}
+
+// help returns the top-level help with the invoked program name.
+func (e *env) help() string {
+	return strings.ReplaceAll(helpText, "dbqb", e.prog)
+}
+
 func (e *env) commandHelp(cmd string) int {
 	text, ok := commandHelpText[cmd]
+	text = strings.ReplaceAll(text, "dbqb", e.prog)
 	if !ok {
 		fmt.Fprintf(e.stderr, "error: unknown command %q\n\n", cmd)
-		fmt.Fprint(e.stderr, helpText)
+		fmt.Fprint(e.stderr, e.help())
 		return exitUsage
 	}
 	fmt.Fprint(e.stdout, text)
@@ -269,7 +292,7 @@ func (e *env) resolveProfile(ref string) (model.Profile, error) {
 		return matches[0], nil
 	case 0:
 		return model.Profile{}, fmt.Errorf(
-			"profile %q not found — run `dbqb profiles list` to see saved profiles", ref)
+			"profile %q not found — run `%s profiles list` to see saved profiles", ref, e.prog)
 	default:
 		ids := make([]string, len(matches))
 		for i, p := range matches {
@@ -340,7 +363,7 @@ func (e *env) connectSQL(p model.Profile) (*conn, error) {
 	if drivers.IsNoSQL(p.Driver) {
 		return nil, guardErr(
 			"profile %q is a %s profile — SQL commands are not supported for Redis/MongoDB; "+
-				"use `dbqb redis` / `dbqb mongo` (read-only) or `dbqb ping --profile %s`",
+				"use `%s redis` / `%s mongo` (read-only) or `%s ping --profile %s`", e.prog, e.prog, e.prog,
 			p.Name, strings.ToLower(p.Driver), p.Name)
 	}
 	dialect, err := drivers.For(p)

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to DB Quick-Browser are documented in this file.
+All notable changes to Database Engineering Studio (formerly DB Quick-Browser) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
@@ -13,6 +13,32 @@ tags; nothing is listed that did not ship in that range.
 ## [Unreleased]
 
 ### Changed
+
+- **Database Engineering Studio — Phase 1 (rename B + IDE shell +
+  dashboard).** Product renamed from DB Quick-Browser (tagline:
+  "Design. Query. Compare. Engineer."); app/binary name is now
+  `database-engineering-studio`, CLI is `dbes` with `dbqb` kept as a
+  deprecated alias for one release cycle; repository name and the
+  `app.db` data directory are unchanged, so existing profiles/secrets
+  keep working. New 5-area IDE shell: menu bar
+  (File/Edit/View/Database/Query/Schema/Tools/Window/Help, all wired to
+  existing actions), 13-studio sidebar (Overview, Connections,
+  Projects, SQL Studio, Schema Designer, Query Builder, Migration
+  Studio, Data Studio, Performance, Data Engineering, Testing, Backup
+  & Restore, Activity History), VS Code-style workspace tabs
+  (close/reorder/middle-click/Ctrl+Tab), right inspector, bottom panel
+  (Results/Messages/Logs/History, Ctrl+J), status bar with environment
+  pill and version. Overview is now a real-data dashboard (connection
+  and database overviews, recent connections/activity, quick actions,
+  system info, honest "—" for Phase 2 favourites/failed-test tracking).
+  Studio Dark/Light design tokens (spec `docs/STUDIO_SPEC.md` §3); the
+  other five themes and plugin themes are kept. Projects is an honest
+  Phase 12 placeholder; Migration/Data Engineering/Testing/Backup hubs
+  link today's working tools and label later-phase parts. No engine
+  feature was removed or rewritten; the safety model (3-layer
+  read-only, draft → preview → confirm, audit, keyring secrets,
+  schema-only AI) is unchanged. Version stays 0.11.0 until the next
+  release is cut.
 
 - `scripts/update-packaging.sh` now replaces already-filled
   version/hash values (not just placeholders), reads the release

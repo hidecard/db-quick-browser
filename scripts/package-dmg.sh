@@ -21,17 +21,17 @@ mkdir -p "$OUTDIR"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
-cp -R "$APP" "$STAGE/DB Quick-Browser.app"
+cp -R "$APP" "$STAGE/Database Engineering Studio.app"
 ln -s /Applications "$STAGE/Applications"
 
-DMG="$OUTDIR/db-quick-browser_${VERSION}_macos.dmg"
+DMG="$OUTDIR/database-engineering-studio_${VERSION}_macos.dmg"
 rm -f "$DMG"
 # hdiutil intermittently fails on CI runners ("Resource busy" /
 # "hdiutil: create failed - Resource temporarily unavailable")
 # even with identical inputs; retry a few times before giving up.
 attempt=1
 until hdiutil create \
-  -volname "DB Quick-Browser" \
+  -volname "Database Engineering Studio" \
   -srcfolder "$STAGE" \
   -ov -format UDZO \
   "$DMG"; do

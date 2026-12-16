@@ -1,8 +1,8 @@
-# DB Quick-Browser — အသုံးပြုသူလမ်းညွှန်
+# Database Engineering Studio — အသုံးပြုသူလမ်းညွှန်
 
 [English](USER_GUIDE.md) | **မြန်မာ** · [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-ဒီလမ်းညွှန်မှာ **DB Quick-Browser v0.11.0** ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ Power နဲ့ Explore tab တွေ၊ `dbqb` command-line companion၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
+ဒီလမ်းညွှန်မှာ **Database Engineering Studio** (အရင်က DB Quick-Browser၊ v0.11.0 + Phase 1 studio shell) ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ studio sidebar (Overview / Connections / SQL Studio / Schema Designer / Data Studio စသည်)၊ `dbes` command-line companion (`dbqb` alias ဆက်ထား)၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
 
 ဒီလမ်းညွှန်ထဲက screenshot တွေက interactive UI preview ကနေ ယူထားတာဖြစ်ပြီး **sample data (နမူနာ data)** သာ ပြထားပါတယ် — layout ကို ပြဖို့အတွက်ဖြစ်ပြီး တကယ့် database မဟုတ်ပါဘူး။
 

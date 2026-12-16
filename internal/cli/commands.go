@@ -22,13 +22,13 @@ import (
 // --- profiles list ---
 
 func (e *env) cmdProfiles(args []string) int {
-	usage := commandHelpText["profiles"]
+	usage := e.usage("profiles")
 	if len(args) == 0 || args[0] != "list" {
 		if len(args) > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "help") {
 			fmt.Fprint(e.stdout, usage)
 			return exitOK
 		}
-		return e.fail(usageErr("expected `dbqb profiles list`\n%s", usage))
+		return e.fail(usageErr("expected `%s profiles list`\n%s", e.prog, usage))
 	}
 	cf := e.newFlags("profiles list")
 	format := cf.fs.String("format", "table", "table|json")
@@ -99,7 +99,7 @@ func (e *env) cmdProfiles(args []string) int {
 // --- ping ---
 
 func (e *env) cmdPing(args []string) int {
-	usage := commandHelpText["ping"]
+	usage := e.usage("ping")
 	cf := e.newFlags("ping")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	format := cf.fs.String("format", "table", "table|json")
@@ -177,7 +177,7 @@ func (e *env) cmdPing(args []string) int {
 // --- query ---
 
 func (e *env) cmdQuery(args []string) int {
-	usage := commandHelpText["query"]
+	usage := e.usage("query")
 	cf := e.newFlags("query")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	format := cf.fs.String("format", "table", "table|csv|json")
@@ -305,7 +305,7 @@ func (e *env) writeQueryResults(results []model.QueryResult, format string) erro
 // --- export ---
 
 func (e *env) cmdExport(args []string) int {
-	usage := commandHelpText["export"]
+	usage := e.usage("export")
 	cf := e.newFlags("export")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	table := cf.fs.String("table", "", "table to export")
@@ -523,7 +523,7 @@ func (e *env) cmdSchemaDoc(args []string) int {
 // --- diff ---
 
 func (e *env) cmdDiff(args []string) int {
-	usage := commandHelpText["diff"]
+	usage := e.usage("diff")
 	cf := e.newFlags("diff")
 	refA := cf.fs.String("profile-a", "", "source profile id or name")
 	refB := cf.fs.String("profile-b", "", "target profile id or name")
@@ -699,7 +699,7 @@ func projectRows(detail model.TableDetail, rows [][]model.Cell, cols []string) [
 // --- search ---
 
 func (e *env) cmdSearch(args []string) int {
-	usage := commandHelpText["search"]
+	usage := e.usage("search")
 	cf := e.newFlags("search")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	format := cf.fs.String("format", "table", "table|json")
@@ -770,7 +770,7 @@ func (e *env) cmdSearch(args []string) int {
 // --- quality ---
 
 func (e *env) cmdQuality(args []string) int {
-	usage := commandHelpText["quality"]
+	usage := e.usage("quality")
 	cf := e.newFlags("quality")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	table := cf.fs.String("table", "", "table to check")

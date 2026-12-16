@@ -38,8 +38,8 @@ func (e *env) resolveNoSQLProfile(ref, driver, cmd string) (model.Profile, strin
 	}
 	if !strings.EqualFold(p.Driver, driver) {
 		return p, "", guardErr(
-			"profile %q is a %s profile — `dbqb %s` needs a %s profile",
-			p.Name, strings.ToLower(p.Driver), cmd, driver)
+			"profile %q is a %s profile — `%s %s` needs a %s profile",
+			p.Name, strings.ToLower(p.Driver), e.prog, cmd, driver)
 	}
 	if p.SSHEnabled {
 		return p, "", fmt.Errorf(
@@ -141,9 +141,9 @@ func clampCLILimit(limit, def, max int) int {
 // --- redis ---
 
 func (e *env) cmdRedis(args []string) int {
-	usage := commandHelpText["redis"]
+	usage := e.usage("redis")
 	if len(args) == 0 {
-		return e.fail(usageErr("expected `dbqb redis get|scan|export`\n%s", usage))
+		return e.fail(usageErr("expected `%s redis get|scan|export`\n%s", e.prog, usage))
 	}
 	switch args[0] {
 	case "get":
@@ -157,13 +157,13 @@ func (e *env) cmdRedis(args []string) int {
 		return exitOK
 	default:
 		return e.fail(usageErr(
-			"unknown redis command %q — dbqb redis is read-only (get, scan, export; no delete/set)\n%s",
-			args[0], usage))
+			"unknown redis command %q — %s redis is read-only (get, scan, export; no delete/set)\n%s",
+			args[0], e.prog, usage))
 	}
 }
 
 func (e *env) cmdRedisGet(args []string) int {
-	usage := commandHelpText["redis"]
+	usage := e.usage("redis")
 	cf := e.newFlags("redis get")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	format := cf.fs.String("format", "table", "table|json")
@@ -278,7 +278,7 @@ func scanRedisKeys(ctx context.Context, p model.Profile, secret, pattern string,
 }
 
 func (e *env) cmdRedisScan(args []string) int {
-	usage := commandHelpText["redis"]
+	usage := e.usage("redis")
 	cf := e.newFlags("redis scan")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	format := cf.fs.String("format", "table", "table|json")
@@ -340,7 +340,7 @@ func (e *env) cmdRedisScan(args []string) int {
 }
 
 func (e *env) cmdRedisExport(args []string) int {
-	usage := commandHelpText["redis"]
+	usage := e.usage("redis")
 	cf := e.newFlags("redis export")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	format := cf.fs.String("format", "json", "json")
@@ -412,9 +412,9 @@ func (e *env) cmdRedisExport(args []string) int {
 // --- mongo ---
 
 func (e *env) cmdMongo(args []string) int {
-	usage := commandHelpText["mongo"]
+	usage := e.usage("mongo")
 	if len(args) == 0 {
-		return e.fail(usageErr("expected `dbqb mongo find|export`\n%s", usage))
+		return e.fail(usageErr("expected `%s mongo find|export`\n%s", e.prog, usage))
 	}
 	switch args[0] {
 	case "find":
@@ -426,13 +426,13 @@ func (e *env) cmdMongo(args []string) int {
 		return exitOK
 	default:
 		return e.fail(usageErr(
-			"unknown mongo command %q — dbqb mongo is read-only (find, export; no insert/update/delete)\n%s",
-			args[0], usage))
+			"unknown mongo command %q — %s mongo is read-only (find, export; no insert/update/delete)\n%s",
+			args[0], e.prog, usage))
 	}
 }
 
 func (e *env) cmdMongoFind(args []string, exportMode bool) int {
-	usage := commandHelpText["mongo"]
+	usage := e.usage("mongo")
 	name := "mongo find"
 	defLimit, maxLimit := mongoFindDefLimit, mongoFindMaxLimitCLI
 	if exportMode {
@@ -479,7 +479,7 @@ func (e *env) cmdMongoFind(args []string, exportMode bool) int {
 		return e.fail(usageErr("--format must be table, json or ndjson\n%s", usage))
 	}
 	if !exportMode && *out != "" {
-		return e.fail(usageErr("--out is for `dbqb mongo export`\n%s", usage))
+		return e.fail(usageErr("--out is for `%s mongo export`\n%s", e.prog, usage))
 	}
 	// Validate the filter before connecting (clear usage error).
 	if _, err := nosql.ParseMongoJSON(*filter, "Filter", true); err != nil {

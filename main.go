@@ -17,7 +17,7 @@ func main() {
 	application := app.New()
 
 	err := wails.Run(&options.App{
-		Title:  "DB Quick-Browser",
+		Title:  "Database Engineering Studio",
 		Width:  1280,
 		Height: 800,
 		AssetServer: &assetserver.Options{

@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=DB Quick-Browser
-Comment=Local database quick-browser for SQLite, MySQL and PostgreSQL
-Exec=db-quick-browser
-Icon=db-quick-browser
-Terminal=false
-Categories=Development;Database;
-StartupWMClass=db-quick-browser

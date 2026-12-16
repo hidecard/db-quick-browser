@@ -1,13 +1,17 @@
-# DB Quick-Browser — User Guide
+# Database Engineering Studio — User Guide
 
 **English** | [မြန်မာ](USER_GUIDE.my.md) ·
 [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-This guide explains how to use **DB Quick-Browser v0.11.0** day to
+This guide explains how to use **Database Engineering Studio**
+(formerly DB Quick-Browser; v0.11.0 + the Phase 1 studio shell) day to
 day: connecting to databases, browsing and editing data safely,
-running SQL, importing/exporting, backups, design tools, the Tools hub (left rail:
-Start / Browse / Query / Design / Tools), the `dbqb` command-line companion, keyboard
-shortcuts, and troubleshooting.
+running SQL, importing/exporting, backups, design tools, the 13-studio
+sidebar (Overview / Connections / Projects / SQL Studio / Schema
+Designer / Query Builder / Migration Studio / Data Studio / Performance /
+Data Engineering / Testing / Backup & Restore / Activity History), the
+`dbes` command-line companion (`dbqb` alias kept one cycle), keyboard
+shortcuts, and troubleshooting. Design. Query. Compare. Engineer.
 
 Screenshots in this guide come from the interactive UI preview with
 **sample data** — they show the layout, not a real database.

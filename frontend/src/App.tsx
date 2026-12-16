@@ -22,6 +22,10 @@ const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ defa
 const ExploreView = lazy(() => import('./components/phase9'));
 import { Palette } from './components/Palette';
 import {
+  BottomPanel, Dashboard, HubScreen, Inspector, MenuBar, StudioSidebar,
+  WorkspaceTabs, type MenuDef, type StudioMessage, type StudioTab,
+} from './components/studio';
+import {
   BackupModal, CodegenModal, ColumnStatsPopover, ExportModal,
   SettingsModal, ShortcutsModal, type ExportContext,
 } from './components/modals';
@@ -54,7 +58,7 @@ interface NavEntry {
 
 type PreviewSource = 'pending' | 'delete' | 'insert';
 
-type Tab = 'home' | 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power' | 'explore' | 'builder' | 'tools';
+type Tab = StudioTab;
 
 const emptyProfile = (): Profile => ({
   id: 0, name: '', driver: 'sqlite', path: '', host: '', port: 0,
@@ -199,6 +203,22 @@ export default function App() {
     return () => { cancelled = true; window.clearTimeout(t); };
   }, [form.sshEnabled, form.sshKeyPath]);
 
+  // Studio bottom-panel message log mirrors toasts (spec §2.1).
+  useEffect(() => {
+    const text = error || notice;
+    if (!text) return;
+    setMessages((cur) => (cur[0]?.text === text ? cur : [
+      { time: new Date().toLocaleTimeString(), kind: error ? 'error' as const : 'notice' as const, text },
+      ...cur,
+    ].slice(0, 50)));
+  }, [error, notice]);
+  useEffect(() => {
+    void api.GetAppVersion().then(setAppVersion).catch(() => { /* keep default */ });
+  }, []);
+  const refreshHistory = useCallback(async () => {
+    try { setHistory(await api.ListHistory(50)); } catch { /* best-effort */ }
+  }, []);
+
   // Notice toast auto-dismisses; errors stay until dismissed.
   useEffect(() => {
     if (!notice) return undefined;
@@ -274,6 +294,17 @@ export default function App() {
     try { window.localStorage.setItem('dbqb:onboarding-dismissed', '1'); } catch { /* private mode */ }
   }, []);
   const [sideCollapsed, setSideCollapsed] = useState(() => window.innerWidth <= 860);
+  // --- Studio shell state (Phase 1): workspace tabs, panels, messages ---
+  const [openTabs, setOpenTabs] = useState<Tab[]>(['home']);
+  const [navCollapsed, setNavCollapsed] = useState(() => {
+    try { return window.localStorage.getItem('dbes:nav-collapsed') === '1'; } catch { return false; }
+  });
+  const [inspectorOpen, setInspectorOpen] = useState(() => window.innerWidth >= 1280);
+  const [bottomOpen, setBottomOpen] = useState(false);
+  const [bottomTab, setBottomTab] = useState<'results' | 'messages' | 'logs' | 'history'>('messages');
+  const [messages, setMessages] = useState<StudioMessage[]>([]);
+  const [appVersion, setAppVersion] = useState('0.11.0');
+  const [history, setHistory] = useState<import('./lib/api').HistoryEntry[]>([]);
   // Dropped-connection recovery: banner + auto-reconnect with backoff.
   // Only the SESSION is re-established automatically; statements are
   // never replayed, and writes that died mid-flight surface as
@@ -322,10 +353,35 @@ export default function App() {
   const changeTab = useCallback(
     (next: Tab) => {
       setTab(next);
+      setOpenTabs((cur) => (cur.includes(next) ? cur : [...cur, next]));
       persistUI({ tab: next });
     },
     [persistUI],
   );
+
+  const closeWorkspaceTab = useCallback((closing: Tab) => {
+    setOpenTabs((cur) => {
+      if (cur.length <= 1) return cur;
+      const idx = cur.indexOf(closing);
+      const next = cur.filter((t) => t !== closing);
+      setTab((active) => {
+        if (active !== closing) return active;
+        const fallback = next[Math.min(idx, next.length - 1)] ?? 'home';
+        persistUI({ tab: fallback });
+        return fallback;
+      });
+      return next;
+    });
+  }, [persistUI]);
+
+  const reorderWorkspaceTab = useCallback((from: Tab, to: Tab) => {
+    setOpenTabs((cur) => {
+      const next = cur.filter((t) => t !== from);
+      next.splice(next.indexOf(to), 0, from);
+      return next;
+    });
+  }, []);
+
 
   const refreshProfiles = useCallback(async (silent = false): Promise<Profile[]> => {
     try {
@@ -525,6 +581,13 @@ export default function App() {
     changeTab('explore');
   }, [changeTab, persistUI]);
 
+  /** Sidebar navigation: Performance lands on the perf Explore section. */
+  const navigateStudio = useCallback((id: Tab) => {
+    if (id === 'explore') { openExplore('perf'); return; }
+    if (id === 'migration') setCompareOpened(true);
+    changeTab(id);
+  }, [changeTab, openExplore]);
+
   const connect = useCallback(
     async (profile: Profile, opts?: { table?: string; tab?: Tab }): Promise<SessionInfo | null> => {
       // Redis/MongoDB have no SQL session — open their Explore browser.
@@ -562,6 +625,7 @@ export default function App() {
           await openTable(sess, target);
           const nextTab = opts?.tab ?? 'grid';
           setTab(nextTab);
+          setOpenTabs((cur) => (cur.includes(nextTab) ? cur : [...cur, nextTab]));
           persistUI({ tab: nextTab });
         } else {
           setDetail(null);
@@ -601,7 +665,8 @@ export default function App() {
       } catch {
         ui = null;
       }
-      const savedTab: Tab = ui?.tab === 'home' || ui?.tab === 'tools' || ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' || ui?.tab === 'power' || ui?.tab === 'explore' || ui?.tab === 'builder' || ui?.tab === 'grid' ? ui.tab : 'home';
+      const savedTab: Tab = (['home', 'tools', 'sql', 'conn', 'erd', 'compare', 'power', 'explore', 'builder', 'grid', 'connections', 'projects', 'migration', 'dataeng', 'testing', 'backup', 'activity'] as string[]).includes(ui?.tab ?? '') ? (ui?.tab as Tab) : 'home';
+      setOpenTabs(savedTab === 'home' ? ['home'] : ['home', savedTab]);
       uiRef.current = {
         profileId: ui?.profileId ?? 0,
         table: ui?.table ?? '',
@@ -795,8 +860,11 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (tab === 'conn') void refreshAudit();
-  }, [tab, refreshAudit]);
+    if (tab === 'conn' || tab === 'home' || tab === 'activity' || bottomOpen) {
+      void refreshAudit();
+      void refreshHistory();
+    }
+  }, [tab, bottomOpen, refreshAudit, refreshHistory]);
 
   const commitPending = (column: ColumnInfo, key: KeyValue[], original: CellValue, value: CellValue) => {
     if (!detail) return;
@@ -859,9 +927,36 @@ export default function App() {
         window.dispatchEvent(new CustomEvent('dbqb:new-query-tab'));
         return;
       }
+      if (mod && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setNavCollapsed((v) => {
+          try { window.localStorage.setItem('dbes:nav-collapsed', v ? '0' : '1'); } catch { /* private mode */ }
+          return !v;
+        });
+        return;
+      }
+      if (mod && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setBottomOpen((v) => !v);
+        return;
+      }
+      if (mod && e.key === 'Tab') {
+        e.preventDefault();
+        setOpenTabs((cur) => {
+          if (cur.length < 2) return cur;
+          const idx = cur.indexOf(tab);
+          const next = cur[(idx + (e.shiftKey ? -1 : 1) + cur.length) % cur.length];
+          setTab(next);
+          persistUI({ tab: next });
+          return cur;
+        });
+        return;
+      }
       if (mod && e.key.toLowerCase() === 'w') {
         e.preventDefault();
-        window.dispatchEvent(new CustomEvent('dbqb:close-query-tab'));
+        // SQL Studio keeps its query-tab close; elsewhere close the workspace tab.
+        if (tab === 'sql') window.dispatchEvent(new CustomEvent('dbqb:close-query-tab'));
+        else closeWorkspaceTab(tab);
         return;
       }
       if (mod && e.key === 'Enter' && tab === 'sql' && !target?.closest('.cm-editor')) {
@@ -910,7 +1005,7 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [undoPending, refreshSchema, tab, openExplore, showOnboarding, dismissOnboarding, showDesigner, showRestore, showAdvisor, showFake, showImport, showPalette, exportCtx, showBackup, codegenTable,
-    statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy,
+    statsColumn, showSettings, showShortcuts, previewState, applyBusy, refBy, closeWorkspaceTab, persistUI,
     rowDetail, longEdit, insertState, editingId, sideCollapsed]);
 
   const startEdit = (row: Cell[], cell: Cell, column: ColumnInfo) => {
@@ -1368,6 +1463,7 @@ export default function App() {
       if (detail && session) setShowFake(true);
       else setError('Open a table first to generate fake data');
     } else if (id.startsWith('explore-')) openExplore(id.slice('explore-'.length));
+    else if (id.startsWith('studio-')) navigateStudio(id.slice('studio-'.length) as Tab);
     else if (id === 'onboarding') setShowOnboarding(true);
     else if (id === 'erd') changeTab('erd');
     else if (id === 'compare') { setCompareOpened(true); changeTab('compare'); }
@@ -1407,6 +1503,96 @@ export default function App() {
     </div>
   );
 
+  // Studio menu bar (spec §2.1): every item is wired to an existing action;
+  // unavailable items are disabled with the reason, never dead.
+  const needSession = !session;
+  const needTable = !session || !detail;
+  const studioMenus: MenuDef[] = [
+    { label: 'File', items: [
+      { label: 'New connection', action: () => { setForm(emptyProfile()); changeTab('conn'); } },
+      { label: 'Open data file…', hint: 'Parquet / CSV / JSON', action: () => openExplore('files') },
+      { label: 'New SQL query', hint: 'Ctrl+T', action: () => { changeTab('sql'); window.dispatchEvent(new CustomEvent('dbqb:new-query-tab')); } },
+      { label: 'Save query', hint: 'Ctrl+S', action: () => { changeTab('sql'); window.dispatchEvent(new CustomEvent('dbqb:save-query')); } },
+      { label: 'Import data…', disabled: needSession, reason: 'connect first', action: () => setShowImport(true) },
+      { label: 'Export current table…', disabled: needTable, reason: 'open a table first', action: () => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); } },
+      { label: 'Backup database…', disabled: needSession, reason: 'connect first', action: () => setShowBackup(true) },
+      { label: 'Restore from backup…', disabled: needSession, reason: 'connect first', action: () => setShowRestore(true) },
+      { label: 'Close tab', hint: 'Ctrl+W', action: () => closeWorkspaceTab(tab) },
+    ] },
+    { label: 'Edit', items: [
+      { label: 'Undo pending change', hint: 'Ctrl+Z', disabled: pendingCount === 0, reason: 'no pending changes', action: undoPending },
+      { label: 'Insert row…', disabled: !canEdit, reason: editBlockReason || 'open an editable table', action: () => setInsertState({ initial: null, duplicate: false }) },
+      { label: 'Delete selected rows…', disabled: selectedCount === 0 || !canEdit, reason: selectedCount === 0 ? 'select rows first' : editBlockReason, action: requestDelete },
+      { label: 'Generate fake data…', disabled: needTable, reason: 'open a table first', action: () => setShowFake(true) },
+      { label: 'Settings…', action: () => setShowSettings(true) },
+    ] },
+    { label: 'View', items: [
+      { label: 'Command palette', hint: 'Ctrl+K', action: () => setShowPalette(true) },
+      { label: 'Global data search', hint: 'Ctrl+Shift+F', action: () => openExplore('search') },
+      { label: navCollapsed ? 'Expand sidebar' : 'Collapse sidebar', hint: 'Ctrl+B', action: () => setNavCollapsed((v) => !v) },
+      { label: sideCollapsed ? 'Show explorer' : 'Hide explorer', action: () => { const next = !sideCollapsed; setSideCollapsed(next); persistUI({ sideCollapsed: next }); } },
+      { label: inspectorOpen ? 'Hide inspector' : 'Show inspector', action: () => setInspectorOpen((v) => !v) },
+      { label: bottomOpen ? 'Hide bottom panel' : 'Show bottom panel', hint: 'Ctrl+J', action: () => setBottomOpen((v) => !v) },
+      { label: 'Refresh schema', hint: 'F5', disabled: needSession, reason: 'connect first', action: () => void refreshSchema() },
+      { label: 'All tools', action: () => changeTab('tools') },
+    ] },
+    { label: 'Database', items: [
+      { label: 'Connections', action: () => changeTab('connections') },
+      { label: 'New connection', action: () => { setForm(emptyProfile()); changeTab('conn'); } },
+      { label: 'Redis browser', action: () => openExplore('redis') },
+      { label: 'MongoDB browser', action: () => openExplore('mongo') },
+      { label: 'Users & grants', action: () => openExplore('users') },
+      { label: 'Backup & Restore studio', action: () => changeTab('backup') },
+    ] },
+    { label: 'Query', items: [
+      { label: 'SQL Studio', action: () => changeTab('sql') },
+      { label: 'New query tab', hint: 'Ctrl+T', action: () => { changeTab('sql'); window.dispatchEvent(new CustomEvent('dbqb:new-query-tab')); } },
+      { label: 'Run statement', hint: 'Ctrl+Enter', action: () => { changeTab('sql'); window.dispatchEvent(new CustomEvent('dbqb:run-statement')); } },
+      { label: 'Explain current query', action: () => paletteAction('explain') },
+      { label: 'Ask AI…', hint: 'schema only, never auto-runs', action: () => paletteAction('ask-ai') },
+      { label: 'Query Builder', action: () => changeTab('builder') },
+      { label: 'Query result diff', action: () => openExplore('querydiff') },
+      { label: 'Notebook', action: () => openExplore('notebook') },
+    ] },
+    { label: 'Schema', items: [
+      { label: 'Schema Designer (ERD)', action: () => changeTab('erd') },
+      { label: 'Table designer…', disabled: needSession, reason: 'connect first', action: () => setShowDesigner(true) },
+      { label: 'Compare & snapshots', action: () => { setCompareOpened(true); changeTab('compare'); } },
+      { label: 'Migration Studio', action: () => navigateStudio('migration') },
+      { label: 'Schema docs', action: () => openExplore('docs') },
+      { label: 'Index advisor…', disabled: needTable, reason: 'open a table first', action: () => setShowAdvisor(true) },
+      { label: 'Generate code for table…', disabled: needTable, reason: 'open a table first', action: () => detail && setCodegenTable(detail.table.name) },
+    ] },
+    { label: 'Tools', items: [
+      { label: 'Performance', action: () => openExplore('perf') },
+      { label: 'Data quality / Testing', action: () => changeTab('testing') },
+      { label: 'Data Engineering', action: () => changeTab('dataeng') },
+      { label: 'Data diff & sync', action: () => changeTab('power') },
+      { label: 'Cross-database', action: () => openExplore('crossdb') },
+      { label: 'Geo map', action: () => openExplore('geo') },
+      { label: 'Vector search', action: () => openExplore('vector') },
+      { label: 'Git sync (saved queries)', action: () => openExplore('git') },
+      { label: 'Format & lint SQL', action: () => openExplore('format') },
+      { label: 'Plugins…', action: () => setShowSettings(true) },
+    ] },
+    { label: 'Window', items: [
+      { label: 'Overview', action: () => changeTab('home') },
+      { label: 'Next tab', hint: 'Ctrl+Tab', action: () => {
+        const idx = openTabs.indexOf(tab);
+        if (openTabs.length > 1) changeTab(openTabs[(idx + 1) % openTabs.length]);
+      } },
+      { label: 'Close tab', hint: 'Ctrl+W', action: () => closeWorkspaceTab(tab) },
+      { label: inspectorOpen ? 'Hide inspector' : 'Show inspector', action: () => setInspectorOpen((v) => !v) },
+      { label: bottomOpen ? 'Hide bottom panel' : 'Show bottom panel', hint: 'Ctrl+J', action: () => setBottomOpen((v) => !v) },
+    ] },
+    { label: 'Help', items: [
+      { label: 'Keyboard shortcuts', hint: '?', action: () => setShowShortcuts(true) },
+      { label: 'Getting-started guide', action: () => setShowOnboarding(true) },
+      { label: 'Activity History', action: () => changeTab('activity') },
+      { label: 'About / updates', action: () => setShowSettings(true) },
+    ] },
+  ];
+
   return (
     <div className="win">
       <a className="skip-link" href="#main-content"
@@ -1433,11 +1619,11 @@ export default function App() {
             <path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" strokeWidth="1.8" />
           </svg>
         </span>
-        <h1 className="t">DB Quick-Browser</h1>
+        <h1 className="t">Database Engineering Studio</h1>
+        <MenuBar menus={studioMenus} />
         {session && (
-          <button type="button" className="title-session conn-switcher" onClick={() => changeTab('home')}
-            title={`${profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)} — switch connection`}
-            aria-label={`Connected to ${session.profileName}, ${driverLabel(session.driver)}${readOnly ? ', read-only' : ''}. Switch connection`}>
+          <button type="button" className="title-session conn-switcher" onClick={() => changeTab('connections')}
+            title={`${profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)} — switch connection`}>
             <span className="status-dot on" aria-hidden="true" />
             {session.profileName}
             <span className="title-session-driver">{driverLabel(session.driver)}</span>
@@ -1450,80 +1636,39 @@ export default function App() {
           </button>
         )}
         {!session && (
-          <button type="button" className="title-session conn-switcher" onClick={() => changeTab('home')} aria-label="Not connected — choose a connection">
+          <button type="button" className="title-session conn-switcher" onClick={() => changeTab('connections')} aria-label="Not connected — choose a connection">
             <span className="status-dot" aria-hidden="true" /> Not connected
           </button>
         )}
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
         <span className="sp" />
-        <button className="top-search" onClick={() => setShowPalette(true)} title="Search tables, columns and commands (Ctrl+K)" aria-label="Search — open command palette (Ctrl+K)">
+        <button className="top-search" onClick={() => setShowPalette(true)} title="Search tables, columns and commands (Ctrl+K)" aria-label="Search tables, columns, commands… Ctrl K">
           <Icon name="search" size={15} /><span className="top-search-label">Search tables, columns, commands…</span><span className="kbd-key">Ctrl K</span>
         </button>
-        <button className="icon-btn" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Global search (Ctrl+Shift+F)"><Icon name="compass" size={16} /></button>
+        <button className="icon-btn" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Global search (Ctrl+Shift+F)" data-topbar="compass"><Icon name="compass" size={16} /></button>
+        <button className="icon-btn" onClick={() => saveSettings({ ...settingsRef.current, theme: dark ? 'light' : 'dark' })}
+          title={dark ? 'Switch to Studio Light' : 'Switch to Studio Dark'}
+          aria-label={dark ? 'Switch to Studio Light theme' : 'Switch to Studio Dark theme'}>
+          <Icon name={dark ? 'sun' : 'moon'} size={16} />
+        </button>
+        <button className="icon-btn" onClick={() => { setBottomTab('messages'); setBottomOpen(true); }}
+          title={`Notifications${messages.length ? ` (${messages.length} message${messages.length === 1 ? '' : 's'})` : ''}`}
+          aria-label="Notifications — open messages panel"><Icon name="bell" size={16} /></button>
+        <button className="icon-btn" onClick={() => setInspectorOpen((v) => !v)}
+          title={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+          aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'} aria-pressed={inspectorOpen} data-topbar="inspector">
+          <Icon name="panel-right" size={16} />
+        </button>
         <button className="icon-btn" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings"><Icon name="gear" size={16} /></button>
       </div>
 
       </header>
 
       <div className="shell">
-      <nav className="rail" aria-label="Main"
-        onKeyDown={(e) => {
-          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
-          const items = [...e.currentTarget.querySelectorAll<HTMLElement>('.rail-item')];
-          const idx = items.indexOf(document.activeElement as HTMLElement);
-          if (idx < 0) return;
-          e.preventDefault();
-          const next = e.key === 'Home' ? 0
-            : e.key === 'End' ? items.length - 1
-            : (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-          items[next].focus();
-        }}>
-        {([
-          ['home', 'home', 'Start'],
-          ['grid', 'grid', 'Browse'],
-          ['sql', 'code', 'Query'],
-          ['erd', 'hexagon', 'Design'],
-          ['tools', 'tools', 'Tools'],
-        ] as [Tab, IconName, string][]).map(([id, icon, label]) => {
-          const active = id === 'sql' ? (tab === 'sql' || tab === 'builder')
-            : id === 'erd' ? (tab === 'erd' || tab === 'compare')
-            : id === 'tools' ? (tab === 'tools' || tab === 'power' || tab === 'explore')
-            : id === 'home' ? (tab === 'home' || tab === 'conn')
-            : tab === id;
-          return (
-            <button key={id} type="button" className={active ? 'rail-item on' : 'rail-item'}
-              aria-current={active ? 'page' : undefined} title={label} aria-label={label}
-              onClick={() => changeTab(id)}>
-              <Icon name={icon} size={19} /><span className="rail-label">{label}</span>
-            </button>
-          );
-        })}
-        {(tab === 'sql' || tab === 'builder') && (
-          <div className="rail-sub" aria-label="Query views">
-            <button type="button" className={tab === 'sql' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('sql')}>SQL Runner</button>
-            <button type="button" className={tab === 'builder' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('builder')}>Builder</button>
-          </div>
-        )}
-        {(tab === 'erd' || tab === 'compare') && (
-          <div className="rail-sub" aria-label="Design views">
-            <button type="button" className={tab === 'erd' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('erd')}>ERD</button>
-            <button type="button" className={tab === 'compare' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>Compare &amp; snapshots</button>
-          </div>
-        )}
-        {(tab === 'tools' || tab === 'power' || tab === 'explore') && (
-          <div className="rail-sub" aria-label="Tools views">
-            <button type="button" className={tab === 'tools' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('tools')}>All tools</button>
-            <button type="button" className={tab === 'power' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('power')}>Data tools</button>
-            <button type="button" className={tab === 'explore' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('explore')}>Explore</button>
-          </div>
-        )}
-        <span className="sp" />
-        <button type="button" className="rail-item" title="Settings" aria-label="Settings" onClick={() => setShowSettings(true)}>
-          <Icon name="gear" size={19} /><span className="rail-label">Settings</span>
-        </button>
-      </nav>
+      <StudioSidebar tab={tab} exploreSection={exploreSection} collapsed={navCollapsed}
+        onNavigate={navigateStudio} onSettings={() => setShowSettings(true)} />
 
-      <div className={(tab === 'home' || tab === 'tools') ? 'body no-side' : 'body'}>
+      <div className={(['home', 'tools', 'connections', 'projects', 'migration', 'dataeng', 'testing', 'backup', 'activity'] as Tab[]).includes(tab) ? 'body no-side' : 'body'}>
         {!sideCollapsed && <div className="side-backdrop" aria-hidden="true" onClick={() => setSideCollapsed(true)} />}
         <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
           <h2>CONNECTIONS</h2>
@@ -1612,6 +1757,10 @@ export default function App() {
           })()}
         </aside>
 
+        <div className="ws-col">
+        <WorkspaceTabs tabs={openTabs} active={tab} sessionName={session?.profileName ?? ''}
+          readOnly={readOnly} dirty={{ grid: pendingCount > 0, conn: formTouched }}
+          onSelect={changeTab} onClose={closeWorkspaceTab} onReorder={reorderWorkspaceTab} />
         <main className="main" id="main-content" tabIndex={-1} aria-label="Main content">
           {updateInfo && (
             <Suspense fallback={null}><UpdateBanner info={updateInfo} onDismiss={() => setUpdateInfo(null)} /></Suspense>
@@ -1664,11 +1813,34 @@ export default function App() {
           )}
 
           {tab === 'home' && (
-            <section className="home-view" aria-label="Start">
+            <Dashboard
+              profiles={profiles} session={session} tables={tables}
+              audit={audit} history={history} appVersion={appVersion}
+              secretBackend={secretInfo ? `Password storage: ${secretInfo.backend}` : ''}
+              isMock={!isWails()} busy={busy}
+              driverLabel={driverLabel} profileSummary={profileSummary}
+              colorPill={(prof) => <ColorPill profile={prof} />}
+              onNewConnection={() => { setForm(emptyProfile()); changeTab('conn'); }}
+              onNewSql={() => { changeTab('sql'); window.dispatchEvent(new CustomEvent('dbqb:new-query-tab')); }}
+              onOpenProject={() => changeTab('projects')}
+              onCreateErd={() => changeTab('erd')}
+              onImport={() => setShowImport(true)}
+              onCompare={() => { setCompareOpened(true); changeTab('compare'); }}
+              onConnect={(prof, target) => void connect(prof, target ? { tab: target } : undefined)}
+              onEdit={(prof) => { setForm(normalizeProfile(prof)); changeTab('conn'); }}
+              onOpenConnections={() => changeTab('connections')}
+              onOpenActivity={() => changeTab('activity')}
+              onOpenPerformance={() => openExplore('perf')}
+              onOpenDataFile={() => openExplore('files')}
+            />
+          )}
+
+          {tab === 'connections' && (
+            <section className="tools-view" aria-label="Connections">
               <div className="home-head">
                 <div>
-                  <h2>Start</h2>
-                  <p className="hint">Pick a connection to browse, or open a data file. Read-only connections are locked at the database session level.</p>
+                  <h2>Connections</h2>
+                  <p className="hint">Connection manager — favourites and failed-test tracking arrive in Phase 2. Passwords stay in the OS keyring; read-only profiles are locked at the database session level.</p>
                 </div>
                 <button className="btn primary" onClick={() => { setForm(emptyProfile()); changeTab('conn'); }}>
                   <Icon name="plus" size={15} /> New connection
@@ -1683,51 +1855,120 @@ export default function App() {
                 </div>
               ) : (
                 <div className="conn-cards">
-                  {profiles.map((p) => (
-                    <article key={p.id} className={session?.profileId === p.id ? 'conn-card on' : 'conn-card'}>
+                  {profiles.map((prof) => (
+                    <article key={prof.id} className={session?.profileId === prof.id ? 'conn-card on' : 'conn-card'}>
                       <div className="conn-card-top">
-                        <DriverIcon driver={p.driver} />
+                        <DriverIcon driver={prof.driver} />
                         <div className="conn-card-name">
-                          <h3>{p.name}</h3>
-                          <span className="hint">{driverLabel(p.driver)}{p.group ? ` · ${p.group}` : ''}</span>
+                          <h3>{prof.name}</h3>
+                          <span className="hint">{driverLabel(prof.driver)}{prof.group ? ` · ${prof.group}` : ''}</span>
                         </div>
-                        <ColorPill profile={p} />
+                        <ColorPill profile={prof} />
                       </div>
-                      <p className="conn-card-meta" title={profileSummary(p)}>{profileSummary(p)}</p>
+                      <p className="conn-card-meta" title={profileSummary(prof)}>{profileSummary(prof)}</p>
                       <p className="hint">
-                        {session?.profileId === p.id ? 'Connected now' : p.lastUsedAt ? `Last used ${new Date(p.lastUsedAt).toLocaleString()}` : 'Not used yet'}
-                        {p.readOnly ? ' · read-only' : ''}
+                        {session?.profileId === prof.id ? 'Connected now' : prof.lastUsedAt ? `Last used ${new Date(prof.lastUsedAt).toLocaleString()}` : 'Not used yet'}
+                        {prof.readOnly ? ' · read-only' : ''}
                       </p>
                       <div className="conn-card-actions">
-                        <button className="btn primary" disabled={busy} onClick={() => void connect(p)}>
+                        <button className="btn primary" disabled={busy} onClick={() => void connect(prof)}>
                           <Icon name="zap" size={14} /> Open
                         </button>
-                        {!isNoSQL(p.driver) && (
-                          <button className="btn" disabled={busy} onClick={() => void connect(p, { tab: 'sql' })}>
+                        {!isNoSQL(prof.driver) && (
+                          <button className="btn" disabled={busy} onClick={() => void connect(prof, { tab: 'sql' })}>
                             <Icon name="code" size={14} /> SQL
                           </button>
                         )}
-                        <button className="btn" onClick={() => { setForm(normalizeProfile(p)); changeTab('conn'); }}>
+                        <button className="btn" onClick={() => { setForm(normalizeProfile(prof)); changeTab('conn'); }}>
                           <Icon name="edit" size={14} /> Edit
                         </button>
                       </div>
                     </article>
                   ))}
-                  <article className="conn-card conn-card-file">
-                    <div className="conn-card-top">
-                      <Icon name="package" size={22} />
-                      <div className="conn-card-name">
-                        <h3>Data file</h3>
-                        <span className="hint">Parquet · CSV · JSON</span>
-                      </div>
-                    </div>
-                    <p className="conn-card-meta">Query a file like a table (read-only).</p>
-                    <div className="conn-card-actions">
-                      <button className="btn" onClick={() => openExplore('files')}><Icon name="folder" size={14} /> Open data file</button>
-                    </div>
-                  </article>
                 </div>
               )}
+            </section>
+          )}
+
+          {tab === 'projects' && (
+            <HubScreen title="Projects"
+              phaseNote="Placeholder for Phase 12 (Projects): git-friendly project folders with schema, migrations, seeds, queries, diagrams, pipelines and tests. Nothing here is faked — the tools below work today."
+              tools={[
+                { icon: 'git', label: 'Git sync (saved queries)', desc: 'Sync saved queries with a Git repository today.', action: () => openExplore('git') },
+                { icon: 'folder', label: 'Open project folder', desc: 'Project folders arrive in Phase 12.', disabled: true, reason: 'Phase 12' },
+                { icon: 'compare', label: 'Schema snapshots', desc: 'Versioned schema snapshots — the seed of project schema history.', action: () => { setCompareOpened(true); changeTab('compare'); } },
+                { icon: 'code', label: 'Saved queries', desc: 'Bookmarks, tags and templates in SQL Studio.', action: () => changeTab('sql') },
+              ]} />
+          )}
+
+          {tab === 'migration' && (
+            <HubScreen title="Migration Studio"
+              phaseNote="Compare, snapshots and migration generation work today. The migration runner (apply/status/checksum/history, checkpoint backup) is Phase 6 — generated migrations are previewed and exported, never auto-applied."
+              tools={[
+                { icon: 'compare', label: 'Compare schemas & snapshots', desc: 'Diff two connections or snapshots; + added / − removed / ~ modified.', action: () => { setCompareOpened(true); changeTab('compare'); } },
+                { icon: 'branch', label: 'Generate migration', desc: 'Plain SQL, Laravel, Goose or golang-migrate from a schema diff — inside Compare.', action: () => { setCompareOpened(true); changeTab('compare'); } },
+                { icon: 'play', label: 'Apply migration', desc: 'Runner with checksum, checkpoint and history arrives in Phase 6.', disabled: true, reason: 'Phase 6' },
+                { icon: 'archive', label: 'Backup before migrating', desc: 'Take a backup first — Backup & Restore studio.', action: () => changeTab('backup') },
+              ]} />
+          )}
+
+          {tab === 'dataeng' && (
+            <HubScreen title="Data Engineering"
+              phaseNote="Pipeline definitions (save/run/retry/history) are Phase 9. The building blocks below work today: diff/sync, anonymize, cross-database joins, file query and scheduled export."
+              tools={[
+                { icon: 'compare', label: 'Data diff & sync', desc: 'Compare tables or query results, sync with preview.', action: () => changeTab('power') },
+                { icon: 'mask', label: 'Anonymize copy', desc: 'Mask names, emails and phones into a safe copy.', action: () => changeTab('power') },
+                { icon: 'layers', label: 'Cross-database', desc: 'Join data across two connections or files.', action: () => openExplore('crossdb') },
+                { icon: 'package', label: 'Data files', desc: 'Parquet, CSV and JSON queried like tables.', action: () => openExplore('files') },
+                { icon: 'calendar-clock', label: 'Scheduled export', desc: 'Hourly, daily or weekly exports while the app is open.', action: () => changeTab('power') },
+                { icon: 'shuffle', label: 'Pipelines', desc: 'Saved source → transform → target pipelines arrive in Phase 9.', disabled: true, reason: 'Phase 9' },
+              ]} />
+          )}
+
+          {tab === 'testing' && (
+            <HubScreen title="Testing"
+              phaseNote="Data-quality checks and seeded fake data work today. Test suites with SQL assertions and reports are Phase 10; tests will run read-only by default."
+              tools={[
+                { icon: 'check', label: 'Data quality checks', desc: 'Duplicates, orphan keys, NULLs, bad emails and phones.', action: () => openExplore('quality') },
+                { icon: 'dice', label: 'Seed / fake data', desc: 'Seeded, FK-aware rows for the current table.', disabled: !detail || !session, reason: 'open a table first', action: () => setShowFake(true) },
+                { icon: 'flask', label: 'Test suites & assertions', desc: 'Suites, custom SQL assertions and reports arrive in Phase 10.', disabled: true, reason: 'Phase 10' },
+                { icon: 'shield', label: 'Users & grants', desc: 'Verify who can do what on this server.', action: () => openExplore('users') },
+              ]} />
+          )}
+
+          {tab === 'backup' && (
+            <HubScreen title="Backup & Restore"
+              phaseNote="Backup and restore (preview + typed confirm) work today. The backup catalogue, verification/restore-test, encryption and retention policies are Phase 11 — a backup is never labelled verified without an integrity check."
+              tools={[
+                { icon: 'save', label: 'Backup database…', desc: 'SQL dump / SQLite copy of the connected database.', disabled: !session, reason: 'connect first', action: () => setShowBackup(true) },
+                { icon: 'undo', label: 'Restore from backup…', desc: 'Preview first; typed confirm for destructive restores.', disabled: !session, reason: 'connect first', action: () => setShowRestore(true) },
+                { icon: 'calendar-clock', label: 'Scheduled export', desc: 'Recurring exports while the app is open (no daemon claim).', action: () => changeTab('power') },
+                { icon: 'archive', label: 'Backup catalogue & verify', desc: 'History, checksum verification and restore tests arrive in Phase 11.', disabled: true, reason: 'Phase 11' },
+              ]} />
+          )}
+
+          {tab === 'activity' && (
+            <section className="tools-view" aria-label="Activity History">
+              <div className="home-head">
+                <div>
+                  <h2>Activity History</h2>
+                  <p className="hint">Unified timeline over the existing query-history and audit stores. Filters, export and migration/backup events join in later phases.</p>
+                </div>
+                <button className="btn" onClick={() => { void refreshAudit(); void refreshHistory(); }}>
+                  <Icon name="refresh" size={15} /> Refresh
+                </button>
+              </div>
+              <h3 className="tools-group">Recent queries</h3>
+              {history.length === 0
+                ? <p className="hint">No queries recorded yet.</p>
+                : <ul className="bottom-list">{history.slice(0, 30).map((h) => (
+                    <li key={h.id} className={h.success ? '' : 'bottom-error'}>
+                      <span className="hint">{new Date(h.createdAt).toLocaleString()}</span>{' '}
+                      <code>{h.sql.replace(/\s+/g, ' ').slice(0, 140)}</code>{' '}
+                      <span className="hint">{h.durationMs} ms{h.success ? '' : ` · ${h.error ?? 'failed'}`}</span>
+                    </li>))}</ul>}
+              <h3 className="tools-group">Audit log (mutations, DDL, import, restore)</h3>
+              <AuditList entries={audit} loading={auditLoading} onRefresh={() => void refreshAudit()} />
             </section>
           )}
 
@@ -2352,7 +2593,7 @@ export default function App() {
                 <h3>{form.id ? 'Edit profile' : 'New connection'} ({driverLabel(form.driver)})</h3>
                 <p>
                   SQLite, MySQL, PostgreSQL, SQL Server and Oracle open as SQL sessions.
-                  Redis and MongoDB open under Tools (no SQL session).
+                  Redis and MongoDB open in their Explore browsers (no SQL session).
                   Passwords are stored only in the OS keyring — never inside the profile.
                   You can also drop a .db file onto the window to open it right away.
                 </p>
@@ -2737,7 +2978,18 @@ export default function App() {
             </section>
           )}
         </main>
+        <BottomPanel open={bottomOpen} tab={bottomTab} onTab={setBottomTab}
+          onToggle={() => setBottomOpen((v) => !v)} messages={messages}
+          audit={audit} history={history} page={page} detailName={detail?.table.name ?? ''} />
+        </div>
       </div>
+      {inspectorOpen && (
+        <Inspector session={session} profile={sessionProfile} detail={detail}
+          tableCount={tables.length} onClose={() => setInspectorOpen(false)}
+          onOpenErd={() => changeTab('erd')}
+          onDesigner={() => setShowDesigner(true)}
+          onOpenData={() => changeTab('grid')} />
+      )}
       </div>
 
       <div className="statusbar" aria-label="Status" role="status">
@@ -2759,7 +3011,9 @@ export default function App() {
         <span className="sp" />
         {busy && <span className="status-busy" role="status">Working…</span>}
         {pendingCount > 0 && <span className="status-pending">{pendingCount} pending change{pendingCount === 1 ? '' : 's'}</span>}
+        {sessionProfile && <span className="status-sep status-p3"><ColorPill profile={sessionProfile} /></span>}
         <span className="status-sep status-p3">{profiles.length} profile{profiles.length === 1 ? '' : 's'}</span>
+        <span className="status-sep status-p3">v{appVersion}</span>
       </div>
 
       {longEdit && (longEdit.isJson ? (
@@ -2879,6 +3133,15 @@ export default function App() {
                   : id === 'files' ? 'Parquet / CSV / JSON as a table'
                     : 'Explore tab',
             })),
+            { id: 'studio-home', label: 'Overview (Dashboard)', hint: 'studio' },
+            { id: 'studio-connections', label: 'Connections', hint: 'studio' },
+            { id: 'studio-projects', label: 'Projects', hint: 'studio · Phase 12 placeholder' },
+            { id: 'studio-migration', label: 'Migration Studio', hint: 'studio' },
+            { id: 'studio-dataeng', label: 'Data Engineering', hint: 'studio' },
+            { id: 'studio-testing', label: 'Testing', hint: 'studio' },
+            { id: 'studio-backup', label: 'Backup & Restore', hint: 'studio' },
+            { id: 'studio-activity', label: 'Activity History', hint: 'studio' },
+            { id: 'studio-tools', label: 'All tools', hint: 'every tool in one place' },
             { id: 'onboarding', label: 'Show getting-started guide', hint: 'Connect, browse, then query / tools' },
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
             { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
@@ -3037,13 +3300,13 @@ function OnboardingDialog({ onDismiss, onConnect, onDataFile }: {
       <div ref={boxRef} className="modal onboard" role="dialog" aria-modal="true" aria-label="Getting started"
         onClick={(e) => e.stopPropagation()}>
         <div className="modal-body">
-          <h2>Welcome to DB Quick-Browser</h2>
+          <h2>Welcome to Database Engineering Studio</h2>
           <p className="muted">Three steps to your data — everything stays on this machine.</p>
           <div className="onboard-steps">
             <div className="onboard-step">
               <span className="step-num" aria-hidden="true">1</span>
               <h4>Connect</h4>
-              <p>Add a SQLite file, MySQL, PostgreSQL, SQL Server or Oracle profile — or Redis / MongoDB under Tools. Passwords go to the OS keyring.</p>
+              <p>Add a SQLite file, MySQL, PostgreSQL, SQL Server or Oracle profile — or Redis / MongoDB in their Explore browsers. Passwords go to the OS keyring.</p>
             </div>
             <div className="onboard-step">
               <span className="step-num" aria-hidden="true">2</span>

@@ -1,4 +1,4 @@
-// Package plugin implements DB Quick-Browser's declarative plugin
+// Package plugin implements Database Engineering Studio's declarative plugin
 // system (v0.10 Group C).
 //
 // Security boundary — read this before extending it:

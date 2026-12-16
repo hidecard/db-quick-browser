@@ -309,7 +309,7 @@ func TestNoSQLGuardAndPingError(t *testing.T) {
 
 func TestUsageVersionHelpAndEnvDir(t *testing.T) {
 	f := setup(t)
-	if code, out, _ := f.run(t, "version"); code != 0 || !strings.HasPrefix(out, "dbqb ") {
+	if code, out, _ := f.run(t, "version"); code != 0 || !strings.HasPrefix(out, "dbes ") {
 		t.Fatalf("version code=%d out=%s", code, out)
 	}
 	if code, out, _ := f.run(t, "help", "query"); code != 0 ||
@@ -327,7 +327,7 @@ func TestUsageVersionHelpAndEnvDir(t *testing.T) {
 		t.Fatalf("unknown profile code=%d err=%s", code, errOut)
 	}
 	if code, out, _ := f.run(t, "query", "--help"); code != 0 ||
-		!strings.Contains(out, "Usage: dbqb query") {
+		!strings.Contains(out, "Usage: dbes query") {
 		t.Fatalf("query --help code=%d out=%s", code, out)
 	}
 	// DBQB_DATA_DIR override (no --data-dir flag) and flag after command.
@@ -341,5 +341,24 @@ func TestUsageVersionHelpAndEnvDir(t *testing.T) {
 	errOut.Reset()
 	if code := Run([]string{"profiles", "list", "--data-dir", f.dataDir}, &out, &errOut); code != 0 {
 		t.Fatalf("late --data-dir code=%d err=%s", code, errOut.String())
+	}
+}
+
+// The deprecated dbqb alias keeps its own name in version/help output.
+func TestDbqbAliasName(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if code := RunAs("dbqb", []string{"version"}, &out, &errOut); code != 0 ||
+		!strings.HasPrefix(out.String(), "dbqb ") {
+		t.Fatalf("alias version code=%d out=%s", code, out.String())
+	}
+	out.Reset()
+	if code := RunAs("dbqb", []string{"help"}, &out, &errOut); code != 0 ||
+		!strings.Contains(out.String(), "dbqb [--data-dir DIR]") {
+		t.Fatalf("alias help code=%d out=%s", code, out.String())
+	}
+	out.Reset()
+	if code := RunAs("whatever", []string{"version"}, &out, &errOut); code != 0 ||
+		!strings.HasPrefix(out.String(), "dbes ") {
+		t.Fatalf("normalised version code=%d out=%s", code, out.String())
 	}
 }

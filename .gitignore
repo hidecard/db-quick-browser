@@ -7,8 +7,11 @@ build/*
 !build/appicon.png
 !build/linux/
 build/linux/*
-!build/linux/db-quick-browser.desktop
+!build/linux/database-engineering-studio.desktop
 dist-artifacts/
 *.db
 *.db-wal
 *.db-shm
+
+# Studio preview screenshots (regenerable, not source)
+studio-shots/

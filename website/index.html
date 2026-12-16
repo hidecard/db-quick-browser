@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DB Quick-Browser — fast, safe-by-default local database browser</title>
+<title>Database Engineering Studio — Design. Query. Compare. Engineer.</title>
 <meta name="description" content="A fast, safe-by-default local database quick-browser for SQLite, MySQL, PostgreSQL, SQL Server and Oracle, with Redis and MongoDB browsers and Parquet/CSV/JSON file query. Go + Wails, MIT licensed.">
 <link rel="icon" href="images/appicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="nav"><div class="wrap nav-in">
-  <a class="brand" href="./"><img src="images/appicon.png" alt="">DB Quick-Browser</a>
+  <a class="brand" href="./"><img src="images/appicon.png" alt="">Database Engineering Studio</a>
   <nav class="links" aria-label="Site">
     <a href="#features" data-i18n="nav_features">Features</a>
     <a href="#databases" data-i18n="nav_databases">Databases</a>
@@ -29,9 +29,9 @@
 </div></header>
 
 <div class="hero"><div class="wrap">
-  <img class="icon" src="images/appicon.png" alt="DB Quick-Browser icon">
-  <h1 data-i18n="hero_title">Open a database. Browse. Query. Get out.</h1>
-  <p class="tag" data-i18n="hero_tag">A fast, safe-by-default <strong>local database quick-browser</strong> for SQLite, MySQL, PostgreSQL, SQL Server and Oracle — with standalone Redis and MongoDB browsers and a Parquet/CSV/JSON data-file query mode. Built with Go + Wails and a React + TypeScript UI, plus a pure-Go <code>dbqb</code> command-line companion. Made for daily quick use, not a DBeaver clone.</p>
+  <img class="icon" src="images/appicon.png" alt="Database Engineering Studio icon">
+  <h1 data-i18n="hero_title">Design. Query. Compare. Engineer.</h1>
+  <p class="tag" data-i18n="hero_tag">A professional, safe-by-default <strong>database engineering studio</strong> (formerly DB Quick-Browser) for SQLite, MySQL, PostgreSQL, SQL Server and Oracle — with standalone Redis and MongoDB browsers and a Parquet/CSV/JSON data-file query mode. Built with Go + Wails and a React + TypeScript IDE-style UI, plus a pure-Go <code>dbes</code> command-line companion (<code>dbqb</code> alias kept one cycle). Local-first, offline-capable.</p>
   <p class="status" data-i18n="hero_status">Latest release: <span id="latest-version">v0.11.0</span> · MIT licensed · No cloud account, no telemetry — everything runs on your machine.</p>
   <div class="cta">
     <a class="btn primary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg><span data-i18n="hero_download">Download</span></a>
@@ -39,7 +39,7 @@
     <a class="btn" href="https://github.com/hidecard/db-quick-browser"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6 3 12l5 6M16 6l5 6-5 6"/></svg><span data-i18n="hero_source">Source on GitHub</span></a>
   </div>
   <figure class="hero-shot">
-    <img class="shot" src="images/grid.png" alt="DB Quick-Browser data grid with sidebar connections and tables" width="1280" height="800">
+    <img class="shot" src="images/grid.png" alt="Database Engineering Studio data grid with studio sidebar, explorer and inspector" width="1280" height="800">
     <figcaption data-i18n="hero_shot_cap">Screenshot from the interactive UI preview with sample data — not a real database.</figcaption>
   </figure>
 </div></div>
@@ -121,19 +121,19 @@
     <div class="card dl-card">
       <h3>Windows <span class="pill">amd64</span></h3>
       <p data-i18n="dl_win">NSIS installer, or a portable <code>.exe</code> that needs no install. Needs the WebView2 runtime (preinstalled on Windows 11 and most Windows 10).</p>
-      <p class="pattern"><code>db-quick-browser_&lt;version&gt;_windows_amd64_installer.exe</code><br><code>db-quick-browser_&lt;version&gt;_windows_amd64.exe</code></p>
+      <p class="pattern"><code>database-engineering-studio_&lt;version&gt;_windows_amd64_installer.exe</code><br><code>database-engineering-studio_&lt;version&gt;_windows_amd64.exe</code></p>
       <a class="btn primary dl-asset" data-asset="windows" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_win_btn">Windows — latest release</span></a>
     </div>
     <div class="card dl-card">
       <h3>Linux <span class="pill">amd64</span></h3>
       <p data-i18n="dl_linux">Debian/Ubuntu <code>.deb</code> (declares GTK 3 + WebKitGTK 4.1), or a <code>.tar.gz</code> for other distros.</p>
-      <p class="pattern"><code>db-quick-browser_&lt;version&gt;_amd64.deb</code><br><code>db-quick-browser_&lt;version&gt;_linux_amd64.tar.gz</code></p>
+      <p class="pattern"><code>database-engineering-studio_&lt;version&gt;_amd64.deb</code><br><code>database-engineering-studio_&lt;version&gt;_linux_amd64.tar.gz</code></p>
       <a class="btn primary dl-asset" data-asset="linux" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_linux_btn">Linux — latest release</span></a>
     </div>
     <div class="card dl-card">
       <h3>macOS <span class="pill">universal</span></h3>
       <p data-i18n="dl_mac">Universal binary (Apple Silicon + Intel) as a <code>.dmg</code> or app <code>.zip</code>.</p>
-      <p class="pattern"><code>db-quick-browser_&lt;version&gt;_macos.dmg</code><br><code>db-quick-browser_&lt;version&gt;_macos_app.zip</code></p>
+      <p class="pattern"><code>database-engineering-studio_&lt;version&gt;_macos.dmg</code><br><code>database-engineering-studio_&lt;version&gt;_macos_app.zip</code></p>
       <a class="btn primary dl-asset" data-asset="macos" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_mac_btn">macOS — latest release</span></a>
     </div>
     <div class="card dl-card">

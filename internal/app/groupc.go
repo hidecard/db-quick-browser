@@ -175,11 +175,11 @@ func (a *App) importSnapshotJSON(text string, profileID int64) (model.SchemaSnap
 	var exported model.SnapshotExport
 	if err := json.Unmarshal([]byte(text), &exported); err != nil {
 		return model.SchemaSnapshotMeta{}, model.NewError("invalid_snapshot_file",
-			"That file is not a DB Quick-Browser schema snapshot JSON", err.Error(), false)
+			"That file is not a Database Engineering Studio schema snapshot JSON", err.Error(), false)
 	}
 	if exported.Format != snapshotExportFormat {
 		return model.SchemaSnapshotMeta{}, model.NewError("invalid_snapshot_file",
-			"That file is not a DB Quick-Browser schema snapshot (missing format marker)", "", false)
+			"That file is not a Database Engineering Studio schema snapshot (missing format marker)", "", false)
 	}
 	if exported.Version > snapshotExportVersion {
 		return model.SchemaSnapshotMeta{}, model.NewError("invalid_snapshot_file",

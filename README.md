@@ -1,4 +1,8 @@
-# DB Quick-Browser
+# Database Engineering Studio
+
+**Design. Query. Compare. Engineer.**
+
+*Formerly DB Quick-Browser — same app, same data directory, same safety model. The CLI is now `dbes` (`dbqb` remains as a deprecated alias for one release cycle); the repository keeps its name until v1.0.*
 
 **English** | [မြန်မာ](README.my.md) ·
 📖 [User Guide (English)](docs/USER_GUIDE.md) ·
@@ -16,13 +20,15 @@ source in [website/](website/))*
 ![Wails](https://img.shields.io/badge/Wails-v2-red)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-A fast, safe-by-default **local database quick-browser** for SQLite,
-MySQL, PostgreSQL, SQL Server and Oracle, with standalone Redis and MongoDB
-browsers and a Parquet/CSV/JSON data-file query mode — built with
-**Go + Wails v2** and a **React + TypeScript** UI (English
-interface), plus a pure-Go `dbqb` command-line companion. Made for
-daily quick use: open a database, browse tables, run a query, get
-out. Not a DBeaver clone.
+A professional, safe-by-default **database engineering desktop
+application** for SQLite, MySQL, PostgreSQL, SQL Server and Oracle, with
+standalone Redis and MongoDB browsers and a Parquet/CSV/JSON data-file
+query mode — built with **Go + Wails v2** and a **React + TypeScript**
+IDE-style UI (English interface: menu bar, 13-studio sidebar, workspace
+tabs, inspector, bottom panel, dashboard), plus a pure-Go `dbes`
+command-line companion (`dbqb` alias kept one cycle). Local-first and
+offline-capable; read-only profiles are locked at the database session
+level.
 
 > **Status: v0.11.0 released.**
 > Group C adds the **declarative plugin system** (exporter templates,

@@ -22,7 +22,7 @@ func writeDump(t *testing.T, name, content string) string {
 
 func TestPreviewDetectsDestructive(t *testing.T) {
 	path := writeDump(t, "dump.sql", `
--- DB Quick-Browser backup (postgres)
+-- Database Engineering Studio backup (postgres)
 DROP TABLE IF EXISTS "users" CASCADE;
 CREATE TABLE "users" ("id" bigint, "name" text);
 INSERT INTO "users" ("id", "name") VALUES (1, 'May'), (2, 'Ko');

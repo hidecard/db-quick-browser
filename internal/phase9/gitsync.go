@@ -177,7 +177,7 @@ func GitSyncInit(dir, remote string) (model.GitSyncResult, error) {
 	// Local identity so commits work on machines without global git
 	// config; only set when unset, only inside this repo.
 	if gitOut(abs, "config", "user.name") == "" {
-		_, _ = runGit(abs, 15*time.Second, "config", "user.name", "DB Quick-Browser")
+		_, _ = runGit(abs, 15*time.Second, "config", "user.name", "Database Engineering Studio")
 		_, _ = runGit(abs, 15*time.Second, "config", "user.email", "dbquickbrowser@localhost")
 	}
 	return model.GitSyncResult{OK: true,

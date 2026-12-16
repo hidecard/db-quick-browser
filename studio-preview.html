@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database Engineering Studio — UI Preview (sample data)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0d1117;--surface:#161b22;--surface2:#1c2330;--border:#2a3342;--text:#e6edf3;--muted:#8b98a9;--accent:#3b82f6;--accent2:#14b8a6;--danger:#f85149;--warn:#d29922;--ok:#3fb950;--addbg:rgba(63,185,80,.13);--delbg:rgba(248,81,73,.13);--chgbg:rgba(210,153,34,.15);--code:#0a0e14}
+html[data-theme="light"]{--bg:#e9edf2;--surface:#fff;--surface2:#eef1f5;--border:#d5dbe3;--text:#1a2230;--muted:#5b6b7f;--accent:#2563eb;--accent2:#0d9488;--danger:#d1242f;--warn:#9a6700;--ok:#1a7f37;--addbg:rgba(26,127,55,.1);--delbg:rgba(209,36,47,.09);--chgbg:rgba(154,103,0,.12);--code:#f6f8fa}
+body{font-family:-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:var(--bg);color:var(--text);font-size:13px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px}
+.bar h1{font-size:15px;margin-right:auto}.bar .tag{color:var(--muted);font-size:12px}
+.seg{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{background:var(--surface);color:var(--muted);border:0;padding:6px 12px;cursor:pointer;font-size:12px}
+.seg button.on{background:var(--accent);color:#fff}
+.sample{color:var(--warn);font-weight:600;font-size:12px}
+#frameWrap{display:flex;justify-content:center;padding:0 10px 18px}
+#frame{width:1280px;max-width:100%;height:820px;border:1px solid var(--border);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;background:var(--surface);box-shadow:0 12px 40px rgba(0,0,0,.35);transition:width .25s}
+svg.ic{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
+/* top bar */
+.topbar{display:flex;align-items:center;gap:14px;padding:0 12px;height:44px;border-bottom:1px solid var(--border);background:var(--surface2);flex:none}
+.logo{display:flex;gap:8px;align-items:center;font-weight:700;white-space:nowrap}
+.logo .mark{width:24px;height:24px;border-radius:6px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;color:#fff}
+.menus{display:flex;gap:2px;color:var(--muted)}
+.menus span{padding:4px 8px;border-radius:6px;cursor:pointer;white-space:nowrap}
+.menus span:hover{background:var(--surface);color:var(--text)}
+.search{white-space:nowrap;flex:none;margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:5px 10px;color:var(--muted);min-width:190px}
+kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px;font-family:inherit;background:var(--surface2)}
+.conn{display:flex;align-items:center;gap:7px;border:1px solid var(--border);border-radius:8px;padding:5px 10px;background:var(--surface);white-space:nowrap;cursor:pointer}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.ro{color:var(--warn);border:1px solid var(--warn);border-radius:20px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap}
+.iconbtn{background:none;border:0;color:var(--muted);cursor:pointer;padding:6px;border-radius:6px}
+.iconbtn:hover{background:var(--surface);color:var(--text)}
+/* middle */
+.mid{flex:1;display:flex;min-height:0}
+.sidebar{width:208px;flex:none;border-right:1px solid var(--border);display:flex;flex-direction:column;background:var(--surface);overflow-y:auto}
+.sidebar.collapsed{width:52px}.sidebar.collapsed .lbl,.sidebar.collapsed .explorer{display:none}
+.nav{padding:8px}
+.nav button{display:flex;gap:10px;align-items:center;width:100%;text-align:left;background:none;border:0;color:var(--muted);padding:7px 9px;border-radius:7px;cursor:pointer;font-size:13px;white-space:nowrap}
+.nav button:hover{background:var(--surface2);color:var(--text)}
+.nav button.on{background:var(--accent);color:#fff}
+.explorer{border-top:1px solid var(--border);padding:10px 12px;font-size:12px}
+.explorer h4{color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.tree div{padding:3px 0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree b{color:var(--text);font-weight:600}
+.tree .in1{padding-left:14px}.tree .in2{padding-left:28px}
+.badge{font-size:10px;border:1px solid var(--border);border-radius:4px;padding:0 4px;color:var(--muted)}
+.badge.pk{color:var(--warn);border-color:var(--warn)}.badge.fk{color:var(--accent2);border-color:var(--accent2)}
+/* workspace */
+.work{flex:1;display:flex;flex-direction:column;min-width:0}
+.tabs{display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--border);background:var(--surface2);overflow-x:auto;flex:none}
+.tab{display:flex;gap:7px;align-items:center;padding:7px 12px;border:1px solid var(--border);border-bottom:0;border-radius:8px 8px 0 0;color:var(--muted);cursor:pointer;white-space:nowrap;background:transparent}
+.tab.on{background:var(--surface);color:var(--text);font-weight:600}
+.tab .x{opacity:.6}
+.screen{flex:1;overflow-y:auto;padding:18px;display:none}
+.screen.on{display:block}
+.screen h2{font-size:20px;margin-bottom:4px}.sub{color:var(--muted);margin-bottom:16px}
+.qa{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.btn{display:inline-flex;gap:7px;align-items:center;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 13px;cursor:pointer;font-size:13px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.teal{background:var(--accent2);border-color:var(--accent2);color:#fff;font-weight:600}
+.btn:hover{filter:brightness(1.12)}.btn.primary kbd{background:rgba(255,255,255,.22);color:#fff;border-color:transparent;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{border:1px solid var(--border);border-radius:10px;padding:14px;background:var(--surface)}
+.card h3{font-size:13px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.big{font-size:24px;font-weight:700}.row{display:flex;justify-content:space-between;padding:5px 0;color:var(--muted)}
+.row b{color:var(--text)}
+.pill{font-size:10px;font-weight:700;border-radius:20px;padding:2px 8px;letter-spacing:.03em}
+.pill.local{background:var(--addbg);color:var(--ok)}.pill.stage{background:var(--chgbg);color:var(--warn)}.pill.prod{background:var(--delbg);color:var(--danger)}
+.conncard{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--border)}
+.conncard:first-of-type{border-top:0}
+.avatar{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;font-weight:700;color:#fff;flex:none;font-size:12px}
+.grow{flex:1;min-width:0}.grow div:first-child{white-space:normal}.pill{white-space:nowrap}.grow div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mut{color:var(--muted);font-size:12px}
+/* sql */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.editor{background:var(--code);border:1px solid var(--border);border-radius:10px;padding:14px 16px;font-family:"JetBrains Mono",Consolas,monospace;font-size:13px;line-height:1.65;overflow-x:auto;white-space:pre}
+.kw{color:#c792ea}html[data-theme="light"] .kw{color:#7c3aed}.str{color:var(--ok)}.num{color:var(--warn)}.cm{color:var(--muted)}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:12.5px}
+th,td{border-bottom:1px solid var(--border);padding:7px 10px;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600;background:var(--surface2)}
+.tblwrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px}
+/* erd */
+.canvas{position:relative;border:1px solid var(--border);border-radius:10px;min-height:430px;background:radial-gradient(circle,var(--border) 1px,transparent 1px);background-size:22px 22px;overflow:hidden}
+.node{position:absolute;width:196px;background:var(--surface);border:1px solid var(--border);border-radius:9px;box-shadow:0 6px 18px rgba(0,0,0,.25);font-size:12px}
+.node h5{padding:8px 11px;border-bottom:1px solid var(--border);font-size:12.5px;display:flex;justify-content:space-between}
+.node div{padding:4px 11px;color:var(--muted);display:flex;justify-content:space-between}
+.node.sel{border-color:var(--accent);outline:2px solid var(--accent)}
+.canvas .tools{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.canvas .minimap{position:absolute;right:10px;bottom:10px;width:110px;height:70px;border:1px solid var(--border);border-radius:7px;background:var(--surface);opacity:.92}
+.canvas .minimap i{position:absolute;background:var(--accent);opacity:.5;border-radius:2px}
+.draftbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;border:1px solid var(--warn);background:var(--chgbg);border-radius:10px;padding:10px 14px}
+/* diff */
+.diff{border:1px solid var(--border);border-radius:10px;overflow:hidden;font-family:"JetBrains Mono",Consolas,monospace;font-size:12.5px}
+.diff div{padding:6px 14px;border-bottom:1px solid var(--border)}
+.diff .add{background:var(--addbg)}.diff .del{background:var(--delbg)}.diff .chg{background:var(--chgbg)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0}
+.step{border:1px solid var(--border);border-radius:20px;padding:5px 12px;color:var(--muted);font-size:12px}
+.step.done{color:var(--ok);border-color:var(--ok)}.step.now{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+/* inspector + bottom + status */
+.inspector{width:248px;flex:none;border-left:1px solid var(--border);padding:14px;overflow-y:auto;background:var(--surface)}
+.inspector h4{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 0 8px}
+.inspector h4:first-child{margin-top:0}
+.bottom{flex:none;border-top:1px solid var(--border);background:var(--surface2)}
+.bottom .btabs{display:flex;gap:2px;padding:4px 10px 0}
+.bottom .btabs span{padding:5px 12px;color:var(--muted);cursor:pointer;border-radius:7px 7px 0 0}
+.bottom .btabs span.on{background:var(--surface);color:var(--text);font-weight:600}
+.bottom .blog{padding:8px 14px 12px;color:var(--muted);font-family:"JetBrains Mono",Consolas,monospace;font-size:12px;line-height:1.7;background:var(--surface)}
+.status{flex:none;display:flex;gap:16px;align-items:center;padding:6px 14px;border-top:1px solid var(--border);background:var(--surface2);color:var(--muted);font-size:12px;overflow:hidden;white-space:nowrap}
+.status .right{margin-left:auto}
+.bottomnav{display:none}
+/* responsive inside frame via container-ish classes set by JS width */
+#frame.w768 .menus{display:none}
+#frame.w768 .inspector{display:none}
+#frame.w768 .sidebar{width:52px}#frame.w768 .sidebar .lbl,#frame.w768 .explorer{display:none}
+#frame.w390{height:760px}
+#frame.w390 .menus,#frame.w390 .inspector,#frame.w390 .search,#frame.w390 .conn .cname{display:none}
+#frame.w390 .sidebar{display:none}
+#frame.w390 .screen{padding:14px}
+#frame.w390 .bottom{display:none}
+#frame.w390 .bottomnav{display:flex;flex:none;border-top:1px solid var(--border);background:var(--surface2);padding:6px 4px}
+#frame.w390 .bottomnav button{flex:1;background:none;border:0;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;padding:5px 0;cursor:pointer;border-radius:8px}
+#frame.w390 .bottomnav button.on{color:var(--accent)}
+#frame.w390 .status .hideS{display:none}
+#frame.w390 .node{width:158px}#frame.w390 .canvas{overflow:auto}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>Database Engineering Studio <span class="tag">Design. Query. Compare. Engineer. — UI preview</span></h1>
+  <span class="sample">Sample data</span>
+  <div class="seg" id="widthSeg">
+    <button data-w="1280" class="on">1280</button><button data-w="768">768</button><button data-w="390">390</button>
+  </div>
+  <div class="seg" id="themeSeg">
+    <button data-t="dark" class="on">Dark</button><button data-t="light">Light</button>
+  </div>
+</div>
+
+<div id="frameWrap"><div id="frame">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo"><span class="mark"><svg class="ic" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></span><span class="cname">DB Engineering Studio</span></div>
+    <nav class="menus"><span>File</span><span>Edit</span><span>View</span><span>Database</span><span>Query</span><span>Schema</span><span>Tools</span><span>Window</span><span>Help</span></nav>
+    <div class="search"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Search… <kbd>Ctrl K</kbd></div>
+    <div class="conn"><span class="dot"></span><span class="cname">prod-main · PostgreSQL</span><span class="ro">READ-ONLY</span></div>
+    <button class="iconbtn" title="Notifications"><svg class="ic" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></button>
+    <button class="iconbtn" title="Settings"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg></button>
+  </div>
+
+  <div class="mid">
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+      <nav class="nav" id="mainNav"></nav>
+      <div class="explorer">
+        <h4>Explorer — prod-main</h4>
+        <div class="tree">
+          <div><b>shop</b> <span class="badge">PostgreSQL 16</span></div>
+          <div class="in1">▾ Tables</div>
+          <div class="in2"><b>users</b> <span class="badge pk">PK</span></div>
+          <div class="in2"><b>orders</b> <span class="badge fk">FK</span></div>
+          <div class="in2">products</div>
+          <div class="in2">payments</div>
+          <div class="in1">▸ Views (6)</div>
+          <div class="in1">▸ Functions (12)</div>
+          <div class="in1">▸ Indexes (23)</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- WORKSPACE -->
+    <main class="work">
+      <div class="tabs" id="tabs"></div>
+
+      <!-- DASHBOARD -->
+      <section class="screen on" id="scr-dashboard">
+        <h2>Overview</h2><p class="sub">Connections, databases and recent engineering activity. Sample data.</p>
+        <div class="qa">
+          <button class="btn primary">+ New connection</button>
+          <button class="btn">New SQL query</button>
+          <button class="btn">Open project</button>
+          <button class="btn">Create ER diagram</button>
+          <button class="btn">Import data</button>
+          <button class="btn">Compare schema</button>
+        </div>
+        <div class="grid">
+          <div class="card"><h3>Connections</h3>
+            <div class="row"><span>Total</span><b>8</b></div>
+            <div class="row"><span>Active</span><b>2</b></div>
+            <div class="row"><span>Failed (last test)</span><b>1</b></div>
+            <div class="conncard"><span class="avatar" style="background:#336791">PG</span><div class="grow"><div><b>prod-main</b> <span class="pill prod">PROD · RO</span></div><div class="mut">PostgreSQL · used 5 min ago</div></div><button class="btn">Open</button></div>
+            <div class="conncard"><span class="avatar" style="background:#00758f">My</span><div class="grow"><div><b>shop-staging</b> <span class="pill stage">STAGING</span></div><div class="mut">MariaDB · used 1 h ago</div></div><button class="btn">Open</button></div>
+            <div class="conncard"><span class="avatar" style="background:#0f80cc">SQ</span><div class="grow"><div><b>local-dev.db</b> <span class="pill local">LOCAL</span></div><div class="mut">SQLite · used yesterday</div></div><button class="btn">Open</button></div>
+          </div>
+          <div class="card"><h3>Databases (connected)</h3>
+            <div class="row"><span>Tables</span><b>148</b></div>
+            <div class="row"><span>Views</span><b>21</b></div>
+            <div class="row"><span>Functions</span><b>34</b></div>
+            <div class="row"><span>Total size</span><b>4.2 GB</b></div>
+            <div class="row"><span>Health score</span><b>86 / 100</b></div>
+            <p class="mut" style="margin-top:8px">From real introspection of connected profiles only.</p>
+          </div>
+          <div class="card"><h3>Recent activity</h3>
+            <div class="row"><span>Query · top customers</span><b>5 min</b></div>
+            <div class="row"><span>Schema change · users.phone</span><b>2 h</b></div>
+            <div class="row"><span>Migration · 0042_orders_idx</span><b>1 d</b></div>
+            <div class="row"><span>Backup · prod-main verified</span><b>1 d</b></div>
+            <div class="row"><span>Test suite · integrity</span><b>2 d</b></div>
+          </div>
+          <div class="card"><h3>System</h3>
+            <div class="row"><span>Version</span><b>v0.11.0 → Studio</b></div>
+            <div class="row"><span>Backend</span><b>Go · Wails v2</b></div>
+            <div class="row"><span>Drivers</span><b>8 engines</b></div>
+            <div class="row"><span>App storage</span><b>38 MB</b></div>
+            <div class="row"><span>Mode</span><b>Local-first · offline</b></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SQL STUDIO -->
+      <section class="screen" id="scr-sql">
+        <h2>SQL Studio</h2><p class="sub">Query 1 · bound to <b>prod-main</b> <span class="pill prod">PROD · RO</span> — this tab can never silently switch connection.</p>
+        <div class="toolbar">
+          <button class="btn primary">▶ Run <kbd>Ctrl ↵</kbd></button>
+          <button class="btn">Run selection</button>
+          <button class="btn">Explain</button>
+          <button class="btn">Format</button>
+          <button class="btn">Save query</button>
+          <span class="mut">Transaction: none · Timeout 30s</span>
+        </div>
+        <div class="editor"><span class="cm">-- Top customers this month (sample)</span>
+<span class="kw">SELECT</span> u.name, <span class="kw">COUNT</span>(o.id) <span class="kw">AS</span> orders,
+       <span class="kw">SUM</span>(o.total) <span class="kw">AS</span> revenue
+<span class="kw">FROM</span> users u
+<span class="kw">JOIN</span> orders o <span class="kw">ON</span> o.user_id = u.id
+<span class="kw">WHERE</span> o.created_at &gt;= <span class="str">'2026-12-01'</span>
+<span class="kw">GROUP BY</span> u.name
+<span class="kw">ORDER BY</span> revenue <span class="kw">DESC</span>
+<span class="kw">LIMIT</span> <span class="num">20</span>;</div>
+        <div class="tblwrap"><table>
+          <tr><th>name</th><th>orders</th><th>revenue</th></tr>
+          <tr><td>Aye Chan Moe</td><td>14</td><td>1,240,000</td></tr>
+          <tr><td>Thura Lin</td><td>11</td><td>986,500</td></tr>
+          <tr><td>May Thazin</td><td>9</td><td>845,000</td></tr>
+        </table></div>
+        <p class="mut" style="margin-top:10px">20 rows · 42 ms · read-only enforced (UI + backend + session)</p>
+      </section>
+
+      <!-- ERD / SCHEMA DESIGNER -->
+      <section class="screen" id="scr-erd">
+        <h2>Schema Designer</h2><p class="sub">shop schema · draft mode — dragging never edits the live database.</p>
+        <div class="toolbar">
+          <button class="btn">+ Table</button><button class="btn">Auto layout</button>
+          <button class="btn">Validate</button><button class="btn">Export PNG</button>
+          <button class="btn">Export SVG</button><span class="mut">Zoom 100% · grid snap on</span>
+        </div>
+        <div class="canvas" id="canvas">
+          <svg style="position:absolute;inset:0;width:100%;height:100%" preserveAspectRatio="none" viewBox="0 0 780 430">
+            <path d="M250 110 C 340 110, 340 90, 430 90" stroke="var(--accent2)" stroke-width="2" fill="none"/>
+            <path d="M250 300 C 340 300, 340 280, 430 280" stroke="var(--accent2)" stroke-width="2" fill="none"/>
+            <path d="M626 300 C 680 300, 680 130, 626 110" stroke="var(--muted)" stroke-width="2" fill="none" stroke-dasharray="5 4"/>
+          </svg>
+          <div class="node sel" style="left:54px;top:52px"><h5>users <span class="badge pk">PK id</span></h5>
+            <div><span>id</span><span>bigint</span></div><div><span>name</span><span>varchar</span></div>
+            <div><span>email</span><span>varchar · UQ</span></div><div><span>phone</span><span>varchar</span></div></div>
+          <div class="node" style="left:430px;top:36px"><h5>orders <span class="badge fk">FK user_id</span></h5>
+            <div><span>id</span><span>bigint</span></div><div><span>user_id</span><span>bigint</span></div>
+            <div><span>total</span><span>numeric</span></div><div><span>created_at</span><span>timestamptz</span></div></div>
+          <div class="node" style="left:54px;top:252px"><h5>products</h5>
+            <div><span>id</span><span>bigint</span></div><div><span>sku</span><span>varchar · UQ</span></div>
+            <div><span>price</span><span>numeric</span></div></div>
+          <div class="node" style="left:430px;top:232px"><h5>order_items <span class="badge fk">FK ×2</span></h5>
+            <div><span>order_id</span><span>bigint</span></div><div><span>product_id</span><span>bigint</span></div>
+            <div><span>qty</span><span>int</span></div></div>
+          <div class="tools">
+            <button class="btn">+</button><button class="btn">−</button><button class="btn">Fit</button>
+          </div>
+          <div class="minimap"><i style="left:8px;top:10px;width:26px;height:16px"></i><i style="left:52px;top:8px;width:26px;height:16px"></i><i style="left:8px;top:40px;width:26px;height:14px"></i><i style="left:52px;top:38px;width:26px;height:14px"></i></div>
+        </div>
+        <div class="draftbar"><b>Draft changes (2):</b><span>+ users.phone</span><span>+ index idx_orders_user</span>
+          <span style="margin-left:auto"></span><button class="btn">Discard</button>
+          <button class="btn teal">Preview SQL &amp; apply</button></div>
+      </section>
+
+      <!-- DIFF / MIGRATION -->
+      <section class="screen" id="scr-diff">
+        <h2>Schema Diff → Migration</h2>
+        <p class="sub">Source <b>shop-staging</b> <span class="pill stage">STAGING</span> → Target <b>prod-main</b> <span class="pill prod">PROD · RO</span></p>
+        <div class="steps">
+          <span class="step done">Compare</span><span class="step done">Review diff</span>
+          <span class="step now">Generate</span><span class="step">Preview SQL</span>
+          <span class="step">Validate</span><span class="step">Checkpoint backup</span>
+          <span class="step">Confirm</span><span class="step">Execute</span><span class="step">Verify</span>
+        </div>
+        <div class="diff">
+          <div class="add">+ table&nbsp;&nbsp;coupons</div>
+          <div class="chg">~ column users.email&nbsp;&nbsp;varchar(120) → varchar(190)</div>
+          <div class="add">+ column users.phone&nbsp;&nbsp;varchar(32)</div>
+          <div class="add">+ index&nbsp;&nbsp;idx_orders_user (orders.user_id)</div>
+          <div class="del">− table&nbsp;&nbsp;old_orders&nbsp;&nbsp;<span class="mut">(destructive — typed confirm required)</span></div>
+        </div>
+        <div class="toolbar" style="margin-top:14px">
+          <button class="btn">Ignore selected</button>
+          <button class="btn">Export report</button>
+          <button class="btn primary" style="margin-left:auto">Generate migration</button>
+        </div>
+        <p class="mut">PostgreSQL: transactional DDL supported. MySQL/MariaDB/Oracle: implicit commits — checkpoint backup required, rollback limits shown honestly.</p>
+      </section>
+
+      <!-- PLACEHOLDER -->
+      <section class="screen" id="scr-other">
+        <h2 id="otherTitle">Studio</h2><p class="sub" id="otherSub"></p>
+        <div class="card"><h3>Designed in STUDIO_SPEC.md</h3>
+        <p class="mut">This preview mocks Dashboard, SQL Studio, Schema Designer and Diff/Migration in detail.
+        Every other studio is specified screen-by-screen in the spec (layout, states, keyboard, responsive)
+        and reuses the same shell, tabs, inspector and bottom panel.</p></div>
+      </section>
+
+      <!-- BOTTOM PANEL -->
+      <div class="bottom">
+        <div class="btabs"><span>Results</span><span class="on">Messages</span><span>Logs</span><span>History</span></div>
+        <div class="blog">[12:04:31] Connected to prod-main (read-only session enforced)<br>
+        [12:04:33] Query finished · 20 rows · 42 ms · audit #4821</div>
+      </div>
+    </main>
+
+    <!-- INSPECTOR -->
+    <aside class="inspector">
+      <h4>Inspector</h4>
+      <b>users</b> <span class="badge">table</span>
+      <div class="row"><span>Rows (est.)</span><b>128,430</b></div>
+      <div class="row"><span>Size</span><b>46 MB</b></div>
+      <div class="row"><span>Indexes</span><b>4</b></div>
+      <div class="row"><span>FK in / out</span><b>3 / 0</b></div>
+      <h4>Columns</h4>
+      <div class="row"><span>id <span class="badge pk">PK</span></span><b>bigint</b></div>
+      <div class="row"><span>email <span class="badge">UQ</span></span><b>varchar</b></div>
+      <div class="row"><span>phone</span><b>varchar</b></div>
+      <h4>Validation</h4>
+      <p class="mut">No issues. Draft adds <b>users.phone</b> — preview SQL before apply.</p>
+      <h4>Connection</h4>
+      <div class="row"><span>Pool</span><b>2 / 10</b></div>
+      <div class="row"><span>Reads</span><b>replica-1</b></div>
+      <div class="row"><span>Secrets</span><b>OS keychain</b></div>
+    </aside>
+  </div>
+
+  <nav class="bottomnav" id="bottomNav"></nav>
+
+  <div class="status">
+    <span class="dot"></span><span><b>prod-main</b></span><span class="ro">READ-ONLY</span>
+    <span class="hideS">PostgreSQL 16 · shop</span><span class="hideS">128,430 rows</span>
+    <span class="right hideS">Local-first · offline</span><span>v0.11.0 → Studio</span>
+  </div>
+</div></div>
+
+<script>
+const I={
+ overview:'<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+ conn:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+ project:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+ sql:'<path d="m8 6-6 6 6 6M16 6l6 6-6 6"/>',
+ schema:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 6h7a3 3 0 0 1 3 3v5M14 18H7a3 3 0 0 1-3-3V10"/>',
+ builder:'<path d="M4 6h16M4 12h10M4 18h13"/><circle cx="19" cy="12" r="2"/>',
+ migration:'<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="8" r="3"/><path d="M6 9v6M18 11c0 5-7 3-9 5"/>',
+ data:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>',
+ perf:'<path d="M4 14a8 8 0 1 1 16 0"/><path d="M12 14l4-4"/><path d="M2 20h20"/>',
+ pipeline:'<circle cx="5" cy="12" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 11l8-4M8 13l8 4"/>',
+ test:'<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7 15h10"/>',
+ backup:'<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/>',
+ activity:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'};
+const NAV=[
+ ['dashboard','overview','Overview','Dashboard: connection/database overview, recent activity, quick actions, system info.'],
+ ['other','conn','Connections','Connection manager: cards, groups, favourites, SSH/TLS, keychain secrets, pool status.'],
+ ['other','project','Projects','Git-friendly project folders: schema, migrations, queries, diagrams, pipelines, tests.'],
+ ['sql','sql','SQL Studio','Editor, tabs per connection, explain, result grid, history.'],
+ ['erd','schema','Schema Designer','Visual ERD with draft changes, validation, preview SQL before apply.'],
+ ['other','builder','Query Builder','Visual joins/conditions to SQL; SQL to visual for the supported subset.'],
+ ['diff','migration','Migration Studio','Compare, generate, validate, checkpoint, confirm, execute, verify, history.'],
+ ['other','data','Data Studio','Spreadsheet editing, import/export CSV/JSON/XLSX/SQL/Parquet, transforms.'],
+ ['other','perf','Performance','Explain plans, index advisor with evidence, slow queries, health.'],
+ ['other','pipeline','Data Engineering','Pipelines: source, mapping, transforms, validation, batch, retry.'],
+ ['other','test','Testing','Schema/constraint/FK assertions, seed generator, reports.'],
+ ['other','backup','Backup & Restore','Catalogue, verification by restore test, encryption, retention.'],
+ ['other','activity','Activity History','Unified timeline: queries, audit, migrations, backups, tests.']];
+const nav=document.getElementById('mainNav'),tabs=document.getElementById('tabs'),bnav=document.getElementById('bottomNav');
+const TABS=[['dashboard','Overview'],['sql','Query 1 · prod-main'],['erd','Schema · shop'],['diff','Diff staging→prod']];
+function icon(n){return '<svg class="ic" viewBox="0 0 24 24">'+I[n]+'</svg>'}
+NAV.forEach(([scr,ic,label,sub],i)=>{
+ const b=document.createElement('button');b.innerHTML=icon(ic)+'<span class="lbl">'+label+'</span>';
+ if(i===0)b.classList.add('on');
+ b.onclick=()=>show(scr,label,sub,b);nav.appendChild(b);
+ if(i<5){const m=document.createElement('button');m.innerHTML=icon(ic)+label.split(' ')[0];
+   if(i===0)m.classList.add('on');m.onclick=()=>show(scr,label,sub,b);bnav.appendChild(m);}
+});
+TABS.forEach(([scr,label],i)=>{
+ const t=document.createElement('div');t.className='tab'+(i===0?' on':'');t.dataset.scr=scr;
+ t.innerHTML=label+' <span class="x">×</span>';
+ t.onclick=()=>{const n=[...nav.children].find(b=>b.textContent.trim().startsWith(label.split(' ')[0]))||nav.children[0];
+   show(scr,label,'',n)};tabs.appendChild(t);
+});
+function show(scr,label,sub,btn){
+ document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+ document.getElementById('scr-'+scr).classList.add('on');
+ if(scr==='other'){document.getElementById('otherTitle').textContent=label;
+   document.getElementById('otherSub').textContent=sub;}
+ [...nav.children].forEach(b=>b.classList.toggle('on',b===btn));
+ [...tabs.children].forEach(t=>t.classList.toggle('on',t.dataset.scr===scr));
+}
+const frame=document.getElementById('frame');
+document.getElementById('widthSeg').onclick=e=>{const w=e.target.dataset.w;if(!w)return;
+ [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));
+ frame.style.width=w+'px';frame.className=w==='390'?'w390':w==='768'?'w768':'';};
+document.getElementById('themeSeg').onclick=e=>{const t=e.target.dataset.t;if(!t)return;
+ [...e.currentTarget.children].forEach(b=>b.classList.toggle('on',b===e.target));
+ document.documentElement.dataset.theme=t;};
+if(location.hash){const [scr,theme,w]=location.hash.slice(1).split(',');
+ if(theme)document.documentElement.dataset.theme=theme;
+ if(w){frame.style.width=w+'px';frame.className=w==='390'?'w390':w==='768'?'w768':'';}
+ const item=NAV.find(n=>n[0]===scr);if(item)show(scr,item[2],item[3],nav.children[NAV.indexOf(item)]);}
+</script>
+</body>
+</html>

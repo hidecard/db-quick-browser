@@ -663,7 +663,7 @@ export function UpdateBanner({ info, onDismiss }: { info: UpdateInfo; onDismiss(
   return (
     <div className="update-banner" role="status">
       <span>
-        <Icon name="upload" size={15} /> <b>DB Quick-Browser {info.latestVersion}</b> is available (you have {info.currentVersion}).
+        <Icon name="upload" size={15} /> <b>Database Engineering Studio {info.latestVersion}</b> is available (you have {info.currentVersion}).
       </span>
       <a href={info.downloadUrl || info.releaseUrl} target="_blank" rel="noreferrer">
         View release &amp; download
@@ -684,7 +684,7 @@ export function UpdateSettingsSection() {
   return (
     <div className="phase7-settings">
       <h4 className="section-h">ABOUT &amp; UPDATES</h4>
-      <p className="meta">DB Quick-Browser {version || '…'} · English interface</p>
+      <p className="meta">Database Engineering Studio {version || '…'} · English interface</p>
       <div className="toolbar">
         <button className="btn" disabled={busy} onClick={() => void (async () => {
           setBusy(true); setError('');

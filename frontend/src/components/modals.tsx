@@ -420,7 +420,7 @@ export function SettingsModal({
       <input className="search settings-search" placeholder="Search settings…"
         aria-label="Search settings" value={query}
         onChange={(e) => setQuery(e.target.value)} />
-      {show('appearance theme grid font') && <h4 className="settings-section-h">Appearance</h4>}
+      {show('appearance theme grid font') && <h3 className="settings-section-h">Appearance</h3>}
       <div className="form-grid">
         {show('theme appearance dark light') && (
         <div className="field">
@@ -429,14 +429,14 @@ export function SettingsModal({
             {(['system', 'dark', 'light'] as const).map((v) => (
               <button key={v} type="button" className={draft.theme === v ? 'segmented-btn on' : 'segmented-btn'}
                 aria-pressed={draft.theme === v} onClick={() => set({ theme: v })}>
-                {v === 'system' ? 'System' : v === 'dark' ? 'Dark' : 'Light'}
+                {v === 'system' ? 'System' : v === 'dark' ? 'Studio Dark' : 'Studio Light'}
               </button>
             ))}
           </div>
           <select id="fld-modals-4" value={draft.theme} onChange={(e) => set({ theme: e.target.value })}>
             <option value="system">System</option>
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
+            <option value="dark">Studio Dark</option>
+            <option value="light">Studio Light</option>
             <option value="dracula">Dracula</option>
             <option value="nord">Nord</option>
             <option value="solarized-dark">Solarized Dark</option>
@@ -485,7 +485,7 @@ export function SettingsModal({
         </div>
         )}
       </div>
-      {show('query editor safety delete confirm') && <h4 className="settings-section-h">Query &amp; safety</h4>}
+      {show('query editor safety delete confirm') && <h3 className="settings-section-h">Query &amp; safety</h3>}
       {show('confirm before delete safety') && (
       <label className="switch">
         <input
@@ -502,7 +502,7 @@ export function SettingsModal({
         </span>
       </label>
       )}
-      {show('monitoring long query threshold snapshot health performance') && <h4 className="settings-section-h">Monitoring</h4>}
+      {show('monitoring long query threshold snapshot health performance') && <h3 className="settings-section-h">Monitoring</h3>}
       <div className="form-grid">
         {show('long query threshold seconds warning monitoring performance') && (
         <div className="field">
@@ -528,7 +528,7 @@ export function SettingsModal({
         </div>
         )}
       </div>
-      {show('updates check automatically about') && <h4 className="settings-section-h">Updates</h4>}
+      {show('updates check automatically about') && <h3 className="settings-section-h">Updates</h3>}
       {show('check for updates automatically') && (
       <label className="switch">
         <input type="checkbox" checked={draft.checkForUpdates ?? true}
@@ -537,7 +537,7 @@ export function SettingsModal({
         <span className="meta">Asks GitHub for the latest release; never downloads or installs automatically</span>
       </label>
       )}
-      {show('editor vim keybindings') && <h4 className="settings-section-h">Editor</h4>}
+      {show('editor vim keybindings') && <h3 className="settings-section-h">Editor</h3>}
       {show('vim keybindings editor') && (
       <label className="switch">
         <input type="checkbox" checked={draft.vimMode ?? false}

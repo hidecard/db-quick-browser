@@ -58,8 +58,10 @@ jobs:
       - name: Go test
         run: go test ./...
 
-      - name: Build dbqb CLI (smoke)
-        run: go build -trimpath -buildvcs=false -ldflags="-s -w" -o /tmp/dbqb ./cmd/dbqb && /tmp/dbqb version
+      - name: Build dbes CLI + dbqb alias (smoke)
+        run: |
+          go build -trimpath -buildvcs=false -ldflags="-s -w" -o /tmp/dbes ./cmd/dbes && /tmp/dbes version
+          go build -trimpath -buildvcs=false -ldflags="-s -w" -o /tmp/dbqb ./cmd/dbqb && /tmp/dbqb version
 
   # Full live suite on the primary version of each server. The
   # compatibility matrix below runs a core subset on every other
@@ -435,12 +437,12 @@ jobs:
         run: |
           wails build -platform windows/amd64 -nsis -trimpath
           mkdir -p dist-artifacts
-          cp build/bin/db-quick-browser.exe \
-            "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_windows_amd64.exe"
+          cp build/bin/database-engineering-studio.exe \
+            "dist-artifacts/database-engineering-studio_${{ steps.version.outputs.version }}_windows_amd64.exe"
           # NSIS installer name varies by Wails version; copy it if produced.
           for f in build/bin/*installer*.exe; do
             [ -e "$f" ] && cp "$f" \
-              "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_windows_amd64_installer.exe"
+              "dist-artifacts/database-engineering-studio_${{ steps.version.outputs.version }}_windows_amd64_installer.exe"
           done
           ls -la dist-artifacts
 
@@ -450,9 +452,9 @@ jobs:
         run: |
           wails build -platform linux/amd64 -tags webkit2_41 -trimpath
           mkdir -p dist-artifacts
-          tar -czf "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_linux_amd64.tar.gz" \
-            -C build/bin db-quick-browser
-          ./scripts/package-deb.sh build/bin/db-quick-browser \
+          tar -czf "dist-artifacts/database-engineering-studio_${{ steps.version.outputs.version }}_linux_amd64.tar.gz" \
+            -C build/bin database-engineering-studio
+          ./scripts/package-deb.sh build/bin/database-engineering-studio \
             "${{ steps.version.outputs.version }}" dist-artifacts
           ls -la dist-artifacts
 
@@ -463,17 +465,16 @@ jobs:
         run: |
           wails build -platform darwin/universal -trimpath
           mkdir -p dist-artifacts
-          ./scripts/package-dmg.sh build/bin/db-quick-browser.app \
+          ./scripts/package-dmg.sh build/bin/database-engineering-studio.app \
             "${{ steps.version.outputs.version }}" dist-artifacts
-          ditto -c -k --keepParent build/bin/db-quick-browser.app \
-            "dist-artifacts/db-quick-browser_${{ steps.version.outputs.version }}_macos_app.zip"
+          ditto -c -k --keepParent build/bin/database-engineering-studio.app \
+            "dist-artifacts/database-engineering-studio_${{ steps.version.outputs.version }}_macos_app.zip"
           ls -la dist-artifacts
 
-      # dbqb CLI companion (pure Go, no Wails): one binary per OS,
-      # universal on macOS like the desktop app. Lands in
-      # dist-artifacts/, so artifacts and release assets include it
-      # without changing existing asset names.
-      - name: Build dbqb CLI
+      # dbes CLI companion (pure Go, no Wails): one binary per OS,
+      # universal on macOS like the desktop app. The deprecated dbqb
+      # alias binary ships alongside for one release cycle.
+      - name: Build dbes CLI (+ dbqb alias)
         shell: bash
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -483,13 +484,21 @@ jobs:
           case "$RUNNER_OS" in
             Windows)
               GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+                -o "dist-artifacts/dbes_${VERSION}_windows_amd64.exe" ./cmd/dbes
+              GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
                 -o "dist-artifacts/dbqb_${VERSION}_windows_amd64.exe" ./cmd/dbqb
               ;;
             Linux)
               GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
+                -o "dist-artifacts/dbes_${VERSION}_linux_amd64" ./cmd/dbes
+              GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" \
                 -o "dist-artifacts/dbqb_${VERSION}_linux_amd64" ./cmd/dbqb
               ;;
             macOS)
+              GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /tmp/dbes-amd64 ./cmd/dbes
+              GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o /tmp/dbes-arm64 ./cmd/dbes
+              lipo -create /tmp/dbes-amd64 /tmp/dbes-arm64 \
+                -output "dist-artifacts/dbes_${VERSION}_macos_universal"
               GOOS=darwin GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /tmp/dbqb-amd64 ./cmd/dbqb
               GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags="-s -w" -o /tmp/dbqb-arm64 ./cmd/dbqb
               lipo -create /tmp/dbqb-amd64 /tmp/dbqb-arm64 \
@@ -500,7 +509,7 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: db-quick-browser-${{ runner.os }}-${{ steps.version.outputs.version }}
+          name: database-engineering-studio-${{ runner.os }}-${{ steps.version.outputs.version }}
           path: dist-artifacts/*
           if-no-files-found: error
 
@@ -526,7 +535,7 @@ jobs:
         with:
           path: .
           format: spdx-json
-          output-file: dist-artifacts/db-quick-browser_${{ github.ref_name }}_sbom.spdx.json
+          output-file: dist-artifacts/database-engineering-studio_${{ github.ref_name }}_sbom.spdx.json
           upload-artifact: false
           upload-release-assets: false
 
@@ -552,7 +561,7 @@ jobs:
             | Windows | `*_windows_amd64_installer.exe` (installer) or `*_windows_amd64.exe` (portable) |
             | Linux | `*_amd64.deb` (Debian/Ubuntu) or `*_linux_amd64.tar.gz` |
             | macOS | `*_macos.dmg` (universal: Apple Silicon + Intel) or `*_macos_app.zip` |
-            | CLI (all) | `dbqb_*` — command-line companion (`dbqb help`); shares the desktop app's profiles |
+            | CLI (all) | `dbes_*` — command-line companion (`dbes help`); `dbqb_*` is the deprecated alias, kept one cycle. Shares the desktop app's profiles |
 
             Verify downloads against `SHA256SUMS`
             (`sha256sum -c SHA256SUMS`); the SPDX SBOM

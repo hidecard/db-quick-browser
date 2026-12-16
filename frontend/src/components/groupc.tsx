@@ -315,7 +315,7 @@ export function SnapshotView({
               ))}
             </details>
           ))}
-          <h4 className="section-h">MIGRATION SQL PREVIEW (B to A) — NEVER AUTO-APPLIED</h4>
+          <h3 className="section-h">MIGRATION SQL PREVIEW (B to A) — NEVER AUTO-APPLIED</h3>
           <div className="toolbar" style={{ marginBottom: 6 }}>
             <button className="btn small" onClick={() => void copyText(diff.migrationSql)
               .then((ok) => onNotice(ok ? 'Migration SQL copied' : 'Copy failed'))}>
@@ -330,7 +330,7 @@ export function SnapshotView({
 
       {migration && (
         <div aria-live="polite">
-          <h4 className="section-h">MIGRATION FILES (PREVIEW ONLY)</h4>
+          <h3 className="section-h">MIGRATION FILES (PREVIEW ONLY)</h3>
           {migration.notes.map((n, i) => <p key={i} className="hint">{n}</p>)}
           {migration.files.map((f) => (
             <div key={f.filename} style={{ marginBottom: 10 }}>
@@ -578,7 +578,7 @@ function PresetsSection(props: WorkspacePanelProps) {
         </div>
       ))}
 
-      <h4 className="section-h">BUILT-IN TEMPLATES</h4>
+      <h3 className="section-h">BUILT-IN TEMPLATES</h3>
       <div className="toolbar" style={{ flexWrap: 'wrap' }}>
         {BUILTIN_TEMPLATES.map((t) => (
           <span key={t.name} className="builtin-template">
@@ -612,7 +612,7 @@ function PresetsSection(props: WorkspacePanelProps) {
             ))}
             {rendered && (
               <>
-                <h4 className="section-h">RENDERED SQL (REVIEW BEFORE RUNNING)</h4>
+                <h3 className="section-h">RENDERED SQL (REVIEW BEFORE RUNNING)</h3>
                 <pre className="stmt-sql block codegen">{rendered}</pre>
               </>
             )}
@@ -672,7 +672,7 @@ function ParamField({
 function PlanLines({ title, lines, sql }: { title: string; lines: PlanLine[]; sql: string }) {
   return (
     <div className="plan-col">
-      <h4 className="section-h">{title}</h4>
+      <h3 className="section-h">{title}</h3>
       <code className="stmt-sql stmt-preview">{sql.replace(/\s+/g, ' ').trim().slice(0, 120)}</code>
       {lines.length === 0 && <p className="hint">No plan nodes returned.</p>}
       {lines.map((line, i) => (

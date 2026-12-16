@@ -1,4 +1,8 @@
-# DB Quick-Browser
+# Database Engineering Studio
+
+**Design. Query. Compare. Engineer.**
+
+*အရင်က DB Quick-Browser — app အတူတူ၊ data directory အတူတူ၊ safety model အတူတူပါပဲ။ CLI က အခု `dbes` ဖြစ်ပြီး `dbqb` ကို deprecated alias အဖြစ် တစ်ခု release cycle ဆက်ထားပေးပါတယ်။ Repository နာမည်ကို v1.0 အထိ မပြောင်းသေးပါ။*
 
 [![Build](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml/badge.svg)](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
@@ -15,14 +19,16 @@
 [docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages)
 ကိုကြည့်ပါ၊ source က [website/](website/) ထဲမှာပါ)*
 
-SQLite, MySQL, PostgreSQL, SQL Server နဲ့ Oracle အတွက် မြန်ပြီး default အနေနဲ့
-လုံခြုံအောင် တည်ဆောက်ထားတဲ့ **local database quick-browser** ပါ။
-Redis နဲ့ MongoDB အတွက် သီးသန့် browser တွေအပြင် Parquet/CSV/JSON
-data file တွေကို query လုပ်နိုင်တဲ့ mode လည်း ပါပါတယ်။ **Go + Wails v2**
-နဲ့ **React + TypeScript** UI (interface က English) ဖြင့် တည်ဆောက်ထားပြီး
-pure-Go `dbqb` command-line companion လည်း ပါဝင်ပါတယ်။ နေ့စဉ် အမြန်
-အသုံးပြုဖို့ ရည်ရွယ်ထားတာပါ — database ဖွင့်၊ table တွေကြည့်၊ query
-တစ်ခု run၊ ပြီးရင် ထွက်။ DBeaver clone မဟုတ်ပါဘူး။
+SQLite, MySQL, PostgreSQL, SQL Server နဲ့ Oracle အတွက် default အနေနဲ့
+လုံခြုံအောင် တည်ဆောက်ထားတဲ့ **professional database engineering desktop
+application** ပါ။ Redis နဲ့ MongoDB အတွက် သီးသန့် browser တွေအပြင်
+Parquet/CSV/JSON data file တွေကို query လုပ်နိုင်တဲ့ mode လည်း ပါပါတယ်။
+**Go + Wails v2** နဲ့ **React + TypeScript** IDE-style UI (interface က
+English — menu bar၊ studio ၁၃ ခုပါ sidebar၊ workspace tab တွေ၊ inspector၊
+bottom panel၊ dashboard) ဖြင့် တည်ဆောက်ထားပြီး pure-Go `dbes`
+command-line companion (`dbqb` alias ကို တစ်ခု cycle ဆက်ထား) လည်း
+ပါဝင်ပါတယ်။ Local-first ဖြစ်ပြီး offline သုံးနိုင်ပါတယ်။ Read-only
+profile တွေကို database session level မှာ lock ထားပါတယ်။
 
 > **အခြေအနေ: v0.11.0 ထုတ်ပြီးပါပြီ။** Group C မှာ **declarative plugin
 > system** (exporter template များ၊ faker locale များ၊ theme

@@ -227,7 +227,7 @@ func dumpTableData(ctx context.Context, db *sql.DB, d drivers.Dialect, detail mo
 }
 
 func dumpHeader(dialectName string) string {
-	return fmt.Sprintf("-- DB Quick-Browser backup (%s) generated %s\n",
+	return fmt.Sprintf("-- Database Engineering Studio backup (%s) generated %s\n",
 		dialectName, time.Now().UTC().Format(time.RFC3339))
 }
 

@@ -506,7 +506,7 @@ export function ErdView({
         <div className="erd-wrap">
           <svg
             ref={svgRef}
-            className="erd-svg" role="img" aria-label={`ERD graph with ${layout.nodes.length} tables`}
+            className="erd-svg" role="group" aria-label={`ERD graph with ${layout.nodes.length} tables`}
             onPointerDown={(e) => {
               pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
               (e.currentTarget as SVGSVGElement).setPointerCapture(e.pointerId);
@@ -573,10 +573,11 @@ export function ErdView({
                   key={n.name}
                   className={`erd-node${q && matches(n.name) ? ' hit' : ''}${q && !matches(n.name) ? ' dim' : ''}`}
                   transform={`translate(${n.x},${n.y})`}
-                  role="button" tabIndex={0} aria-label={`Open table ${n.name}`}
+                  role="button" tabIndex={0}
                   onClick={() => { if (!dragRef.current?.moved) onOpenTable(n.name); }}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenTable(n.name); } }}
                 >
+                  <title>{`Open table ${n.name}`}</title>
                   <rect width={NODE_W} height={n.h} rx={8} className="erd-node-box" />
                   <rect width={NODE_W} height={HEAD_H} rx={8} className="erd-node-head" />
                   <text x={10} y={20} className="erd-node-title">

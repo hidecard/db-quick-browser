@@ -713,7 +713,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           )}
           {explainState.result && explainState.suggestions.length > 0 && (
             <div style={{ marginTop: 10 }}>
-              <h4 className="section-h">INDEX ADVISOR</h4>
+              <h3 className="section-h">INDEX ADVISOR</h3>
               {explainState.suggestions.map((suggestion) => (
                 <Suspense key={suggestion.indexName} fallback={null}><SuggestionCard suggestion={suggestion}
                   sessionId={explainState.sessionId} readOnly={explainState.readOnly}

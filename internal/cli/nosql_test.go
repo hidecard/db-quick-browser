@@ -133,7 +133,7 @@ func TestNoSQLCLIGuardsAndHelp(t *testing.T) {
 	// Help text covers both commands.
 	for _, cmd := range []string{"redis", "mongo"} {
 		code, out, _ := f.run(t, "help", cmd)
-		if code != 0 || !strings.Contains(out, "dbqb "+cmd) ||
+		if code != 0 || !strings.Contains(out, "dbes "+cmd) ||
 			!strings.Contains(out, "read-only") {
 			t.Errorf("help %s code=%d out=%s", cmd, code, out)
 		}

@@ -1,4 +1,4 @@
-# DB Quick-Browser documentation
+# Database Engineering Studio documentation
 
 | Document | Language |
 |---|---|
@@ -12,7 +12,9 @@
 | [Packaging](PACKAGING.md) | English (package-manager manifests + owner steps) |
 | [Real-machine checklist](REAL_MACHINE_CHECKLIST.md) | English + Myanmar summary (manual release verification) |
 | [SPEC](../SPEC.md) | English (design spec) |
+| [STUDIO_SPEC](STUDIO_SPEC.md) | English (Database Engineering Studio spec, approved 2026-12-16) |
 | [TODO](../TODO.md) | English (roadmap/checklist) |
 
 Screenshots and demo GIFs in [images/](images/) come from the
-interactive UI preview (`ui-preview.html`) with sample data.
+interactive UI preview (`ui-preview.html`, v0.11.0) with sample data.
+The current studio shell reference is `studio-preview.html` at the repo root.

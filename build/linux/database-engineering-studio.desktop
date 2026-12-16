@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Database Engineering Studio
+Comment=Design. Query. Compare. Engineer. — local database engineering for SQLite, MySQL, PostgreSQL, SQL Server and Oracle
+Exec=database-engineering-studio
+Icon=database-engineering-studio
+Terminal=false
+Categories=Development;Database;
+StartupWMClass=database-engineering-studio

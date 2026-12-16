@@ -1,7 +1,8 @@
-// Command dbqb is the CLI companion to DB Quick-Browser. It shares
-// the desktop app's profiles (app.db), secrets store and safety
-// guards; see internal/cli for the implementation. Pure Go — no
-// Wails import, so it builds and runs headless.
+// Command dbqb is the deprecated alias of dbes, the CLI companion to
+// Database Engineering Studio (formerly DB Quick-Browser). It is kept
+// for one release cycle so existing scripts keep working; new use
+// should call dbes. Both share the desktop app's profiles (app.db),
+// secrets store and safety guards; see internal/cli.
 package main
 
 import (
@@ -11,5 +12,5 @@ import (
 )
 
 func main() {
-	os.Exit(cli.Run(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(cli.RunAs("dbqb", os.Args[1:], os.Stdout, os.Stderr))
 }
