@@ -1538,3 +1538,15 @@ code, pre, .stmt-sql, .history-row code { font-family: var(--mono); }
   padding: 9px 11px; font-size: 13.5px; font-family: ui-monospace, Consolas, monospace;
   resize: vertical; }
 .field textarea:focus { outline: none; box-shadow: var(--focus-ring); border-color: var(--accent); }
+
+/* Studio Phases 9+10 status badges + fieldsets (theme tokens only). */
+.badge.status-ok, .badge.status-pass { background: var(--ok-bg); color: var(--ok-text); }
+.badge.status-failed, .badge.status-fail { background: var(--danger-bg, var(--warn-bg)); color: var(--danger-soft, var(--warn-text)); }
+.badge.status-partial, .badge.status-error, .badge.status-cancelled { background: var(--warn-bg); color: var(--warn-text); }
+.badge.status-skip, .badge.status-skipped, .badge.status-running { background: var(--hover); color: var(--muted-2); }
+fieldset.field { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+fieldset.field legend { font-size: 12.5px; color: var(--muted-2); padding: 0 4px; }
+fieldset.field label { display: block; font-size: 12.5px; color: var(--muted-2); margin: 8px 0 5px; }
+fieldset.field input, fieldset.field select { width: 100%; box-sizing: border-box; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 9px 11px; font-size: 14px; }
+label.field { display: flex; align-items: center; gap: 8px; }
+label.field input[type="checkbox"] { width: auto; flex: none; margin: 0; }

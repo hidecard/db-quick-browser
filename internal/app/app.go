@@ -18,6 +18,7 @@ import (
 	"dbquickbrowser/internal/crossdb"
 	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/model"
+	"dbquickbrowser/internal/pipeline"
 	"dbquickbrowser/internal/query"
 	"dbquickbrowser/internal/recovery"
 	"dbquickbrowser/internal/routing"
@@ -74,6 +75,11 @@ type App struct {
 	// profile (so a failing size query is not retried every tick).
 	snapMu       sync.Mutex
 	snapAttempts map[int64]time.Time
+
+	// Studio Phase 9: pause/cancel controls for running pipelines,
+	// keyed by job id. Pause takes effect between batches.
+	pipeMu       sync.Mutex
+	pipeControls map[string]*pipeline.Control
 }
 
 // New creates the app and opens app.db in the OS config directory.

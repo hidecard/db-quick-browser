@@ -28,6 +28,7 @@ import (
 	"dbquickbrowser/internal/model"
 	"dbquickbrowser/internal/phase9"
 	"dbquickbrowser/internal/query"
+	"dbquickbrowser/internal/teststudio"
 )
 
 // stripJSONFlag removes --json from args (for delegating commands)
@@ -951,6 +952,8 @@ func (e *env) cmdTest(args []string) int {
 	cf := e.newFlags("test run")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	file := cf.fs.String("file", "", "JSON test file ({tests:[{name,sql,expect}]})")
+	suiteFile := cf.fs.String("suite", "", "Testing Studio suite JSON (project tests/*.json)")
+	reportFile := cf.fs.String("report", "", "write the suite report to this file (.html or .json)")
 	table := cf.fs.String("table", "", "run basic data-quality checks on this table")
 	jsonOut := cf.fs.Bool("json", false, "JSON output")
 	pos, err := e.parse(cf, usage, args[1:])
@@ -963,8 +966,14 @@ func (e *env) cmdTest(args []string) int {
 	if err := requireProfileFlag(*profileRef, usage); err != nil {
 		return e.fail(err)
 	}
-	if (*file == "") == (*table == "") {
-		return e.fail(usageErr("give exactly one of --file tests.json or --table T\n%s", usage))
+	modes := 0
+	for _, v := range []string{*file, *suiteFile, *table} {
+		if v != "" {
+			modes++
+		}
+	}
+	if modes != 1 {
+		return e.fail(usageErr("give exactly one of --suite suite.json, --file tests.json or --table T\n%s", usage))
 	}
 	c, err := e.connectProfileRef(*profileRef)
 	if err != nil {
@@ -974,6 +983,9 @@ func (e *env) cmdTest(args []string) int {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
+	if *suiteFile != "" {
+		return e.runSuiteFile(ctx, c, *suiteFile, *reportFile, *jsonOut)
+	}
 	var results []cliTestResult
 	if *table != "" {
 		results, err = e.runQualityTests(ctx, c, *table)
@@ -1168,4 +1180,48 @@ func (e *env) runQualityTests(ctx context.Context, c *conn, table string) ([]cli
 		Detail: fmt.Sprintf("%d duplicate group(s)", dupes),
 	})
 	return results, nil
+}
+
+// runSuiteFile runs a Testing Studio suite (project tests/*.json)
+// read-only for CI: exit 1 when any test fails or errors, 0 when
+// all enabled tests pass. --report writes HTML/JSON by extension.
+func (e *env) runSuiteFile(ctx context.Context, c *conn, path, reportPath string, jsonOut bool) int {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return e.fail(err)
+	}
+	suite, err := teststudio.ParseJSON(string(data))
+	if err != nil {
+		return e.fail(usageErr("%s", errText(err)))
+	}
+	report := teststudio.RunSuite(ctx, suite, c.db, c.dialect, c.profile.Name)
+	if reportPath != "" {
+		var text string
+		if strings.HasSuffix(strings.ToLower(reportPath), ".html") {
+			text = teststudio.ReportHTML(report)
+		} else {
+			text, err = teststudio.ReportJSON(report)
+			if err != nil {
+				return e.fail(err)
+			}
+		}
+		if err := os.WriteFile(reportPath, []byte(text), 0o640); err != nil {
+			return e.fail(err)
+		}
+	}
+	if jsonOut {
+		if err := writeJSON(e.stdout, report); err != nil {
+			return e.fail(err)
+		}
+	} else {
+		for _, r := range report.Results {
+			fmt.Fprintf(e.stdout, "%s %s — %s\n", strings.ToUpper(r.Status), r.Name, r.Detail)
+		}
+		fmt.Fprintf(e.stdout, "%d passed, %d failed, %d skipped, %d errors\n",
+			report.Passed, report.Failed, report.Skipped, report.Errors)
+	}
+	if report.Failed > 0 || report.Errors > 0 {
+		return exitError
+	}
+	return exitOK
 }

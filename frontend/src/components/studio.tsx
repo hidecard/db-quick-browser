@@ -1,6 +1,6 @@
 // Database Engineering Studio shell components (Phase 1, docs/STUDIO_SPEC.md
 // §2-§4.1): 13-item studio sidebar, menu bar, workspace tabs, inspector,
-// bottom panel, dashboard and honest hub/placeholder screens. These frame
+// bottom panel and dashboard. These frame
 // the existing views — no engine feature is reimplemented here.
 import { useEffect, useRef, useState } from 'react';
 import { Icon, DriverIcon, type IconName } from './Icon';
@@ -731,38 +731,6 @@ export function Dashboard(p: DashboardProps) {
           </article>
         </div>
       )}
-    </section>
-  );
-}
-
-// --- Hub / placeholder screens --------------------------------------------------
-
-export interface HubTool {
-  icon: IconName; label: string; desc: string;
-  action?: () => void; disabled?: boolean; reason?: string;
-}
-
-export function HubScreen({ title, phaseNote, tools }: {
-  title: string; phaseNote: string; tools: HubTool[];
-}) {
-  return (
-    <section className="tools-view" aria-label={title}>
-      <div className="home-head">
-        <div>
-          <h2>{title}</h2>
-          <p className="hint">{phaseNote}</p>
-        </div>
-      </div>
-      <div className="conn-cards">
-        {tools.map((t) => (
-          <button key={t.label} type="button" className="tool-card" disabled={t.disabled}
-            title={t.disabled && t.reason ? t.reason : undefined} onClick={t.action}>
-            <Icon name={t.icon} size={20} />
-            <span className="tool-card-name">{t.label}</span>
-            <span className="hint">{t.desc}{t.disabled && t.reason ? ` (${t.reason})` : ''}</span>
-          </button>
-        ))}
-      </div>
     </section>
   );
 }

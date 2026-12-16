@@ -281,3 +281,34 @@ func TestStudio13HelpAndAlias(t *testing.T) {
 		t.Fatalf("unknown command code=%d, want 2", code)
 	}
 }
+
+func TestStudio10TestRunSuiteFile(t *testing.T) {
+	f := setup(t)
+	suite := filepath.Join(t.TempDir(), "suite.json")
+	body := `{"name":"ci suite","tests":[
+		{"name":"users schema","kind":"schema","enabled":true,"table":"users","columns":["id","name"]},
+		{"name":"has users","kind":"sql","enabled":true,"sql":"SELECT COUNT(*) > 0 FROM users","expect":"truthy"},
+		{"name":"evil","kind":"sql","enabled":true,"sql":"DELETE FROM users"}
+	]}`
+	if err := os.WriteFile(suite, []byte(body), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	report := filepath.Join(t.TempDir(), "report.html")
+	code, out, _ := f.run(t, "test", "run", "--profile", "shop", "--suite", suite, "--report", report)
+	if code != 1 || !strings.Contains(out, "2 passed") || !strings.Contains(out, "1 errors") {
+		t.Fatalf("suite run code=%d out=%s", code, out)
+	}
+	data, err := os.ReadFile(report)
+	if err != nil || !strings.Contains(string(data), "ci suite") {
+		t.Fatalf("report file err=%v", err)
+	}
+	// Passing suite exits 0 with JSON report shape.
+	good := filepath.Join(t.TempDir(), "good.json")
+	if err := os.WriteFile(good, []byte(`{"name":"good","tests":[{"name":"ok","kind":"sql","enabled":true,"sql":"SELECT 1","expect":"truthy"}]}`), 0o640); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ = f.run(t, "test", "run", "--profile", "shop", "--suite", good, "--json")
+	if code != 0 || !strings.Contains(out, `"passed": 1`) {
+		t.Fatalf("good suite code=%d out=%s", code, out)
+	}
+}

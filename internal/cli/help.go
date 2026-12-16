@@ -278,8 +278,13 @@ Examples:
   BACKUP_PASSPHRASE=... dbqb backup create --profile shop --out backups/shop.db.gz.enc --compress --passphrase-env BACKUP_PASSPHRASE
   BACKUP_PASSPHRASE=... dbqb backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
 `,
-	"test": `Usage: dbqb test run --profile <id|name> --file tests.json [--json]
+	"test": `Usage: dbqb test run --profile <id|name> --suite tests/suite.json [--report report.html] [--json]
+       dbqb test run --profile <id|name> --file tests.json [--json]
        dbqb test run --profile <id|name> --table T [--json]
+
+--suite runs a Testing Studio suite (schema/constraint/duplicate/
+null/integrity checks, read-only SQL assertions, migration tests on
+scratch SQLite) for CI. --report writes an HTML or JSON report.
 
 Basic CI tests, always read-only. --file is JSON:
   {"tests":[{"name":"users exist","sql":"SELECT COUNT(*) FROM users",

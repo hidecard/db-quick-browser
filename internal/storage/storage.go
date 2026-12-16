@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 15
+const schemaVersion = 16
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -474,6 +474,42 @@ func (s *Store) migrate() error {
 			last_status TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL
 		)`,
+		// v16: Studio Phases 9+10 — pipeline definitions/run history
+		// and test suites/reports. JSON definitions reference
+		// connections by id/name only; batch payloads hold a failed
+		// batch's converted rows for explicit retry only.
+		`CREATE TABLE IF NOT EXISTS pipelines (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			definition_json TEXT NOT NULL DEFAULT '{}',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS pipeline_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			pipeline_id INTEGER NOT NULL DEFAULT 0,
+			pipeline_name TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT '',
+			run_json TEXT NOT NULL DEFAULT '{}',
+			payloads_json TEXT NOT NULL DEFAULT '[]',
+			started_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_pipeline_runs_pipeline ON pipeline_runs(pipeline_id, id DESC)`,
+		`CREATE TABLE IF NOT EXISTS test_suites (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			definition_json TEXT NOT NULL DEFAULT '{}',
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS test_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			suite_id INTEGER NOT NULL DEFAULT 0,
+			suite_name TEXT NOT NULL DEFAULT '',
+			report_json TEXT NOT NULL DEFAULT '{}',
+			started_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_test_runs_suite ON test_runs(suite_id, id DESC)`,
 		// v15: Studio Phase 12 — recent project folders (path + name
 		// only; project contents live in the folder, secrets nowhere).
 		`CREATE TABLE IF NOT EXISTS recent_projects (

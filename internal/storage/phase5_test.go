@@ -56,8 +56,8 @@ func TestSSHProfileRoundTripAndMigrationV5(t *testing.T) {
 		`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != "15" {
-		t.Fatalf("schema_version = %q, want 15", version)
+	if version != "16" {
+		t.Fatalf("schema_version = %q, want 16", version)
 	}
 	profiles, err := store.ListProfiles()
 	if err != nil || len(profiles) != 1 || profiles[0].SSHEnabled {

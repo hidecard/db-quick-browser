@@ -421,6 +421,23 @@ export interface ProjectInfo { path:string; config:ProjectConfig; files:ProjectF
 export interface RecentProject { path:string; name:string; lastOpenedAt:string; exists:boolean }
 export interface ProjectExportResult { path:string; files:string[]; snapshots:number; migrations:number; queries:number; diagrams:number; note:string }
 
+// Studio Phases 9+10: Data Engineering pipelines + Testing Studio.
+export interface PipelineEndpoint { kind:string; profileId?:number; profile?:string; table?:string; filePath?:string; fileFormat?:string }
+export interface PipelineMapping { source:string; target:string; transform?:string; type?:string }
+export interface ValidationRule { column:string; kind:string; param?:string }
+export interface PipelineCleaning { trim:boolean; collapseSpace:boolean; nullFill?:string; dedupe:boolean; dedupeColumns?:string[] }
+export interface Pipeline { id?:number; name:string; description?:string; source:PipelineEndpoint; target:PipelineEndpoint; mappings:PipelineMapping[]; validations?:ValidationRule[]; cleaning:PipelineCleaning; batchSize:number; onValidationError:string; createdAt?:string; updatedAt?:string }
+export interface PipelineRowError { row:number; column?:string; message:string }
+export interface TypeMappingRow { sourceColumn:string; sourceType:string; targetColumn:string; targetType:string; note?:string }
+export interface PipelinePreview { sourceColumns:string[]; targetColumns:string[]; rows:string[][]; scanned:number; valid:number; invalid:number; duplicates:number; errors:PipelineRowError[]; typeMapping:TypeMappingRow[]; insertSql:string; note?:string }
+export interface PipelineBatch { index:number; status:string; rows:number; inserted:number; error?:string; errors?:PipelineRowError[]; startedAt?:string; finishedAt?:string }
+export interface PipelineRun { id?:number; pipelineId:number; pipeline:string; status:string; scanned:number; inserted:number; skipped:number; duplicates:number; error?:string; batches:PipelineBatch[]; startedAt:string; finishedAt?:string; durationMs:number }
+export interface TestCase { id?:string; name:string; kind:string; enabled:boolean; table?:string; columns?:string[]; sql?:string; downSql?:string; expect?:string; minRows?:number; maxRows?:number }
+export interface SeedProfile { name:string; table:string; count:number; seed:number }
+export interface TestSuite { id?:number; name:string; description?:string; profileId?:number; profile?:string; tests:TestCase[]; seeds?:SeedProfile[]; createdAt?:string; updatedAt?:string }
+export interface TestCaseResult { name:string; kind:string; status:string; detail:string; durationMs:number }
+export interface TestReport { id?:number; suiteId:number; suite:string; profile?:string; passed:number; failed:number; skipped:number; errors:number; results:TestCaseResult[]; startedAt:string; finishedAt?:string; durationMs:number }
+
 
 export interface IndexSuggestion { table:string; columns:string[]; indexName:string; reason:string; benefit:string; sql:string; existing:boolean; scanRows:number; planWarning:boolean }
 export interface IndexUsage { name:string; unique:boolean; columns:string[]; scans:number; hasScans:boolean; unused:boolean; duplicate:boolean; note:string }
@@ -744,6 +761,29 @@ export interface Api {
   ForgetRecentProject(path:string):Promise<void>;
   ProjectGitStatus(dir:string):Promise<ProjectGitStatus>;
   ExportProjectArtifacts(dir:string,sessionId:string):Promise<ProjectExportResult>;
+
+  // Studio Phases 9+10 Data Engineering + Testing
+  ListPipelines():Promise<Pipeline[]>;
+  SavePipeline(p:Pipeline):Promise<Pipeline>;
+  DeletePipeline(id:number):Promise<void>;
+  ListPipelineRuns(pipelineId:number):Promise<PipelineRun[]>;
+  PreviewPipeline(p:Pipeline,sourceSessionId:string,targetSessionId:string):Promise<PipelinePreview>;
+  RunPipeline(jobId:string,p:Pipeline,sourceSessionId:string,targetSessionId:string,confirm:boolean):Promise<PipelineRun>;
+  PausePipeline(jobId:string,paused:boolean):Promise<void>;
+  RetryPipelineBatch(runId:number,batchIndex:number,targetSessionId:string,confirm:boolean):Promise<PipelineRun>;
+  ExportPipelineToProject(projectDir:string,p:Pipeline):Promise<string>;
+  ImportPipelineFromProject(path:string):Promise<Pipeline>;
+  PickPipelineFile():Promise<string>;
+  ListTestSuites():Promise<TestSuite[]>;
+  SaveTestSuite(suite:TestSuite):Promise<TestSuite>;
+  DeleteTestSuite(id:number):Promise<void>;
+  ListTestReports(suiteId:number):Promise<TestReport[]>;
+  RunTestSuite(sessionId:string,suite:TestSuite):Promise<TestReport>;
+  ExportTestReport(report:TestReport,format:string):Promise<string>;
+  ExportTestSuiteToProject(projectDir:string,suite:TestSuite):Promise<string>;
+  ImportTestSuiteFromProject(path:string):Promise<TestSuite>;
+  PreviewSeed(sessionId:string,seed:SeedProfile):Promise<FakePreview>;
+  InsertSeed(sessionId:string,seed:SeedProfile,confirm:boolean):Promise<FakeResult>;
 
 
   ListUsersGrants(sessionId:string):Promise<UsersGrantsResult>;
@@ -2040,6 +2080,84 @@ let mockBackupJobs: BackupJob[] = [
     nextRunAt:'2026-12-18T02:00:00Z', createdAt:'2026-12-10T09:00:00Z' },
 ];
 
+
+
+// Studio Phases 9+10 mock pipelines/suites (sample data, browser preview only).
+let mockPipelineSeq = 3;
+let mockPipelines: Pipeline[] = [
+  { id:1, name:'lessons-csv-import', description:'Import lesson rows from CSV with cleaning',
+    source:{ kind:'file', filePath:'~/Downloads/lessons.csv', fileFormat:'csv' },
+    target:{ kind:'table', table:'lessons', profile:'atuthin-local', profileId:1 },
+    mappings:[
+      { source:'id', target:'id', type:'int' },
+      { source:'title', target:'title', transform:'trim | collapse-space' },
+      { source:'course_id', target:'course_id', type:'int' },
+    ],
+    validations:[
+      { column:'title', kind:'required' },
+      { column:'id', kind:'unique' },
+    ],
+    cleaning:{ trim:true, collapseSpace:true, dedupe:true, dedupeColumns:['id'] },
+    batchSize:500, onValidationError:'skip',
+    createdAt:'2026-12-15T09:00:00Z', updatedAt:'2026-12-16T18:00:00Z' },
+  { id:2, name:'users-to-reporting', description:'Copy users into the reporting table',
+    source:{ kind:'table', table:'users', profile:'atuthin-local', profileId:1 },
+    target:{ kind:'table', table:'users_reporting', profile:'atuthin-local', profileId:1 },
+    mappings:[
+      { source:'id', target:'id', type:'int' },
+      { source:'name', target:'name', transform:'trim | title' },
+      { source:'email', target:'email', transform:'trim | lower' },
+    ],
+    validations:[{ column:'email', kind:'regex', param:'^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$' }],
+    cleaning:{ trim:true, collapseSpace:false, dedupe:true, dedupeColumns:['email'] },
+    batchSize:200, onValidationError:'skip',
+    createdAt:'2026-12-14T09:00:00Z', updatedAt:'2026-12-16T17:00:00Z' },
+];
+let mockPipelineRuns: PipelineRun[] = [
+  { id:2, pipelineId:1, pipeline:'lessons-csv-import', status:'ok', scanned:1204, inserted:1198,
+    skipped:6, duplicates:2, batches:[
+      { index:0, status:'ok', rows:500, inserted:500 },
+      { index:1, status:'ok', rows:500, inserted:500 },
+      { index:2, status:'ok', rows:198, inserted:198 },
+    ], startedAt:'2026-12-16T18:02:00Z', finishedAt:'2026-12-16T18:02:03Z', durationMs:3100 },
+  { id:1, pipelineId:2, pipeline:'users-to-reporting', status:'partial', scanned:1284, inserted:400,
+    skipped:3, duplicates:1, error:'Batch 3 failed and rolled back: UNIQUE constraint failed: users_reporting.email. Retry is explicit — use Retry failed batch.',
+    batches:[
+      { index:0, status:'ok', rows:200, inserted:200 },
+      { index:1, status:'ok', rows:200, inserted:200 },
+      { index:2, status:'failed', rows:200, inserted:0, error:'UNIQUE constraint failed: users_reporting.email' },
+    ], startedAt:'2026-12-16T17:05:00Z', finishedAt:'2026-12-16T17:05:02Z', durationMs:2100 },
+];
+let mockSuiteSeq = 2;
+let mockSuites: TestSuite[] = [
+  { id:1, name:'atuthin-data-quality', description:'Core schema and integrity checks',
+    profile:'atuthin-local', profileId:1,
+    tests:[
+      { name:'lessons schema', kind:'schema', enabled:true, table:'lessons', columns:['id:INT','title','course_id'] },
+      { name:'lessons course FK', kind:'constraint', enabled:true, table:'lessons' },
+      { name:'duplicate lesson ids', kind:'duplicates', enabled:true, table:'lessons', columns:['id'] },
+      { name:'lesson titles not null', kind:'nulls', enabled:true, table:'lessons', columns:['title'] },
+      { name:'users integrity', kind:'integrity', enabled:true, table:'users', minRows:1 },
+      { name:'courses exist', kind:'sql', enabled:true, sql:'SELECT COUNT(*) > 0 FROM courses', expect:'truthy' },
+      { name:'add index migration', kind:'migration', enabled:true,
+        sql:'CREATE TABLE scratch_check (id INTEGER PRIMARY KEY);', downSql:'DROP TABLE scratch_check;' },
+    ],
+    seeds:[{ name:'sample users', table:'users', count:20, seed:42 }],
+    createdAt:'2026-12-15T09:00:00Z', updatedAt:'2026-12-16T18:00:00Z' },
+];
+let mockReports: TestReport[] = [
+  { id:1, suiteId:1, suite:'atuthin-data-quality', profile:'atuthin-local',
+    passed:6, failed:1, skipped:0, errors:0,
+    results:[
+      { name:'lessons schema', kind:'schema', status:'pass', detail:'Table lessons exists with 8 column(s), primary key present', durationMs:4 },
+      { name:'lessons course FK', kind:'constraint', status:'fail', detail:'3 orphan row(s) in course_id -> courses.id', durationMs:18 },
+      { name:'duplicate lesson ids', kind:'duplicates', status:'pass', detail:'No duplicates on (id)', durationMs:12 },
+      { name:'lesson titles not null', kind:'nulls', status:'pass', detail:'No NULLs in title', durationMs:9 },
+      { name:'users integrity', kind:'integrity', status:'pass', detail:'Table users holds 1284 row(s); integrity checks pass', durationMs:15 },
+      { name:'courses exist', kind:'sql', status:'pass', detail:'Assertion is truthy (1)', durationMs:2 },
+      { name:'add index migration', kind:'migration', status:'pass', detail:'Up applied on scratch SQLite (0 table(s) before, 1 after); down reversed it cleanly', durationMs:3 },
+    ], startedAt:'2026-12-16T18:10:00Z', finishedAt:'2026-12-16T18:10:01Z', durationMs:63 },
+];
 
 // Studio Phase 12 mock project (sample data, browser preview only).
 const mockProject: ProjectInfo = {
@@ -3849,6 +3967,135 @@ const mockApi: Api = {
         'database/migrations/202612150001_add_lessons.down.sql',
         'queries/top-courses.sql','diagrams/atuthin-erd.json'],
       note:'Schema metadata, migration SQL, saved queries and diagram layouts only — no row data, no secrets. (mock sample data)' };
+  },
+
+  // Studio Phases 9+10 mocks (sample data)
+  async ListPipelines(){ return mockPipelines.map(p=>({ ...p })); },
+  async SavePipeline(p){
+    if (!p.name.trim()) throw new Error('invalid_pipeline: Pipeline name is required');
+    if (!p.mappings.length) throw new Error('invalid_pipeline: Add at least one column mapping');
+    const now = new Date().toISOString();
+    if (p.id) {
+      const saved = { ...p, updatedAt: now };
+      mockPipelines = mockPipelines.map(x=>x.id===p.id ? saved : x);
+      return saved;
+    }
+    const saved = { ...p, id: mockPipelineSeq++, createdAt: now, updatedAt: now };
+    mockPipelines = [saved, ...mockPipelines];
+    return saved;
+  },
+  async DeletePipeline(id){ mockPipelines = mockPipelines.filter(p=>p.id!==id); },
+  async ListPipelineRuns(pipelineId){
+    return mockPipelineRuns.filter(r=>!pipelineId || r.pipelineId===pipelineId).map(r=>({ ...r }));
+  },
+  async PreviewPipeline(p){
+    const cols = p.mappings.map(m=>m.target);
+    const sample: Record<string,string> = { id:'101', title:'Python loops in depth', course_id:'12',
+      name:'Aung Khant', email:'aung@example.com' };
+    const rows = [0,1,2].map(i=>cols.map(c=> c==='id' ? String(101+i) : (sample[c] ?? 'value')));
+    return { sourceColumns: p.mappings.map(m=>m.source), targetColumns: cols, rows,
+      scanned: 1204, valid: 1198, invalid: 4, duplicates: 2,
+      errors:[{ row: 57, column: cols[1] ?? cols[0], message: (cols[1] ?? cols[0]) + ' is required but empty' }],
+      typeMapping: p.mappings.map(m=>({ sourceColumn:m.source,
+        sourceType: m.type==='int' ? 'INTEGER' : 'TEXT', targetColumn:m.target,
+        targetType: m.type || 'text', note:'' })),
+      insertSql: p.target.kind==='file'
+        ? 'Write ' + (p.target.fileFormat || 'csv').toUpperCase() + ' file: ' + (p.target.filePath || '')
+        : 'INSERT INTO "' + (p.target.table || 'target') + '" (' + cols.map(c=>'"'+c+'"').join(', ') +
+          ') VALUES (' + cols.map(()=>'?').join(', ') + ')  -- one per row, batched in a transaction',
+      note:'Mock sample data — the desktop app previews the real source.' };
+  },
+  async RunPipeline(_jobId, p, _src, _tgt, confirm){
+    if (!confirm) throw new Error('confirm_required: Preview the pipeline and confirm before running');
+    const preview = await mockApi.PreviewPipeline(p, '', '');
+    const run: PipelineRun = { id: mockPipelineRuns.length + 3, pipelineId: p.id ?? 0,
+      pipeline: p.name, status:'ok', scanned: preview.scanned, inserted: preview.valid,
+      skipped: preview.invalid + preview.duplicates, duplicates: preview.duplicates,
+      batches:[{ index:0, status:'ok', rows: preview.valid, inserted: preview.valid }],
+      startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), durationMs: 1200 };
+    mockPipelineRuns = [run, ...mockPipelineRuns];
+    return run;
+  },
+  async PausePipeline(_jobId, _paused){},
+  async RetryPipelineBatch(runId, batchIndex, _tgt, confirm){
+    if (!confirm) throw new Error('confirm_required: Confirm the explicit retry of the failed batch');
+    const run = mockPipelineRuns.find(r=>r.id===runId);
+    if (!run) throw new Error('pipeline_run_not_found: Pipeline run no longer exists');
+    const batch = run.batches[batchIndex];
+    if (batch) { run.inserted += batch.rows; batch.inserted = batch.rows; batch.status = 'ok'; batch.error = ''; }
+    if (!run.batches.some(b=>b.status==='failed')) { run.status = 'ok'; run.error = ''; }
+    return { ...run };
+  },
+  async ExportPipelineToProject(projectDir, p){
+    return projectDir.replace(/\/$/,'') + '/pipelines/' + p.name.toLowerCase().replace(/[^a-z0-9]+/g,'-') + '.json';
+  },
+  async ImportPipelineFromProject(path){
+    const name = (path.split('/').pop() || 'imported-pipeline').replace(/\.json$/,'');
+    return mockApi.SavePipeline({ name, source:{ kind:'file', filePath:'~/Downloads/data.csv' },
+      target:{ kind:'table', table:'lessons' },
+      mappings:[{ source:'id', target:'id', type:'int' }],
+      cleaning:{ trim:true, collapseSpace:false, dedupe:false }, batchSize:500, onValidationError:'skip' });
+  },
+  async PickPipelineFile(){ return '~/Downloads/lessons.csv'; },
+  async ListTestSuites(){ return mockSuites.map(s=>({ ...s })); },
+  async SaveTestSuite(suite){
+    if (!suite.name.trim()) throw new Error('invalid_suite: Test suite name is required');
+    const now = new Date().toISOString();
+    if (suite.id) {
+      const saved = { ...suite, updatedAt: now };
+      mockSuites = mockSuites.map(x=>x.id===suite.id ? saved : x);
+      return saved;
+    }
+    const saved = { ...suite, id: mockSuiteSeq++, createdAt: now, updatedAt: now };
+    mockSuites = [saved, ...mockSuites];
+    return saved;
+  },
+  async DeleteTestSuite(id){ mockSuites = mockSuites.filter(s=>s.id!==id); },
+  async ListTestReports(suiteId){
+    return mockReports.filter(r=>!suiteId || r.suiteId===suiteId).map(r=>({ ...r }));
+  },
+  async RunTestSuite(_sessionId, suite){
+    const results = suite.tests.map(t=> !t.enabled
+      ? { name:t.name, kind:t.kind, status:'skip', detail:'Disabled', durationMs:0 }
+      : t.kind==='sql' && !/^\s*select\b/i.test(t.sql || '')
+        ? { name:t.name, kind:t.kind, status:'error', detail:'SQL assertions run read-only — refused and not executed', durationMs:1 }
+        : { name:t.name, kind:t.kind, status:'pass', detail:'Check passed (mock sample data)', durationMs:5 });
+    const report: TestReport = { id: mockReports.length + 2, suiteId: suite.id ?? 0,
+      suite: suite.name, profile:'atuthin-local',
+      passed: results.filter(r=>r.status==='pass').length,
+      failed: results.filter(r=>r.status==='fail').length,
+      skipped: results.filter(r=>r.status==='skip').length,
+      errors: results.filter(r=>r.status==='error').length,
+      results, startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(), durationMs: 42 };
+    mockReports = [report, ...mockReports];
+    return report;
+  },
+  async ExportTestReport(report, format){
+    if (format === 'html') {
+      return '<!doctype html><html><head><meta charset="utf-8"><title>Test report — ' + report.suite +
+        '</title></head><body><h1>Test report — ' + report.suite + '</h1><p>Passed ' + report.passed +
+        ' · Failed ' + report.failed + ' · Skipped ' + report.skipped + ' · Errors ' + report.errors +
+        '</p></body></html>';
+    }
+    return JSON.stringify(report, null, 2);
+  },
+  async ExportTestSuiteToProject(projectDir, suite){
+    return projectDir.replace(/\/$/,'') + '/tests/' + suite.name.toLowerCase().replace(/[^a-z0-9]+/g,'-') + '.json';
+  },
+  async ImportTestSuiteFromProject(path){
+    const name = (path.split('/').pop() || 'imported-suite').replace(/\.json$/,'');
+    return mockApi.SaveTestSuite({ name, tests:[
+      { name:'row count', kind:'sql', enabled:true, sql:'SELECT COUNT(*) > 0 FROM users', expect:'truthy' }], seeds:[] });
+  },
+  async PreviewSeed(_sessionId, seed){
+    const names = ['Aung Khant','Thiri Nanda','Zaw Min','May Thazin','Ko Phyo'];
+    const rows = names.slice(0, Math.min(5, seed.count)).map((n,i)=>
+      [String(i+1), n, n.toLowerCase().replace(/\s+/g,'.') + '@example.com']);
+    return { table: seed.table, columns:['id','name','email'], plans:[], rows };
+  },
+  async InsertSeed(_sessionId, seed, confirm){
+    if (!confirm) throw new Error('confirm_required: Preview the seed rows and confirm before inserting');
+    return { inserted: seed.count, durationMs: 25 };
   },
   async ListUsersGrants(_sessionId) {
     const driver = mockSessionProfile?.driver ?? 'sqlite';

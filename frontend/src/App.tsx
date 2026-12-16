@@ -31,9 +31,11 @@ const ExploreView = lazy(() => import('./components/phase9'));
 const BulkEditModal = lazy(() => import('./components/studio78').then((m) => ({ default: m.BulkEditModal })));
 const BackupStudioView = lazy(() => import('./components/studio11').then((m) => ({ default: m.BackupStudioView })));
 const ProjectsView = lazy(() => import('./components/studio12').then((m) => ({ default: m.ProjectsView })));
+const DataEngineeringView = lazy(() => import('./components/studio910').then((m) => ({ default: m.DataEngineeringView })));
+const TestingView = lazy(() => import('./components/studio910').then((m) => ({ default: m.TestingView })));
 import { Palette } from './components/Palette';
 import {
-  BottomPanel, Dashboard, HubScreen, Inspector, MenuBar, StudioSidebar,
+  BottomPanel, Dashboard, Inspector, MenuBar, StudioSidebar,
   WorkspaceTabs, type MenuDef, type StudioMessage, type StudioTab,
 } from './components/studio';
 import {
@@ -2125,27 +2127,19 @@ export default function App() {
           )}
 
           {tab === 'dataeng' && (
-            <HubScreen title="Data Engineering"
-              phaseNote="Pipeline definitions (save/run/retry/history) are Phase 9. The building blocks below work today: diff/sync, anonymize, cross-database joins, file query and scheduled export."
-              tools={[
-                { icon: 'compare', label: 'Data diff & sync', desc: 'Compare tables or query results, sync with preview.', action: () => changeTab('power') },
-                { icon: 'mask', label: 'Anonymize copy', desc: 'Mask names, emails and phones into a safe copy.', action: () => changeTab('power') },
-                { icon: 'layers', label: 'Cross-database', desc: 'Join data across two connections or files.', action: () => openExplore('crossdb') },
-                { icon: 'package', label: 'Data files', desc: 'Parquet, CSV and JSON queried like tables.', action: () => openExplore('files') },
-                { icon: 'calendar-clock', label: 'Scheduled export', desc: 'Hourly, daily or weekly exports while the app is open.', action: () => changeTab('power') },
-                { icon: 'shuffle', label: 'Pipelines', desc: 'Saved source → transform → target pipelines arrive in Phase 9.', disabled: true, reason: 'Phase 9' },
-              ]} />
+            <Suspense fallback={<p className="hint" role="status">Loading Data Engineering…</p>}>
+              <DataEngineeringView profiles={profiles} session={session}
+                onError={setError} onNotice={setNotice}
+                onOpenTool={(tool) => { if (tool === 'power') changeTab('power'); else openExplore(tool); }} />
+            </Suspense>
           )}
 
           {tab === 'testing' && (
-            <HubScreen title="Testing"
-              phaseNote="Data-quality checks and seeded fake data work today. Test suites with SQL assertions and reports are Phase 10; tests will run read-only by default."
-              tools={[
-                { icon: 'check', label: 'Data quality checks', desc: 'Duplicates, orphan keys, NULLs, bad emails and phones.', action: () => openExplore('quality') },
-                { icon: 'dice', label: 'Seed / fake data', desc: 'Seeded, FK-aware rows for the current table.', disabled: !detail || !session, reason: 'open a table first', action: () => setShowFake(true) },
-                { icon: 'flask', label: 'Test suites & assertions', desc: 'Suites, custom SQL assertions and reports arrive in Phase 10.', disabled: true, reason: 'Phase 10' },
-                { icon: 'shield', label: 'Users & grants', desc: 'Verify who can do what on this server.', action: () => openExplore('users') },
-              ]} />
+            <Suspense fallback={<p className="hint" role="status">Loading Testing Studio…</p>}>
+              <TestingView profiles={profiles} session={session}
+                onError={setError} onNotice={setNotice}
+                onOpenTool={(tool) => openExplore(tool)} />
+            </Suspense>
           )}
 
           {tab === 'backup' && (
@@ -2160,7 +2154,7 @@ export default function App() {
               <div className="home-head">
                 <div>
                   <h2>Activity History</h2>
-                  <p className="hint">Unified timeline over the existing query-history and audit stores. Filters, export and migration/backup events join in later phases.</p>
+                  <p className="hint">Unified timeline over the query-history and audit stores (mutations, DDL, import, restore, backup, pipeline runs and seed inserts are audit-logged).</p>
                 </div>
                 <button className="btn" onClick={() => { void refreshAudit(); void refreshHistory(); }}>
                   <Icon name="refresh" size={15} /> Refresh
@@ -3399,7 +3393,7 @@ export default function App() {
             })),
             { id: 'studio-home', label: 'Overview (Dashboard)', hint: 'studio' },
             { id: 'studio-connections', label: 'Connections', hint: 'studio' },
-            { id: 'studio-projects', label: 'Projects', hint: 'studio · Phase 12 placeholder' },
+            { id: 'studio-projects', label: 'Projects', hint: 'studio' },
             { id: 'studio-migration', label: 'Migration Studio', hint: 'studio' },
             { id: 'studio-dataeng', label: 'Data Engineering', hint: 'studio' },
             { id: 'studio-testing', label: 'Testing', hint: 'studio' },
