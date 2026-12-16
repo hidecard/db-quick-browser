@@ -323,8 +323,23 @@ export interface ERDResult { tables:ERDTable[]; totalTables:number; truncated:bo
 // (migration creates them); tablesRemoved are in B but not A (drops are
 // comments only in the preview SQL).
 export interface ColumnChange { name:string; sourceType:string; targetType:string; sourceNotNull:boolean; targetNotNull:boolean; sourceDefault?:string; targetDefault?:string; hasSourceDefault:boolean; hasTargetDefault:boolean }
-export interface TableDiff { name:string; columnsAdded:ColumnInfo[]; columnsRemoved:ColumnInfo[]; columnsChanged:ColumnChange[]; indexesAdded:IndexInfo[]; indexesRemoved:IndexInfo[]; foreignKeysAdded:FKInfo[]; foreignKeysRemoved:FKInfo[] }
-export interface SchemaCompareResult { sourceTables:number; targetTables:number; tablesAdded:string[]; tablesRemoved:string[]; tablesChanged:TableDiff[]; migrationSql:string }
+export interface TableDiff { name:string; columnsAdded:ColumnInfo[]; columnsRemoved:ColumnInfo[]; columnsChanged:ColumnChange[]; indexesAdded:IndexInfo[]; indexesRemoved:IndexInfo[]; foreignKeysAdded:FKInfo[]; foreignKeysRemoved:FKInfo[]; viewChanged?:boolean; sourceType?:string; targetType?:string; sourceSql?:string; targetSql?:string; pkChanged?:boolean; sourcePk?:string[]; targetPk?:string[] }
+export interface RoutineInfo { name:string; kind:string; schema:string; table?:string; returnType?:string; language?:string }
+export interface SchemaCompareResult { sourceTables:number; targetTables:number; tablesAdded:string[]; tablesRemoved:string[]; tablesChanged:TableDiff[]; migrationSql:string; routinesAdded?:RoutineInfo[]; routinesRemoved?:RoutineInfo[] }
+// --- Studio Phases 5/6: comparison + migration studio ---
+export interface CompareSide { kind:'session'|'snapshot'; id:string }
+export interface StudioCompareRequest { source:CompareSide; target:CompareSide; ignored:string[] }
+export interface PlannedChange { key:string; kind:string; table?:string; summary:string; up:string[]; down:string[]; destructive:boolean; reversible:boolean; manual:boolean; irreversibleReason?:string; warnings:string[] }
+export interface StudioCompareResult { diff:SchemaCompareResult; sourceLabel:string; targetLabel:string; sourceEnv:string; targetEnv:string; sourceDriver:string; targetDriver:string; targetReadOnly:boolean; routinesNote:string; changes:PlannedChange[]; ignored:string[] }
+export interface MigrationPlan { name:string; version:string; sourceLabel:string; targetLabel:string; targetDriver:string; changes:PlannedChange[]; upSql:string; downSql:string; checksum:string; destructive:boolean; irreversible:boolean; warnings:string[]; ignored:string[] }
+export interface GeneratePlanRequest { source:CompareSide; target:CompareSide; ignored:string[]; name:string }
+export interface SavedMigration { id:number; version:string; name:string; sourceLabel:string; targetLabel:string; targetProfileId:number; targetDriver:string; upSql:string; downSql:string; checksum:string; destructive:boolean; irreversible:boolean; status:string; ignored:string[]; warnings:string[]; createdAt:string }
+export interface MigrationValidation { ok:boolean; errors:string[]; warnings:string[]; destructive:boolean; irreversible:boolean; checksumOk:boolean; readOnly:boolean; prodTarget:boolean; support:string; supportNote:string }
+export interface ExecuteMigrationRequest { migrationId:number; sessionId:string; direction:'up'|'down'; confirmText:string; checkpoint:boolean }
+export interface MigrationLogEntry { index:number; sql:string; status:string; error?:string; durationMs:number }
+export interface MigrationRun { id:number; migrationId:number; version:string; name:string; profileId:number; profileName:string; direction:string; status:string; log:MigrationLogEntry[]; verify:string; checkpoint?:string; recovery?:string; error?:string; startedAt:string; finishedAt:string; remaining:number; transactional:boolean }
+export interface DriverSupport { driver:string; label:string; mode:string; note:string }
+export interface SavedComparison { id:number; name:string; sourceLabel:string; targetLabel:string; sourceEnv:string; targetEnv:string; ignored:string[]; diff:SchemaCompareResult; createdAt:string }
 
 // --- Phase 6 contract: explain, fake data, AI assistant, JSON validator ---
 export interface ExplainNode { id:string; label:string; nodeType:string; table:string; detail:string; cost:number; rows:number; actualMs:number; warning:boolean; children:ExplainNode[] }
@@ -571,6 +586,22 @@ export interface Api {
   ListDiagrams(profileId:number):Promise<SavedDiagram[]>;
   GetDiagram(id:number):Promise<Diagram>;
   DeleteDiagram(id:number):Promise<void>;
+  // Studio Phases 5/6 comparison + migration studio
+  CompareStudio(req:StudioCompareRequest):Promise<StudioCompareResult>;
+  SaveComparison(name:string,req:StudioCompareRequest):Promise<SavedComparison>;
+  ListComparisons():Promise<SavedComparison[]>;
+  DeleteComparison(id:number):Promise<void>;
+  ComparisonReportHTML(req:StudioCompareRequest):Promise<{filename:string;html:string}>;
+  GenerateMigrationPlan(req:GeneratePlanRequest):Promise<MigrationPlan>;
+  SaveMigrationPlan(req:GeneratePlanRequest):Promise<SavedMigration>;
+  ListMigrations():Promise<SavedMigration[]>;
+  GetMigration(id:number):Promise<SavedMigration>;
+  DeleteMigration(id:number):Promise<void>;
+  ListMigrationRuns(migrationId:number):Promise<MigrationRun[]>;
+  DriverSupportMatrix():Promise<DriverSupport[]>;
+  ExportMigrationFiles(id:number,folder:string):Promise<{folder:string;files:string[]}>;
+  ValidateMigration(id:number,sessionId:string):Promise<MigrationValidation>;
+  ExecuteMigration(req:ExecuteMigrationRequest):Promise<MigrationRun>;
   PickImportFile():Promise<string>;
   PreviewImport(filePath:string,format:string,sheet:string):Promise<CSVPreview>;
   ImportData(sessionId:string,req:ImportCSVRequest):Promise<ImportCSVResult>;
@@ -1852,6 +1883,72 @@ function mockDraftPreview(diagram: Diagram): DraftPreview {
   };
 }
 
+// --- Studio Phases 5/6 mock data (browser preview only) ---
+const mockPlannedChanges: PlannedChange[] = [
+  { key:'table:+orders', kind:'table-added', table:'orders', summary:'Create table orders', up:['CREATE TABLE `orders` (\n    `id` BIGINT NOT NULL,\n    `user_id` BIGINT NOT NULL,\n    PRIMARY KEY (`id`),\n    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)\n);'], down:['DROP TABLE IF EXISTS `orders`;'], destructive:false, reversible:true, manual:false, warnings:[] },
+  { key:'col:+users.phone', kind:'column-added', table:'users', summary:'Add column users.phone VARCHAR(32)', up:['ALTER TABLE `users` ADD COLUMN `phone` VARCHAR(32);'], down:['ALTER TABLE `users` DROP COLUMN `phone`;'], destructive:false, reversible:true, manual:false, warnings:[] },
+  { key:'col:~users.status', kind:'column-changed', table:'users', summary:'Change column users.status: VARCHAR(100) to VARCHAR(20)', up:["ALTER TABLE `users` MODIFY COLUMN `status` VARCHAR(20) NOT NULL DEFAULT 'active';"], down:['ALTER TABLE `users` MODIFY COLUMN `status` VARCHAR(100);'], destructive:true, reversible:true, manual:false, warnings:['type narrowing VARCHAR(100) to VARCHAR(20) can truncate existing values'] },
+  { key:'idx:+users.idx_users_email', kind:'index-added', table:'users', summary:'Create index idx_users_email on users (email)', up:['CREATE UNIQUE INDEX `idx_users_email` ON `users` (`email`);'], down:['DROP INDEX `idx_users_email` ON `users`;'], destructive:false, reversible:true, manual:false, warnings:[] },
+  { key:'routine:+function.calc_total', kind:'routine-added', summary:'Create function calc_total', up:[], down:[], destructive:false, reversible:false, manual:true, irreversibleReason:'routine body is not introspected; create it from source control', warnings:[] },
+  { key:'col:-users.legacy_flag', kind:'column-removed', table:'users', summary:'Drop column users.legacy_flag (data in this column is lost)', up:['ALTER TABLE `users` DROP COLUMN `legacy_flag`;'], down:['ALTER TABLE `users` ADD COLUMN `legacy_flag` TINYINT;'], destructive:true, reversible:true, manual:false, warnings:['down re-adds the column empty; dropped data is not restored'] },
+];
+let mockMigrations: SavedMigration[] = [];
+let mockMigrationRuns: MigrationRun[] = [];
+let mockComparisons: SavedComparison[] = [];
+let mockMigrationSeq = 0;
+function mockSideProfile(side: CompareSide): Profile | undefined {
+  if (side.kind === 'snapshot') return undefined;
+  const id = Number(side.id.replace('mock-session-', ''));
+  return mockProfiles.find((p) => p.id === id);
+}
+function mockCompareResult(req: StudioCompareRequest): StudioCompareResult {
+  const src = mockSideProfile(req.source);
+  const tgt = mockSideProfile(req.target);
+  const changes = mockPlannedChanges.filter((c) => !req.ignored.includes(c.key));
+  return {
+    diff: {
+      sourceTables: 12, targetTables: 11, tablesAdded: ['orders'], tablesRemoved: [],
+      tablesChanged: [{
+        name: 'users',
+        columnsAdded: [{ name:'phone', type:'VARCHAR(32)', notNull:false, hasDefault:false, pk:false }],
+        columnsRemoved: [{ name:'legacy_flag', type:'TINYINT', notNull:false, hasDefault:false, pk:false }],
+        columnsChanged: [{ name:'status', sourceType:'VARCHAR(20)', targetType:'VARCHAR(100)', sourceNotNull:true, targetNotNull:false, sourceDefault:"'active'", hasSourceDefault:true, hasTargetDefault:false }],
+        indexesAdded: [{ name:'idx_users_email', unique:true, columns:['email'] }],
+        indexesRemoved: [], foreignKeysAdded: [], foreignKeysRemoved: [],
+      }],
+      migrationSql: '-- Schema compare migration PREVIEW (mock)\n',
+      routinesAdded: [{ name:'calc_total', kind:'function', schema:'' }],
+      routinesRemoved: [],
+    },
+    sourceLabel: src?.name ?? 'snapshot A', targetLabel: tgt?.name ?? 'snapshot B',
+    sourceEnv: src?.color ?? 'snapshot', targetEnv: tgt?.color ?? 'snapshot',
+    sourceDriver: src?.driver ?? 'sqlite', targetDriver: tgt?.driver ?? 'mysql',
+    targetReadOnly: Boolean(tgt?.readOnly),
+    routinesNote: 'Routine bodies and check constraints are not introspected; view definitions compare only where the driver exposes them. (mock)',
+    changes, ignored: req.ignored,
+  };
+}
+function mockPlan(req: GeneratePlanRequest): MigrationPlan {
+  const cmp = mockCompareResult(req);
+  const name = req.name || 'sync target to source';
+  const version = '20261217023000_' + name.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  const render = (dir: 'up'|'down') => `-- Migration ${version} (${dir}) — generated by Database Engineering Studio. (mock)\n\n` +
+    (dir === 'down' ? [...cmp.changes].reverse() : cmp.changes)
+      .map((c) => `-- [${c.kind}] ${c.summary}\n` + (c.manual && dir === 'up'
+        ? `-- MANUAL (not executed): ${c.irreversibleReason}\n`
+        : (dir === 'up' ? c.up : c.down).join('\n') + '\n')).join('\n');
+  return {
+    name, version, sourceLabel: cmp.sourceLabel, targetLabel: cmp.targetLabel,
+    targetDriver: cmp.targetDriver, changes: cmp.changes,
+    upSql: render('up'), downSql: render('down'),
+    checksum: '9f2c41aa07b3d5e68c1f04a2b7d93e5c6a81f04b2d7e93c5a6b81f04d2e7c93a5b6',
+    destructive: cmp.changes.some((c) => c.destructive),
+    irreversible: cmp.changes.some((c) => !c.reversible || c.manual),
+    warnings: cmp.changes.flatMap((c) => c.warnings.map((w) => `${c.summary}: ${w}`)),
+    ignored: req.ignored,
+  };
+}
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -2671,6 +2768,99 @@ const mockApi: Api = {
     return JSON.parse(JSON.stringify(found)) as Diagram;
   },
   async DeleteDiagram(id) { mockDiagrams = mockDiagrams.filter((d) => d.id !== id); },
+  async CompareStudio(req) { return mockCompareResult(req); },
+  async SaveComparison(name, req) {
+    const cmp = mockCompareResult(req);
+    const saved: SavedComparison = { id: mockComparisons.length + 1, name,
+      sourceLabel: cmp.sourceLabel, targetLabel: cmp.targetLabel,
+      sourceEnv: cmp.sourceEnv, targetEnv: cmp.targetEnv,
+      ignored: req.ignored, diff: cmp.diff, createdAt: new Date().toISOString() };
+    mockComparisons = [saved, ...mockComparisons];
+    return saved;
+  },
+  async ListComparisons() { return mockComparisons; },
+  async DeleteComparison(id) { mockComparisons = mockComparisons.filter((c) => c.id !== id); },
+  async ComparisonReportHTML(req) {
+    const cmp = mockCompareResult(req);
+    return { filename: 'schema-compare.html',
+      html: `<!DOCTYPE html><html><body><h1>Schema comparison report (mock)</h1><p>${cmp.sourceLabel} to ${cmp.targetLabel}. For PDF, print and choose Save as PDF.</p></body></html>` };
+  },
+  async GenerateMigrationPlan(req) { return mockPlan(req); },
+  async SaveMigrationPlan(req) {
+    const plan = mockPlan(req);
+    const tgt = mockSideProfile(req.target);
+    if (mockMigrations.some((m) => m.checksum === plan.checksum && m.targetProfileId === (tgt?.id ?? 0) && m.status === 'pending')) {
+      throw new Error('duplicate_migration: An identical migration (same checksum) is already saved for this target');
+    }
+    mockMigrationSeq += 1;
+    const saved: SavedMigration = { id: mockMigrationSeq, version: plan.version, name: plan.name,
+      sourceLabel: plan.sourceLabel, targetLabel: plan.targetLabel,
+      targetProfileId: tgt?.id ?? 0, targetDriver: plan.targetDriver,
+      upSql: plan.upSql, downSql: plan.downSql, checksum: plan.checksum,
+      destructive: plan.destructive, irreversible: plan.irreversible,
+      status: 'pending', ignored: plan.ignored, warnings: plan.warnings,
+      createdAt: new Date().toISOString() };
+    mockMigrations = [saved, ...mockMigrations];
+    return saved;
+  },
+  async ListMigrations() { return mockMigrations; },
+  async GetMigration(id) {
+    const found = mockMigrations.find((m) => m.id === id);
+    if (!found) throw new Error('migration_not_found: Saved migration no longer exists');
+    return found;
+  },
+  async DeleteMigration(id) { mockMigrations = mockMigrations.filter((m) => m.id !== id); },
+  async ListMigrationRuns(migrationId) {
+    return mockMigrationRuns.filter((r) => !migrationId || r.migrationId === migrationId);
+  },
+  async DriverSupportMatrix() {
+    return [
+      { driver:'postgres', label:'PostgreSQL', mode:'transactional', note:'DDL runs in one transaction; a failure rolls the whole migration back.' },
+      { driver:'sqlite', label:'SQLite', mode:'transactional', note:'DDL runs in one transaction. Column type/nullability changes cannot be generated (table rebuild is manual).' },
+      { driver:'mysql', label:'MySQL / MariaDB', mode:'implicit-commit', note:'DDL causes an implicit commit. Statements before a failure stay applied; recovery is the down migration or the checkpoint.' },
+      { driver:'oracle', label:'Oracle', mode:'implicit-commit', note:'DDL causes an implicit commit. Statements before a failure stay applied; recovery is the down migration or the checkpoint.' },
+      { driver:'sqlserver', label:'SQL Server', mode:'partial', note:'Most DDL is transactional, some statements implicitly commit. The verify re-diff is the source of truth after any failure.' },
+    ];
+  },
+  async ExportMigrationFiles(id, folder) {
+    const m = await mockApi.GetMigration(id);
+    return { folder, files: [`${folder}/${m.version}.up.sql`, `${folder}/${m.version}.down.sql`, `${folder}/${m.version}.json`] };
+  },
+  async ValidateMigration(id, sessionId) {
+    const m = await mockApi.GetMigration(id);
+    const profile = mockSideProfile({ kind:'session', id: sessionId });
+    const matrix = await mockApi.DriverSupportMatrix();
+    const support = matrix.find((r) => r.driver === (profile?.driver ?? m.targetDriver));
+    const errors: string[] = [];
+    if (profile?.readOnly) errors.push('Target connection is read-only — migration execution is refused.');
+    return { ok: errors.length === 0, errors,
+      warnings: [...m.warnings, ...(profile?.color === 'prod' ? ['Production target: type the profile name exactly to confirm.'] : [])],
+      destructive: m.destructive, irreversible: m.irreversible, checksumOk: true,
+      readOnly: Boolean(profile?.readOnly), prodTarget: profile?.color === 'prod',
+      support: support?.mode ?? 'implicit-commit', supportNote: support?.note ?? '' };
+  },
+  async ExecuteMigration(req) {
+    const m = await mockApi.GetMigration(req.migrationId);
+    const profile = mockSideProfile({ kind:'session', id: req.sessionId });
+    if (profile?.readOnly) throw new Error('read_only: This connection is read-only — migration execution is refused');
+    if (req.confirmText !== (profile?.name ?? '')) {
+      throw new Error(`confirm_required: Type the target profile name (${profile?.name ?? ''}) to confirm.`);
+    }
+    const stmts = (req.direction === 'up' ? m.upSql : m.downSql)
+      .split('\n').filter((l) => l.trim() && !l.trim().startsWith('--'));
+    const run: MigrationRun = { id: mockMigrationRuns.length + 1, migrationId: m.id,
+      version: m.version, name: m.name, profileId: profile?.id ?? 0,
+      profileName: profile?.name ?? '', direction: req.direction,
+      status: req.direction === 'up' ? 'applied' : 'rolled-back',
+      log: stmts.map((sql, i) => ({ index: i + 1, sql, status: 'ok', durationMs: 2 })),
+      verify: 'Verified: target now matches the desired schema (ignored changes excluded). (mock)',
+      checkpoint: req.checkpoint ? 'schema snapshot #1 (Before migration, mock)' : '',
+      startedAt: new Date().toISOString(), finishedAt: new Date().toISOString(),
+      remaining: 0, transactional: profile?.driver === 'postgres' || profile?.driver === 'sqlite' };
+    mockMigrationRuns = [run, ...mockMigrationRuns];
+    m.status = run.status;
+    return run;
+  },
   async PickImportFile() { return '~/Downloads/customers.xlsx'; },
   async PreviewImport(filePath, _format, sheet) {
     const base = await mockApi.PreviewCSV(filePath);

@@ -14,6 +14,35 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Database Engineering Studio — Phases 5+6 (Schema Comparison +
+  Migration Studio).** Comparison studio in the Migration Studio
+  tab: source (desired) vs target across two connections,
+  connection vs snapshot, or snapshot vs snapshot, with Dev vs
+  Prod / Local vs Remote / Snapshot A vs B presets and environment
+  pills; visual diff tree (+/−/~) over tables, columns
+  (type/null/default), indexes, foreign keys, primary keys, view
+  definitions and routine inventory where introspectable (routine
+  bodies and check constraints are not — stated in the UI);
+  change-type filter, per-change ignore, saved comparisons, HTML
+  report export (PDF via print). Migration Studio workflow:
+  compare → review → generate → preview up/down → validate →
+  checkpoint (schema snapshot; SQLite file backup where
+  applicable) → typed confirm (target profile name, production
+  included) → execute → verify by re-diff → history. Versioned
+  migrations in app.db (storage schema v13) with SHA-256 checksum
+  (tampered records refused), duplicate prevention (version and
+  same-checksum-per-target), dependency ordering, destructive
+  warnings (drops, type narrowing), honest manual/irreversible
+  marking (SQLite column alters, routine bodies, FK names),
+  export to versioned up/down files + checksum manifest, rollback
+  where a down exists, driver DDL-transaction support matrix in
+  the UI (PostgreSQL/SQLite transactional, MySQL/Oracle implicit
+  commit, SQL Server partial), read-only targets refused by the
+  backend, execution logs, failed-run recovery guidance/state,
+  and audit entries for every step. New `internal/migrations`
+  package reuses the compare engine; execute/verify/rollback and
+  failure recovery are tested on real SQLite (live
+  PostgreSQL/MySQL tests gated on `DBQB_LIVE_PG`/`DBQB_LIVE_MYSQL`).
 - **Database Engineering Studio — Phase 4 (Schema Designer).** Visual
   canvas (React Flow `@xyflow/react`, lazy-loaded chunk ~220 kB /
   ~70 kB gzip, main bundle unchanged; 60-table spike evidence in

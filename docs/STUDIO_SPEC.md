@@ -749,11 +749,11 @@ Evidence points at packages/components/TODO records, not marketing copy.
 | 31 | Visual query builder | Exists | `internal/querybuilder`, FK joins, generated SQL |
 | 32 | SQL → visual (subset) | Missing | Builder is visual → SQL only |
 | 33 | Schema compare + visual diff | Exists | `internal/compare`, snapshots diff |
-| 34 | Ignore changes / save comparison | Missing | No ignore/save in compare UI |
+| 34 | Ignore changes / save comparison | Exists (Phase 5) | Per-change ignore keys, saved comparisons in app.db |
 | 35 | Migration generation (4 formats) | Exists | SQL/Laravel/Goose/golang-migrate, preview, never auto-apply |
-| 36 | Migration runner + history/status | Missing | Generator only; no apply/status tracking |
-| 37 | Migration checksum/duplicate guard | Missing | Snapshot SHA-256 exists; migration checksum does not |
-| 38 | Pre-migration backup/checkpoint | Missing | Backup exists standalone; not wired into migration flow |
+| 36 | Migration runner + history/status | Exists (Phase 6) | Versioned records, runs with statement log, status per migration |
+| 37 | Migration checksum/duplicate guard | Exists (Phase 6) | SHA-256 of version/name/up/down; duplicate version + same-checksum-per-target refused |
+| 38 | Pre-migration backup/checkpoint | Exists (Phase 6) | Schema snapshot + SQLite file copy in the execute flow |
 | 39 | DDL-transaction support matrix | Partial | Behaviour known per driver; not surfaced in UI/docs as matrix |
 | 40 | Data grid editing + filters + FK | Exists | Pending changes, filter builder, FK jump/hover |
 | 41 | Import CSV/JSON/XLSX/SQL | Exists | `internal/csvimport`, restore pipeline, mapping/preview |
@@ -810,8 +810,8 @@ feature; UI moves are mapping-checked (§2.2).
 | 2. Connection & Explorer | Dashboard (§4.1), favourites, duplicate, failed tracking, routines/triggers introspection, inspector properties | Dashboard real-data only; explorer context menus complete |
 | 3. SQL Studio | Tab binding polish, transaction controls, completion quality, bottom-panel results option | Per-connection isolation tested; txn state visible |
 | 4. Schema Designer | React Flow spike → canvas draft model, undo/redo, minimap, validation, diagram save, PDF-via-print | **Done 2026-12-17** — spike adopted (§7.2 evidence); draft→preview→apply only; 60-table check in headless Chromium (real WebView still to confirm on a desktop build) |
-| 5. Schema Diff | Ignore changes, save comparison, HTML/PDF report, dev-vs-prod preset | Diff → migration handoff works |
-| 6. Migration Studio | Runner, history/status, checksum, checkpoint backup, support matrix in UI, recovery guidance | Apply/verify/rollback-honesty per driver; live tests |
+| 5. Schema Diff | Ignore changes, save comparison, HTML/PDF report, dev-vs-prod preset | **Done 2026-12-17** — comparison studio in Migration Studio tab (connection/snapshot sides, presets, +/−/~ tree, ignore, save, HTML report/PDF-via-print); routine bodies + check constraints not introspected (stated in UI) |
+| 6. Migration Studio | Runner, history/status, checksum, checkpoint backup, support matrix in UI, recovery guidance | **Done 2026-12-17** — versioned up/down in app.db (v13), SHA-256 checksum + duplicate prevention, validate/checkpoint/typed-confirm/execute/verify/rollback, support matrix in UI, recovery guidance; execute/verify/rollback/failure tested on real SQLite, live PG/MySQL tests gated (no local servers in this environment) |
 | 7. Data Studio | Parquet import/export, transform rules, bulk-edit polish | Preview-before-import for all formats |
 | 8. Performance | Studio framing, bottleneck ranking, index-usage drill-down | Evidence-only recommendations preserved |
 | 9. Data Engineering | Pipeline definitions/runner/history/retry over existing parts | Save/run/cancel/retry with logs |

@@ -93,8 +93,8 @@ func TestMigrationFromV1(t *testing.T) {
 		`SELECT value FROM meta WHERE key = 'schema_version'`).Scan(&version); err != nil {
 		t.Fatal(err)
 	}
-	if version != "12" {
-		t.Fatalf("schema_version = %q, want 12", version)
+	if version != "13" {
+		t.Fatalf("schema_version = %q, want 13", version)
 	}
 
 	// New remote profile round-trips v2 fields + defaults.

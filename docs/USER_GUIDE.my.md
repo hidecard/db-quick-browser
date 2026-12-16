@@ -443,6 +443,56 @@ Schema compare အောက်က **Schema snapshots** က profile တစ်ခ�
 3. Snapshot မည်သည့်ဟာကိုမဆို JSON အဖြစ် **Export** လုပ်ပြီး မျှဝေ/archive လုပ်လို့ရပြီး **Import file** / **Paste JSON** က ပြန်ယူလာပေးပါတယ် (timeline filter မှာ ရွေးထားတဲ့ profile နဲ့ ချိတ်ပြီး ဒါမှမဟုတ် unlinked)။ Hash ကို import လုပ်ထားတဲ့ အကြောင်းအရာကနေ ပြန်တွက်တာကြောင့် stored hash ကို ပြင်ထားတဲ့ file ကို ယုံမယ့်အစား timeline ထဲမှာ မှတ်သားပြပါတယ်။
 
 <a id="11-power-tools"></a>
+
+### Schema Comparison & Migration Studio
+
+**Migration Studio** tab က compare လုပ်ပြီး apply လုပ်တဲ့ workflow အပြည့်အစုံပါ။
+**Source** က လိုချင်တဲ့ schema၊ **Target** က ပြောင်းရမယ့်ဘက်ပါ။ တစ်ဖက်စီဟာ
+connection လည်း ဖြစ်နိုင်တယ်၊ သိမ်းထားတဲ့ snapshot လည်း ဖြစ်နိုင်တယ်။
+**Dev vs Prod**၊ **Local vs Remote**၊ **Snapshot A vs B** preset တွေရှိပြီး
+နှစ်ဖက်စလုံးမှာ LOCAL / STAGING / PROD pill တွေ ပြထားပါတယ်။
+
+1. **Compare** — diff tree မှာ + ထပ်ထည့် / − ဖယ်ရှား / ~ ပြင်ဆင် ဆိုပြီး
+   table, column (type, null ရ/မရ, default), index, foreign key,
+   primary key, view definition နဲ့ driver က ပြပေးနိုင်တဲ့ routine တွေကို
+   ပြပါတယ်။ Routine body နဲ့ check constraint တွေကို introspect မလုပ်နိုင်ဘူးဆိုတာ
+   screen မှာ ရိုးရိုးသားသား ရေးထားပါတယ်။ မရွှေ့ချင်တဲ့ change တွေမှာ
+   **ignore** ကို အမှန်ခြစ်ပါ၊ change အမျိုးအစားနဲ့ စစ်ထုတ်ပါ၊
+   **Save comparison** လုပ်ပါ၊ ဒါမှမဟုတ် **HTML report** ထုတ်ပါ
+   (PDF လိုချင်ရင် report ကို ဖွင့်ပြီး print → Save as PDF လုပ်ပါ)။
+2. **Generate** — migration ကို အမည်ပေးပြီး plan ထုတ်ပါ၊ ဒါမှမဟုတ်
+   တန်းပြီး save လုပ်ပါ။ Save ထားတဲ့ migration တွေဟာ app.db ထဲမှာ
+   version နဲ့တကွ SHA-256 checksum ပါတဲ့ record တွေဖြစ်ပြီး၊ target
+   တစ်ခုတည်းအတွက် တူညီတဲ့ plan ကို နှစ်ခါ save လုပ်ရင် ငြင်းပယ်ပါတယ်။
+   **Preview** မှာ target dialect အလိုက် up နဲ့ down SQL ကို ပြပါတယ်။
+   အန္တရာယ်ရှိတဲ့ change (drop, type ကျဉ်းသွားတာ) တွေကို အမှတ်အသား
+   ပြထားပြီး၊ လုံခြုံအောင် မထုတ်နိုင်တဲ့ change (ဥပမာ table rebuild
+   လိုတဲ့ SQLite column type အပြောင်းအလဲ၊ routine body) တွေကို
+   **MANUAL** လို့ အကြောင်းပြချက်နဲ့တကွ မှတ်ထားပြီး တိတ်တဆိတ်
+   execute မလုပ်ပါ။ **Export files** က version ပါတဲ့ `*.up.sql` /
+   `*.down.sql` နဲ့ checksum manifest ကို folder တစ်ခုထဲ ထုတ်ပေးပါတယ်။
+3. **Validate** — checksum, read-only target, driver ကိုက်ညီမှု,
+   destructive/manual သတိပေးချက်တွေနဲ့ driver ရဲ့ DDL-transaction
+   support (PostgreSQL/SQLite က transactional, MySQL/Oracle က
+   implicit commit, SQL Server က partial — matrix အပြည့်အစုံကို
+   screen မှာ ပြထားပါတယ်) ကို စစ်ဆေးပါတယ်။
+4. **Checkpoint + confirm + execute** — အရင် schema snapshot တစ်ခု
+   ယူထားချင်ရင် ယူပါ (SQLite target ဆိုရင် file backup လည်း ပါပါတယ်)၊
+   target profile အမည်ကို အတိအကျ ရိုက်ထည့်ပါ (production target
+   လည်း ပါပြီး ကျော်လွှားလို့ မရပါ၊ read-only target ကို backend က
+   ငြင်းပယ်ပါတယ်)၊ ပြီးမှ **Execute migration** လုပ်ပါ။
+5. **Verify + history** — execute ပြီးရင် app က target ကို လိုချင်တဲ့
+   schema နဲ့ ပြန် diff လုပ်ပြီး ဘာတွေ ကွာခြားနေသေးလဲ ဆိုတာ
+   အစီရင်ခံပါတယ် (ignore ထားတာနဲ့ manual change တွေပါ ပါပါတယ်)။
+   Statement log, checkpoint, status နဲ့ ကျရှုံးရင် recovery
+   လမ်းညွှန်ချက်တွေကို run history မှာ သိမ်းထားပြီး၊ down ရှိရင်
+   **Roll back (down)** နဲ့ ပြန်လှန်နိုင်ပါတယ်။ Implicit-commit
+   driver (MySQL/Oracle) မှာ ကျရှုံးရင် ကျရှုံးတဲ့နေရာမတိုင်ခင်
+   statement တွေ apply ဖြစ်ပြီးသား ကျန်နေမှာဖြစ်ပြီး၊ recovery
+   မှတ်ချက်က အဲဒါကို အတိအကျ ပြောပြကာ driver က မပေးနိုင်တဲ့
+   atomic rollback ကို ကတိပေးမယ့်အစား checkpoint/down migration
+   ကို ညွှန်ပြပါတယ်။
+
 ## 11. Power tool များ
 
 ![Power tool များ](images/power.png)

@@ -22,6 +22,9 @@ import { EXPLORE_SECTIONS } from './components/exploreSections';
 // the read-only ERD view; lazy so @xyflow/react stays out of the main bundle.
 const DesignerView = lazy(() => import('./components/designer').then((m) => ({ default: m.DesignerView })));
 const CompareView = lazy(() => import('./components/v15').then((m) => ({ default: m.CompareView })));
+// Studio Phases 5/6: comparison + migration studio (lazy, kept mounted
+// once opened so compare/plan/history state survives tab switches).
+const MigrationStudioView = lazy(() => import('./components/migration').then((m) => ({ default: m.MigrationStudioView })));
 const SnapshotView = lazy(() => import('./components/groupc').then((m) => ({ default: m.SnapshotView })));
 const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ default: m.CsvImportModal })));
 const ExploreView = lazy(() => import('./components/phase9'));
@@ -283,6 +286,7 @@ export default function App() {
   const [showAdvisor, setShowAdvisor] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [compareOpened, setCompareOpened] = useState(false);
+  const [migrationOpened, setMigrationOpened] = useState(false);
   const [groupFilter, setGroupFilter] = useState('');
   // Studio Phase 2: Connections manager filters + inspector pool/props.
   const [connSearch, setConnSearch] = useState('');
@@ -591,9 +595,10 @@ export default function App() {
   }, [changeTab, persistUI]);
 
   /** Sidebar navigation: Performance lands on the perf Explore section. */
+  useEffect(() => { if (tab === 'migration') setMigrationOpened(true); }, [tab]);
   const navigateStudio = useCallback((id: Tab) => {
     if (id === 'explore') { openExplore('perf'); return; }
-    if (id === 'migration') setCompareOpened(true);
+    if (id === 'migration') setMigrationOpened(true);
     changeTab(id);
   }, [changeTab, openExplore]);
 
@@ -2027,15 +2032,12 @@ export default function App() {
               ]} />
           )}
 
-          {tab === 'migration' && (
-            <HubScreen title="Migration Studio"
-              phaseNote="Compare, snapshots and migration generation work today. The migration runner (apply/status/checksum/history, checkpoint backup) is Phase 6 — generated migrations are previewed and exported, never auto-applied."
-              tools={[
-                { icon: 'compare', label: 'Compare schemas & snapshots', desc: 'Diff two connections or snapshots; + added / − removed / ~ modified.', action: () => { setCompareOpened(true); changeTab('compare'); } },
-                { icon: 'branch', label: 'Generate migration', desc: 'Plain SQL, Laravel, Goose or golang-migrate from a schema diff — inside Compare.', action: () => { setCompareOpened(true); changeTab('compare'); } },
-                { icon: 'play', label: 'Apply migration', desc: 'Runner with checksum, checkpoint and history arrives in Phase 6.', disabled: true, reason: 'Phase 6' },
-                { icon: 'archive', label: 'Backup before migrating', desc: 'Take a backup first — Backup & Restore studio.', action: () => changeTab('backup') },
-              ]} />
+          {migrationOpened && (
+            <div style={{ display: tab === 'migration' ? 'block' : 'none' }}>
+              <Suspense fallback={<p className="hint" role="status">Loading Migration Studio…</p>}>
+                <MigrationStudioView profiles={profiles} session={session} onError={setError} />
+              </Suspense>
+            </div>
           )}
 
           {tab === 'dataeng' && (

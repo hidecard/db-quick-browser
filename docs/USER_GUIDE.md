@@ -659,6 +659,54 @@ of a profile's schema:
    hash was tampered with is flagged in the timeline instead of
    being trusted.
 
+### Schema Comparison & Migration Studio
+
+The **Migration Studio** tab is the full compare-and-apply workflow.
+**Source** is the desired schema, **Target** is what changes. Each
+side can be a connection or a saved snapshot; presets cover
+**Dev vs Prod**, **Local vs Remote** and **Snapshot A vs B**, with
+LOCAL / STAGING / PROD pills on both sides.
+
+1. **Compare** — the diff tree shows + added / − removed /
+   ~ modified tables, columns (type, nullability, default),
+   indexes, foreign keys, primary keys, view definitions and
+   routines where the driver exposes them. Routine bodies and
+   check constraints are not introspected, and the screen says so.
+   Tick **ignore** on changes you do not want migrated, filter by
+   change type, **Save comparison**, or export an **HTML report**
+   (for PDF, open the report and print → Save as PDF).
+2. **Generate** — name the migration and generate the plan, or
+   generate and save it directly. Saved migrations are versioned
+   records in app.db with a SHA-256 checksum; saving the identical
+   plan twice for the same target is refused. **Preview** shows
+   the up and down SQL per target dialect. Destructive changes
+   (drops, type narrowing) are flagged; changes that cannot be
+   generated safely (for example a SQLite column type change,
+   which needs a table rebuild, or a routine body) are marked
+   **MANUAL** with the reason and are never silently executed.
+   **Export files** writes versioned `*.up.sql` / `*.down.sql`
+   plus a checksum manifest to a folder.
+3. **Validate** — checksum, read-only target, driver match,
+   destructive/manual warnings and the driver DDL-transaction
+   support line (PostgreSQL/SQLite transactional, MySQL/Oracle
+   implicit commit, SQL Server partial — the full matrix is on
+   the screen).
+4. **Checkpoint + confirm + execute** — optionally capture a
+   schema snapshot first (plus a file backup for SQLite targets),
+   type the target profile name exactly (production targets
+   included — there is no bypass; read-only targets are refused
+   by the backend), then **Execute migration**.
+5. **Verify + history** — after executing, the app re-diffs the
+   target against the desired schema and reports what still
+   differs (ignored and manual changes included). The statement
+   log, checkpoint, status and any failure recovery guidance are
+   kept in run history; **Roll back (down)** runs the down
+   migration where one exists. If a run fails on an
+   implicit-commit driver (MySQL/Oracle), statements before the
+   failure stay applied — the recovery note says exactly that and
+   points at the checkpoint/down migration instead of promising
+   an atomic rollback the driver cannot give.
+
 ## 11. Power tools
 
 ![Power tools](images/power.png)

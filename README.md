@@ -367,14 +367,42 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   SQL generation per dialect; schema version history via snapshots.
   The table designer form above remains the precise single-table
   editor.
-- **Schema compare** — diff two connections
-  (tables/columns/indexes/FKs) with migration-SQL preview only.
-- **Migration generator** — from schema compare, generate **plain
-  SQL**, **Laravel migration** (PHP up/down), **Goose** or
-  **golang-migrate** up/down files. Preview + save; never
-  auto-applies. Down migrations are best-effort with TODO comments
-  where reversal is not safe (drops/type changes stay comments in
-  up, as in compare).
+- **Schema Comparison Studio** (Migration Studio tab) — compare
+  source (desired) vs target: two connections, connection vs
+  snapshot, or snapshot vs snapshot, with Dev vs Prod / Local vs
+  Remote / Snapshot A vs B presets and environment pills on both
+  sides. Visual diff tree (+ added / − removed / ~ modified) over
+  tables, columns (type/null/default), indexes, foreign keys,
+  primary keys, view definitions and routine inventory where the
+  driver introspects them (routine bodies and check constraints are
+  not introspected — stated in the UI). Filter by change type,
+  **ignore selected changes**, **save comparisons**, and export an
+  **HTML report** (PDF via print). The classic Compare tab preview
+  remains: there, drops/type changes stay comments only.
+- **Migration Studio** — the full workflow: compare → review diff →
+  generate → preview up/down SQL → validate → checkpoint (schema
+  snapshot; SQLite file backup where applicable) → typed confirm
+  (target profile name; production included, no bypass) → execute
+  → verify by re-diffing the target → history. Migrations are
+  **versioned records in app.db** (storage schema v13) with
+  **SHA-256 checksum** (execution refuses a tampered record),
+  **duplicate prevention** (same version, or same checksum for the
+  same target), dependency-ordered statements, destructive
+  warnings (drops, type narrowing), and honest **manual /
+  irreversible marking** where a change cannot be generated safely
+  (SQLite column alters, routine bodies, FK constraint names).
+  Export writes versioned `*.up.sql` / `*.down.sql` + checksum
+  manifest to a folder. **Rollback** runs the down migration where
+  one exists. The **driver DDL-transaction matrix** is shown in the
+  UI — PostgreSQL/SQLite transactional, MySQL/Oracle implicit
+  commit, SQL Server partial — and rollback promises match it: a
+  failed implicit-commit run records exactly which statements
+  applied, with recovery guidance. **Read-only targets are refused
+  by the backend**, not just hidden in the UI. Every save, export,
+  execute, rollback and failure is audit-logged with a statement
+  log in run history. The older file generator (plain SQL /
+  Laravel / Goose / golang-migrate from Compare) remains for
+  framework projects.
 - **Schema snapshots / versioning** (Compare tab, v0.9.0) —
   capture a profile's schema as a named, timestamped snapshot in
   app.db with a SHA-256 hash of the canonical schema (metadata
@@ -611,8 +639,11 @@ database cannot be modified even if one layer has a bug:
 Mutations follow one rule everywhere: **structured input → backend
 generated SQL → preview → explicit confirm → transaction → audit
 log**. The frontend never sends raw SQL for edits, DDL, sync or
-anonymize, and generated migrations/diffs are files/previews only —
-never auto-applied.
+anonymize. Migration Studio execution is the one deliberate
+exception to "generated SQL is preview only": it runs only a saved,
+checksum-verified plan, after validation, an optional checkpoint
+and typed confirmation of the target profile name, and verifies by
+re-diffing afterwards.
 
 Passwords live in the OS keyring — Windows Credential Manager / macOS
 Keychain / Linux Secret Service — never in `app.db` or plaintext. If
@@ -797,6 +828,8 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/backup    SQLite copy, MySQL/PG streaming SQL dump
    ├── internal/restore   Dump preview + guarded restore
    ├── internal/compare   ERD data + schema diff + migration preview
+   ├── internal/migrations Comparison/migration plan generation,
+   │                      checksum, executor, support matrix, report
    ├── internal/power     Data diff/sync SQL, migration files, anonymize
    │                      masking, schedule math, analytics, ERD SVG
    ├── internal/advisor   Index suggestions + usage analysis

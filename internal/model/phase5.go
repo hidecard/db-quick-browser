@@ -124,6 +124,17 @@ type TableDiff struct {
 	IndexesRemoved     []IndexInfo    `json:"indexesRemoved"`
 	ForeignKeysAdded   []FKInfo       `json:"foreignKeysAdded"`
 	ForeignKeysRemoved []FKInfo       `json:"foreignKeysRemoved"`
+	// Studio Phase 5: view definition / object type change and
+	// primary-key change, where introspectable. Check constraints
+	// are not in the metadata and are not compared (stated in UI).
+	ViewChanged bool     `json:"viewChanged,omitempty"`
+	SourceType  string   `json:"sourceType,omitempty"` // table | view
+	TargetType  string   `json:"targetType,omitempty"`
+	SourceSQL   string   `json:"sourceSql,omitempty"`
+	TargetSQL   string   `json:"targetSql,omitempty"`
+	PKChanged   bool     `json:"pkChanged,omitempty"`
+	SourcePK    []string `json:"sourcePk,omitempty"`
+	TargetPK    []string `json:"targetPk,omitempty"`
 }
 
 // SchemaDiff compares session A (source) with session B (target).
@@ -141,4 +152,10 @@ type SchemaDiff struct {
 	TablesRemoved []string    `json:"tablesRemoved"`
 	TablesChanged []TableDiff `json:"tablesChanged"`
 	MigrationSQL  string      `json:"migrationSql"`
+	// Studio Phase 5: routines (functions/procedures/triggers)
+	// present on one side only, where the driver introspects them.
+	// Bodies are not introspected, so a changed body with the same
+	// name/kind is not detected — stated in the UI.
+	RoutinesAdded   []RoutineInfo `json:"routinesAdded"`
+	RoutinesRemoved []RoutineInfo `json:"routinesRemoved"`
 }

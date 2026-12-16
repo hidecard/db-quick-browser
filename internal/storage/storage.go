@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 12
+const schemaVersion = 13
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -375,6 +375,62 @@ func (s *Store) migrate() error {
 			updated_at TEXT NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_diagrams_profile ON diagrams(profile_id, id DESC)`,
+		// v13: Studio Phases 5/6 — saved comparisons, versioned
+		// migrations and their execution history. Schema metadata
+		// and generated SQL only, never row data or secrets.
+		// UNIQUE(version) + the app-level checksum check prevent
+		// duplicate migrations.
+		`CREATE TABLE IF NOT EXISTS saved_comparisons (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			source_label TEXT NOT NULL DEFAULT '',
+			target_label TEXT NOT NULL DEFAULT '',
+			source_env TEXT NOT NULL DEFAULT '',
+			target_env TEXT NOT NULL DEFAULT '',
+			ignored_json TEXT NOT NULL DEFAULT '[]',
+			diff_json TEXT NOT NULL DEFAULT '{}',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS migrations (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			version TEXT NOT NULL UNIQUE,
+			name TEXT NOT NULL,
+			source_label TEXT NOT NULL DEFAULT '',
+			target_label TEXT NOT NULL DEFAULT '',
+			target_profile_id INTEGER NOT NULL DEFAULT 0,
+			target_driver TEXT NOT NULL DEFAULT '',
+			up_sql TEXT NOT NULL DEFAULT '',
+			down_sql TEXT NOT NULL DEFAULT '',
+			checksum TEXT NOT NULL DEFAULT '',
+			destructive INTEGER NOT NULL DEFAULT 0,
+			irreversible INTEGER NOT NULL DEFAULT 0,
+			status TEXT NOT NULL DEFAULT 'pending',
+			ignored_json TEXT NOT NULL DEFAULT '[]',
+			warnings_json TEXT NOT NULL DEFAULT '[]',
+			plan_json TEXT NOT NULL DEFAULT '{}',
+			source_schema_json TEXT NOT NULL DEFAULT '[]',
+			target_schema_json TEXT NOT NULL DEFAULT '[]',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_migrations_checksum ON migrations(checksum, target_profile_id)`,
+		`CREATE TABLE IF NOT EXISTS migration_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			migration_id INTEGER NOT NULL,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			profile_name TEXT NOT NULL DEFAULT '',
+			direction TEXT NOT NULL DEFAULT 'up',
+			status TEXT NOT NULL DEFAULT '',
+			log_json TEXT NOT NULL DEFAULT '[]',
+			verify_text TEXT NOT NULL DEFAULT '',
+			checkpoint TEXT NOT NULL DEFAULT '',
+			recovery TEXT NOT NULL DEFAULT '',
+			error_text TEXT NOT NULL DEFAULT '',
+			remaining INTEGER NOT NULL DEFAULT 0,
+			transactional INTEGER NOT NULL DEFAULT 0,
+			started_at TEXT NOT NULL,
+			finished_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_migration_runs_migration ON migration_runs(migration_id, id DESC)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
 	}

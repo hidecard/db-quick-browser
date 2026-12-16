@@ -194,11 +194,13 @@ func HashDetails(details []model.TableDetail) string {
 
 func diffSnapshots(source, target snapshot, targetDialect drivers.Dialect) model.SchemaDiff {
 	diff := model.SchemaDiff{
-		SourceTables:  len(source.names),
-		TargetTables:  len(target.names),
-		TablesAdded:   []string{},
-		TablesRemoved: []string{},
-		TablesChanged: []model.TableDiff{},
+		SourceTables:    len(source.names),
+		TargetTables:    len(target.names),
+		TablesAdded:     []string{},
+		TablesRemoved:   []string{},
+		TablesChanged:   []model.TableDiff{},
+		RoutinesAdded:   []model.RoutineInfo{},
+		RoutinesRemoved: []model.RoutineInfo{},
 	}
 	for _, name := range source.names {
 		if _, ok := target.details[strings.ToLower(name)]; !ok {
@@ -274,10 +276,31 @@ func diffTable(source, target model.TableDetail) *model.TableDiff {
 	td.IndexesAdded, td.IndexesRemoved = diffIndexes(source.Indexes, target.Indexes)
 	td.ForeignKeysAdded, td.ForeignKeysRemoved = diffFKs(source.ForeignKeys, target.ForeignKeys)
 
+	// Studio Phase 5: view definition / object-type change. Only
+	// compared when at least one side exposes a definition; two
+	// empty definitions are not claimed equal-or-different.
+	if source.Table.Type != target.Table.Type ||
+		((source.Table.Type == "view" || target.Table.Type == "view") &&
+			normalizeViewSQL(source.Table.SQL) != normalizeViewSQL(target.Table.SQL) &&
+			(source.Table.SQL != "" || target.Table.SQL != "")) {
+		td.ViewChanged = true
+		td.SourceType = source.Table.Type
+		td.TargetType = target.Table.Type
+		td.SourceSQL = source.Table.SQL
+		td.TargetSQL = target.Table.SQL
+	}
+	td.SourcePK = pkColumns(source.Columns)
+	td.TargetPK = pkColumns(target.Columns)
+	if !sameStrings(td.SourcePK, td.TargetPK) {
+		td.PKChanged = true
+	} else {
+		td.SourcePK, td.TargetPK = nil, nil
+	}
+
 	if len(td.ColumnsAdded) == 0 && len(td.ColumnsRemoved) == 0 &&
 		len(td.ColumnsChanged) == 0 && len(td.IndexesAdded) == 0 &&
 		len(td.IndexesRemoved) == 0 && len(td.ForeignKeysAdded) == 0 &&
-		len(td.ForeignKeysRemoved) == 0 {
+		len(td.ForeignKeysRemoved) == 0 && !td.ViewChanged && !td.PKChanged {
 		return nil
 	}
 	return &td
@@ -450,6 +473,14 @@ func migrationSQL(diff model.SchemaDiff, source snapshot, d drivers.Dialect) str
 		for _, fk := range td.ForeignKeysRemoved {
 			fmt.Fprintf(&b, "-- Foreign key %s.%s -> %s.%s exists in target but not source (drop manually if intended)\n",
 				td.Name, fk.FromColumn, fk.ToTable, fk.ToColumn)
+		}
+		if td.ViewChanged {
+			fmt.Fprintf(&b, "-- %s definition/type differs (source %s, target %s); recreate manually from the source definition.\n",
+				td.Name, td.SourceType, td.TargetType)
+		}
+		if td.PKChanged {
+			fmt.Fprintf(&b, "-- Primary key of %s differs: source (%s), target (%s); alter manually if intended.\n",
+				td.Name, strings.Join(td.SourcePK, ", "), strings.Join(td.TargetPK, ", "))
 		}
 		b.WriteString("\n")
 	}
@@ -637,4 +668,64 @@ func fkStatements(d drivers.Dialect, table string, fks []model.FKInfo) []string 
 		stmts = append(stmts, stmt+";")
 	}
 	return stmts
+}
+
+// --- Studio Phase 5 helpers ---
+
+func normalizeViewSQL(sql string) string {
+	return strings.ToLower(strings.Join(strings.Fields(strings.TrimSuffix(strings.TrimSpace(sql), ";")), " "))
+}
+
+func pkColumns(cols []model.ColumnInfo) []string {
+	var pk []model.ColumnInfo
+	for _, c := range cols {
+		if c.PK {
+			pk = append(pk, c)
+		}
+	}
+	sort.SliceStable(pk, func(i, j int) bool { return pk[i].PKPosition < pk[j].PKPosition })
+	names := []string{}
+	for _, c := range pk {
+		names = append(names, c.Name)
+	}
+	return names
+}
+
+// DiffRoutines diffs routine inventories by kind+name+table. Bodies
+// are not introspected, so this detects added/removed routines only.
+func DiffRoutines(source, target []model.RoutineInfo) (added, removed []model.RoutineInfo) {
+	added, removed = []model.RoutineInfo{}, []model.RoutineInfo{}
+	key := func(r model.RoutineInfo) string {
+		return strings.ToLower(r.Kind + "|" + r.Name + "|" + r.Table)
+	}
+	targetKeys := map[string]bool{}
+	for _, r := range target {
+		targetKeys[key(r)] = true
+	}
+	sourceKeys := map[string]bool{}
+	for _, r := range source {
+		sourceKeys[key(r)] = true
+		if !targetKeys[key(r)] {
+			added = append(added, r)
+		}
+	}
+	for _, r := range target {
+		if !sourceKeys[key(r)] {
+			removed = append(removed, r)
+		}
+	}
+	return added, removed
+}
+
+// Exported SQL builders reused by the migration generator
+// (internal/migrations) so preview and executable plans agree.
+func CreateTableSQL(d drivers.Dialect, detail model.TableDetail) string {
+	return createTableSQL(d, detail)
+}
+func ColumnDef(d drivers.Dialect, col model.ColumnInfo) string { return columnDef(d, col) }
+func IndexStatements(d drivers.Dialect, detail model.TableDetail, indexes []model.IndexInfo) []string {
+	return indexStatements(d, detail, indexes)
+}
+func FKStatements(d drivers.Dialect, table string, fks []model.FKInfo) []string {
+	return fkStatements(d, table, fks)
 }
