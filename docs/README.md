@@ -16,5 +16,5 @@
 | [TODO](../TODO.md) | English (roadmap/checklist) |
 
 Screenshots and demo GIFs in [images/](images/) come from the
-interactive UI preview (`ui-preview.html`, v0.11.0) with sample data.
+interactive UI preview (`ui-preview.html`, v1.0.0) with sample data.
 The current studio shell reference is `studio-preview.html` at the repo root.

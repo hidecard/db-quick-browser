@@ -18,7 +18,7 @@ depends=('gtk3' 'webkit2gtk-4.1')
 provides=('db-quick-browser' 'dbqb')
 conflicts=('db-quick-browser')
 source=(
-  "db-quick-browser_${pkgver}_linux_amd64.tar.gz::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/db-quick-browser_${pkgver}_linux_amd64.tar.gz"
+  "database-engineering-studio_${pkgver}_linux_amd64.tar.gz::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/database-engineering-studio_${pkgver}_linux_amd64.tar.gz"
   "dbqb_${pkgver}_linux_amd64::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/dbqb_${pkgver}_linux_amd64"
 )
 sha256sums=(

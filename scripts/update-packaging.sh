@@ -23,12 +23,12 @@ import argparse, hashlib, json, os, pathlib, re, sys, urllib.request
 REPO = "hidecard/db-quick-browser"
 # token -> asset filename template
 ASSETS = {
-    "MACOS_APP_ZIP": "db-quick-browser_{v}_macos_app.zip",
+    "MACOS_APP_ZIP": "database-engineering-studio_{v}_macos_app.zip",
     "DBQB_MACOS_UNIVERSAL": "dbqb_{v}_macos_universal",
-    "WINDOWS_PORTABLE_EXE": "db-quick-browser_{v}_windows_amd64.exe",
-    "WINDOWS_INSTALLER_EXE": "db-quick-browser_{v}_windows_amd64_installer.exe",
+    "WINDOWS_PORTABLE_EXE": "database-engineering-studio_{v}_windows_amd64.exe",
+    "WINDOWS_INSTALLER_EXE": "database-engineering-studio_{v}_windows_amd64_installer.exe",
     "DBQB_WINDOWS_EXE": "dbqb_{v}_windows_amd64.exe",
-    "LINUX_TAR_GZ": "db-quick-browser_{v}_linux_amd64.tar.gz",
+    "LINUX_TAR_GZ": "database-engineering-studio_{v}_linux_amd64.tar.gz",
     "DBQB_LINUX": "dbqb_{v}_linux_amd64",
 }
 HEX = r"[0-9a-f]{64}"

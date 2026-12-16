@@ -16,7 +16,7 @@ cask "db-quick-browser" do
   version "0.11.0"
   sha256 "db36a6fa574d6051a56b0fa54f56ee75fc2b887dba90b82ca0edd3a0ab9755eb"
 
-  url "https://github.com/hidecard/db-quick-browser/releases/download/v#{version}/db-quick-browser_#{version}_macos_app.zip"
+  url "https://github.com/hidecard/db-quick-browser/releases/download/v#{version}/database-engineering-studio_#{version}_macos_app.zip"
   name "DB Quick-Browser"
   desc "Fast, safe-by-default local database quick-browser (SQLite, MySQL, PostgreSQL, SQL Server, Redis, MongoDB)"
   homepage "https://github.com/hidecard/db-quick-browser"

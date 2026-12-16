@@ -16,7 +16,7 @@ InstallerSwitches:
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/hidecard/db-quick-browser/releases/download/v0.11.0/db-quick-browser_0.11.0_windows_amd64_installer.exe
+    InstallerUrl: https://github.com/hidecard/db-quick-browser/releases/download/v0.11.0/database-engineering-studio_0.11.0_windows_amd64_installer.exe
     InstallerSha256: 7063714592f9c2956214b4da82ef191cdf7f9feb3406be01edf2aa2186f5c58c
 ManifestType: installer
 ManifestVersion: 1.6.0
