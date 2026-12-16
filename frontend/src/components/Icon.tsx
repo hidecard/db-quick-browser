@@ -13,9 +13,10 @@ export type IconName =
   | 'chevron-right' | 'chevron-left' | 'plus' | 'minus' | 'link' | 'undo'
   | 'copy' | 'edit' | 'menu' | 'palette' | 'keyboard' | 'package' | 'clock'
   | 'history' | 'grid' | 'hexagon' | 'compare' | 'sliders' | 'git' | 'shuffle'
-  | 'calendar-clock' | 'tools' | 'table' | 'code';
+  | 'calendar-clock' | 'tools' | 'table' | 'code' | 'home';
 
 const P: Record<IconName, ReactNode> = {
+  home: <><path d="m3 11 9-8 9 8" /><path d="M5 9.5V21h14V9.5" /><path d="M9.5 21v-6h5v6" /></>,
   search: <><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></>,
   lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>,
   'lock-key': <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /><circle cx="12" cy="16" r="1.6" /></>,

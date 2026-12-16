@@ -1,672 +1,292 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en" data-theme="dark"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DB Quick-Browser — UI Preview</title>
+<title>DB Quick-Browser — UX Update Preview</title>
 <style>
 *{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-body{background:#020617;color:#e5edf7;padding:14px}
-.note{max-width:980px;margin:0 auto 12px;font-size:14px;color:#9fb0c7;line-height:1.65}
-.note b{color:#e5edf7}
+:root{--bg:#0b1220;--surface:#111c30;--surface2:#16233c;--border:#2b3d5c;--text:#e5edf7;--muted:#9fb0c7;--faint:#7d8ea8;--accent:#0d9488;--accent2:#2dd4bf;--ok:#6ee7b7;--okbg:#052e22;--danger:#fca5a5;--dangerbg:#450a0a;--warn:#fcd34d;--warnbg:#451a03;--pk:#fbbf24;--fk:#38bdf8}
+html[data-theme="light"]{--bg:#eef2f7;--surface:#ffffff;--surface2:#f1f5f9;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--faint:#64748b;--accent:#0f766e;--accent2:#0d9488;--ok:#047857;--okbg:#d1fae5;--danger:#b91c1c;--dangerbg:#fee2e2;--warn:#b45309;--warnbg:#fef3c7;--pk:#b45309;--fk:#0369a1}
+body{background:var(--bg);color:var(--text);padding:14px;transition:background .2s}
+.note{max-width:1100px;margin:0 auto 12px;font-size:14px;color:var(--muted);line-height:1.65}
+.note b{color:var(--text)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;max-width:1280px;margin:0 auto 12px;align-items:center}
+.bar .lbl{font-size:13px;color:var(--muted);font-weight:600}
+.chip{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:99px;padding:7px 14px;font-size:13px;cursor:pointer;min-height:36px}
+.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
 .frame-wrap{overflow-x:auto;padding-bottom:6px}
-.win{container-type:inline-size;position:relative;width:min(1280px,100%);margin:0 auto;transition:width .25s ease;background:#0f172a;border:1px solid #2b3d5c;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.5)}
-.titlebar{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#16233c;border-bottom:1px solid #2b3d5c}
-.app-mark{color:#2dd4bf;display:inline-flex}
-.titlebar .t{font-size:14px;font-weight:700}
-.title-session{font-size:13px;font-weight:600;color:#cbd5e1;border-left:1px solid #2b3d5c;padding-left:12px}
-.title-session span{font-size:12px;font-weight:500;color:#7d8ea8}
-.titlebar .kbd{margin-left:auto;font-size:12px;color:#9fb0c7;border:1px solid #2b3d5c;border-radius:6px;padding:3px 8px;background:none}
-.tabs{display:flex;gap:4px;padding:10px 14px 0;flex-wrap:wrap;background:#16233c}
-.tab{border:1px solid #2b3d5c;background:#16233c;color:#9fb0c7;border-radius:8px 8px 0 0;padding:8px 16px;font-size:13.5px;font-weight:500;cursor:pointer}
-.tab.on{background:#0d9488;border-color:#0d9488;color:#fff;font-weight:600;box-shadow:inset 0 -2px 0 #2dd4bf}
-.body{display:flex;min-height:470px;border-top:1px solid #2b3d5c}
-.side{width:252px;flex:none;background:#111c30;border-right:1px solid #2b3d5c;padding:14px 12px}
-.side h4{font-size:11px;letter-spacing:.12em;color:#7d8ea8;margin:18px 4px 8px;font-weight:700}
-.side h4:first-child{margin-top:0}
-.conn{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:13.5px;cursor:pointer;border:1px solid transparent}
-.conn:hover{background:#1c2c47}.conn.on{background:#0b2f2c;border-color:#0d9488}
-.pill{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:99px;margin-left:auto;white-space:nowrap}
-.local{background:#052e22;color:#6ee7b7}.prod{background:#450a0a;color:#fca5a5}.driver{background:#172554;color:#2dd4bf}
-.tbl{padding:8px 10px;border-radius:8px;font-size:13.5px;cursor:pointer;color:#aebdd2;display:flex;justify-content:space-between}
-.tbl:hover{background:#1c2c47}.tbl.on{background:#0d9488;color:#fff;font-weight:600}
-.tbl span{color:#7d8ea8;font-size:12px}.tbl.on span{color:#ccfbf1}
-.main{flex:1;min-width:0;padding:18px}
-.banner{display:none;background:#2b0a0a;border:1px solid #b91c1c;color:#fecaca;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
-.banner.show{display:block}
-.reconnect-banner{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#2b1d05;border:1px solid #b45309;color:#fcd34d;border-radius:10px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-bottom:12px}
-.reconnect-banner .sp{flex:1}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.toolbar .name{font-size:18px;font-weight:700}
-.meta{font-size:12.5px;color:#7d8ea8}
-.search{flex:1;min-width:140px;background:#16233c;border:1px solid #2b3d5c;border-radius:8px;color:#e5edf7;padding:8px 11px;font-size:14px}
-.btn{background:#1c2c47;border:1px solid #2b3d5c;color:#e5edf7;border-radius:8px;padding:8px 13px;font-size:13.5px;font-weight:500;cursor:pointer}
-.btn.primary{background:#0d9488;border-color:#0d9488;color:#fff;font-weight:600}
-.btn:disabled{opacity:.4;cursor:not-allowed}
-.gridwrap{overflow:auto;border:1px solid #2b3d5c;border-radius:10px;max-height:340px}
-table{border-collapse:collapse;width:100%;font-size:13.5px;white-space:nowrap}
-thead th{position:sticky;top:0;background:#16233c;color:#aebdd2;text-align:left;padding:9px 12px;font-size:12.5px;font-weight:700;box-shadow:inset 0 -1px 0 #2b3d5c}
-td{padding:8px 12px;border-bottom:1px solid #1e2c44;color:#cbd5e1}
-tbody tr:nth-child(even) td{background:rgba(22,35,60,.45)}
-tbody tr:hover td{background:#16233c}
-.pk{color:#fbbf24;font-weight:700}.fk{color:#38bdf8}.null{color:#64748b;font-style:italic}
-.num{text-align:right;font-variant-numeric:tabular-nums}
-.badge{font-size:11px;padding:2px 8px;border-radius:99px;background:#052e22;color:#6ee7b7}
-.badge.pend{background:#451a03;color:#fcd34d}
-.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:#9fb0c7}
-.foot .sp{flex:1}
-.statusbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 14px;background:#16233c;border-top:1px solid #2b3d5c;font-size:12.5px;color:#9fb0c7;min-height:32px}
-.status-dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.25)}
-.status-sep{border-left:1px solid #2b3d5c;padding-left:10px}
-.status-ro{color:#fca5a5;font-weight:700;border-left:1px solid #2b3d5c;padding-left:10px;display:none}
-pre.sql{background:#0b1220;border:1px solid #2b3d5c;border-radius:10px;padding:14px;font-size:13.5px;line-height:1.65;overflow-x:auto;color:#cbd5e1;font-family:ui-monospace,Consolas,monospace}
-.kw{color:#c084fc;font-weight:600}.str{color:#86efac}.num2{color:#fbbf24}.cm{color:#64748b}
-.telemetry{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-size:13px;color:#9fb0c7}
-.telemetry b{color:#2dd4bf}
-.card{border:1px solid #2b3d5c;border-radius:10px;padding:18px;margin-bottom:12px;background:#111c30}
-.card h3{font-size:16px;margin-bottom:6px}.card p{font-size:13.5px;color:#9fb0c7;line-height:1.6}
-.field{margin:10px 0}.field label{display:block;font-size:12.5px;color:#9fb0c7;margin-bottom:5px}
-.field input,.field select{width:100%;background:#16233c;border:1px solid #2b3d5c;border-radius:8px;color:#e5edf7;padding:9px 11px;font-size:14px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.win{container-type:inline-size;position:relative;width:min(1280px,100%);margin:0 auto;transition:width .25s ease;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+/* top bar */
+.topbar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border)}
+.mark{color:var(--accent2);display:inline-flex}.brand{font-size:15px;font-weight:800;white-space:nowrap}
+.conn-switch{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 12px;font-size:13.5px;font-weight:600;color:var(--text);cursor:pointer;min-height:38px}
+.dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.25);flex:none}
+.ro{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:var(--dangerbg);color:var(--danger)}
+.searchbox{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px;color:var(--faint);font-size:13.5px;min-width:250px;cursor:pointer;min-height:38px}
+.searchbox kbd{margin-left:auto;font-size:11px;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--muted);font-family:inherit}
+.iconbtn{background:none;border:1px solid var(--border);border-radius:10px;color:var(--muted);width:38px;height:38px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
+/* layout: left rail + content */
+.shell{display:flex;min-height:560px}
+.rail{width:208px;flex:none;background:var(--surface2);border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+.rail h5{font-size:10.5px;letter-spacing:.13em;color:var(--faint);margin:16px 10px 6px;font-weight:800}
+.rail h5:first-child{margin-top:2px}
+.nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:9px;padding:9px 10px;font-size:14px;color:var(--muted);cursor:pointer;min-height:40px}
+.nav svg{flex:none}.nav:hover{background:var(--surface);color:var(--text)}
+.nav.on{background:var(--accent);color:#fff;font-weight:700}
+.nav .kbd{margin-left:auto;font-size:10.5px;opacity:.75}
+.rail .sp{flex:1}
+.main{flex:1;min-width:0;padding:20px}
 .view{display:none}.view.on{display:block}
-.empty{max-width:520px;margin:36px auto;text-align:center;padding:32px 26px;border:1px dashed #2b3d5c;border-radius:16px;background:#111c30}
-.empty h2{font-size:19px;margin:12px 0 8px}.empty p{color:#9fb0c7;line-height:1.65;font-size:14px}
-.device-bar{display:flex;gap:8px;flex-wrap:wrap;max-width:1280px;margin:0 auto 12px;align-items:center}
-.device-bar .lbl{font-size:13px;color:#9fb0c7;font-weight:600}
-.dev-btn{background:#16233c;border:1px solid #2b3d5c;color:#9fb0c7;border-radius:99px;padding:7px 14px;font-size:13px;cursor:pointer}
-.dev-btn.on{background:#0d9488;border-color:#0d9488;color:#fff;font-weight:700}
-.burger{display:none;background:none;border:1px solid #2b3d5c;border-radius:8px;color:#cbd5e1;width:34px;height:34px;cursor:pointer;flex:none}
-.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tab{flex:none;white-space:nowrap}
-.titlebar{flex-wrap:nowrap}.titlebar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.statusbar{flex-wrap:nowrap;overflow:hidden}.statusbar>*{white-space:nowrap}
-@container (max-width:900px){.side{width:208px}.title-session{display:none}.main{padding:14px}}
-@container (max-width:860px){
- .burger{display:inline-flex;align-items:center;justify-content:center}
- .side{position:absolute;top:0;bottom:0;left:0;z-index:30;width:min(300px,86%);transform:translateX(-105%);transition:transform .2s ease;box-shadow:16px 0 40px rgba(0,0,0,.5)}
- .side.open{transform:none}
- .body{position:relative;min-height:0}
+h1{font-size:21px;font-weight:800}h2{font-size:16px;font-weight:700}
+.sub{color:var(--muted);font-size:13.5px;margin-top:4px;line-height:1.6}
+.head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}.head .sp{flex:1}
+.btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 14px;font-size:13.5px;font-weight:600;cursor:pointer;display:inline-flex;gap:7px;align-items:center;min-height:40px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{background:var(--dangerbg);border-color:var(--danger);color:var(--danger)}
+.btn:focus-visible,.nav:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+/* home cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface2);cursor:pointer;text-align:left;color:var(--text);width:100%}
+.card:hover{border-color:var(--accent)}
+.card .top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.drv{width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--border);color:var(--accent2);flex:none}
+.card .name{font-size:15px;font-weight:700}.card .meta{font-size:12.5px;color:var(--muted);line-height:1.65}
+.pill{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;margin-left:auto;white-space:nowrap}
+.local{background:var(--okbg);color:var(--ok)}.prod{background:var(--dangerbg);color:var(--danger)}.staging{background:var(--warnbg);color:var(--warn)}
+.card .acts{display:flex;gap:8px;margin-top:12px}.card .acts .btn{padding:7px 11px;min-height:36px;font-size:12.5px}
+/* grid */
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.toolbar .name{font-size:18px;font-weight:800}
+.badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--okbg);color:var(--ok)}
+.meta{font-size:12.5px;color:var(--faint)}
+.qsearch{flex:1;min-width:150px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:9px 12px;font-size:14px;min-height:40px}
+.pending{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--warnbg);border:1px solid var(--warn);color:var(--warn);border-radius:11px;padding:10px 14px;font-size:13.5px;font-weight:600;margin-bottom:12px}
+.pending.show{display:flex}.pending .sp{flex:1}
+.gridwrap{overflow:auto;border:1px solid var(--border);border-radius:12px;max-height:360px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;white-space:nowrap}
+thead th{position:sticky;top:0;background:var(--surface2);color:var(--muted);text-align:left;padding:10px 12px;font-size:12px;font-weight:800;letter-spacing:.04em;box-shadow:inset 0 -1px 0 var(--border);z-index:1}
+td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text)}
+tbody tr:nth-child(even) td{background:var(--surface2)}
+td.sticky,th.sticky{position:sticky;left:0;background:var(--surface);z-index:2}
+thead th.sticky{z-index:3;background:var(--surface2)}
+.pk{color:var(--pk);font-weight:800}.fk{color:var(--fk);cursor:pointer;text-decoration:underline dotted}
+.null{color:var(--faint);font-style:italic}.num{text-align:right;font-variant-numeric:tabular-nums}
+.st{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--okbg);color:var(--ok)}
+.st.pend{background:var(--warnbg);color:var(--warn)}
+.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}.foot .sp{flex:1}
+/* sql */
+.sqltabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sqltab{border:1px solid var(--border);background:var(--surface2);color:var(--muted);border-radius:9px;padding:8px 13px;font-size:13px;cursor:pointer;min-height:38px}
+.sqltab.on{background:var(--accent);color:#fff;font-weight:700;border-color:var(--accent)}
+pre.sql{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:16px;font-size:13.5px;line-height:1.7;overflow-x:auto;font-family:ui-monospace,Consolas,monospace}
+.kw{color:#c084fc;font-weight:700}html[data-theme="light"] .kw{color:#7c3aed}
+.str{color:#86efac}html[data-theme="light"] .str{color:#15803d}
+.cm{color:var(--faint)}
+.telemetry{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-size:13px;color:var(--muted)}.telemetry b{color:var(--accent2)}
+/* tools */
+.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px}
+.tool{border:1px solid var(--border);border-radius:13px;padding:15px;background:var(--surface2);text-align:left;color:var(--text);cursor:pointer;width:100%}
+.tool:hover{border-color:var(--accent)}
+.tool .ic{color:var(--accent2);margin-bottom:8px;display:block}
+.tool b{font-size:14.5px;display:block;margin-bottom:4px}
+.tool p{font-size:12.5px;color:var(--muted);line-height:1.6}
+/* settings */
+.setrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:var(--surface2)}
+.setrow .grow{flex:1;min-width:200px}.setrow b{font-size:14px}.setrow p{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.55}
+.seg{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+.seg button{background:var(--surface);border:0;color:var(--muted);padding:9px 13px;font-size:13px;cursor:pointer;min-height:40px}
+.seg button.on{background:var(--accent);color:#fff;font-weight:700}
+select,input[type=text]{background:var(--surface);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:9px 12px;font-size:14px;min-height:40px}
+/* status + toast */
+.statusbar{display:flex;align-items:center;gap:12px;padding:7px 14px;background:var(--surface2);border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);min-height:34px;overflow:hidden}
+.statusbar>*{white-space:nowrap}.statusbar .sp{flex:1}
+.toast{position:absolute;right:16px;bottom:48px;background:var(--surface2);border:1px solid var(--accent);color:var(--text);border-radius:11px;padding:12px 16px;font-size:13.5px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,.35);display:none;align-items:center;gap:9px;z-index:5}
+.toast.show{display:flex}.toast svg{color:var(--accent2)}
+.empty{max-width:500px;margin:30px auto;text-align:center;padding:34px 26px;border:1px dashed var(--border);border-radius:16px;background:var(--surface2)}
+.empty .ic{color:var(--accent2)}.empty h2{margin:12px 0 8px}.empty p{color:var(--muted);line-height:1.65;font-size:14px;margin-bottom:16px}
+.burger{display:none}
+@container (max-width:900px){.rail{width:64px;padding:14px 8px}.rail h5,.nav span,.nav .kbd{display:none}.nav{justify-content:center}.searchbox{min-width:0}.searchbox .hint{display:none}}
+@container (max-width:640px){
+ .shell{flex-direction:column}.rail{flex-direction:row;width:100%;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px}
+ .rail .sp{display:none}.main{padding:14px}.brand{display:none}.conn-switch .cname{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .cards,.tools{grid-template-columns:1fr}.statusbar .hide-s{display:none}
+ .searchbox{min-width:0;padding:8px 10px}.searchbox kbd{display:none}
 }
-@container (max-width:768px){.status-p3{display:none}.toolbar .search{flex-basis:100%;order:10}}
-@container (max-width:640px){.row2{grid-template-columns:1fr}.main{padding:12px}.card{padding:14px}.tab{padding:8px 11px}.btn-label{display:none}}
-@container (max-width:520px){.status-p2{display:none}}
-@media(max-width:700px){body{padding:8px}}
-.warn{background:#451a03;border:1px solid #b45309;color:#fde68a;border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.6;margin-bottom:12px}
-.update{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#052e22;border:1px solid #0d9488;color:#a7f3d0;border-radius:10px;padding:10px 14px;font-size:13.5px;margin-bottom:12px}
-.update a{color:#5eead4;font-weight:700}
-.checks{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:#cbd5e1;margin-top:8px}
-.section-h{font-size:11px;letter-spacing:.12em;color:#7d8ea8;margin:16px 0 8px;font-weight:700}
-.qb-layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;align-items:start}
-.qb-palette{border:1px solid #2b3d5c;border-radius:10px;padding:10px}
-.qb-palette .tbl{justify-content:flex-start;gap:8px}
-.qb-canvas{display:flex;gap:12px;overflow-x:auto;padding:12px;border:1px dashed #2b3d5c;border-radius:10px;align-items:flex-start}
-.qb-table{flex:0 0 250px;max-width:86%;border:1px solid #2b3d5c;border-radius:10px;background:#16233c;padding:12px}
-.qb-table h4{font-size:14px;margin-bottom:8px}
-.qb-cols{list-style:none;font-size:13.5px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px}
-.qb-cols .meta{float:right}
-.fk-pop{max-width:320px;background:#111c30;border:1px solid #2b3d5c;border-radius:10px;box-shadow:0 14px 36px rgba(0,0,0,.5);padding:12px;font-size:13.5px}
-.fk-pop .row{display:grid;grid-template-columns:84px 1fr;gap:8px;padding:3px 0}
-.fk-pop .col{color:#7d8ea8}
-@container (max-width:760px){.qb-layout{grid-template-columns:minmax(0,1fr)}}
-.icon{width:15px;height:15px;flex:none;vertical-align:-3px}.icon.ic-warn{color:#fbbf24}.icon.ic-ok{color:#34d399}.btn,.tab{display:inline-flex;align-items:center;gap:6px}h3 .icon{margin-right:2px}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7" /><path d="m21 21-4.3-4.3" /></symbol><symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></symbol><symbol id="i-lock-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /><circle cx="12" cy="16" r="1.6" /></symbol><symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></symbol><symbol id="i-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5" /><path d="M9 3h6l-1 7 3 3H7l3-3z" /></symbol><symbol id="i-map-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11z" /><circle cx="12" cy="10" r="2.6" /></symbol><symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H5z" /><path d="M8 3v5h8V3M8 21v-7h8v7" /></symbol><symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6z" /></symbol><symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4.5" /><path d="m11.2 11.8 8.3-8.3M17 6l3 3M14 9l2.5 2.5" /></symbol><symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h8l5 5v15H6z" /><path d="M14 2v5h5" /></symbol><symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.2 2.2M16.9 16.9l2.2 2.2M19.1 4.9l-2.2 2.2M7.1 16.9l-2.2 2.2" /></symbol><symbol id="i-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></symbol><symbol id="i-bookmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.5L6 21z" /></symbol><symbol id="i-dot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" /></symbol><symbol id="i-dna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3c0 6 10 6 10 12M17 3c0 6-10 6-10 12M7 21c0-2 .8-3.4 2-4.5M17 21c0-2-.8-3.4-2-4.5M8.5 6h7M8.5 18h7M10 12h4" /></symbol><symbol id="i-notebook" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5z" /><path d="M9 3v18M5 8H3M5 13H3M5 18H3" /></symbol><symbol id="i-map" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z" /><path d="M9 4v14M15 6v14" /></symbol><symbol id="i-chart-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="m7 14 4-4 3 3 5-6" /></symbol><symbol id="i-chart-bar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18" /><path d="M8 17v-6M13 17V7M18 17v-9" /></symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5M16 5.2a3.5 3.5 0 0 1 0 5.9M17.8 15.4c2 .7 3.3 2.2 3.8 4.6" /></symbol><symbol id="i-rocket" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15c5-4 7-9 7-13-4 0-9 2-13 7l-2 6 6-2z" /><circle cx="14.5" cy="9.5" r="1.8" /><path d="M5 15c-1.5.5-2.5 2-3 5 3-.5 4.5-1.5 5-3" /></symbol><symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V3h6v4M6 7l1 14h10l1-14M10 11v6M14 11v6" /></symbol><symbol id="i-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="4" /><circle cx="8" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="8" r="1.4" fill="currentColor" stroke="none" /><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none" /><circle cx="8" cy="16" r="1.4" fill="currentColor" stroke="none" /><circle cx="16" cy="16" r="1.4" fill="currentColor" stroke="none" /></symbol><symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-mask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5c6 2 12 2 18 0v6c0 5-4 8-9 8s-9-3-9-8z" /><circle cx="8.5" cy="11" r="1.3" fill="currentColor" stroke="none" /><circle cx="15.5" cy="11" r="1.3" fill="currentColor" stroke="none" /></symbol><symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5a2 2 0 0 1 2-2h4l2 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-database" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" /><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" /><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" /></symbol><symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><circle cx="7" cy="7.5" r="1.2" fill="currentColor" stroke="none" /><circle cx="7" cy="16.5" r="1.2" fill="currentColor" stroke="none" /></symbol><symbol id="i-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C5 10 11 4 20 4c0 9-6 15-15 15z" /><path d="M5 19c3-6 7-10 12-12" /></symbol><symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z" /><path d="m3 13 9 5 9-5" /></symbol><symbol id="i-window" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 12h18M12 4v16" /></symbol><symbol id="i-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 4-2 5-1" /><path d="M2 15c2.5-2.5 5-2.5 7.5 0s5 2.5 7.5 0 4-2 5-1" /></symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12.5 5 5L20 6.5" /></symbol><symbol id="i-warn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 20H2z" /><path d="M12 10v4.5" /><circle cx="12" cy="17.2" r="1.1" fill="currentColor" stroke="none" /></symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5L5 19" /></symbol><symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" /><path d="M12 11v5" /><circle cx="12" cy="7.8" r="1.2" fill="currentColor" stroke="none" /></symbol><symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 5l7 7-7 7" /></symbol><symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V5M5 11l7-7 7 7" /></symbol><symbol id="i-arrow-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M5 13l7 7 7-7" /></symbol><symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18 18 6M9 6h9v9" /></symbol><symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 10l6 6 6-6M4 21h16" /></symbol><symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M6 8l6-6 6 6M4 21h16" /></symbol><symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none" /></symbol><symbol id="i-stop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor" stroke="none" /></symbol><symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" /></symbol><symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 9 7 7 7-7" /></symbol><symbol id="i-chevron-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 15 7-7 7 7" /></symbol><symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7" /></symbol><symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7" /></symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14" /></symbol><symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14" /></symbol><symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></symbol><symbol id="i-undo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 4 9l4 4" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></symbol><symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></symbol><symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16.5 4.5 19.5 7.5 8 19H5v-3z" /><path d="m14.5 6.5 3 3" /></symbol><symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16" /></symbol><symbol id="i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" /><circle cx="7.5" cy="10" r="1.3" fill="currentColor" stroke="none" /><circle cx="12" cy="7" r="1.3" fill="currentColor" stroke="none" /><circle cx="16.5" cy="10" r="1.3" fill="currentColor" stroke="none" /><path d="M12 21.5c4 0 9.5-4.3 9.5-9.5" /></symbol><symbol id="i-keyboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2" /><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" /></symbol><symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 4.5v9L12 21l-9-4.5v-9z" /><path d="M3 7.5 12 12l9-4.5M12 12v9" /></symbol><symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" /><path d="M12 7v5l3.5 2" /></symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 1 2.5 6" /><path d="M3.5 22v-5h5M12 8v4.5l3 1.8" /></symbol><symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18M15 3v18" /></symbol><symbol id="i-hexagon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 21 7.5v9l-9 5-9-5v-9z" /></symbol><symbol id="i-compare" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7" /></symbol><symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h9M18 7h1M5 17h3M12 17h7" /><circle cx="16" cy="7" r="2.2" /><circle cx="10" cy="17" r="2.2" /></symbol><symbol id="i-git" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="8" r="2.5" /><path d="M6 8.5v7M18 10.5c0 4-5 3.5-8.5 5" /></symbol><symbol id="i-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h4l10 10h4M3 17h4l2.5-2.5M13.5 9.5 17 6h4" /><path d="m18 3 3 3-3 3M18 14l3 3-3 3" /></symbol><symbol id="i-calendar-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /><circle cx="15.5" cy="15.5" r="3.5" /><path d="M15.5 13.8v1.7l1.2.8" /></symbol><symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5a4.5 4.5 0 0 1 5.8-4.3l-3 3 1.2 2.6 2.6-1.2a4.5 4.5 0 0 1-5.9 4.1L7 19.1a2.1 2.1 0 0 1-3-3l8.4-8.2a4.5 4.5 0 0 1 2.1-1.4z" /></symbol><symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></symbol></svg>
-<div class="device-bar"><span class="lbl">Responsive demo — window width:</span>
-<button class="dev-btn on" data-w="1280">1280 Desktop</button>
-<button class="dev-btn" data-w="768">768 Tablet / split</button>
-<button class="dev-btn" data-w="390">390 Phone</button></div>
-<p class="note"><b>UI Preview (sample data)</b> — the polished English UI. Tap the tabs: <b>Data Grid / SQL Runner / Builder / FK preview / Connections / Phase 7 / Power / Explore / Oracle + replica + cross-DB / Plugins</b> (Phase 9: global search, data quality, notebook, geo map, Redis, MongoDB, data files, performance, onboarding). All numbers are sample data. The amber banner is the sample connection-lost/reconnect state. Click a table in the sidebar to switch the grid; click <b>easyzay-prod</b> to see the read-only banner and status bar change.</p>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
+<symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10M15 10v10"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M11 7h6a2 2 0 012 2v4M13 17H7a2 2 0 01-2-2v-4"/></symbol>
+<symbol id="i-erd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h5.5a2 2 0 012 2V14M14 17.5H8.5a2 2 0 01-2-2V10"/></symbol>
+<symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a4.5 4.5 0 00-6 6L3 18v3h3l5.7-5.7a4.5 4.5 0 006-6L14 13l-3-3 3.7-3.7z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
+<symbol id="i-diff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 5-7 4-9.5 6"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></symbol>
+</defs></svg>
+
+<div class="bar"><span class="lbl">Width:</span>
+<button class="chip on" data-w="1280">1280 Desktop</button>
+<button class="chip" data-w="768">768 Tablet</button>
+<button class="chip" data-w="390">390 Phone</button>
+<span class="lbl" style="margin-left:10px">Theme:</span>
+<button class="chip on" id="th-dark">Dark</button>
+<button class="chip" id="th-light">Light</button>
+</div>
+<p class="note"><b>UX update preview (sample data)</b> — proposal only, nothing pushed. Main change: 8+ top tabs become a <b>grouped left rail</b> (Browse / Query / Design / Tools), connection switcher + search move to the top bar, Home shows connection cards. Tap the rail items. All numbers are sample data.</p>
+
 <div class="frame-wrap"><div class="win" id="win">
-  <div class="titlebar">
-    <button class="burger" id="burger" aria-label="Toggle sidebar"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
-    <span class="app-mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" stroke-width="1.8"/></svg></span>
-    <span class="t">DB Quick-Browser</span>
-    <span class="title-session" id="tsession">atuthin-local <span>SQLite</span></span>
-    <button class="kbd"><span class="btn-label">Search </span>Ctrl+K</button>
-  </div>
-  <nav class="tabs" role="tablist">
-    <button class="tab on" data-v="grid" role="tab">Data Grid</button>
-    <button class="tab" data-v="sql" role="tab">SQL Runner</button>
-    <button class="tab" data-v="builder" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg> Builder</button>
-    <button class="tab" data-v="fk" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg> FK preview</button>
-    <button class="tab" data-v="conn" role="tab">Connections</button>
-    <button class="tab" data-v="phase7" role="tab">Phase 7</button>
-    <button class="tab" data-v="power" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg> Power</button>
-    <button class="tab" data-v="explore" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg> Explore</button>
-    <button class="tab" data-v="groupc" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Snapshots + workspace</button>
-    <button class="tab" data-v="v010" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg> Oracle + replica + cross-DB</button>
-    <button class="tab" data-v="plugins" role="tab"><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Plugins</button>
-    <button class="tab" data-v="empty" role="tab">Empty state</button>
-  </nav>
-  <div class="body">
-    <aside class="side">
-      <h4>CONNECTIONS</h4>
-      <div class="conn on" data-prod="0" data-name="atuthin-local" data-driver="SQLite">atuthin-local <span class="pill local">LOCAL</span></div>
-      <div class="conn" data-prod="0" data-name="easyzay-dev" data-driver="PostgreSQL">easyzay-dev <span class="pill driver">PG</span></div>
-      <div class="conn" data-prod="1" data-name="easyzay-prod" data-driver="MySQL">easyzay-prod <span class="pill prod">PROD · RO</span></div>
-      <div class="conn" data-prod="0" data-name="easyzay-replica" data-driver="MySQL">easyzay-replica <span class="pill driver">REPLICA</span></div>
-      <div class="conn" data-prod="1" data-name="erp-oracle" data-driver="Oracle">erp-oracle <span class="pill prod">ORACLE · RO</span></div>
-      <h4>PINNED</h4>
-      <div class="tbl" data-t="orders">orders <span>48,291</span></div>
-      <h4>TABLES (4)</h4>
-      <div class="tbl on" data-t="users">users <span>12,408</span></div>
-      <div class="tbl" data-t="orders">orders <span>48,291</span></div>
-      <div class="tbl" data-t="products">products <span>1,862</span></div>
-      <div class="tbl" data-t="courses">courses <span>347</span></div>
-    </aside>
-    <main class="main">
-      <!-- Sample: connection-lost recovery banner (quality batch G3) -->
-      <div class="reconnect-banner" role="alert">
-        <span><svg class="icon ic-warn" aria-hidden="true"><use href="#i-warn"/></svg> <b>Connection lost — easyzay-prod.</b> Auto-reconnect attempt 2 of 4 in 2s. Reads will refresh; writes are never replayed. <i>(sample)</i></span>
-        <span class="sp"></span>
-        <button class="btn primary">Reconnect now</button>
-        <button class="btn">Dismiss</button>
-      </div>
-      <div class="banner" id="banner"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> <b>Read-only — easyzay-prod</b> · Editing and deleting are disabled on this connection (locked at the database session level).</div>
-
-      <section class="view on" id="v-grid">
-        <div class="toolbar"><span class="name" id="tname">users</span><span class="badge">editable · key: id</span>
-          <span class="meta">SQLite 3.4x · page 1 · 4 rows</span>
-          <input class="search" placeholder="Quick search…" aria-label="Quick search in table">
-          <button class="btn">Filters</button>
-          <button class="btn" id="addbtn">+ Row</button><button class="btn">Export</button>
-          <button class="btn" title="Code gen, indexes, designer, import, fake data, backup, restore, quality">More <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"/></svg></button></div>
-        <p class="meta" style="margin:-4px 0 10px">Decluttered toolbar — rarely-used actions live under <b>More</b>; daily actions stay visible.</p>
-        <div class="gridwrap"><table id="grid"></table></div>
-        <div class="foot"><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-chevron-left"/></svg> Prev</button><span>Page 1</span><button class="btn">Next <svg class="icon" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>
-          <span class="sp"></span><span>12 ms · more available</span><button class="btn">Exact count</button></div>
-      </section>
-
-      <section class="view" id="v-sql">
-        <div class="toolbar"><span class="name">Query 1</span><span class="meta">atuthin-local · SQLite</span><span class="sp" style="flex:1"></span>
-          <button class="btn">Explain</button><button class="btn">Save</button><button class="btn primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg> Run&nbsp; Ctrl+Enter</button></div>
-        <pre class="sql"><span class="cm">-- Orders per day</span>
-<span class="kw">SELECT</span> date(created_at) <span class="kw">AS</span> day, <span class="kw">COUNT</span>(*) <span class="kw">AS</span> orders,
-       <span class="kw">SUM</span>(total) <span class="kw">AS</span> revenue
-<span class="kw">FROM</span> orders
-<span class="kw">WHERE</span> status = <span class="str">'completed'</span>
-<span class="kw">GROUP BY</span> day <span class="kw">ORDER BY</span> day <span class="kw">DESC LIMIT</span> <span class="num2">7</span>;</pre>
-        <div class="telemetry"><span>Time <b>18 ms</b></span><span>Rows <b>7</b></span><span>Status <b><svg class="icon ic-ok" aria-hidden="true"><use href="#i-check"/></svg> success</b></span></div>
-        <div class="gridwrap"><table>
-          <thead><tr><th>day</th><th>orders</th><th>revenue</th></tr></thead>
-          <tbody>
-          <tr><td>2026-12-11</td><td class="num">1,284</td><td class="num">18,420,000</td></tr>
-          <tr><td>2026-12-10</td><td class="num">1,102</td><td class="num">15,930,500</td></tr>
-          <tr><td>2026-12-09</td><td class="num">986</td><td class="num">13,204,000</td></tr>
-          </tbody></table></div>
-      </section>
-
-
-      <section class="view" id="v-builder">
-        <div class="toolbar"><span class="name"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg> Visual query builder</span>
-          <span class="meta">atuthin-local · drag tables onto the canvas or use Add</span>
-          <span style="flex:1"></span><label class="meta"><input type="checkbox"> DISTINCT</label></div>
-        <div class="qb-layout">
-          <div class="qb-palette">
-            <input class="search" style="width:100%;margin-bottom:8px" placeholder="Filter tables…" aria-label="Filter tables">
-            <div class="tbl"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg> users <span style="margin-left:auto"></span><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Add</button></div>
-            <div class="tbl"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg> orders <span style="margin-left:auto"></span><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Add</button></div>
-            <div class="tbl"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg> products <span style="margin-left:auto"></span><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Add</button></div>
-            <div class="tbl"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg> order_items <span style="margin-left:auto"></span><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Add</button></div>
-          </div>
-          <div class="qb-canvas">
-            <div class="qb-table"><h4>orders <span class="badge">FROM</span></h4>
-              <ul class="qb-cols">
-                <li><label><input type="checkbox" checked> id <svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></label> <span class="meta">INTEGER</span></li>
-                <li><label><input type="checkbox" checked> user_id</label> <span class="meta">INTEGER</span></li>
-                <li><label><input type="checkbox" checked> total</label> <span class="meta">INTEGER</span></li>
-                <li><label><input type="checkbox"> status</label> <span class="meta">TEXT</span></li>
-              </ul></div>
-            <div class="qb-table"><h4>users <span class="badge">JOIN</span></h4>
-              <div class="field"><label>Join (suggested from FK orders.user_id)</label>
-                <select><option>INNER JOIN</option><option>LEFT JOIN</option><option>RIGHT JOIN</option><option>FULL JOIN</option><option>CROSS JOIN</option></select></div>
-              <p class="meta" style="margin-bottom:8px">orders.user_id = users.id</p>
-              <ul class="qb-cols">
-                <li><label><input type="checkbox"> id <svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></label> <span class="meta">INTEGER</span></li>
-                <li><label><input type="checkbox" checked> name</label> <span class="meta">TEXT</span></li>
-                <li><label><input type="checkbox" checked> city</label> <span class="meta">TEXT</span></li>
-              </ul></div>
-          </div>
-        </div>
-        <p class="section-h">WHERE</p>
-        <div class="toolbar" style="margin-bottom:4px">
-          <span class="meta">orders.total</span>
-          <select class="btn" aria-label="Operator"><option>&gt;=</option><option>=</option><option>contains</option><option>IS NULL</option></select>
-          <input class="search" style="flex:0 1 160px" value="10000" aria-label="Value">
-          <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg> Add condition</button>
-          <span class="meta">GROUP BY / HAVING / ORDER BY / LIMIT builders sit below WHERE in the app.</span>
-        </div>
-        <p class="section-h">GENERATED SQL (SQLITE)</p>
-        <pre class="sql"><span class="kw">SELECT</span> "orders"."id", "orders"."user_id", "orders"."total",
-       "users"."name", "users"."city"
-<span class="kw">FROM</span> "orders"
-<span class="kw">INNER JOIN</span> "users" <span class="kw">ON</span> "orders"."user_id" = "users"."id"
-<span class="kw">WHERE</span> "orders"."total" &gt;= <span class="num2">10000</span>
-<span class="kw">LIMIT</span> <span class="num2">100</span>;</pre>
-        <div class="toolbar" style="margin:12px 0 0">
-          <button class="btn primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg> Run (read-only)</button>
-          <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Open in SQL Runner</button>
-          <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg> Copy SQL</button>
-          <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-save"/></svg> Save query</button>
-        </div>
-        <div class="card" style="margin-top:14px"><h3><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg> Query result diff</h3>
-          <p>Source SELECT vs target SELECT, compared by key columns — <b>added = in source only</b>,
-             removed = in target only, changed cells show target <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> source.
-             Entry points: Power, Explore and SQL Runner (Diff results), with CSV/JSON export. (Sample)</p>
-          <div class="gridwrap" style="margin-top:10px"><table>
-            <thead><tr><th>Kind</th><th>Key</th><th>name</th><th>city</th><th>status</th></tr></thead>
-            <tbody>
-              <tr><td style="color:#6ee7b7;font-weight:700">ADDED (SOURCE ONLY)</td><td>id=3</td><td>Ko Zaw</td><td>Naypyidaw</td><td>pending</td></tr>
-              <tr><td style="color:#fcd34d;font-weight:700">CHANGED</td><td>id=2</td><td>Thiri Nanda</td><td><s>Mandalay</s> <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> <b>Yangon</b></td><td>active</td></tr>
-            </tbody></table></div>
-        </div>
-      </section>
-
-      <section class="view" id="v-fk">
-        <div class="toolbar"><span class="name">orders</span><span class="badge">editable · key: id</span>
-          <span class="meta">Hover or focus a foreign-key cell for a parent-row preview</span></div>
-        <div class="gridwrap"><table>
-          <thead><tr><th>id</th><th>user_id</th><th>total (Ks)</th><th>status</th><th>created_at</th></tr></thead>
-          <tbody>
-            <tr><td class="pk num">10241</td>
-              <td><span class="fk">1 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span></td>
-              <td class="num">45,000</td><td><span class="badge">completed</span></td><td>2026-12-11 09:14</td></tr>
-            <tr><td class="pk num">10242</td>
-              <td><span class="fk">2 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span></td>
-              <td class="num">128,500</td><td><span class="badge pend">pending</span></td><td>2026-12-11 10:02</td></tr>
-          </tbody></table></div>
-        <p class="section-h">PARENT-ROW POPOVER (SAMPLE — APPEARS ON HOVER / FOCUS, ESC CLOSES)</p>
-        <div class="fk-pop" role="tooltip">
-          <p><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg> <b>users</b>
-             <span class="meta">where id = 1</span></p>
-          <div class="row"><span class="col">id <svg class="icon" aria-hidden="true"><use href="#i-key"/></svg></span><span>1</span></div>
-          <div class="row"><span class="col">name</span><span>Arkar Yan</span></div>
-          <div class="row"><span class="col">phone</span><span>09-777-123456</span></div>
-          <div class="row"><span class="col">city</span><span>Yangon</span></div>
-          <div class="row"><span class="col">status</span><span>active</span></div>
-          <p class="meta" style="margin-top:6px">Click the arrow to open users. Esc closes. The same preview works in the row-detail drawer. One cached single-row fetch — no navigation, no query storm.</p>
-        </div>
-        <div class="card" style="margin-top:14px"><h3><svg class="icon" aria-hidden="true"><use href="#i-lock-key"/></svg> Passphrase-protected SSH keys</h3>
-          <p>In Connections, choosing an encrypted private key (for example ~/.ssh/id_ed25519) reveals an
-             <b>SSH key passphrase</b> field — stored only in the OS keyring, never shown again, with a
-             Clear passphrase action. Unencrypted keys show no extra field. (Sample)</p></div>
-      </section>
-
-      <section class="view" id="v-conn">
-        <div class="card"><h3>New connection (MySQL)</h3>
-          <p>SQLite, MySQL, PostgreSQL, SQL Server, Oracle, Redis or MongoDB. Basic fields first; TLS / schema / timeouts / SSH under <b>Advanced</b> (Redis/MongoDB: no SSH tunnel). Passwords only in the OS keyring.</p>
-          <div class="field"><label>Paste a connection URL (mysql://… · postgres://… · oracle://…)</label>
-            <input placeholder="mysql://user:password@host:3306/database"></div>
-          <div class="row2">
-            <div class="field"><label>Name</label><input value="easyzay-prod"></div>
-            <div class="field"><label>Driver</label><select><option>MySQL</option><option>PostgreSQL</option><option>SQL Server</option><option>Oracle</option><option>Redis</option><option>MongoDB</option><option>SQLite file</option></select></div>
-            <div class="field"><label>Host</label><input value="db.example.com"></div>
-            <div class="field"><label>Database</label><input value="easyzay"></div>
-            <div class="field"><label>Color label</label><select><option>Production (red)</option><option>Staging (yellow)</option><option>Local (green)</option></select></div>
-            <div class="field"><label>Read-only</label><select><option>On — writes completely blocked</option><option>Off</option></select></div>
-          </div>
-          <div class="toolbar" style="margin:8px 0 0"><button class="btn">Test connection</button><button class="btn primary">Save profile</button>
-          <span class="meta">MySQL 8.4 · 42 ms · read-only <svg class="icon ic-ok" aria-hidden="true"><use href="#i-check"/></svg></span></div>
-        </div>
-        <div class="card"><h3>Color labels</h3>
-          <p><span class="pill local">LOCAL</span> green &nbsp; <span class="pill" style="background:#451a03;color:#fcd34d">STAGING</span> yellow &nbsp;
-          <span class="pill prod">PROD · RO</span> red — so you can tell at a glance which database you are in.</p></div>
-      </section>
-
-      <section class="view" id="v-phase7">
-        <div class="update"><span><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg> <b>DB Quick-Browser 0.11.0</b> is available (you have 0.10.0).</span>
-          <a href="#">View release &amp; download</a><span style="flex:1"></span><button class="btn" aria-label="Dismiss"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-tools"/></svg> Table designer</h3>
-          <p>Create tables and alter columns, indexes and foreign keys. Generated SQL is previewed before anything applies; destructive drops need typed confirmation.</p>
-          <div class="row2">
-            <div class="field"><label>Operation</label><select><option>Create table</option><option>Add column</option><option>Drop column</option><option>Add index</option><option>Add foreign key</option></select></div>
-            <div class="field"><label>New table name</label><input value="payments"></div>
-            <div class="field"><label>Column</label><input value="id"></div>
-            <div class="field"><label>Type (SQLite)</label><select><option>INTEGER</option><option>TEXT</option><option>REAL</option><option>BLOB</option></select></div>
-          </div>
-          <div class="checks"><label><input type="checkbox" checked> Primary key</label>
-            <label><input type="checkbox" checked> Auto-increment</label>
-            <label><input type="checkbox"> Nullable</label>
-            <label><input type="checkbox"> Unique</label></div>
-          <p class="section-h">SQL PREVIEW (TRANSACTIONAL)</p>
-          <pre class="sql"><span class="kw">CREATE TABLE</span> "payments" (
-  "id" <span class="kw">INTEGER PRIMARY KEY AUTOINCREMENT</span>,
-  "order_id" <span class="kw">INTEGER NOT NULL REFERENCES</span> "orders"("id"),
-  "amount" <span class="kw">INTEGER NOT NULL</span>
-);</pre>
-          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Preview SQL</button>
-            <button class="btn primary">Apply change</button></div>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Excel + JSON import / export</h3>
-          <p>Export CSV, Excel (.xlsx, typed cells + frozen header), JSON array, JSON Lines or SQL INSERT.
-             Import CSV, Excel (with sheet picker) or JSON through the same mapping / type-inference wizard.</p>
-          <div class="row2">
-            <div class="field"><label>Export format</label><select><option>Excel (.xlsx)</option><option>JSON (array)</option><option>JSON Lines (.ndjson)</option><option>CSV</option><option>SQL INSERT</option></select></div>
-            <div class="field"><label>Excel sheet</label><select><option>Orders</option><option>Summary</option></select></div>
-          </div>
-          <p class="meta">12,408 rows · 6 columns · XLSX — nested JSON values import as JSON text, null stays NULL.</p>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-undo"/></svg> Restore — atuthin-local</h3>
-          <div class="warn"><svg class="icon ic-warn" aria-hidden="true"><use href="#i-warn"/></svg> Restore <b>overwrites</b> data in <b>atuthin-local</b>. Preview first — nothing runs until you type the profile name and confirm.</div>
-          <p class="meta">242.7 KB · 42 statement(s) · ddl: 6 · insert: 33 · other: 3</p>
-          <p class="meta">Tables affected: users, orders, products</p>
-          <div class="warn"><svg class="icon ic-warn" aria-hidden="true"><use href="#i-warn"/></svg> 2 destructive statement(s) — DROP TABLE "users"; DELETE FROM "orders";</div>
-          <div class="field"><label>Type atuthin-local to confirm</label><input placeholder="atuthin-local"></div>
-          <div class="toolbar" style="margin:0"><button class="btn">Preview</button>
-            <button class="btn" disabled>Restore now</button></div>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-zap"/></svg> Index advisor — orders</h3>
-          <p>Sequential scan on <b>orders</b> (planner estimate ~48,291 rows). Filtering on status + created_at has no supporting index.</p>
-          <pre class="sql"><span class="kw">CREATE INDEX</span> "idx_orders_status_created_at"
-  <span class="kw">ON</span> "orders" ("status", "created_at");</pre>
-          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Copy SQL</button>
-            <button class="btn">Preview</button><button class="btn primary">Create index</button></div>
-          <p class="section-h">EXISTING INDEXES (2)</p>
-          <div class="gridwrap"><table>
-            <thead><tr><th>Name</th><th>Columns</th><th>Unique</th><th>Scans</th><th>Notes</th></tr></thead>
-            <tbody>
-            <tr><td>idx_orders_user</td><td>user_id</td><td>no</td><td class="num">1,204</td><td></td></tr>
-            <tr><td>idx_orders_user2</td><td>user_id</td><td>no</td><td class="num">0</td><td>duplicate of idx_orders_user · unused</td></tr>
-            </tbody></table></div>
-          <p class="meta" style="margin-top:8px">SQLite does not track per-index usage statistics, so unused-index detection is unavailable there. (Sample numbers shown are PostgreSQL-style.)</p>
-        </div>
-
-        <div class="card"><h3>About &amp; updates</h3>
-          <p>DB Quick-Browser 0.10.0 · English interface</p>
-          <div class="checks"><label><input type="checkbox" checked> Check for updates automatically (at most once a day)</label></div>
-          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Check for updates</button></div>
-          <p class="meta">Update checks ask GitHub for the latest release at most once a day. Nothing is downloaded or installed automatically, and no telemetry is sent.</p>
-        </div>
-      </section>
-
-
-      <section class="view" id="v-power">
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg> Data diff — users (atuthin-local <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> easyzay-staging)</h3>
-          <p><b>+1 added · ~1 changed · -1 removed</b> · 42 unchanged · scanned 44/44 · 12 ms</p>
-          <div class="gridwrap"><table>
-            <thead><tr><th>Kind</th><th>Key</th><th>Changes / row</th></tr></thead>
-            <tbody>
-              <tr><td style="color:#6ee7b7;font-weight:700">ADDED</td><td>id=45</td><td>45 | Nilar Win | Bago</td></tr>
-              <tr><td style="color:#fcd34d;font-weight:700">CHANGED</td><td>id=2</td><td>city: Yangon <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> Mandalay</td></tr>
-              <tr><td style="color:#f87171;font-weight:700">REMOVED</td><td>id=9</td><td>9 | Old User | Yangon</td></tr>
-            </tbody></table></div>
-          <p class="section-h">SYNC SQL PREVIEW (1 INSERT · 1 UPDATE · 1 DELETE)</p>
-          <pre class="sql"><span class="kw">INSERT INTO</span> users (id, name) <span class="kw">VALUES</span> (45, 'Nilar Win');
-<span class="kw">UPDATE</span> users <span class="kw">SET</span> city = 'Mandalay' <span class="kw">WHERE</span> id = 2;
-<span class="kw">DELETE FROM</span> users <span class="kw">WHERE</span> id = 9;</pre>
-          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Export diff CSV</button>
-            <button class="btn">Preview sync SQL</button><button class="btn primary">Apply sync to target</button></div>
-          <p class="meta">Apply runs only from the server-side preview token, in one transaction, audit-logged. Read-only targets are rejected.</p>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-dna"/></svg> Migration generator</h3>
-          <p>From schema compare: plain SQL, Laravel (PHP up/down), Goose or golang-migrate files. Preview + save — never auto-applied.</p>
-          <div class="row2">
-            <div class="field"><label>Format</label><select><option>Laravel migration (PHP)</option><option>Plain SQL</option><option>Goose (up/down)</option><option>golang-migrate (up/down files)</option></select></div>
-            <div class="field"><label>Name</label><input value="add_phone_to_users"></div>
-          </div>
-          <pre class="sql">public function up(): void {
-    DB::statement('ALTER TABLE users ADD COLUMN phone TEXT;');
-}
-public function down(): void {
-    DB::statement('ALTER TABLE users DROP COLUMN phone;');
-}</pre>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-mask"/></svg> Anonymize copy — users <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> users_anon</h3>
-          <p>Deterministic masking (seed 42): same source value <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> same fake value, so FK consistency is preserved.</p>
-          <div class="gridwrap"><table>
-            <thead><tr><th>id (keep)</th><th>name (name)</th><th>phone (phone)</th><th>city (address)</th></tr></thead>
-            <tbody>
-              <tr><td class="num">1</td><td>Aung Chan</td><td>09012345678</td><td>Yangon</td></tr>
-              <tr><td class="num">2</td><td>May Aye</td><td>09987654321</td><td>Bago</td></tr>
-            </tbody></table></div>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-calendar-clock"/></svg> Scheduled export</h3>
-          <p class="meta">Runs while the app is open (no background daemon when closed).</p>
-          <div class="gridwrap"><table>
-            <thead><tr><th>Name</th><th>When</th><th>Next run</th><th>Last</th><th></th></tr></thead>
-            <tbody><tr><td>Nightly users export (csv)</td><td>daily 02:00</td><td>Tomorrow 02:00</td><td>ok</td>
-              <td><button class="btn">Run now</button></td></tr></tbody></table></div>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-chart-bar"/></svg> History analytics · <svg class="icon" aria-hidden="true"><use href="#i-palette"/></svg> Themes · <svg class="icon" aria-hidden="true"><use href="#i-keyboard"/></svg> Vim</h3>
-          <p><b>128 runs · 3 errors</b> — most-run: <code>SELECT * FROM users LIMIT 100</code> (42x, avg 12 ms);
-             slowest: orders join users join (max 1,200 ms). Local history only, no telemetry.</p>
-          <div class="row2">
-            <div class="field"><label>Theme</label><select><option>System</option><option>Dark</option><option>Light</option><option>Dracula</option><option>Nord</option><option>Solarized Dark</option><option>Solarized Light</option></select></div>
-            <div class="field"><label>SQL editor</label><select><option>Standard keybindings</option><option>Vim keybindings</option></select></div>
-          </div>
-          <p class="meta">Also new: ERD export PNG/SVG + Copy SVG, column pin (freeze), row bookmarks, connection groups with colors.</p>
-        </div>
-      </section>
-
-
-      <section class="view" id="v-explore">
-        <div class="toolbar"><span class="name">Explore</span><span class="meta">14 sections · sample data · atuthin-local</span></div>
-        <div class="checks" style="margin:0 0 12px"><span><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Search</span><span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Quality</span><span><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg> Schema docs</span><span><svg class="icon" aria-hidden="true"><use href="#i-notebook"/></svg> Notebook</span><span><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg> Format &amp; lint</span><span><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg> Geo map</span><span><svg class="icon" aria-hidden="true"><use href="#i-compass"/></svg> Vector</span><span><svg class="icon" aria-hidden="true"><use href="#i-git"/></svg> Git sync</span><span><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Redis</span><span><svg class="icon" aria-hidden="true"><use href="#i-leaf"/></svg> MongoDB</span><span><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Data files</span><span><svg class="icon" aria-hidden="true"><use href="#i-chart-line"/></svg> Performance</span><span><svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> Users &amp; grants</span></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg> Global search — Ctrl+Shift+F</h3>
-          <div class="toolbar" style="margin:0 0 10px"><input class="search" value="Yangon" aria-label="Global search value"><button class="btn primary">Search all tables</button><span class="meta">3 hits · 4 tables · 38 ms (sample)</span></div>
-          <div class="gridwrap"><table><thead><tr><th>Table</th><th>Column</th><th>Match</th><th>Row key</th></tr></thead><tbody>
-          <tr><td>users</td><td>city</td><td><b>Yangon</b></td><td>id=1</td></tr>
-          <tr><td>users</td><td>city</td><td><b>Yangon</b></td><td>id=4</td></tr>
-          <tr><td>orders</td><td>ship_city</td><td><b>Yangon</b></td><td>id=10241</td></tr></tbody></table></div>
-          <p class="meta" style="margin-top:8px">Click a hit to open its table. Caps: 200 tables / 50 columns / 500 hits, cancellable.</p></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg> Data quality — users</h3>
-          <div class="gridwrap"><table><thead><tr><th>Column</th><th>NULL %</th><th>Empty %</th><th>Duplicates</th><th>Notes</th></tr></thead><tbody>
-          <tr><td>phone</td><td class="num">2.1%</td><td class="num">0.4%</td><td class="num">17 groups</td><td>phone pattern 96% match (sample)</td></tr>
-          <tr><td>email</td><td class="num">0.0%</td><td class="num">0.1%</td><td class="num">3 groups</td><td>email pattern 99% match</td></tr>
-          <tr><td>city_id <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> cities.id</td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td>0 orphan FK rows</td></tr></tbody></table></div>
-          <div class="toolbar" style="margin:12px 0 0"><button class="btn">Export JSON</button><button class="btn">Export CSV</button><button class="btn">Schema docs (Markdown)</button><button class="btn">Schema docs (HTML)</button></div></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-notebook"/></svg> SQL notebook — weekly-report.dbqnb</h3>
-          <p><b>Weekly orders</b> (markdown cell), then a SQL cell — run cells against the connected profile, export HTML.</p>
-          <pre class="sql"><span class="kw">SELECT</span> city, <span class="kw">COUNT</span>(*) <span class="kw">AS</span> users <span class="kw">FROM</span> users <span class="kw">GROUP BY</span> city;</pre>
-          <div class="telemetry"><span>Rows <b>4</b></span><span>Time <b>9 ms</b></span><span>Format &amp; lint: <b><svg class="icon ic-ok" aria-hidden="true"><use href="#i-check"/></svg> no issues</b></span></div>
-          <div class="toolbar" style="margin:0"><button class="btn primary"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg> Run cell</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-sparkles"/></svg> Format SQL</button><button class="btn">Save .dbqnb</button><button class="btn">Export HTML</button></div></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-map"/></svg> Geo map — delivery zones (offline SVG, sample)</h3>
-          <svg viewBox="0 0 320 170" style="width:100%;max-width:520px;background:#0b1220;border:1px solid #2b3d5c;border-radius:10px" role="img" aria-label="Sample geo map with two delivery-zone polygons">
-            <polygon points="60,120 110,60 170,80 150,135 90,145" fill="rgba(45,212,191,.25)" stroke="#2dd4bf" stroke-width="2"/>
-            <polygon points="180,50 250,35 275,95 215,120 185,95" fill="rgba(251,191,36,.22)" stroke="#fbbf24" stroke-width="2"/>
-            <circle cx="112" cy="102" r="5" fill="#2dd4bf"/><circle cx="228" cy="78" r="5" fill="#fbbf24"/>
-            <text x="122" y="106" fill="#cbd5e1" font-size="12">Yangon zone</text>
-            <text x="238" y="82" fill="#cbd5e1" font-size="12">Bago zone</text></svg>
-          <p class="meta">WKT / GeoJSON / PostGIS geometry drawn locally — no map tiles, no network. Vector similarity (pgvector) sits next to it in Explore.</p></div>
-
-        <div class="row2">
-          <div class="card"><h3>Redis — cache-local (sample)</h3>
-            <div class="gridwrap"><table><thead><tr><th>Key</th><th>Type</th><th>TTL</th></tr></thead><tbody>
-            <tr><td>session:42</td><td>hash</td><td class="num">1,204s</td></tr>
-            <tr><td>queue:emails</td><td>list</td><td>none</td></tr>
-            <tr><td>rate:ip:1.2.3.4</td><td>string</td><td class="num">58s</td></tr></tbody></table></div>
-            <p class="meta" style="margin-top:8px">SCAN pages, capped values, confirmed set/delete/TTL. No SQL session.</p></div>
-          <div class="card"><h3>MongoDB — shop (sample)</h3>
-            <div class="gridwrap"><table><thead><tr><th>Collection</th><th>Est. docs</th></tr></thead><tbody>
-            <tr><td>products</td><td class="num">1,862</td></tr>
-            <tr><td>reviews</td><td class="num">9,410</td></tr></tbody></table></div>
-            <pre class="sql" style="margin-top:8px">{"name":"USB-C Cable","price":6000}</pre>
-            <p class="meta" style="margin-top:8px">Extended-JSON find (cap 200), confirmed insert/update/delete.</p></div>
-        </div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Data files · <svg class="icon" aria-hidden="true"><use href="#i-chart-line"/></svg> Performance · <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg> Users &amp; grants</h3>
-          <p>Open <b>sales.parquet</b> / CSV / JSON <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> imported into a temporary read-only SQLite profile (cap 500,000 rows) and queried with grid + SQL. Honest note: not native DuckDB (needs CGO; this build is pure Go).</p>
-          <div class="gridwrap" style="margin-top:10px"><table><thead><tr><th>Metric (sample)</th><th>Value</th><th>Source</th></tr></thead><tbody>
-          <tr><td>Database size</td><td class="num">242.7 MB</td><td>catalog</td></tr>
-          <tr><td>Largest table</td><td>orders · 98.1 MB</td><td>catalog</td></tr>
-          <tr><td>Cache hit ratio</td><td>n/a — not exposed by SQLite</td><td>reported honestly</td></tr>
-          <tr><td>Slowest query (local history)</td><td>orders join users · 1,200 ms</td><td>history</td></tr>
-          <tr><td>Running queries</td><td>1 past the 30s threshold (warning)</td><td>pg_stat_activity / PROCESSLIST / dm_exec_requests</td></tr>
-          <tr><td>Pool / deadlocks</td><td>4 open · 1 in use · 3 idle / 2</td><td>app pool + server counter (n/a where unavailable)</td></tr>
-          <tr><td>Health</td><td>68/100 — connection 100 · index 63 · data quality 100 · slow 50 · size 86</td><td>measured only, formula shown</td></tr>
-          <tr><td>Size history</td><td>242.7 MB, +22% over 5 snapshots</td><td>app.db snapshots (view + schedule)</td></tr></tbody></table></div>
-          <p class="meta" style="margin-top:8px">Monitoring is read-only (queries are never killed); size snapshots store sizes only. Users &amp; grants is a read-only viewer; unavailable numbers show n/a with a note, never invented.</p></div>
-      </section>
-
-<section class="view" id="v-groupc">
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Schema snapshots — Compare tab (sample data)</h3>
-          <p>Named, timestamped, hashed schema versions per profile (metadata only). Mark A (desired) and B (target), then diff or preview a migration — offline, never auto-applied. Export/import JSON; hash recomputed on import.</p>
-          <div class="gridwrap"><table><thead><tr><th>Snapshot</th><th>Captured</th><th>Tables</th><th>Hash</th><th>Mark</th></tr></thead><tbody>
-          <tr><td><b>after phone column</b></td><td>2026-12-12 14:30</td><td class="num">2</td><td><code>b7c2e91a4f</code></td><td><span class="badge">A desired</span></td></tr>
-          <tr><td><b>baseline</b></td><td>2026-12-11 09:00</td><td class="num">2</td><td><code>a1b2c3d4e5</code></td><td><span class="badge pend">B target</span></td></tr>
-          <tr><td>weekly check</td><td>2026-12-10 09:00</td><td class="num">2</td><td><code>a1b2c3d4e5</code></td><td><span class="meta">no schema change</span></td></tr>
-          </tbody></table></div>
-          <pre class="sql" style="margin-top:10px">-- Migration preview (B to A) — never auto-applied
-ALTER TABLE "users" ADD COLUMN "phone" TEXT;</pre>
-          <div class="toolbar" style="margin:0"><button class="btn primary">Diff snapshots</button><button class="btn">Migration preview</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export JSON</button><button class="btn">Import</button></div></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-bookmark"/></svg> Query workspace — SQL Runner (sample data)</h3>
-          <p>Result tabs keep every run (Run 1 · 18 ms, Run 2 · 42 ms). Presets carry bookmarks, tags and templates; <code>:name</code> parameters are prompted and rendered as escaped literals, previewed before running.</p>
-          <div class="gridwrap"><table><thead><tr><th>Preset</th><th>Tags</th><th>Parameters</th><th></th></tr></thead><tbody>
-          <tr><td><b>Orders by city</b> (bookmarked)</td><td>#sales #daily</td><td><code>:city :min_total</code></td><td><button class="btn">Run…</button></td></tr>
-          <tr><td>Top customers (template)</td><td>#template #sales</td><td><code>:limit</code></td><td><button class="btn">Insert</button></td></tr>
-          </tbody></table></div>
-          <pre class="sql" style="margin-top:10px">WHERE city = 'Yangon' AND total &gt; 10000  -- rendered, reviewed, then run</pre></div>
-
-        <div class="row2">
-          <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg> Plan compare (sample)</h3>
-            <div class="gridwrap"><table><thead><tr><th>Plan A</th><th>Plan B</th></tr></thead><tbody>
-            <tr><td>SCAN orders · cost 100.00 · only in A</td><td>SEARCH orders USING INDEX · cost 8.00 · only in B</td></tr>
-            </tbody></table></div>
-            <p class="meta" style="margin-top:8px">Two plain EXPLAINs (never ANALYZE): root cost 100 to 8 (-92%).</p></div>
-          <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-chart-bar"/></svg> Execution timeline (sample)</h3>
-            <svg viewBox="0 0 320 90" style="width:100%;max-width:520px" role="img" aria-label="Sample execution duration bar chart">
-              <rect x="10" y="55" width="26" height="30" rx="2" fill="#2dd4bf"/><rect x="48" y="70" width="26" height="15" rx="2" fill="#2dd4bf"/>
-              <rect x="86" y="25" width="26" height="60" rx="2" fill="#2dd4bf"/><rect x="124" y="62" width="26" height="23" rx="2" fill="#2dd4bf"/>
-              <rect x="162" y="45" width="26" height="40" rx="2" fill="#2dd4bf"/><rect x="200" y="10" width="26" height="75" rx="2" fill="#f87171"/>
-              <rect x="238" y="68" width="26" height="17" rx="2" fill="#2dd4bf"/><rect x="276" y="58" width="26" height="27" rx="2" fill="#2dd4bf"/>
-            </svg>
-            <p class="meta">8 runs · 1 error (red) · avg 66 ms · p95 210 ms · max 210 ms — local history only.</p></div>
-        </div>
-      </section>
-
-      <section class="view" id="v-v010">
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-database"/></svg> Oracle connection — erp-oracle (sample data)</h3>
-          <p>Pure-Go <code>go-ora</code> dialect: <code>"ident"</code> quoting, <code>:N</code> binds, OFFSET/FETCH paging, <code>ALL_*</code> introspection. Database field = service name (<code>FREEPDB1</code>) or <code>sid:&lt;SID&gt;</code>; owner defaults to the login user. Read-only pins one connection under <code>SET TRANSACTION READ ONLY</code>; TLS required = TCPS + wallet directory, preferred connects plain.</p>
-          <div class="gridwrap"><table><thead><tr><th>Table (owner ERP)</th><th>Rows (estimate)</th><th>Columns</th></tr></thead><tbody>
-          <tr><td><b>EMPLOYEES</b></td><td class="num">1,204</td><td>EMPLOYEE_ID NUMBER(10) PK · NAME VARCHAR2(100) · HIRED DATE</td></tr>
-          <tr><td><b>ORDERS</b></td><td class="num">48,291</td><td>ORDER_ID NUMBER(19) PK · TOTAL NUMBER(12,2) · STATUS VARCHAR2(20)</td></tr>
-          </tbody></table></div>
-          <pre class="sql" style="margin-top:10px">SELECT "ORDER_ID", "TOTAL" FROM "ERP"."ORDERS"
-WHERE UPPER("STATUS") LIKE UPPER(:1) ESCAPE '\'
-ORDER BY "ORDER_ID" OFFSET :2 ROWS FETCH NEXT :3 ROWS ONLY</pre>
-          <p class="meta" style="margin-top:8px">Sample only. Empty string is NULL in Oracle; EXPLAIN writes PLAN_TABLE (refused on read-only).</p></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-server"/></svg> Read-replica routing — easyzay-prod (sample data)</h3>
-          <p>Reads run on the first reachable replica (forced read-only); writes, DDL, import, restore and backup stay on the primary. <span class="pill driver">reads → easyzay-replica</span></p>
-          <div class="gridwrap"><table><thead><tr><th>Operation</th><th>Ran on</th><th>Note</th></tr></thead><tbody>
-          <tr><td>Grid page + search (orders)</td><td><span class="pill driver">replica</span></td><td>50 rows · 12 ms</td></tr>
-          <tr><td>SELECT in SQL Runner</td><td><span class="pill driver">replica</span></td><td>Result pill shows the replica name</td></tr>
-          <tr><td>UPDATE (safe editing)</td><td><b>primary</b></td><td>Preview → confirm → transaction, as always</td></tr>
-          <tr><td>Export CSV</td><td><span class="pill driver">replica</span></td><td>Replica down? Falls back to primary with a notice</td></tr>
-          </tbody></table></div>
-          <p class="meta" style="margin-top:8px">Replication lag is the operator's — a replica can be behind. CLI stays primary-only. (Sample)</p></div>
-
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg> Cross-database — Explore (sample data)</h3>
-          <p>Attach extra SQLite files (always read-only) for schema-qualified queries, or hash-join a table/SELECT from two profiles in memory (cap 10,000/side default; over-cap is an error, never a partial join).</p>
-          <pre class="sql">SELECT o.id, u.name FROM main.orders o
-JOIN aux.users u ON u.id = o.user_id  -- aux = archive-2025.db, read-only</pre>
-          <div class="gridwrap" style="margin-top:10px"><table><thead><tr><th>left.id</th><th>left.name</th><th>right.id</th><th>right.total</th></tr></thead><tbody>
-          <tr><td class="num">10</td><td>Aye Chan</td><td class="num">10</td><td class="num">152,000</td></tr>
-          <tr><td class="num">20</td><td>Bo Bo</td><td class="num">20</td><td class="num">98,500</td></tr>
-          </tbody></table></div>
-          <div class="toolbar" style="margin:10px 0 0"><button class="btn primary">Run federated join</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export CSV</button><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg> Export JSON</button>
-          <span class="meta">Left 12,408 rows · right 9,870 rows · inner join on id · sample</span></div></div>
-      </section>
-
-      <section class="view" id="v-plugins">
-        <div class="card"><h3><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Plugins — Settings (sample data)</h3>
-          <p>Plugins are declarative JSON manifests only — exporter templates, faker locales and theme colours. No plugin code ever runs, and plugins get no network or file access. Sample plugins ship in <code>examples/plugins/</code>.</p>
-          <div class="toolbar" style="flex-wrap:wrap">
-            <input class="search" value="examples/plugins/markdown-exporter" aria-label="Plugin folder or zip path" style="flex:1 1 220px;min-width:0">
-            <button class="btn primary"><svg class="icon" aria-hidden="true"><use href="#i-package"/></svg> Install</button>
-            <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Choose .zip…</button>
-            <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Choose folder…</button>
-            <button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Open plugins folder</button>
-          </div>
-          <p class="meta">~/.config/db-quick-browser/plugins (next to app.db) · sample path</p>
-          <div class="gridwrap"><table><thead><tr><th>Plugin</th><th>Type</th><th>Detail</th><th>State</th><th></th></tr></thead><tbody>
-          <tr><td><b>XML Exporter</b> <span class="meta">v1.0.0 · by DB Quick-Browser examples</span><br><span class="meta">Exports rows as XML; values are XML-escaped.</span></td><td><span class="badge">Exporter</span></td><td>xml template · .xml files · id <code>xml-exporter</code></td><td><label><input type="checkbox" checked> Enabled</label></td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
-          <tr><td><b>Thai Faker Locale</b> <span class="meta">v1.0.0</span><br><span class="meta">Thai names, cities, phone numbers and addresses.</span></td><td><span class="badge">Faker locale</span></td><td>Thai (Thailand) · th-TH · id <code>thai-faker</code></td><td><label><input type="checkbox" checked> Enabled</label></td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
-          <tr><td><b>Midnight Teal</b> <span class="meta">v1.0.0</span><br><span class="meta">A deep-teal dark theme.</span></td><td><span class="badge">Theme</span></td><td>Dark base · 20 colour tokens · id <code>midnight-teal-theme</code></td><td><label><input type="checkbox"> Disabled</label></td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
-          <tr><td><b>broken-demo</b><br><span class="meta"><svg class="icon ic-warn" aria-hidden="true"><use href="#i-warn"/></svg> This plugin is not loaded: Plugin manifest is missing required field "name" (sample)</span></td><td>—</td><td>id <code>broken-demo</code></td><td>Not loaded</td><td><button class="btn"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg> Remove</button></td></tr>
-          </tbody></table></div>
-          <p class="meta" style="margin-top:8px">Enabled exporter plugins join the export dialog format list; faker locales join the fake-data locale picker; themes join Settings → Theme. Disabled plugins disappear from all three. (Sample)</p></div>
-      </section>
-
-      <section class="view" id="v-empty">
-        <div class="empty">
-          <div style="color:#2dd4bf;display:flex;justify-content:center">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="5.5" rx="7.5" ry="3" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13" stroke="currentColor" stroke-width="1.5"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" stroke-width="1.5"/></svg>
-          </div>
-          <h2>No database connected</h2>
-          <p><b>1 Connect</b> a database or data file <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> <b>2 Browse</b> tables in the grid <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg> <b>3 Query / Explore</b> with SQL, search and tools. (First-run guide; reopen anytime from Ctrl+K.)</p>
-          <div style="display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap">
-            <button class="btn primary">New connection</button><button class="btn">Open data file…</button><button class="btn">Search (Ctrl+K)</button>
-          </div>
-        </div>
-      </section>
-    </main>
-  </div>
-  <footer class="statusbar">
-    <span class="status-dot"></span><span id="sname">atuthin-local</span>
-    <span class="status-sep status-p3" id="sdriver">SQLite</span>
-    <span class="status-ro" id="sro">Read-only</span>
-    <span class="status-sep status-p2" id="stable">users · Page 1 · 4 rows · 12 ms</span>
-    <span style="flex:1"></span><span class="status-sep status-p3">3 profiles</span>
-  </footer>
+<div class="topbar">
+<span class="mark"><svg width="20" height="20"><use href="#i-db"/></svg></span>
+<span class="brand">DB Quick-Browser</span>
+<button class="conn-switch" onclick="show('home')"><span class="dot"></span><span class="cname">atuthin-local</span><span class="meta">SQLite</span></button>
+<button class="searchbox" onclick="toast('Command palette (sample)')"><svg width="16" height="16"><use href="#i-search"/></svg><span class="hint">Search tables, actions…</span><kbd>Ctrl K</kbd></button>
+<button class="iconbtn" aria-label="Settings" onclick="show('settings')"><svg width="18" height="18"><use href="#i-gear"/></svg></button>
 </div>
+<div class="shell">
+<nav class="rail" aria-label="Main">
+<h5>START</h5>
+<button class="nav on" data-v="home"><svg width="18" height="18"><use href="#i-home"/></svg><span>Home</span></button>
+<h5>BROWSE</h5>
+<button class="nav" data-v="grid"><svg width="18" height="18"><use href="#i-grid"/></svg><span>Data Grid</span></button>
+<h5>QUERY</h5>
+<button class="nav" data-v="sql"><svg width="18" height="18"><use href="#i-code"/></svg><span>SQL Runner</span><span class="kbd">Ctrl↵</span></button>
+<button class="nav" data-v="builder"><svg width="18" height="18"><use href="#i-blocks"/></svg><span>Query Builder</span></button>
+<h5>DESIGN</h5>
+<button class="nav" data-v="tools"><svg width="18" height="18"><use href="#i-erd"/></svg><span>ERD &amp; Compare</span></button>
+<h5>TOOLS</h5>
+<button class="nav" data-v="tools"><svg width="18" height="18"><use href="#i-tools"/></svg><span>Power &amp; Explore</span></button>
+<div class="sp"></div>
+<button class="nav" data-v="settings"><svg width="18" height="18"><use href="#i-gear"/></svg><span>Settings</span></button>
+</nav>
+<main class="main">
+<!-- HOME -->
+<section class="view on" id="v-home">
+<div class="head"><div><h1>Connections</h1><p class="sub">Pick a database to start. Read-only connections are always marked.</p></div><div class="sp"></div>
+<button class="btn" onclick="toast('Paste connection URL (sample)')">Paste URL</button>
+<button class="btn primary" onclick="toast('New connection form (sample)')"><svg width="15" height="15"><use href="#i-plus"/></svg>New connection</button></div>
+<div class="cards">
+<button class="card" onclick="show('grid')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-db"/></svg></span><span class="name">atuthin-local</span><span class="pill local">LOCAL</span></span>
+<span class="meta">SQLite · ~/data/atuthin.db<br>Last used 10 min ago · 4 tables</span>
+<span class="acts"><span class="btn primary">Open</span><span class="btn">SQL</span></span></button>
+<button class="card" onclick="show('grid')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-db"/></svg></span><span class="name">easyzay-dev</span><span class="pill staging">STAGING</span></span>
+<span class="meta">PostgreSQL · dev.example.com<br>Last used yesterday · 38 tables</span>
+<span class="acts"><span class="btn primary">Open</span><span class="btn">SQL</span></span></button>
+<button class="card" onclick="show('grid')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-lock"/></svg></span><span class="name">easyzay-prod</span><span class="pill prod">PROD · READ-ONLY</span></span>
+<span class="meta">MySQL · prod.example.com<br>Writes blocked at 3 layers</span>
+<span class="acts"><span class="btn primary">Open read-only</span><span class="btn">SQL</span></span></button>
+<button class="card" onclick="toast('Open a data file (sample)')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-plus"/></svg></span><span class="name">Open data file</span></span>
+<span class="meta">SQLite, Parquet, CSV or JSON file —<br>query it like a table, read-only.</span>
+<span class="acts"><span class="btn">Choose file…</span></span></button>
 </div>
+</section>
+<!-- GRID -->
+<section class="view" id="v-grid">
+<div class="toolbar"><span class="name">users</span><span class="badge">editable · key: id</span><span class="meta">12,408 rows · page 1</span>
+<input class="qsearch" placeholder="Quick search this table…">
+<button class="btn">Filters</button><button class="btn" onclick="pend(true)">+ Row</button>
+<button class="btn primary" onclick="toast('Export menu (sample)')">Export</button><button class="btn">More ▾</button></div>
+<div class="pending" id="pending"><span>2 pending changes — nothing is written yet.</span><span class="sp"></span>
+<button class="btn" onclick="pend(false)">Discard</button>
+<button class="btn primary" onclick="pend(false);toast('SQL preview → confirm → saved (sample)')">Preview SQL &amp; save</button></div>
+<div class="gridwrap"><table><thead><tr><th class="sticky">id</th><th>name</th><th>phone</th><th>city</th><th>status</th><th class="num">orders</th><th>created_at</th></tr></thead>
+<tbody>
+<tr><td class="sticky pk">1</td><td>Arkar Yan</td><td>09-777-123456</td><td>Yangon</td><td><span class="st">active</span></td><td class="num">14</td><td>2026-11-02</td></tr>
+<tr><td class="sticky pk">2</td><td>Thiri Nanda</td><td>09-420-987654</td><td>Mandalay</td><td><span class="st">active</span></td><td class="num">3</td><td>2026-11-05</td></tr>
+<tr><td class="sticky pk">3</td><td>Ko Zaw</td><td>09-250-111222</td><td>Naypyidaw</td><td><span class="st pend">pending</span></td><td class="num">0</td><td>2026-12-01</td></tr>
+<tr><td class="sticky pk">4</td><td>May Thu</td><td class="null">NULL</td><td>Yangon</td><td><span class="st">active</span></td><td class="num">27</td><td>2026-12-08</td></tr>
+<tr><td class="sticky pk">5</td><td>Su Su</td><td>09-965-333444</td><td>Bago</td><td><span class="st">active</span></td><td class="num">8</td><td>2026-12-10</td></tr>
+</tbody></table></div>
+<div class="foot"><button class="btn">‹ Prev</button><span>Page 1</span><button class="btn">Next ›</button><span class="sp"></span><span>12 ms · more available</span><button class="btn">Exact count</button></div>
+</section>
+<!-- SQL -->
+<section class="view" id="v-sql">
+<div class="head"><div><h1>SQL Runner</h1><p class="sub">atuthin-local · SQLite. Destructive statements always ask first.</p></div><div class="sp"></div>
+<button class="btn" onclick="toast('Explain plan (sample)')">Explain</button>
+<button class="btn" onclick="toast('Index advisor (sample)')">Advisor</button>
+<button class="btn primary" onclick="toast('Query ran · 4 rows · 12 ms (sample)')"><svg width="14" height="14"><use href="#i-play"/></svg>Run&nbsp;<span style="opacity:.8;font-size:11px">Ctrl ↵</span></button></div>
+<div class="sqltabs"><button class="sqltab on">Untitled 1</button><button class="sqltab">top customers</button><button class="sqltab">+ New</button></div>
+<pre class="sql"><span class="cm">-- sample query</span>
+<span class="kw">SELECT</span> u.name, <span class="kw">COUNT</span>(o.id) <span class="kw">AS</span> orders
+<span class="kw">FROM</span> users u <span class="kw">LEFT JOIN</span> orders o <span class="kw">ON</span> o.user_id = u.id
+<span class="kw">WHERE</span> u.status = <span class="str">'active'</span>
+<span class="kw">GROUP BY</span> u.name <span class="kw">ORDER BY</span> orders <span class="kw">DESC LIMIT</span> 20;</pre>
+<div class="telemetry"><span>Rows <b>4</b></span><span>Time <b>12 ms</b></span><span>Plan <b>index scan</b></span><span>Result tabs keep past runs</span></div>
+<div class="gridwrap"><table><thead><tr><th>name</th><th class="num">orders</th></tr></thead><tbody>
+<tr><td>May Thu</td><td class="num">27</td></tr><tr><td>Arkar Yan</td><td class="num">14</td></tr>
+<tr><td>Su Su</td><td class="num">8</td></tr><tr><td>Thiri Nanda</td><td class="num">3</td></tr></tbody></table></div>
+</section>
+<!-- BUILDER -->
+<section class="view" id="v-builder">
+<div class="head"><div><h1>Query Builder</h1><p class="sub">Add tables, joins are suggested from foreign keys. SQL is previewed before anything runs.</p></div><div class="sp"></div>
+<button class="btn" onclick="show('sql')">Open in SQL Runner</button>
+<button class="btn primary" onclick="toast('Builder query ran (sample)')"><svg width="14" height="14"><use href="#i-play"/></svg>Run</button></div>
+<div class="tools" style="margin-bottom:14px">
+<div class="tool"><span class="ic"><svg width="22" height="22"><use href="#i-grid"/></svg></span><b>users</b><p>id, name, phone, city, status<br><span class="badge">4 columns selected</span></p></div>
+<div class="tool"><span class="ic"><svg width="22" height="22"><use href="#i-grid"/></svg></span><b>orders</b><p>id, user_id → users.id, total<br><span class="badge">LEFT JOIN suggested</span></p></div>
+<button class="tool" onclick="toast('Table picker (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-plus"/></svg></span><b>Add table</b><p>Click or drag. Keyboard: Tab to here, Enter to add.</p></button>
+</div>
+<pre class="sql"><span class="kw">SELECT</span> users.name, orders.total
+<span class="kw">FROM</span> users <span class="kw">LEFT JOIN</span> orders <span class="kw">ON</span> orders.user_id = users.id
+<span class="kw">LIMIT</span> 100;</pre>
+</section>
+<!-- TOOLS -->
+<section class="view" id="v-tools">
+<div class="head"><div><h1>Design, Power &amp; Explore</h1><p class="sub">Everything else, grouped by job — not by release phase.</p></div></div>
+<div class="tools">
+<button class="tool" onclick="toast('ERD (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-erd"/></svg></span><b>ER Diagram</b><p>Tables and relations, export PNG/SVG.</p></button>
+<button class="tool" onclick="toast('Compare (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-diff"/></svg></span><b>Schema Compare</b><p>Diff two databases, generate migrations.</p></button>
+<button class="tool" onclick="toast('Data diff (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-diff"/></svg></span><b>Data Diff &amp; Sync</b><p>Row-level diff with previewed sync SQL.</p></button>
+<button class="tool" onclick="toast('Global search (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-search"/></svg></span><b>Global Search</b><p>Find a value in every table. Ctrl+Shift+F.</p></button>
+<button class="tool" onclick="toast('Health (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-shield"/></svg></span><b>Health &amp; Monitoring</b><p>Slow queries, size growth, index usage.</p></button>
+<button class="tool" onclick="toast('Analytics (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-chart"/></svg></span><b>Query Analytics</b><p>Most-run and slowest queries, local only.</p></button>
+<button class="tool" onclick="toast('Backup (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-db"/></svg></span><b>Backup &amp; Restore</b><p>Dump, restore with preview and confirm.</p></button>
+<button class="tool" onclick="toast('Plugins (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-blocks"/></svg></span><b>Plugins</b><p>Declarative exporters, fakers, themes.</p></button>
+</div>
+<div class="empty"><span class="ic"><svg width="34" height="34"><use href="#i-search"/></svg></span>
+<h2>No results for “xyz”</h2><p>Nothing matched in 4 tables. Try a shorter search, or search all connections.</p>
+<button class="btn primary" onclick="toast('Search all connections (sample)')">Search all connections</button></div>
+</section>
+<!-- SETTINGS -->
+<section class="view" id="v-settings">
+<div class="head"><div><h1>Settings</h1><p class="sub">Search settings, or browse by section.</p></div><div class="sp"></div>
+<input type="text" placeholder="Search settings…" style="min-width:210px"></div>
+<div class="setrow"><div class="grow"><b>Appearance</b><p>Theme follows your system, or pick one of 7 themes.</p></div>
+<div class="seg"><button>System</button><button class="on">Dark</button><button>Light</button><button>Dracula</button><button>Nord</button></div></div>
+<div class="setrow"><div class="grow"><b>Grid density</b><p>Row height in the data grid.</p></div>
+<div class="seg"><button>Compact</button><button class="on">Comfortable</button></div></div>
+<div class="setrow"><div class="grow"><b>Page size</b><p>Rows loaded per page. Exact count stays on demand.</p></div>
+<select><option>50</option><option selected>100</option><option>500</option></select></div>
+<div class="setrow"><div class="grow"><b>Check for updates</b><p>Once a day. Never downloads or installs by itself.</p></div>
+<div class="seg"><button class="on">On</button><button>Off</button></div></div>
+<div class="setrow"><div class="grow"><b>Vim keybindings</b><p>For the SQL editor. Ctrl+Enter still runs.</p></div>
+<div class="seg"><button>On</button><button class="on">Off</button></div></div>
+</section>
+</main></div>
+<div class="toast" id="toast"><svg width="16" height="16"><use href="#i-check"/></svg><span id="toast-msg"></span></div>
+<div class="statusbar"><span class="dot"></span><span><b>atuthin-local</b></span><span class="hide-s">SQLite 3.4x</span>
+<span class="hide-s">users · page 1 · 12 ms</span><span class="sp"></span><span class="hide-s">Ctrl K palette</span><span>3 profiles</span></div>
+</div></div>
 <script>
-const DATA={
- users:{cols:["id","name","phone","city","status","created_at"],rows:[
-  [1,"Arkar Yan","09-777-123456","Yangon",'<span class="badge">active</span>',"2026-11-02"],
-  [2,"Thiri Nanda","09-420-987654","Mandalay",'<span class="badge">active</span>',"2026-11-05"],
-  [3,"Ko Zaw","09-250-111222","Naypyidaw",'<span class="badge pend">pending</span>',"2026-12-01"],
-  [4,"May Thu",'<span class="null">NULL</span>',"Yangon",'<span class="badge">active</span>',"2026-12-08"]]},
- orders:{cols:["id","user_id","total (Ks)","status","created_at"],rows:[
-  [10241,'<span class="fk">1 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span>',"45,000",'<span class="badge">completed</span>',"2026-12-11 09:14"],
-  [10242,'<span class="fk">2 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span>',"128,500",'<span class="badge pend">pending</span>',"2026-12-11 10:02"],
-  [10243,'<span class="fk">1 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"/></svg></span>',"12,000",'<span class="badge">completed</span>',"2026-12-11 11:37"]]},
- products:{cols:["id","name","price (Ks)","stock"],rows:[
-  [501,"Wireless Earbuds","35,000",142],[502,"Phone Case","8,500",0],[503,"USB-C Cable","6,000",890]]},
- courses:{cols:["id","title","lessons","category"],rows:[
-  [1,"Python Basics",210,"Programming"],[2,"GED Math",202,"Education & Teaching"],[3,"Korean Foundations",82,"Language"]]}
-};
-function render(t){const d=DATA[t];document.getElementById('tname').textContent=t;
- document.getElementById('stable').textContent=t+" · Page 1 · "+d.rows.length+" rows · 12 ms";
- document.getElementById('grid').innerHTML="<thead><tr>"+d.cols.map(c=>"<th>"+c+"</th>").join("")+"</tr></thead><tbody>"+
-  d.rows.map(r=>"<tr>"+r.map((c,i)=>"<td"+(i===0?' class="pk"':(typeof c==="number"?' class="num"':""))+">"+c+"</td>").join("")+"</tr>").join("")+"</tbody>";}
-render('users');
-document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
- document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+b.dataset.v));});
-document.querySelectorAll('.tbl').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('.tbl').forEach(x=>x.classList.toggle('on',x===b));render(b.dataset.t);});
-document.querySelectorAll('.conn').forEach(b=>b.onclick=()=>{
- document.querySelectorAll('.conn').forEach(x=>x.classList.toggle('on',x===b));
- const prod=b.dataset.prod==='1';
- document.getElementById('banner').classList.toggle('show',prod);
- document.getElementById('addbtn').disabled=prod;
- document.getElementById('sname').textContent=b.dataset.name;
- document.getElementById('sdriver').textContent=b.dataset.driver;
- document.getElementById('sro').style.display=prod?'inline':'none';
- document.getElementById('tsession').innerHTML=b.dataset.name+" <span>"+b.dataset.driver+(prod?" · read-only":"")+"</span>";});
+function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
+document.querySelectorAll('.nav').forEach(e=>e.classList.toggle('on',e.dataset.v===v));}
+document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>show(b.dataset.v));
+document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{
+document.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b));
+document.getElementById('win').style.width=b.dataset.w+'px';});
+const thD=document.getElementById('th-dark'),thL=document.getElementById('th-light');
+function theme(t){document.documentElement.dataset.theme=t;thD.classList.toggle('on',t==='dark');thL.classList.toggle('on',t==='light');}
+thD.onclick=()=>theme('dark');thL.onclick=()=>theme('light');
+let toastTimer;function toast(m){const t=document.getElementById('toast');
+document.getElementById('toast-msg').textContent=m;t.classList.add('show');
+clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
+function pend(on){document.getElementById('pending').classList.toggle('show',on);}
+if(location.hash){const v=location.hash.slice(1);if(document.getElementById('v-'+v))show(v);}
+if(new URLSearchParams(location.search).get('theme')==='light')theme('light');
 </script></body></html>
-
-<script>
-document.querySelectorAll('.dev-btn').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.dev-btn').forEach(x=>x.classList.toggle('on',x===b));
-  const w=+b.dataset.w, win=document.getElementById('win');
-  win.style.width='min('+w+'px,100%)';
-  if(w>860) document.querySelector('.side').classList.remove('open');
-});
-document.getElementById('burger').onclick=()=>document.querySelector('.side').classList.toggle('open');
-document.querySelectorAll('.conn,.tbl').forEach(el=>el.addEventListener('click',()=>{
-  if(document.getElementById('win').clientWidth<=860) document.querySelector('.side').classList.remove('open');
-}));
-</script>

@@ -593,8 +593,9 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           title="Run statement under cursor (Ctrl+Enter)">
           <Icon name="play" size={13} /> Statement
         </button>
-        <button className="btn primary" disabled={running} onClick={() => void run(active.sql)}>
-          <Icon name="play" size={13} /> Run all
+        <button className="btn primary run-btn" disabled={running} onClick={() => void run(active.sql)}
+          title="Run all statements (Ctrl+Enter runs the statement under the cursor)">
+          <Icon name="play" size={14} /> Run all <span className="kbd-key">Ctrl ↵</span>
         </button>
         {running && (
           <button className="btn danger" onClick={() => void api.CancelQuery(active.id).catch(() => {})}>

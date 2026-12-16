@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { Icon, DriverIcon } from './components/Icon';
+import { Icon, DriverIcon, type IconName } from './components/Icon';
 import {
   api, errorMessage, isWails, defaultSettings, isConnectionLost,
   reconnectBackoffMs, MAX_AUTO_RECONNECTS,
@@ -54,7 +54,7 @@ interface NavEntry {
 
 type PreviewSource = 'pending' | 'delete' | 'insert';
 
-type Tab = 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power' | 'explore' | 'builder';
+type Tab = 'home' | 'grid' | 'sql' | 'conn' | 'erd' | 'compare' | 'power' | 'explore' | 'builder' | 'tools';
 
 const emptyProfile = (): Profile => ({
   id: 0, name: '', driver: 'sqlite', path: '', host: '', port: 0,
@@ -159,7 +159,7 @@ function CellView({ cell, isFK }: { cell: Cell; isFK: boolean }) {
 }
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('grid');
+  const [tab, setTab] = useState<Tab>('home');
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [tables, setTables] = useState<TableInfo[]>([]);
@@ -601,7 +601,7 @@ export default function App() {
       } catch {
         ui = null;
       }
-      const savedTab: Tab = ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' || ui?.tab === 'power' || ui?.tab === 'explore' || ui?.tab === 'builder' ? ui.tab : 'grid';
+      const savedTab: Tab = ui?.tab === 'home' || ui?.tab === 'tools' || ui?.tab === 'sql' || ui?.tab === 'conn' || ui?.tab === 'erd' || ui?.tab === 'compare' || ui?.tab === 'power' || ui?.tab === 'explore' || ui?.tab === 'builder' || ui?.tab === 'grid' ? ui.tab : 'home';
       uiRef.current = {
         profileId: ui?.profileId ?? 0,
         table: ui?.table ?? '',
@@ -1435,63 +1435,95 @@ export default function App() {
         </span>
         <h1 className="t">DB Quick-Browser</h1>
         {session && (
-          <span className="title-session" title={profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)}>
+          <button type="button" className="title-session conn-switcher" onClick={() => changeTab('home')}
+            title={`${profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)} — switch connection`}
+            aria-label={`Connected to ${session.profileName}, ${driverLabel(session.driver)}${readOnly ? ', read-only' : ''}. Switch connection`}>
+            <span className="status-dot on" aria-hidden="true" />
             {session.profileName}
-            <span className="title-session-driver">{driverLabel(session.driver)}{readOnly ? ' · read-only' : ''}</span>
+            <span className="title-session-driver">{driverLabel(session.driver)}</span>
+            {readOnly && <span className="pill prod"><Icon name="lock" size={11} /> READ-ONLY</span>}
             {session.replicaName && (
               <span className="pill replica" title="Reads (grid, SELECT, search, export, EXPLAIN) route to this replica; writes stay on the primary">
                 reads → {session.replicaName}
               </span>
             )}
-          </span>
+          </button>
+        )}
+        {!session && (
+          <button type="button" className="title-session conn-switcher" onClick={() => changeTab('home')} aria-label="Not connected — choose a connection">
+            <span className="status-dot" aria-hidden="true" /> Not connected
+          </button>
         )}
         {!isWails() && <span className="mock-badge">browser mock · sample data</span>}
         <span className="sp" />
-        <button className="btn small" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings"><Icon name="gear" size={15} /><span className="btn-label"> Settings</span></button>
-        <button className="kbd" onClick={() => setShowPalette(true)} title="Command palette (Ctrl+K)" aria-label="Search Ctrl+K — open command palette"><span className="btn-label">Search </span><span className="kbd-key">Ctrl+K</span></button>
+        <button className="top-search" onClick={() => setShowPalette(true)} title="Search tables, columns and commands (Ctrl+K)" aria-label="Search — open command palette (Ctrl+K)">
+          <Icon name="search" size={15} /><span className="top-search-label">Search tables, columns, commands…</span><span className="kbd-key">Ctrl K</span>
+        </button>
+        <button className="icon-btn" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Global search (Ctrl+Shift+F)"><Icon name="compass" size={16} /></button>
+        <button className="icon-btn" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings"><Icon name="gear" size={16} /></button>
       </div>
 
-      <nav className="tabs" role="tablist" aria-label="Main views"
+      </header>
+
+      <div className="shell">
+      <nav className="rail" aria-label="Main"
         onKeyDown={(e) => {
-          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
-          const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
+          if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+          const items = [...e.currentTarget.querySelectorAll<HTMLElement>('.rail-item')];
           const idx = items.indexOf(document.activeElement as HTMLElement);
           if (idx < 0) return;
           e.preventDefault();
           const next = e.key === 'Home' ? 0
             : e.key === 'End' ? items.length - 1
-            : (idx + (e.key === 'ArrowRight' ? 1 : -1) + items.length) % items.length;
+            : (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
           items[next].focus();
-          items[next].click();
         }}>
-        <button className={tab === 'grid' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'grid'}
-          tabIndex={tab === 'grid' ? 0 : -1}
-          onClick={() => { changeTab('grid'); }}><Icon name="grid" size={15} /> Data Grid</button>
-        <button className={tab === 'sql' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'sql'}
-          tabIndex={tab === 'sql' ? 0 : -1}
-          onClick={() => { changeTab('sql'); }}><Icon name="code" size={15} /> SQL Runner</button>
-        <button className={tab === 'builder' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'builder'}
-          tabIndex={tab === 'builder' ? 0 : -1}
-          onClick={() => { changeTab('builder'); }}><Icon name="sliders" size={15} /> Builder</button>
-        <button className={tab === 'erd' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'erd'}
-          tabIndex={tab === 'erd' ? 0 : -1}
-          onClick={() => { changeTab('erd'); }}><Icon name="hexagon" size={15} /> ERD</button>
-        <button className={tab === 'compare' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'compare'}
-          tabIndex={tab === 'compare' ? 0 : -1}
-          onClick={() => { setCompareOpened(true); changeTab('compare'); }}><Icon name="compare" size={15} /> Compare</button>
-        <button className={tab === 'explore' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'explore'}
-          tabIndex={tab === 'explore' ? 0 : -1}
-          onClick={() => { changeTab('explore'); }}><Icon name="compass" size={15} /> Explore</button>
-        <button className={tab === 'power' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'power'}
-          tabIndex={tab === 'power' ? 0 : -1}
-          onClick={() => { changeTab('power'); }}><Icon name="rocket" size={15} /> Power</button>
-        <button className={tab === 'conn' ? 'tab on' : 'tab'} role="tab" aria-selected={tab === 'conn'}
-          tabIndex={tab === 'conn' ? 0 : -1}
-          onClick={() => { changeTab('conn'); }}><Icon name="zap" size={15} /> Connections</button>
+        {([
+          ['home', 'home', 'Start'],
+          ['grid', 'grid', 'Browse'],
+          ['sql', 'code', 'Query'],
+          ['erd', 'hexagon', 'Design'],
+          ['tools', 'tools', 'Tools'],
+        ] as [Tab, IconName, string][]).map(([id, icon, label]) => {
+          const active = id === 'sql' ? (tab === 'sql' || tab === 'builder')
+            : id === 'erd' ? (tab === 'erd' || tab === 'compare')
+            : id === 'tools' ? (tab === 'tools' || tab === 'power' || tab === 'explore')
+            : id === 'home' ? (tab === 'home' || tab === 'conn')
+            : tab === id;
+          return (
+            <button key={id} type="button" className={active ? 'rail-item on' : 'rail-item'}
+              aria-current={active ? 'page' : undefined} title={label} aria-label={label}
+              onClick={() => changeTab(id)}>
+              <Icon name={icon} size={19} /><span className="rail-label">{label}</span>
+            </button>
+          );
+        })}
+        {(tab === 'sql' || tab === 'builder') && (
+          <div className="rail-sub" aria-label="Query views">
+            <button type="button" className={tab === 'sql' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('sql')}>SQL Runner</button>
+            <button type="button" className={tab === 'builder' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('builder')}>Builder</button>
+          </div>
+        )}
+        {(tab === 'erd' || tab === 'compare') && (
+          <div className="rail-sub" aria-label="Design views">
+            <button type="button" className={tab === 'erd' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('erd')}>ERD</button>
+            <button type="button" className={tab === 'compare' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => { setCompareOpened(true); changeTab('compare'); }}>Compare &amp; snapshots</button>
+          </div>
+        )}
+        {(tab === 'tools' || tab === 'power' || tab === 'explore') && (
+          <div className="rail-sub" aria-label="Tools views">
+            <button type="button" className={tab === 'tools' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('tools')}>All tools</button>
+            <button type="button" className={tab === 'power' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('power')}>Data tools</button>
+            <button type="button" className={tab === 'explore' ? 'rail-sub-item on' : 'rail-sub-item'} onClick={() => changeTab('explore')}>Explore</button>
+          </div>
+        )}
+        <span className="sp" />
+        <button type="button" className="rail-item" title="Settings" aria-label="Settings" onClick={() => setShowSettings(true)}>
+          <Icon name="gear" size={19} /><span className="rail-label">Settings</span>
+        </button>
       </nav>
-      </header>
 
-      <div className="body">
+      <div className={(tab === 'home' || tab === 'tools') ? 'body no-side' : 'body'}>
         {!sideCollapsed && <div className="side-backdrop" aria-hidden="true" onClick={() => setSideCollapsed(true)} />}
         <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
           <h2>CONNECTIONS</h2>
@@ -1631,6 +1663,143 @@ export default function App() {
             </div>
           )}
 
+          {tab === 'home' && (
+            <section className="home-view" aria-label="Start">
+              <div className="home-head">
+                <div>
+                  <h2>Start</h2>
+                  <p className="hint">Pick a connection to browse, or open a data file. Read-only connections are locked at the database session level.</p>
+                </div>
+                <button className="btn primary" onClick={() => { setForm(emptyProfile()); changeTab('conn'); }}>
+                  <Icon name="plus" size={15} /> New connection
+                </button>
+              </div>
+              {profiles.length === 0 ? (
+                <div className="empty-state">
+                  <div className="empty-icon" aria-hidden="true"><Icon name="database" size={40} /></div>
+                  <h2>No connections yet</h2>
+                  <p>Add SQLite, MySQL, PostgreSQL, SQL Server, Oracle, Redis or MongoDB — passwords stay in the OS keyring.</p>
+                  <button className="btn primary" onClick={() => changeTab('conn')}><Icon name="plus" size={15} /> Add your first connection</button>
+                </div>
+              ) : (
+                <div className="conn-cards">
+                  {profiles.map((p) => (
+                    <article key={p.id} className={session?.profileId === p.id ? 'conn-card on' : 'conn-card'}>
+                      <div className="conn-card-top">
+                        <DriverIcon driver={p.driver} />
+                        <div className="conn-card-name">
+                          <h3>{p.name}</h3>
+                          <span className="hint">{driverLabel(p.driver)}{p.group ? ` · ${p.group}` : ''}</span>
+                        </div>
+                        <ColorPill profile={p} />
+                      </div>
+                      <p className="conn-card-meta" title={profileSummary(p)}>{profileSummary(p)}</p>
+                      <p className="hint">
+                        {session?.profileId === p.id ? 'Connected now' : p.lastUsedAt ? `Last used ${new Date(p.lastUsedAt).toLocaleString()}` : 'Not used yet'}
+                        {p.readOnly ? ' · read-only' : ''}
+                      </p>
+                      <div className="conn-card-actions">
+                        <button className="btn primary" disabled={busy} onClick={() => void connect(p)}>
+                          <Icon name="zap" size={14} /> Open
+                        </button>
+                        {!isNoSQL(p.driver) && (
+                          <button className="btn" disabled={busy} onClick={() => void connect(p, { tab: 'sql' })}>
+                            <Icon name="code" size={14} /> SQL
+                          </button>
+                        )}
+                        <button className="btn" onClick={() => { setForm(normalizeProfile(p)); changeTab('conn'); }}>
+                          <Icon name="edit" size={14} /> Edit
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                  <article className="conn-card conn-card-file">
+                    <div className="conn-card-top">
+                      <Icon name="package" size={22} />
+                      <div className="conn-card-name">
+                        <h3>Data file</h3>
+                        <span className="hint">Parquet · CSV · JSON</span>
+                      </div>
+                    </div>
+                    <p className="conn-card-meta">Query a file like a table (read-only).</p>
+                    <div className="conn-card-actions">
+                      <button className="btn" onClick={() => openExplore('files')}><Icon name="folder" size={14} /> Open data file</button>
+                    </div>
+                  </article>
+                </div>
+              )}
+            </section>
+          )}
+
+          {tab === 'tools' && (
+            <section className="tools-view" aria-label="Tools">
+              <div className="home-head">
+                <div>
+                  <h2>Tools</h2>
+                  <p className="hint">Every tool in one place — pick a job. Writes always go through SQL preview and confirm.</p>
+                </div>
+              </div>
+              <h3 className="tools-group">Find &amp; check</h3>
+              <div className="conn-cards">
+                {([
+                  ['search', 'search', 'Global search', 'Search every table at once (Ctrl+Shift+F).'],
+                  ['quality', 'check', 'Data quality', 'Duplicates, orphan keys, bad emails and phones.'],
+                  ['perf', 'chart-line', 'Performance', 'Sizes, slow queries, health and growth.'],
+                  ['users', 'users', 'Users & grants', 'Who can do what on this server.'],
+                ] as [string, IconName, string, string][]).map(([id, icon, label, desc]) => (
+                  <button key={id} type="button" className="tool-card" onClick={() => openExplore(id)}>
+                    <Icon name={icon} size={20} /><span className="tool-card-name">{label}</span><span className="hint">{desc}</span>
+                  </button>
+                ))}
+              </div>
+              <h3 className="tools-group">Move &amp; compare data</h3>
+              <div className="conn-cards">
+                <button type="button" className="tool-card" onClick={() => changeTab('power')}>
+                  <Icon name="compare" size={20} /><span className="tool-card-name">Data diff &amp; sync</span><span className="hint">Compare tables or query results, sync with preview.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => changeTab('power')}>
+                  <Icon name="mask" size={20} /><span className="tool-card-name">Anonymize copy</span><span className="hint">Mask names, emails and phones into a safe copy.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => changeTab('power')}>
+                  <Icon name="calendar-clock" size={20} /><span className="tool-card-name">Scheduled export</span><span className="hint">Hourly, daily or weekly exports while the app is open.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => openExplore('crossdb')}>
+                  <Icon name="layers" size={20} /><span className="tool-card-name">Cross-database</span><span className="hint">Join data across two connections or files.</span>
+                </button>
+              </div>
+              <h3 className="tools-group">Design &amp; document</h3>
+              <div className="conn-cards">
+                <button type="button" className="tool-card" onClick={() => changeTab('erd')}>
+                  <Icon name="hexagon" size={20} /><span className="tool-card-name">ER diagram</span><span className="hint">Tables and relationships, export PNG or SVG.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => { setCompareOpened(true); changeTab('compare'); }}>
+                  <Icon name="compare" size={20} /><span className="tool-card-name">Compare &amp; snapshots</span><span className="hint">Schema diff, snapshots and migration preview.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => openExplore('docs')}>
+                  <Icon name="file" size={20} /><span className="tool-card-name">Schema docs</span><span className="hint">Markdown or HTML documentation for this database.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => openExplore('notebook')}>
+                  <Icon name="notebook" size={20} /><span className="tool-card-name">Notebook</span><span className="hint">SQL, notes and charts in one page.</span>
+                </button>
+              </div>
+              <h3 className="tools-group">Other databases &amp; files</h3>
+              <div className="conn-cards">
+                <button type="button" className="tool-card" onClick={() => openExplore('redis')}>
+                  <Icon name="layers" size={20} /><span className="tool-card-name">Redis</span><span className="hint">Browse keys, types and TTLs.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => openExplore('mongo')}>
+                  <Icon name="leaf" size={20} /><span className="tool-card-name">MongoDB</span><span className="hint">Collections and documents.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => openExplore('files')}>
+                  <Icon name="package" size={20} /><span className="tool-card-name">Data files</span><span className="hint">Parquet, CSV and JSON as tables.</span>
+                </button>
+                <button type="button" className="tool-card" onClick={() => openExplore('git')}>
+                  <Icon name="git" size={20} /><span className="tool-card-name">Git sync</span><span className="hint">Sync saved queries with a Git repository.</span>
+                </button>
+              </div>
+            </section>
+          )}
+
           {tab === 'grid' && (
             <section>
               {!detail || !page ? (
@@ -1731,7 +1900,7 @@ export default function App() {
                     >
                       <Icon name="plus" size={14} /> Row
                     </button>
-                    <button className="btn" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}
+                    <button className="btn primary" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}
                       title="Export this table (CSV / Excel / JSON / SQL)" aria-label="Export table">
                       <Icon name="download" size={15} /> Export
                     </button>
@@ -2041,14 +2210,6 @@ export default function App() {
                     <ChangeBar
                       count={pendingCount}
                       busy={applyBusy}
-                      onPreview={() => void openPreview(
-                        {
-                          table: detail.table.name,
-                          updates: Object.values(pending).map((e) => e.change),
-                          inserts: [], deletes: [],
-                        },
-                        'pending',
-                      )}
                       onDiscard={() => {
                         setPending({});
                         undoRef.current = [];
@@ -2191,7 +2352,7 @@ export default function App() {
                 <h3>{form.id ? 'Edit profile' : 'New connection'} ({driverLabel(form.driver)})</h3>
                 <p>
                   SQLite, MySQL, PostgreSQL, SQL Server and Oracle open as SQL sessions.
-                  Redis and MongoDB open in the Explore tab (no SQL session).
+                  Redis and MongoDB open under Tools (no SQL session).
                   Passwords are stored only in the OS keyring — never inside the profile.
                   You can also drop a .db file onto the window to open it right away.
                 </p>
@@ -2577,6 +2738,7 @@ export default function App() {
           )}
         </main>
       </div>
+      </div>
 
       <div className="statusbar" aria-label="Status" role="status">
         <span className={session ? 'status-dot on' : 'status-dot'} aria-hidden="true" />
@@ -2717,7 +2879,7 @@ export default function App() {
                   : id === 'files' ? 'Parquet / CSV / JSON as a table'
                     : 'Explore tab',
             })),
-            { id: 'onboarding', label: 'Show getting-started guide', hint: 'Connect, browse, then query / explore' },
+            { id: 'onboarding', label: 'Show getting-started guide', hint: 'Connect, browse, then query / tools' },
             { id: 'codegen', label: 'Generate code for current table…', hint: 'Laravel / Go / TS' },
             { id: 'refresh', label: 'Refresh schema', hint: 'F5' },
             { id: 'settings', label: 'Settings…', hint: 'theme, page size, timeouts' },
@@ -2881,7 +3043,7 @@ function OnboardingDialog({ onDismiss, onConnect, onDataFile }: {
             <div className="onboard-step">
               <span className="step-num" aria-hidden="true">1</span>
               <h4>Connect</h4>
-              <p>Add a SQLite file, MySQL, PostgreSQL, SQL Server or Oracle profile — or Redis / MongoDB for the Explore browsers. Passwords go to the OS keyring.</p>
+              <p>Add a SQLite file, MySQL, PostgreSQL, SQL Server or Oracle profile — or Redis / MongoDB under Tools. Passwords go to the OS keyring.</p>
             </div>
             <div className="onboard-step">
               <span className="step-num" aria-hidden="true">2</span>
@@ -2890,8 +3052,8 @@ function OnboardingDialog({ onDismiss, onConnect, onDataFile }: {
             </div>
             <div className="onboard-step">
               <span className="step-num" aria-hidden="true">3</span>
-              <h4>Query &amp; Explore</h4>
-              <p>Run SQL in the SQL Runner (Ctrl+T), search every table (Ctrl+Shift+F), or open Explore for notebooks, data quality, geo maps and data files.</p>
+              <h4>Query &amp; tools</h4>
+              <p>Run SQL in the SQL Runner (Ctrl+T), search every table (Ctrl+Shift+F), or open Tools for notebooks, data quality, geo maps and data files.</p>
             </div>
           </div>
           <div className="toolbar wrap">

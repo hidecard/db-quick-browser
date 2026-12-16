@@ -12,6 +12,17 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Changed
+
+- **UX refresh** — grouped left rail (Start / Browse / Query / Design / Tools /
+  Settings) replaces the eight top tabs; Home connection cards with
+  LOCAL/STAGING/PROD read-only pills; prominent top search (Ctrl+K) and global
+  search entry (Ctrl+Shift+F); Tools hub cards; Export is the grid primary
+  action; pending changes use one clear "Preview SQL & save" action; SQL
+  Run button shows the Ctrl+Enter hint; Settings theme segmented control.
+  No feature was removed — every screen is reachable from the rail, Tools
+  hub, or command palette.
+
 ## [0.10.0] - 2026-12-13
 
 ### Added

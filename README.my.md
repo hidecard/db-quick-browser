@@ -99,8 +99,8 @@ copy: column အလိုက် rule များ၊ before/after preview၊ sou
    ကို ပြန်ကြည့်ပါ, ပြီးရင် confirm လုပ်ပါ။ Preview မတိုင်ခင် ဘာမှ
    မရေးပါ။
 5. **Query လုပ်ပါ** — နေရာတိုင်းကို ခုန်ဖို့ `Ctrl+K` နှိပ်ပါ, သို့မဟုတ်
-   SQL runner ကို ဖွင့်ပြီး `Ctrl+Enter` နှိပ်ပါ။ Explore နဲ့ Power
-   tab တွေမှာ advanced tool တွေ ရှိပါတယ်။
+   SQL runner ကို ဖွင့်ပြီး `Ctrl+Enter` နှိပ်ပါ။ Left rail က
+   Start / Browse / Query / Design / Tools အဖြစ် အုပ်စုခွဲထားပါတယ်။
 
 Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md)။

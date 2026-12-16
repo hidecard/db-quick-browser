@@ -306,11 +306,10 @@ export function LongTextDrawer({
 // --- change bar ---
 
 export function ChangeBar({
-  count, busy, onPreview, onDiscard, onApply,
+  count, busy, onDiscard, onApply,
 }: {
   count: number;
   busy: boolean;
-  onPreview: () => void;
   onDiscard: () => void;
   onApply: () => void;
 }) {
@@ -319,9 +318,8 @@ export function ChangeBar({
       <span className="badge pend"><Icon name="dot" size={10} /> {count} pending change{count === 1 ? '' : 's'}</span>
       <span className="meta">Ctrl+Z undo · not saved to DB yet</span>
       <span className="sp" />
-      <button className="btn" disabled={busy} onClick={onPreview}>Preview SQL</button>
       <button className="btn danger" disabled={busy} onClick={onDiscard}>Discard</button>
-      <button className="btn primary" disabled={busy} onClick={onApply}>Apply…</button>
+      <button className="btn primary" disabled={busy} onClick={onApply}>Preview SQL &amp; save</button>
     </div>
   );
 }

@@ -5,8 +5,8 @@
 
 This guide explains how to use **DB Quick-Browser v0.10.0** day to
 day: connecting to databases, browsing and editing data safely,
-running SQL, importing/exporting, backups, design tools, the Power
-and Explore tabs, the `dbqb` command-line companion, keyboard
+running SQL, importing/exporting, backups, design tools, the Tools hub (left rail:
+Start / Browse / Query / Design / Tools), the `dbqb` command-line companion, keyboard
 shortcuts, and troubleshooting.
 
 Screenshots in this guide come from the interactive UI preview with
@@ -245,7 +245,7 @@ link as replicas of this (primary) profile. When you connect:
 Passwords live in the OS keyring. If no keyring is available (some
 Linux setups without Secret Service), the app falls back to an
 AES-256-GCM encrypted file with a `0600` key file and shows a
-warning in the Connections tab. That fallback is weaker than an OS
+warning on the connection form. That fallback is weaker than an OS
 keyring — install a Secret Service provider (e.g. GNOME Keyring)
 if you can.
 

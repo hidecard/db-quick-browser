@@ -425,6 +425,14 @@ export function SettingsModal({
         {show('theme appearance dark light') && (
         <div className="field">
           <label htmlFor="fld-modals-4">Theme</label>
+          <div className="segmented" role="group" aria-label="Theme quick choice">
+            {(['system', 'dark', 'light'] as const).map((v) => (
+              <button key={v} type="button" className={draft.theme === v ? 'segmented-btn on' : 'segmented-btn'}
+                aria-pressed={draft.theme === v} onClick={() => set({ theme: v })}>
+                {v === 'system' ? 'System' : v === 'dark' ? 'Dark' : 'Light'}
+              </button>
+            ))}
+          </div>
           <select id="fld-modals-4" value={draft.theme} onChange={(e) => set({ theme: e.target.value })}>
             <option value="system">System</option>
             <option value="dark">Dark</option>

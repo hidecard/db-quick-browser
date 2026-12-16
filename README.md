@@ -91,8 +91,8 @@ deterministic seed so the same source value maps to the same fake.*
 4. **Edit safely** — change a cell, review the generated SQL
    preview, then confirm. Nothing is written before the preview.
 5. **Query** — press `Ctrl+K` to jump anywhere, or open the SQL
-   runner and press `Ctrl+Enter`. Explore and Power tabs hold the
-   advanced tools.
+   runner and press `Ctrl+Enter`. The left rail groups everything by job — Start,
+   Browse, Query, Design and Tools.
 
 Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md).
@@ -554,7 +554,7 @@ Passwords live in the OS keyring — Windows Credential Manager / macOS
 Keychain / Linux Secret Service — never in `app.db` or plaintext. If
 no keyring is available (some Linux setups), the app falls back to
 an AES-256-GCM encrypted file with a `0600` key file and shows a
-warning in the Connections tab; that fallback is weaker than an OS
+warning on the connection form; that fallback is weaker than an OS
 keyring. There is no cloud account and no telemetry; everything is
 local (the only network calls are your databases, optional SSH/AI
 endpoints you configure, and the optional GitHub update check).
