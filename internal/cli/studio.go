@@ -398,7 +398,7 @@ func (e *env) cmdMigrationGenerate(args []string) int {
 				return e.fail(guardErr(
 					"%s already exists — re-run with --yes to overwrite", path))
 			}
-			if err := os.WriteFile(path, []byte(header+sqlText+"\n"), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(header+sqlText+"\n"), 0o600); err != nil {
 				return e.fail(err)
 			}
 			files = append(files, path)
@@ -811,7 +811,7 @@ func (e *env) cmdBackupCreate(args []string) int {
 		if readErr != nil {
 			return e.fail(err)
 		}
-		if err := os.WriteFile(*out, data, 0o600); err != nil {
+		if err := os.WriteFile(*out, data, 0o600); err != nil { // #nosec G703 -- local CLI: output path is explicitly named by the user running it
 			return e.fail(err)
 		}
 	}
@@ -1205,7 +1205,7 @@ func (e *env) runSuiteFile(ctx context.Context, c *conn, path, reportPath string
 				return e.fail(err)
 			}
 		}
-		if err := os.WriteFile(reportPath, []byte(text), 0o640); err != nil {
+		if err := os.WriteFile(reportPath, []byte(text), 0o600); err != nil { // #nosec G703 -- local CLI: report path is explicitly named by the user running it
 			return e.fail(err)
 		}
 	}

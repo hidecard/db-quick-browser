@@ -169,7 +169,7 @@ func writeConfig(dir string, cfg model.ProjectConfig) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, configName), append(data, '\n'), 0o644)
+	return os.WriteFile(filepath.Join(dir, configName), append(data, '\n'), 0o600)
 }
 
 func readConfig(dir string) (model.ProjectConfig, error) {
@@ -239,7 +239,7 @@ func Create(dir, name string, envs []model.ProjectEnvironment) (model.ProjectInf
 		// Keep empty folders in git.
 		keep := filepath.Join(abs, filepath.FromSlash(d), ".gitkeep")
 		if _, err := os.Stat(keep); os.IsNotExist(err) {
-			_ = os.WriteFile(keep, []byte{}, 0o644)
+			_ = os.WriteFile(keep, []byte{}, 0o600)
 		}
 	}
 	if len(envs) == 0 {
@@ -256,7 +256,7 @@ func Create(dir, name string, envs []model.ProjectEnvironment) (model.ProjectInf
 	}
 	readme := filepath.Join(abs, "README.md")
 	if _, err := os.Stat(readme); os.IsNotExist(err) {
-		_ = os.WriteFile(readme, []byte(fmt.Sprintf(readmeText, name)), 0o644)
+		_ = os.WriteFile(readme, []byte(fmt.Sprintf(readmeText, name)), 0o600)
 	}
 	return Open(abs)
 }
@@ -383,7 +383,7 @@ func WriteArtifact(dir, relPath, content string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(full), 0o750); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(full, []byte(content), 0o600); err != nil {
 		return "", err
 	}
 	return filepath.ToSlash(clean), nil

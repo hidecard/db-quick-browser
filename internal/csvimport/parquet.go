@@ -31,7 +31,7 @@ type parquetImportColumn struct {
 
 type parquetSource struct {
 	file    *os.File
-	reader  *parquet.Reader
+	reader  *parquet.GenericReader[any]
 	columns []parquetImportColumn
 	buffer  []parquet.Row
 	index   int
@@ -120,7 +120,7 @@ func openParquetSource(path string) (*parquetSource, []string, string, error) {
 		note += " Repeated/nested values import as JSON array text."
 	}
 	src := &parquetSource{
-		file: file, reader: parquet.NewReader(file), columns: columns,
+		file: file, reader: parquet.NewGenericReader[any](file), columns: columns,
 	}
 	return src, headers, note, nil
 }

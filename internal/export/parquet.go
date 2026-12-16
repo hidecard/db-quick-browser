@@ -33,7 +33,7 @@ const (
 )
 
 type parquetExport struct {
-	writer *parquet.Writer
+	writer *parquet.GenericWriter[any]
 	rowTyp reflect.Type
 	kinds  []parquetKind
 }
@@ -80,7 +80,7 @@ func (s *Stream) initParquet() error {
 	rowTyp := reflect.StructOf(fields)
 	schema := parquet.SchemaOf(reflect.New(rowTyp).Elem().Interface())
 	s.parquet = &parquetExport{
-		writer: parquet.NewWriter(s.buf, schema),
+		writer: parquet.NewGenericWriter[any](s.buf, schema),
 		rowTyp: rowTyp,
 		kinds:  kinds,
 	}
@@ -119,7 +119,8 @@ func (s *Stream) writeParquetRow(raw []any) error {
 			field.Set(reflect.ValueOf(&text))
 		}
 	}
-	return s.parquet.writer.Write(row.Interface())
+	_, err := s.parquet.writer.Write([]any{row.Interface()})
+	return err
 }
 
 func parquetIntValue(col model.ColumnInfo, v any) (int64, error) {

@@ -333,7 +333,7 @@ func (a *App) ExportMigrationFiles(id int64, folder string) (model.MigrationExpo
 	if err != nil {
 		return model.MigrationExportResult{}, mapError(err)
 	}
-	if err := os.MkdirAll(folder, 0o755); err != nil {
+	if err := os.MkdirAll(folder, 0o750); err != nil {
 		return model.MigrationExportResult{}, mapError(err)
 	}
 	files := []struct{ name, content string }{
@@ -346,7 +346,7 @@ func (a *App) ExportMigrationFiles(id int64, folder string) (model.MigrationExpo
 	var written []string
 	for _, f := range files {
 		path := filepath.Join(folder, f.name)
-		if err := os.WriteFile(path, []byte(f.content), 0o644); err != nil {
+		if err := os.WriteFile(path, []byte(f.content), 0o600); err != nil {
 			return model.MigrationExportResult{}, mapError(err)
 		}
 		written = append(written, path)

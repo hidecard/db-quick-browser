@@ -282,7 +282,7 @@ func (a *App) ExportPipelineToProject(projectDir string, p model.Pipeline) (stri
 		return "", mapError(err)
 	}
 	path := filepath.Join(dir, slugName(p.Name)+".json")
-	if err := os.WriteFile(path, []byte(text+"\n"), 0o640); err != nil {
+	if err := os.WriteFile(path, []byte(text+"\n"), 0o600); err != nil {
 		return "", mapError(err)
 	}
 	return path, nil
@@ -418,7 +418,7 @@ func (a *App) ExportTestSuiteToProject(projectDir string, suite model.TestSuite)
 		return "", mapError(err)
 	}
 	path := filepath.Join(dir, slugName(suite.Name)+".json")
-	if err := os.WriteFile(path, []byte(text+"\n"), 0o640); err != nil {
+	if err := os.WriteFile(path, []byte(text+"\n"), 0o600); err != nil {
 		return "", mapError(err)
 	}
 	return path, nil

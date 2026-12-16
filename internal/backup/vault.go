@@ -36,6 +36,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -124,10 +125,19 @@ func GunzipFile(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(out, gz); err != nil {
+	// Cap decompressed size (gzip bomb guard): a backup larger
+	// than this is rejected and the partial output removed.
+	const maxDecompressed = 64 << 30 // 64 GiB
+	written, err := io.Copy(out, io.LimitReader(gz, maxDecompressed+1))
+	if err != nil {
 		out.Close()
 		_ = os.Remove(dst)
 		return model.NewError("invalid_backup", "Gzip backup is corrupt", err.Error(), false)
+	}
+	if written > maxDecompressed {
+		out.Close()
+		_ = os.Remove(dst)
+		return model.NewError("invalid_backup", "Decompressed backup exceeds the 64 GiB safety limit", "", false)
 	}
 	return out.Close()
 }
@@ -198,8 +208,14 @@ func EncryptFile(src, dst, passphrase string) error {
 		n, readErr := io.ReadFull(in, buf)
 		if n > 0 {
 			sealed := gcm.Seal(nil, chunkNonce(baseNonce, counter), buf[:n], nil)
+			// sealed is at most encChunkSize+overhead (1 MiB+16),
+			// far below uint32 range; check anyway for the format.
 			var lenBuf [4]byte
-			binary.BigEndian.PutUint32(lenBuf[:], uint32(len(sealed)))
+			if len(sealed) <= math.MaxUint32 {
+				binary.BigEndian.PutUint32(lenBuf[:], uint32(len(sealed))) // #nosec G115 -- bounds-checked immediately above; sealed <= 1 MiB chunk + GCM overhead
+			} else {
+				return fail(model.NewError("invalid_backup", "Encrypted chunk too large", "", false))
+			}
 			if _, err := out.Write(lenBuf[:]); err != nil {
 				return fail(err)
 			}
@@ -334,7 +350,6 @@ func DecryptFile(src, dst, passphrase string) error {
 // rather than extension. The caller must invoke cleanup. Plain
 // backups are returned as-is with a no-op cleanup.
 func UnwrapToTemp(path, passphrase string) (plain string, cleanup func(), err error) {
-	cleanup = func() {}
 	current := path
 	var temps []string
 	cleanup = func() {
