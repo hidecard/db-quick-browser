@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 14
+const schemaVersion = 15
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -473,6 +473,13 @@ func (s *Store) migrate() error {
 			last_run_at TEXT NOT NULL DEFAULT '',
 			last_status TEXT NOT NULL DEFAULT '',
 			created_at TEXT NOT NULL
+		)`,
+		// v15: Studio Phase 12 — recent project folders (path + name
+		// only; project contents live in the folder, secrets nowhere).
+		`CREATE TABLE IF NOT EXISTS recent_projects (
+			path TEXT PRIMARY KEY,
+			name TEXT NOT NULL DEFAULT '',
+			last_opened_at TEXT NOT NULL
 		)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),

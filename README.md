@@ -350,6 +350,18 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   commits, so a failed MySQL restore can be partially applied — the
   report says exactly how far it got.
 
+### Projects (Phase 12)
+
+- **Project folders** — git-friendly workspace (`project.json`,
+  `database/{schema,migrations,seeds}`, `queries/`, `diagrams/`,
+  `pipelines/`, `tests/`). Environment profiles (dev/staging/prod)
+  map to saved connections **by reference only**; secret-shaped
+  fields in `project.json` are rejected, passwords stay in the
+  keyring. Create/open, export schema snapshots / migrations /
+  saved queries / ERD diagrams into the layout, read-only git
+  status (branch, dirty files, ahead/behind, last commit — never
+  auto-commits), recent projects on the dashboard.
+
 ### Design / compare
 
 - **Table designer / DDL editor** — create tables (per-dialect types,

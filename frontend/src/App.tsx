@@ -30,6 +30,7 @@ const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ defa
 const ExploreView = lazy(() => import('./components/phase9'));
 const BulkEditModal = lazy(() => import('./components/studio78').then((m) => ({ default: m.BulkEditModal })));
 const BackupStudioView = lazy(() => import('./components/studio11').then((m) => ({ default: m.BackupStudioView })));
+const ProjectsView = lazy(() => import('./components/studio12').then((m) => ({ default: m.ProjectsView })));
 import { Palette } from './components/Palette';
 import {
   BottomPanel, Dashboard, HubScreen, Inspector, MenuBar, StudioSidebar,
@@ -323,6 +324,7 @@ export default function App() {
   const [bottomOpen, setBottomOpen] = useState(false);
   const [bottomTab, setBottomTab] = useState<'results' | 'messages' | 'logs' | 'history'>('messages');
   const [messages, setMessages] = useState<StudioMessage[]>([]);
+  const [projectInitialPath, setProjectInitialPath] = useState('');
   const [appVersion, setAppVersion] = useState('0.11.0');
   const [history, setHistory] = useState<import('./lib/api').HistoryEntry[]>([]);
   // Dropped-connection recovery: banner + auto-reconnect with backoff.
@@ -1957,6 +1959,7 @@ export default function App() {
               onNewConnection={() => { setForm(emptyProfile()); changeTab('conn'); }}
               onNewSql={() => { changeTab('sql'); window.dispatchEvent(new CustomEvent('dbqb:new-query-tab')); }}
               onOpenProject={() => changeTab('projects')}
+              onOpenRecentProject={(path) => { setProjectInitialPath(path); changeTab('projects'); }}
               onCreateErd={() => changeTab('erd')}
               onImport={() => setShowImport(true)}
               onCompare={() => { setCompareOpened(true); changeTab('compare'); }}
@@ -2106,14 +2109,11 @@ export default function App() {
           )}
 
           {tab === 'projects' && (
-            <HubScreen title="Projects"
-              phaseNote="Placeholder for Phase 12 (Projects): git-friendly project folders with schema, migrations, seeds, queries, diagrams, pipelines and tests. Nothing here is faked — the tools below work today."
-              tools={[
-                { icon: 'git', label: 'Git sync (saved queries)', desc: 'Sync saved queries with a Git repository today.', action: () => openExplore('git') },
-                { icon: 'folder', label: 'Open project folder', desc: 'Project folders arrive in Phase 12.', disabled: true, reason: 'Phase 12' },
-                { icon: 'compare', label: 'Schema snapshots', desc: 'Versioned schema snapshots — the seed of project schema history.', action: () => { setCompareOpened(true); changeTab('compare'); } },
-                { icon: 'code', label: 'Saved queries', desc: 'Bookmarks, tags and templates in SQL Studio.', action: () => changeTab('sql') },
-              ]} />
+            <Suspense fallback={<p className="hint" role="status">Loading Projects…</p>}>
+              <ProjectsView profiles={profiles} session={session}
+                onError={setError} onNotice={setNotice}
+                initialPath={projectInitialPath} />
+            </Suspense>
           )}
 
           {migrationOpened && (

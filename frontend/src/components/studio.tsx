@@ -4,9 +4,11 @@
 // the existing views — no engine feature is reimplemented here.
 import { useEffect, useRef, useState } from 'react';
 import { Icon, DriverIcon, type IconName } from './Icon';
-import type {
-  AuditEntry, HistoryEntry, ObjectProperties, Page, PoolStatus, Profile,
-  SessionInfo, TableDetail, TableInfo,
+import {
+  api,
+  type AuditEntry, type HistoryEntry, type ObjectProperties, type Page,
+  type PoolStatus, type Profile, type RecentProject, type SessionInfo,
+  type TableDetail, type TableInfo,
 } from '../lib/api';
 
 export type StudioTab =
@@ -483,6 +485,7 @@ export interface DashboardProps {
   onNewConnection: () => void;
   onNewSql: () => void;
   onOpenProject: () => void;
+  onOpenRecentProject?: (path: string) => void;
   onCreateErd: () => void;
   onImport: () => void;
   onCompare: () => void;
@@ -496,6 +499,14 @@ export interface DashboardProps {
 }
 
 export function Dashboard(p: DashboardProps) {
+  const [recentProjects, setRecentProjects] = useState<RecentProject[]>([]);
+  useEffect(() => {
+    let live = true;
+    api.ListRecentProjects()
+      .then((list) => { if (live) setRecentProjects(list.slice(0, 4)); })
+      .catch(() => { /* dashboard stays honest without recents */ });
+    return () => { live = false; };
+  }, []);
   const favourites = p.profiles.filter((prof) => prof.favourite);
   const failed = p.profiles.filter((prof) => prof.lastTestAt && !prof.lastTestOk);
   const recent = [...p.profiles]
@@ -519,7 +530,7 @@ export function Dashboard(p: DashboardProps) {
   const quick: [IconName, string, () => void, boolean, string][] = [
     ['plus', 'New connection', p.onNewConnection, false, ''],
     ['code', 'New SQL query', p.onNewSql, false, ''],
-    ['folder', 'Open project', p.onOpenProject, false, 'Projects arrive in Phase 12 — see the Projects screen'],
+    ['folder', 'Open project', p.onOpenProject, false, 'Git-friendly project folder: schema, migrations, queries, diagrams'],
     ['hexagon', 'Open Schema Designer', p.onCreateErd, !p.session, 'Connect first'],
     ['upload', 'Import data', p.onImport, !p.session, 'Connect first'],
     ['compare', 'Compare schema', p.onCompare, false, ''],
@@ -546,6 +557,35 @@ export function Dashboard(p: DashboardProps) {
           </button>
         ))}
       </div>
+
+      {recentProjects.length > 0 && (
+        <article className="dash-card" aria-label="Recent projects" style={{ marginBottom: 14 }}>
+          <h3><Icon name="folder" size={16} /> Recent projects</h3>
+          <div className="conn-cards dash-conns">
+            {recentProjects.map((r) => (
+              <article key={r.path} className="conn-card">
+                <div className="conn-card-top">
+                  <Icon name="folder" size={18} />
+                  <div className="conn-card-name">
+                    <h3>{r.name}</h3>
+                    <span className="hint">{r.path}</span>
+                  </div>
+                  <span className={r.exists ? 'pill local' : 'pill prod'}>
+                    {r.exists ? 'EXISTS' : 'MISSING'}
+                  </span>
+                </div>
+                <p className="hint">Last opened {new Date(r.lastOpenedAt).toLocaleString()}</p>
+                <div className="conn-card-actions">
+                  <button type="button" className="btn" disabled={!r.exists}
+                    onClick={() => (p.onOpenRecentProject ?? p.onOpenProject)(r.path)}>
+                    Open project
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </article>
+      )}
 
       {p.profiles.length === 0 ? (
         <div className="empty-state">

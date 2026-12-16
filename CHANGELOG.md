@@ -14,6 +14,24 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Database Engineering Studio — Phase 12 (Projects).**
+  Git-friendly project folders: `project.json` (name, description,
+  dev/staging/prod environment profiles mapped to connection
+  *references* by profile name — secret-shaped fields are rejected
+  on load and save, and a test proves a saved profile's password
+  appears nowhere in the folder), `database/{schema,migrations,
+  seeds}`, `queries/`, `diagrams/`, `pipelines/`, `tests/` layout
+  with `.gitkeep`s and a README. Create/open, config editing,
+  artifact export (connected schema snapshot, saved migrations as
+  versioned up/down files with checksums, saved queries, ERD
+  diagrams — metadata/SQL only, no row data), read-only git status
+  (branch, dirty files, ahead/behind with honest unknown when no
+  upstream, last commit; the app never commits without user
+  action), recent projects (app.db v15) on the Dashboard and
+  Projects screen, and the dashboard Open Project action wired to
+  the real screen. Screenshots at 1280/390 light/dark and axe 0
+  (browser mock).
+
 - **Database Engineering Studio — Phase 11 (Backup & Restore).**
   Backup catalogue/history (app.db v14) with manifest sidecars
   (tables, row counts, SHA-256 of file and plain dump): full backup

@@ -399,6 +399,19 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   ဖြစ်သွားနိုင်ပါတယ် — report မှာ ဘယ်လောက်အထိ ရောက်သွားလဲဆိုတာ
   အတိအကျ ပြောထားပါတယ်။
 
+### Projects (Phase 12)
+
+- **Project folder များ** — git-friendly workspace (`project.json`,
+  `database/{schema,migrations,seeds}`, `queries/`, `diagrams/`,
+  `pipelines/`, `tests/`)။ Environment profile များ
+  (dev/staging/prod) က saved connection တွေကို **reference အနေနဲ့သာ**
+  map လုပ်ပါတယ်; `project.json` ထဲက secret ပုံစံ field တွေကို
+  ငြင်းပါတယ်, password တွေက keyring ထဲမှာပဲ ရှိပါတယ်။
+  Create/open, schema snapshot / migration / saved query / ERD
+  diagram တွေကို layout ထဲ export, read-only git status (branch,
+  dirty file များ, ahead/behind, နောက်ဆုံး commit — အလိုအလျောက်
+  commit မလုပ်ပါ), dashboard ပေါ်က recent project များ။
+
 <a id="design--compare"></a>
 
 ### Design / compare

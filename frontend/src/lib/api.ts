@@ -410,6 +410,17 @@ export interface BackupCompareRow { table:string; change:string; rowsA:number; r
 export interface BackupComparison { aName:string; bName:string; rows:BackupCompareRow[]; added:number; removed:number; changed:number; same:number; note:string }
 export interface BackupJob { id:number; name:string; profileId:number; scope:string; table:string; folder:string; frequency:string; timeOfDay:string; weekday:number; compress:boolean; keepN:number; keepDays:number; enabled:boolean; lastRunAt:string; lastStatus:string; nextRunAt:string; createdAt:string }
 export interface RetentionPreview { jobId:number; keepN:number; keepDays:number; keep:BackupEntry[]; delete:BackupEntry[]; note:string }
+// Studio Phase 12: Projects (git-friendly folder; connection refs only,
+// secrets never in project.json).
+export interface ProjectConnectionRef { profileName:string; profileId?:number; driver?:string }
+export interface ProjectEnvironment { name:string; connection:ProjectConnectionRef }
+export interface ProjectConfig { format:string; version:number; name:string; description?:string; environments:ProjectEnvironment[]; createdAt:string; updatedAt:string }
+export interface ProjectFile { path:string; kind:string; bytes:number }
+export interface ProjectGitStatus { isRepo:boolean; branch:string; dirtyFiles:string[]; ahead:number; behind:number; lastCommit:string; note:string }
+export interface ProjectInfo { path:string; config:ProjectConfig; files:ProjectFile[]; git:ProjectGitStatus }
+export interface RecentProject { path:string; name:string; lastOpenedAt:string; exists:boolean }
+export interface ProjectExportResult { path:string; files:string[]; snapshots:number; migrations:number; queries:number; diagrams:number; note:string }
+
 
 export interface IndexSuggestion { table:string; columns:string[]; indexName:string; reason:string; benefit:string; sql:string; existing:boolean; scanRows:number; planWarning:boolean }
 export interface IndexUsage { name:string; unique:boolean; columns:string[]; scans:number; hasScans:boolean; unused:boolean; duplicate:boolean; note:string }
@@ -724,6 +735,16 @@ export interface Api {
   RunBackupJobNow(id:number):Promise<BackupEntry>;
   PreviewRetention(jobId:number):Promise<RetentionPreview>;
   ApplyRetentionNow(jobId:number,confirmText:string):Promise<number>;
+  // Studio Phase 12 Projects
+  PickProjectFolder():Promise<string>;
+  CreateProject(dir:string,name:string,sessionId:string):Promise<ProjectInfo>;
+  OpenProject(dir:string):Promise<ProjectInfo>;
+  SaveProjectConfig(dir:string,cfg:ProjectConfig):Promise<ProjectInfo>;
+  ListRecentProjects():Promise<RecentProject[]>;
+  ForgetRecentProject(path:string):Promise<void>;
+  ProjectGitStatus(dir:string):Promise<ProjectGitStatus>;
+  ExportProjectArtifacts(dir:string,sessionId:string):Promise<ProjectExportResult>;
+
 
   ListUsersGrants(sessionId:string):Promise<UsersGrantsResult>;
   // v0.8.0
@@ -2017,6 +2038,40 @@ let mockBackupJobs: BackupJob[] = [
     frequency:'daily', timeOfDay:'02:00', weekday:1, compress:true, keepN:7, keepDays:30,
     enabled:true, lastRunAt:'2026-12-17T02:00:00Z', lastStatus:'ok: atuthin-20261217-020000.db.gz',
     nextRunAt:'2026-12-18T02:00:00Z', createdAt:'2026-12-10T09:00:00Z' },
+];
+
+
+// Studio Phase 12 mock project (sample data, browser preview only).
+const mockProject: ProjectInfo = {
+  path: '~/projects/atuthin-db',
+  config: { format:'dbes-project', version:1, name:'AtuThin DB',
+    description:'Schema, migrations and queries for the learning platform.',
+    environments: [
+      { name:'dev', connection:{ profileName:'atuthin-local', profileId:1, driver:'sqlite' } },
+      { name:'staging', connection:{ profileName:'atuthin-staging', driver:'postgres' } },
+      { name:'prod', connection:{ profileName:'atuthin-prod', driver:'postgres' } },
+    ],
+    createdAt:'2026-12-10T09:00:00Z', updatedAt:'2026-12-16T18:30:00Z' },
+  files: [
+    { path:'README.md', kind:'other', bytes:812 },
+    { path:'database/migrations/202612150001_add_lessons.up.sql', kind:'migration', bytes:2048 },
+    { path:'database/migrations/202612150001_add_lessons.down.sql', kind:'migration', bytes:512 },
+    { path:'database/schema/atuthin-local-20261216-183000.json', kind:'snapshot', bytes:184320 },
+    { path:'database/seeds/demo-users.sql', kind:'seed', bytes:1024 },
+    { path:'diagrams/atuthin-erd.json', kind:'diagram', bytes:8192 },
+    { path:'pipelines/nightly-export.json', kind:'pipeline', bytes:640 },
+    { path:'project.json', kind:'config', bytes:640 },
+    { path:'queries/top-courses.sql', kind:'query', bytes:256 },
+    { path:'tests/users-not-null.json', kind:'test', bytes:384 },
+  ],
+  git: { isRepo:true, branch:'main',
+    dirtyFiles:['database/schema/atuthin-local-20261216-183000.json'],
+    ahead:1, behind:0, lastCommit:'a1b2c3d Add lessons migration (2 hours ago)',
+    note:'1 changed file(s) not committed. The app never commits without your action.' },
+};
+let mockRecents: RecentProject[] = [
+  { path:'~/projects/atuthin-db', name:'AtuThin DB', lastOpenedAt:'2026-12-17T01:30:00Z', exists:true },
+  { path:'~/projects/shop-db', name:'Shop DB', lastOpenedAt:'2026-12-15T14:00:00Z', exists:true },
 ];
 
 const mockApi: Api = {
@@ -3764,6 +3819,36 @@ const mockApi: Api = {
     if (confirmText.trim() !== 'DELETE')
       throw new Error('confirm_required: Type DELETE to confirm applying retention (files are removed)');
     return 0;
+  },
+  async PickProjectFolder(){ return '~/projects/atuthin-db'; },
+  async CreateProject(dir, name, _sessionId){
+    const info: ProjectInfo = { ...mockProject, path: dir || '~/projects/new-project',
+      config: { ...mockProject.config, name: name || 'New Project' } };
+    mockRecents = [{ path: info.path, name: info.config.name,
+      lastOpenedAt: new Date().toISOString(), exists: true },
+      ...mockRecents.filter(r=>r.path!==info.path)];
+    return info;
+  },
+  async OpenProject(dir){
+    const info = { ...mockProject, path: dir || mockProject.path };
+    mockRecents = [{ path: info.path, name: info.config.name,
+      lastOpenedAt: new Date().toISOString(), exists: true },
+      ...mockRecents.filter(r=>r.path!==info.path)];
+    return info;
+  },
+  async SaveProjectConfig(dir, cfg){
+    return { ...mockProject, path: dir, config: { ...cfg, updatedAt: new Date().toISOString() } };
+  },
+  async ListRecentProjects(){ return [...mockRecents]; },
+  async ForgetRecentProject(path){ mockRecents = mockRecents.filter(r=>r.path!==path); },
+  async ProjectGitStatus(_dir){ return mockProject.git; },
+  async ExportProjectArtifacts(dir, _sessionId){
+    return { path: dir, snapshots:1, migrations:1, queries:1, diagrams:1,
+      files:['database/schema/atuthin-local-snapshot.json',
+        'database/migrations/202612150001_add_lessons.up.sql',
+        'database/migrations/202612150001_add_lessons.down.sql',
+        'queries/top-courses.sql','diagrams/atuthin-erd.json'],
+      note:'Schema metadata, migration SQL, saved queries and diagram layouts only — no row data, no secrets. (mock sample data)' };
   },
   async ListUsersGrants(_sessionId) {
     const driver = mockSessionProfile?.driver ?? 'sqlite';
