@@ -12,6 +12,17 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Changed
+
+- `scripts/update-packaging.sh` now replaces already-filled
+  version/hash values (not just placeholders), reads the release
+  `SHA256SUMS` asset instead of the GitHub API, and is idempotent;
+  verified against the real v0.11.0 hashes (no diff) and simulated
+  0.12.0 → 0.13.0 bumps.
+- CI/toolchain updates: actions/setup-go, setup-node and
+  upload-artifact/download-artifact v7,
+  softprops/action-gh-release v3, TypeScript 7.
+
 ## [0.11.0] - 2026-12-16
 
 ### Changed

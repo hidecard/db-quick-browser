@@ -1,20 +1,23 @@
 # Packaging & distribution — owner steps
 
 Manifests for package managers live in [`packaging/`](../packaging/).
-They are **drafts with placeholders** (`__VERSION__`,
-`__SHA256_…__`) until filled from a real GitHub release:
+They currently carry the latest release's real version + sha256
+values (v0.11.0, verified against the release `SHA256SUMS` on
+2026-12-16) and are updated in place after every release:
 
 ```bash
 # After tagging/releasing vX.Y.Z (CI attaches the assets):
 scripts/update-packaging.sh --version X.Y.Z --dry-run   # preview
-scripts/update-packaging.sh --version X.Y.Z             # fill in place
+scripts/update-packaging.sh --version X.Y.Z             # update in place
 ```
 
-The script uses `gh api` when authenticated, otherwise the public
-GitHub API via `curl` (set `GITHUB_TOKEN` to avoid the unauthenticated
-rate limit), downloads the seven release assets it needs, computes
-their sha256 and substitutes the placeholders. `--assets-dir DIR`
-works offline from already-downloaded assets.
+The script downloads the release's `SHA256SUMS` asset (no GitHub API,
+so no rate limit) and rewrites version strings, download URLs and
+hashes in every manifest — whether they still contain `__VERSION__` /
+`__SHA256_…__` placeholders or already-filled values from the previous
+release. It is idempotent: re-running for the same version changes
+nothing. Offline alternatives: `--sha256sums FILE` (local SHA256SUMS)
+or `--assets-dir DIR` (hash local asset files).
 
 **Nothing in `packaging/` has been submitted anywhere.** Creating
 accounts/repos, opening PRs and applying for signing are owner-only
