@@ -142,6 +142,10 @@ type IndexAnalysis struct {
 type ExplainAdvice struct {
 	Explain     ExplainResult     `json:"explain"`
 	Suggestions []IndexSuggestion `json:"suggestions"`
+	// Analysis is the Phase 8 plan summary: sequential/full scans,
+	// costliest node and evidence-ranked bottlenecks. Recommendation
+	// SQL is copy-only; nothing is ever created automatically.
+	Analysis PlanAnalysis `json:"analysis"`
 }
 
 // UpdateInfo is the result of checking GitHub Releases. Checked=false

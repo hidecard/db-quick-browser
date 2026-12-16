@@ -217,15 +217,24 @@ type Filter struct {
 	Value2   string `json:"value2"`
 }
 
+// SortSpec is one key of a multi-column grid sort.
+type SortSpec struct {
+	Column string `json:"column"`
+	Desc   bool   `json:"desc"`
+}
+
 // PageRequest is a structured grid request.
 type PageRequest struct {
-	Table      string   `json:"table"`
-	Page       int      `json:"page"`
-	PageSize   int      `json:"pageSize"`
-	SortColumn string   `json:"sortColumn"`
-	SortDesc   bool     `json:"sortDesc"`
-	Search     string   `json:"search"`
-	Filters    []Filter `json:"filters"`
+	Table      string `json:"table"`
+	Page       int    `json:"page"`
+	PageSize   int    `json:"pageSize"`
+	SortColumn string `json:"sortColumn"`
+	SortDesc   bool   `json:"sortDesc"`
+	// Sorts is the multi-column sort (Data Studio Phase 7); when
+	// non-empty it wins over SortColumn/SortDesc.
+	Sorts   []SortSpec `json:"sorts,omitempty"`
+	Search  string     `json:"search"`
+	Filters []Filter   `json:"filters"`
 }
 
 // Page is one page of grid data. HasMore comes from fetching pageSize+1

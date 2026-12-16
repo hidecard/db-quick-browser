@@ -328,14 +328,14 @@ func (a *App) ExportData(sessionID string, req model.ExportRequest) (model.Expor
 	req.Scope = strings.ToLower(strings.TrimSpace(req.Scope))
 	ext := req.Format
 	switch req.Format {
-	case "csv", "json", "ndjson", "sql", "xlsx":
+	case "csv", "json", "ndjson", "sql", "xlsx", "parquet":
 	default:
 		// Exporter plugin: format is "plugin:<id>"; the file
 		// extension comes from the validated manifest.
 		if !strings.HasPrefix(req.Format, "plugin:") {
 			return model.ExportResult{}, model.NewError("invalid_export",
 				"Unknown export format: "+req.Format,
-				"expected csv, json, ndjson, sql, xlsx or plugin:<id>", false)
+				"expected csv, json, ndjson, sql, xlsx, parquet or plugin:<id>", false)
 		}
 		manifest, err := a.resolveExporterPlugin(req.Format)
 		if err != nil {

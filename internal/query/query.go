@@ -142,7 +142,24 @@ func buildGridQuery(d drivers.Dialect, detail model.TableDetail, req model.PageR
 	// rows never repeat or vanish between pages.
 	var order []string
 	seen := map[string]bool{}
-	if req.SortColumn != "" {
+	// Multi-column sort (Data Studio Phase 7): Sorts wins over the
+	// legacy single SortColumn. Every key is validated against the
+	// real columns, duplicates keep their first direction.
+	for _, spec := range req.Sorts {
+		if _, ok := byName[spec.Column]; !ok {
+			return "", nil, model.NewError("unknown_column", "Unknown sort column: "+spec.Column, "", false)
+		}
+		if seen[spec.Column] {
+			continue
+		}
+		dir := "ASC"
+		if spec.Desc {
+			dir = "DESC"
+		}
+		order = append(order, d.QuoteIdent(spec.Column)+" "+dir)
+		seen[spec.Column] = true
+	}
+	if len(req.Sorts) == 0 && req.SortColumn != "" {
 		if _, ok := byName[req.SortColumn]; !ok {
 			return "", nil, model.NewError("unknown_column", "Unknown sort column: "+req.SortColumn, "", false)
 		}

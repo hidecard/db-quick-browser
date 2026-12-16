@@ -286,7 +286,11 @@ if you can.
    shown are estimates; an exact count is only fetched when you ask.
 2. **Page** with Prev/Next; page size is configurable in Settings.
 3. **Sort** by clicking a column header (a primary-key tie-breaker
-   keeps paging stable).
+   keeps paging stable). **Shift+click** adds more sort keys
+   (asc → desc → removed); the toolbar shows the active sort list
+   and headers carry key numbers. Drag a header to **reorder**
+   columns and drag its right edge to **resize** — order and widths
+   are remembered per table.
 4. **Quick search** filters text columns on the current table.
 5. **Filters** opens the filter builder: column + operator
    (`=`, `!=`, `>`, `LIKE`, `IS NULL`, `IN`, `BETWEEN`, …) rows.
@@ -305,8 +309,8 @@ if you can.
    so instead of erroring.
 9. **Column stats** — from the column header: NULL %, distinct
    count, min/max, max length (on demand, cached).
-10. **Pin columns** (📍) to freeze them on the left per table;
-    **bookmark rows** (🔖) by primary key and jump back from
+10. **Pin columns** to freeze them on the left per table;
+    **bookmark rows** by primary key and jump back from
     Power → Bookmarks.
 11. **Chart** — on numeric results, open the chart view, pick X/Y,
     and download PNG/SVG.
@@ -324,7 +328,11 @@ confirm the preview.
 1. Click a cell and edit it (or press `Enter` on a focused cell).
    The change becomes a **pending change** — the status bar counts
    pending changes, and `Ctrl+Z` undoes pending edits.
-2. Insert, duplicate and delete work the same way.
+2. Insert, duplicate and delete work the same way. **Bulk edit**:
+   tick rows, choose **Bulk edit**, pick a column and value (or
+   NULL) — one pending change is staged per selected row, then the
+   same SQL preview → confirm → transaction → affected-row
+   verification path applies them.
 3. When ready, open the **SQL preview**: generated statements with
    bound parameters; secret-looking values are masked.
 4. **Confirm** to apply. The backend re-derives the plan from the
@@ -507,15 +515,32 @@ tab; close individual tabs or keep only the latest.
 
 ## 7. Import and export
 
-### Import (CSV / Excel / JSON)
+### Import (CSV / Excel / JSON / Parquet)
 
 1. Open **Import data** (grid toolbar **More** menu, or `Ctrl+K`).
-2. Pick a `.csv`, `.xlsx` or `.json`/`.ndjson` file. Delimiter/BOM
-   and headers are sniffed; Excel asks which sheet; JSON nested
-   values become JSON text and `null` stays `NULL`.
+   SQL dumps use **Restore backup** instead (statement preview +
+   typed confirm).
+2. Pick a `.csv`, `.xlsx`, `.json`/`.ndjson` or `.parquet` file.
+   Delimiter/BOM and headers are sniffed; Excel asks which sheet;
+   JSON nested values become JSON text; JSON/Parquet `null` stays
+   `NULL`. Parquet repeated/nested values import as JSON array
+   text, raw bytes as base64 — labelled in the preview.
 3. Review the preview and inferred types; map columns into an
-   existing table or create a new one.
-4. Choose **skip** bad rows or **abort** on error, then import.
+   existing table or create a new one, and set each column's type.
+4. Optional per-column **transforms** run before type conversion,
+   pipe-separated: `trim`, `upper`, `lower`, `title`,
+   `collapse-space`, `null-if-empty`, `null-if:<value>`,
+   `default:<value>`, `replace:<old>=><new>`, `prefix:`/`suffix:`,
+   `date:date|datetime|iso` (slash dates read day-first),
+   `round:<places>`, `abs`. NULL stays NULL except `default:`.
+   Unknown rules are refused, never ignored.
+5. Optional **duplicate removal** (first row wins), keyed on all
+   mapped columns or the target columns you list.
+6. **Preview plan (dry run)** scans the file with the exact
+   mapping/transform/conversion/duplicate rules and shows valid
+   counts, row errors and a transformed sample — nothing is
+   written (scan capped at 200,000 rows, stated when hit).
+7. Choose **skip** bad rows or **abort** on error, then import.
    Progress + cancel are shown; you get a per-row error report.
    Imports are transactional — an abort rolls back.
 
@@ -523,11 +548,15 @@ tab; close individual tabs or keep only the latest.
 
 Export the current page, the filtered set, or a SELECT result to
 **CSV / Excel `.xlsx`** (typed cells, bold frozen header) /
-**JSON array / NDJSON / SQL INSERT** — plus any enabled
+**JSON array / NDJSON / SQL INSERT / Parquet** — plus any enabled
 **exporter plugin** formats (see [Plugins](#15-themes-and-settings)).
 Exports stream with progress
 + cancel; partial files are removed on cancel. Spreadsheet
-formula-injection escaping is applied to CSV/Excel cells.
+formula-injection escaping is applied to CSV/Excel cells. Parquet
+export (pure Go, no CGO) keeps integer/double/boolean types;
+decimal, date and JSON export as exact text, and a value that
+cannot fit its declared type fails the export instead of being
+silently nulled.
 
 ### Scheduled export
 
@@ -781,7 +810,22 @@ read-only profiles.
   Git repo: status, init, pull `--ff-only`, push (**never forced**),
   import upserts by name. Dirty trees/conflicts stop with a report.
   Requires `git` on the machine.
-- **Performance, monitoring & health** — database/table sizes,
+- **Performance Analyzer** — database/table sizes (with the index
+  share where the catalog separates it), **evidence-ranked
+  bottlenecks** (running/slow queries, cache, connection pressure,
+  deadlocks, oversized/index-heavy tables, weak health categories —
+  each citing its measured numbers), local **query execution-time
+  stats** (count/average/p95/slowest/errors), an **explain box**
+  (plan tree with relative cost bars, sequential/full-scan
+  detection, EXPLAIN ANALYZE where supported), per-table **index
+  drill-down** (usage scans where reported, unused/duplicate
+  flags, suggestions), and a **what this driver reports** list so
+  n/a areas are explicit (e.g. SQLite has no index-usage stats or
+  plan costs; SQL Server plan XML is not parsed; Oracle cache/slow
+  stats are not collected; NoSQL is n/a here). **Recommendations
+  only**: suggested index SQL is copy-only for your review — the
+  app never creates an index automatically. Plus the monitoring
+  and health dashboard:
   connections (with the server limit where exposed), uptime, cache
   ratio, slow queries, this app's connection-pool status and a
   best-effort deadlock counter where the server exposes them;

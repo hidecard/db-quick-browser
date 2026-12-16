@@ -49,7 +49,11 @@ type Settings struct {
 	// Phase 8 power tools.
 	VimMode       bool                `json:"vimMode"`
 	PinnedColumns map[string][]string `json:"pinnedColumns"` // "profileId:table" -> columns
-	GroupColors   map[string]string   `json:"groupColors"`   // group name -> hex color
+	// Data Studio Phase 7: per-table column widths (px) and display
+	// order, keyed "profileId:table" like PinnedColumns.
+	ColumnWidths map[string]map[string]int `json:"columnWidths"`
+	ColumnOrder  map[string][]string       `json:"columnOrder"`
+	GroupColors  map[string]string         `json:"groupColors"` // group name -> hex color
 }
 
 // DefaultSettings returns the settings used before anything is saved

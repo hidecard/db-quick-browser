@@ -14,6 +14,39 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Database Engineering Studio — Phases 7+8 (Data Studio +
+  Performance Analyzer).** Data Studio: multi-column sorting
+  (Shift+click, asc/desc/remove, key numbers), column
+  reorder/resize/pin persisted per table, bulk row editing staged
+  as pending changes through the existing SQL preview → confirm →
+  transaction → affected-row verification path, Parquet
+  import-to-table and Parquet export (pure-Go parquet-go already
+  vendored — no CGO, no new dependency; integer/double/boolean
+  typed, decimal/date/JSON exact text, nested/repeated labelled
+  as JSON text), per-column import transforms
+  (trim/case/title/collapse-space/null-if/default/replace/
+  prefix/suffix/date/round/abs), duplicate-row removal (first
+  wins, optional key columns), and a dry-run import plan preview
+  for CSV/XLSX/JSON/Parquet (valid counts, row errors,
+  transformed sample, nothing written; SQL dumps keep the restore
+  statement preview). Performance Analyzer: evidence-ranked
+  bottlenecks (running/slow queries, cache, connection pressure,
+  deadlocks, oversized/index-heavy tables, weak health
+  categories), local query execution-time stats (count/avg/p95/
+  slowest/errors), explain box with plan tree + relative cost
+  bars + sequential/full-scan detection and plan bottlenecks,
+  table/index sizes (index share per driver catalog), per-table
+  index drill-down (usage scans incl. SQL Server
+  dm_db_index_usage_stats, unused/duplicate flags), and an honest
+  per-driver capability list (SQLite: no index usage/plan costs;
+  SQL Server: plan XML not parsed; Oracle: cache/slow stats not
+  collected, index monitoring not read; NoSQL: n/a).
+  Recommendations only — suggested index SQL is copy-only and is
+  never executed automatically. New `internal/datastudio`
+  transforms/dedupe and `internal/perfstats` analysis with tests;
+  screenshots at 1280/390 light/dark and axe 0 on Data +
+  Performance (browser mock).
+
 - **Database Engineering Studio — Phases 5+6 (Schema Comparison +
   Migration Studio).** Comparison studio in the Migration Studio
   tab: source (desired) vs target across two connections,

@@ -62,6 +62,7 @@ type Stream struct {
 	xlsxSW   *excelize.StreamWriter
 	xlsxDate int
 	xlsxHead int
+	parquet  *parquetExport
 
 	rows    int64
 	started bool     // header / opening bracket written
@@ -86,10 +87,10 @@ func (c *countingWriter) Write(p []byte) (int, error) {
 func New(w io.Writer, format string, d drivers.Dialect, table string, columns []model.ColumnInfo) (*Stream, error) {
 	format = strings.ToLower(strings.TrimSpace(format))
 	switch format {
-	case "csv", "json", "ndjson", "sql", "xlsx":
+	case "csv", "json", "ndjson", "sql", "xlsx", "parquet":
 	default:
 		return nil, model.NewError("invalid_export",
-			"Unknown export format: "+format, "expected csv, json, ndjson, sql or xlsx", false)
+			"Unknown export format: "+format, "expected csv, json, ndjson, sql, xlsx or parquet", false)
 	}
 	if len(columns) == 0 {
 		return nil, model.NewError("invalid_export",
@@ -116,6 +117,11 @@ func New(w io.Writer, format string, d drivers.Dialect, table string, columns []
 	}
 	if format == "xlsx" {
 		if err := s.initXLSX(); err != nil {
+			return nil, err
+		}
+	}
+	if format == "parquet" {
+		if err := s.initParquet(); err != nil {
 			return nil, err
 		}
 	}
@@ -146,6 +152,11 @@ func (s *Stream) Bytes() int64 { return s.counting.n + int64(s.buf.Buffered()) }
 // Flush pushes buffered bytes to the underlying writer (progress
 // reporting uses it so Bytes tracks the file).
 func (s *Stream) Flush() error {
+	if s.format == "parquet" && s.parquet != nil && !s.closed {
+		if err := s.parquet.writer.Flush(); err != nil {
+			return err
+		}
+	}
 	if s.csvw != nil {
 		s.csvw.Flush()
 		if err := s.csvw.Error(); err != nil {
@@ -263,6 +274,10 @@ func (s *Stream) WriteRow(raw []any) error {
 		return err
 	}
 	switch s.format {
+	case "parquet":
+		if err := s.writeParquetRow(raw); err != nil {
+			return err
+		}
 	case "csv":
 		for i, col := range s.columns {
 			s.record[i] = csvCell(s.dialect, col, valueAt(raw, i))
@@ -383,6 +398,10 @@ func (s *Stream) Close() error {
 		}
 	case "sql":
 		if err := s.flushBatch(); err != nil {
+			return err
+		}
+	case "parquet":
+		if err := s.parquet.writer.Close(); err != nil {
 			return err
 		}
 	case "xlsx":

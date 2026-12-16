@@ -36,6 +36,8 @@ func DetectFormat(path, explicit string) (string, error) {
 			format = "xlsx"
 		case ".json", ".ndjson", ".jsonl":
 			format = "json"
+		case ".parquet":
+			format = "parquet"
 		default:
 			format = "csv"
 		}
@@ -47,9 +49,11 @@ func DetectFormat(path, explicit string) (string, error) {
 		return "xlsx", nil
 	case "json", "ndjson", "jsonl":
 		return "json", nil
+	case "parquet":
+		return "parquet", nil
 	default:
 		return "", model.NewError("invalid_import",
-			"Unsupported import format: "+explicit+" (use CSV, XLSX or JSON)", "", false)
+			"Unsupported import format: "+explicit+" (use CSV, XLSX, JSON or Parquet)", "", false)
 	}
 }
 
@@ -315,6 +319,9 @@ func openSource(path, format, sheet string, jsonHeaders []string) (rowSource, []
 		return src, sheets, err
 	case "json":
 		src, err := openJSONSource(path, jsonHeaders)
+		return src, nil, err
+	case "parquet":
+		src, _, _, err := openParquetSource(path)
 		return src, nil, err
 	default:
 		src, err := openCSVSource(path)

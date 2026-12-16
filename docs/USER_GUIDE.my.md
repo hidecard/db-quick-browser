@@ -228,14 +228,14 @@ Password တွေက OS keyring ထဲမှာ ရှိပါတယ်။ Key
 
 1. ချိတ်ဆက်ပြီးရင် sidebar ထဲက table ဒါမှမဟုတ် view တစ်ခုကို နှိပ်ပါ။ ပြထားတဲ့ row အရေအတွက်က ခန့်မှန်းချက်သာဖြစ်ပြီး၊ အတိအကျအရေအတွက်ကိုတော့ တောင်းမှသာ ယူပေးပါမယ်။
 2. Prev/Next နဲ့ **page လှန်ပါ**။ Page size ကို Settings မှာ ပြောင်းလို့ရပါတယ်။
-3. Column header ကို နှိပ်ပြီး **sort လုပ်ပါ** (primary-key tie-breaker က paging ကို တည်ငြိမ်အောင် ထိန်းပေးပါတယ်)။
+3. Column header ကို နှိပ်ပြီး **sort လုပ်ပါ** (primary-key tie-breaker က paging ကို တည်ငြိမ်အောင် ထိန်းပေးပါတယ်)။ **Shift+click** နဲ့ sort key တွေ ထပ်ထည့်နိုင်ပါတယ် (asc → desc → ဖယ်ရှား)။ Toolbar မှာ လက်ရှိ sort စာရင်းကို ပြပြီး header တွေမှာ key နံပါတ် ပါပါတယ်။ Header ကို drag လုပ်ပြီး column **အစီအစဉ် ပြောင်းပါ**၊ ညာဘက်အစွန်းကို drag လုပ်ပြီး **အကျယ် ပြောင်းပါ** — အစီအစဉ်နဲ့ အကျယ်ကို table အလိုက် မှတ်ထားပေးပါတယ်။
 4. **Quick search** က လက်ရှိ table ရဲ့ text column တွေကို filter လုပ်ပေးပါတယ်။
 5. **Filters** က filter builder ကို ဖွင့်ပေးပါတယ် — column + operator (`=`၊ `!=`၊ `>`၊ `LIKE`၊ `IS NULL`၊ `IN`၊ `BETWEEN`၊ …) row တွေပါ။ Value တွေက bound parameter တွေဖြစ်ပြီး၊ raw `WHERE` စာသားကို ကိုယ်တိုင် ရိုက်ထည့်စရာ မလိုပါဘူး။
 6. Cell တွေမှာ type ရှိပါတယ် — `NULL` က empty text နဲ့ မတူအောင် ပြပါတယ်၊ DECIMAL က precision အပြည့် ထိန်းထားတယ်၊ BLOB တွေက preview ပြတယ်၊ JSON ကို detect လုပ်ပေးပါတယ်။
 7. **Row detail** — row တစ်ခုကို ဖွင့်ပြီး key-value pair တွေ၊ pretty JSON နဲ့ copy action တွေ ကြည့်ပါ — value copy လုပ်တာ၊ row ကို JSON အဖြစ်၊ row ကို `INSERT` အဖြစ် (dialect အလိုက် escaping မှန်မှန်နဲ့) copy လုပ်လို့ရပါတယ်။
 8. **Foreign key များ** — FK cell ကို နှိပ်ရင် parent row ဆီ ခုန်သွားပါမယ်။ "Referenced by" က child table တွေကို အရေအတွက်နဲ့ ပြပေးပါတယ်။ Back stack နဲ့ ပြန်လာလို့ရပါတယ်။ FK cell ပေါ် **hover လုပ်ရင် (သို့မဟုတ် focus ပေးရင်)** grid မှာဖြစ်စေ row-detail drawer မှာဖြစ်စေ inline **parent-row preview** popover ကို အရင်ကြည့်လို့ရပါတယ် — cached single-row fetch တစ်ခုပဲ၊ navigation မလိုပါ။ `Esc` နဲ့ ပိတ်ပါတယ်။ Parent row မရှိရင် error မပြဘဲ မရှိကြောင်း ပြောပြပါမယ်။
 9. **Column stats** — column header ကနေ ကြည့်ပါ — NULL %၊ distinct အရေအတွက်၊ min/max၊ max length (တောင်းမှသာ တွက်ပြီး cache လုပ်ထားပါတယ်)။
-10. Column တွေကို table အလိုက် ဘယ်ဘက်မှာ freeze လုပ်ဖို့ **pin လုပ်ပါ** (📍)။ Row တွေကို primary key နဲ့ **bookmark လုပ်ပြီး** (🔖) Power → Bookmarks ကနေ ပြန်ခုန်သွားပါ။
+10. Column တွေကို table အလိုက် ဘယ်ဘက်မှာ freeze လုပ်ဖို့ **pin လုပ်ပါ**။ Row တွေကို primary key နဲ့ **bookmark လုပ်ပြီး** Power → Bookmarks ကနေ ပြန်ခုန်သွားပါ။
 11. **Chart** — numeric result တွေမှာ chart view ဖွင့်ပြီး X/Y ရွေးကာ PNG/SVG download လုပ်ပါ။
 
 Keyboard — arrow key တွေနဲ့ cell တွေကြား ရွှေ့ပါ၊ `Home`/`End` က row အစ/အဆုံး၊ `PgUp`/`PgDn` က ±10 row၊ `Enter` က edit လုပ်တာ (read-only ဆိုရင် ကြည့်တာ) ပါ။ [§17](#17-keyboard-shortcuts) ကို ကြည့်ပါ။
@@ -246,7 +246,7 @@ Keyboard — arrow key တွေနဲ့ cell တွေကြား ရွှ�
 ပြင်ဆင်မှုတိုင်းက စည်းမျဉ်းတစ်ခုတည်းကို လိုက်ပါတယ် — **ပြောင်းလဲခြင်း → SQL preview → confirm → transaction → audit log**။ Preview ကို confirm မလုပ်ခင် ဘာမှ မရေးပါဘူး။
 
 1. Cell တစ်ခုကို နှိပ်ပြီး ပြင်ပါ (ဒါမှမဟုတ် focus ရနေတဲ့ cell ပေါ်မှာ `Enter` နှိပ်ပါ)။ အဲဒီအပြောင်းအလဲက **pending change** ဖြစ်သွားပါမယ် — status bar က pending change အရေအတွက်ကို ပြပေးပြီး `Ctrl+Z` က pending edit တွေကို undo လုပ်ပေးပါတယ်။
-2. Insert၊ duplicate နဲ့ delete ကလည်း ဒီပုံစံအတိုင်းပါပဲ။
+2. Insert၊ duplicate နဲ့ delete ကလည်း ဒီပုံစံအတိုင်းပါပဲ။ **Bulk edit** — row တွေ tick လုပ်ပြီး **Bulk edit** ကို ရွေးကာ column နဲ့ value (သို့မဟုတ် NULL) သတ်မှတ်ပါ။ ရွေးထားတဲ့ row တိုင်းအတွက် pending change တစ်ခု စီထားပြီး SQL preview → confirm → transaction → affected-row verification လမ်းကြောင်းအတိုင်းပဲ apply လုပ်ပါတယ်။
 3. အဆင်သင့်ဖြစ်ရင် **SQL preview** ကို ဖွင့်ပါ — bound parameter တွေပါတဲ့ generate လုပ်ထားတဲ့ statement တွေကို ပြပေးပြီး၊ secret လိုမျိုး value တွေကို mask လုပ်ထားပါတယ်။
 4. Apply လုပ်ဖို့ **confirm လုပ်ပါ**။ Backend က structured change တွေကနေ plan ကို ပြန်ဆွဲပါတယ် (UI က ပို့တဲ့ SQL စာသားကို ဘယ်တော့မှ execute မလုပ်ပါဘူး)၊ အားလုံးကို **transaction တစ်ခုတည်း**မှာ apply လုပ်ပြီး affected-row အရေအတွက်ကို verify လုပ်ပါတယ် — မမှန်ရင် rollback လုပ်လိုက်ပါမယ်။
 5. Apply လုပ်လိုက်တဲ့ အပြောင်းအလဲတိုင်းကို local **audit log** ထဲ ရေးမှတ်ထားပါတယ်။
@@ -334,17 +334,20 @@ Execution တိုင်းကလည်း result တွေအပေါ်မ�
 ## 7. Import နှင့် export
 
 <a id="import-csv--excel--json"></a>
-### Import (CSV / Excel / JSON)
+### Import (CSV / Excel / JSON / Parquet)
 
-1. **Import data** ကို ဖွင့်ပါ (grid toolbar ရဲ့ **More** menu၊ ဒါမှမဟုတ် `Ctrl+K`)။
-2. `.csv`၊ `.xlsx` ဒါမှမဟုတ် `.json`/`.ndjson` file တစ်ခု ရွေးပါ။ Delimiter/BOM နဲ့ header တွေကို sniff လုပ်ပေးပါတယ်။ Excel ဆိုရင် ဘယ် sheet လဲ မေးပါမယ်။ JSON nested value တွေက JSON text ဖြစ်သွားပြီး `null` က `NULL` အတိုင်းပဲ ကျန်ပါတယ်။
-3. Preview နဲ့ ခန့်မှန်းထားတဲ့ type တွေကို ပြန်စစ်ပါ။ Column တွေကို ရှိပြီးသား table ထဲ map လုပ်ပါ ဒါမှမဟုတ် အသစ်တစ်ခု ဖန်တီးပါ။
-4. Error row တွေကို **skip လုပ်မလား** ဒါမှမဟုတ် error တွေ့ရင် **abort လုပ်မလား** ရွေးပြီး import လုပ်ပါ။ Progress + cancel ပြပေးပြီး row အလိုက် error report ရပါမယ်။ Import တွေက transactional ဖြစ်လို့ abort လုပ်ရင် rollback ပြန်လုပ်ပါတယ်။
+1. **Import data** ကို ဖွင့်ပါ (grid toolbar ရဲ့ **More** menu၊ ဒါမှမဟုတ် `Ctrl+K`)။ SQL dump တွေအတွက်တော့ **Restore backup** ကို သုံးပါ (statement preview + typed confirm)။
+2. `.csv`၊ `.xlsx`၊ `.json`/`.ndjson` ဒါမှမဟုတ် `.parquet` file တစ်ခု ရွေးပါ။ Delimiter/BOM နဲ့ header တွေကို sniff လုပ်ပေးပါတယ်။ Excel ဆိုရင် ဘယ် sheet လဲ မေးပါမယ်။ JSON nested value တွေက JSON text ဖြစ်သွားပြီး JSON/Parquet `null` က `NULL` အတိုင်းပဲ ကျန်ပါတယ်။ Parquet repeated/nested value တွေက JSON array text အဖြစ်၊ raw byte တွေက base64 အဖြစ် import ဖြစ်ပြီး preview မှာ ဖော်ပြထားပါတယ်။
+3. Preview နဲ့ ခန့်မှန်းထားတဲ့ type တွေကို ပြန်စစ်ပါ။ Column တွေကို ရှိပြီးသား table ထဲ map လုပ်ပါ ဒါမှမဟုတ် အသစ်တစ်ခု ဖန်တီးပြီး column တိုင်းရဲ့ type ကို သတ်မှတ်ပါ။
+4. Column အလိုက် **transform** တွေက type conversion မတိုင်ခင် run ပြီး pipe နဲ့ ခြားထားပါတယ် — `trim`၊ `upper`၊ `lower`၊ `title`၊ `collapse-space`၊ `null-if-empty`၊ `null-if:<value>`၊ `default:<value>`၊ `replace:<old>=><new>`၊ `prefix:`/`suffix:`၊ `date:date|datetime|iso` (slash date ကို ရက်-လ-နှစ် အဖြစ် ဖတ်ပါတယ်)၊ `round:<places>`၊ `abs`။ `default:` ကလွဲလို့ NULL က NULL အတိုင်းပဲ ကျန်ပါတယ်။ မသိတဲ့ rule ကို လျစ်လျူမရှုဘဲ ငြင်းပယ်ပါတယ်။
+5. **Duplicate ဖယ်ရှားခြင်း** (ပထမဆုံး row ကို ထားပါတယ်) — mapped column အားလုံး သို့မဟုတ် သတ်မှတ်ထားတဲ့ target column တွေနဲ့ key လုပ်ပါတယ်။
+6. **Preview plan (dry run)** က mapping/transform/conversion/duplicate စည်းမျဉ်းအတိအကျနဲ့ file ကို scan လုပ်ပြီး valid အရေအတွက်၊ row error တွေနဲ့ transform လုပ်ပြီးသား sample ကို ပြပေးပါတယ် — ဘာမှ မရေးပါဘူး (scan ကို row 200,000 မှာ ကန့်သတ်ထားပြီး ထိရင် ဖော်ပြပါတယ်)။
+7. Error row တွေကို **skip လုပ်မလား** ဒါမှမဟုတ် error တွေ့ရင် **abort လုပ်မလား** ရွေးပြီး import လုပ်ပါ။ Progress + cancel ပြပေးပြီး row အလိုက် error report ရပါမယ်။ Import တွေက transactional ဖြစ်လို့ abort လုပ်ရင် rollback ပြန်လုပ်ပါတယ်။
 
 <a id="export"></a>
 ### Export
 
-လက်ရှိ page၊ filter လုပ်ထားတဲ့ set၊ ဒါမှမဟုတ် SELECT result တစ်ခုကို **CSV / Excel `.xlsx`** (typed cell တွေ၊ bold လုပ်ထားတဲ့ frozen header) / **JSON array / NDJSON / SQL INSERT** အဖြစ် export လုပ်ပါ။ Export တွေက progress + cancel နဲ့ stream လုပ်ပြီး၊ cancel လုပ်ရင် partial file တွေကို ဖျက်ပစ်ပါတယ်။ CSV/Excel cell တွေအတွက် spreadsheet formula-injection escaping ကို apply လုပ်ထားပါတယ်။
+လက်ရှိ page၊ filter လုပ်ထားတဲ့ set၊ ဒါမှမဟုတ် SELECT result တစ်ခုကို **CSV / Excel `.xlsx`** (typed cell တွေ၊ bold လုပ်ထားတဲ့ frozen header) / **JSON array / NDJSON / SQL INSERT / Parquet** အဖြစ် export လုပ်ပါ။ Export တွေက progress + cancel နဲ့ stream လုပ်ပြီး၊ cancel လုပ်ရင် partial file တွေကို ဖျက်ပစ်ပါတယ်။ CSV/Excel cell တွေအတွက် spreadsheet formula-injection escaping ကို apply လုပ်ထားပါတယ်။ Parquet export (pure Go၊ CGO မလို) က integer/double/boolean type တွေကို ထိန်းထားပြီး decimal၊ date နဲ့ JSON က exact text အဖြစ် export ဖြစ်ပါတယ်။ Declared type ထဲ မဆန့်တဲ့ value က တိတ်တိတ် NULL မဖြစ်ဘဲ export ကို fail ဖြစ်စေပါတယ်။
 
 <a id="scheduled-export"></a>
 ### Scheduled export
@@ -525,7 +528,7 @@ Tab တစ်ခုတည်းမှာ section ၁၄ ခု ပါပါတ�
 - **Geo map** — WKT/EWKT/GeoJSON geometry (PostGIS `ST_AsText` အပါအဝင်) ကို offline SVG map ပေါ်မှာ ဆွဲပြပါတယ်။ Map tile မရှိဘူး၊ network မရှိပါဘူး။
 - **Vector similarity** — query vector တစ်ခု ဒါမှမဟုတ် reference row တစ်ခုကနေ pgvector ပုံစံ အနီးဆုံး neighbour တွေ (cosine/L2) ကို cap လုပ်ထားတဲ့ row 5,000 scan ပေါ်မှာ Go နဲ့ တွက်ပေးပါတယ်။ နည်းလမ်းကို UI မှာ ဖော်ပြထားပါတယ်။
 - **Saved-query Git sync** — saved query တွေကို Git repo ထဲမှာ `.sql` file တွေအဖြစ် ထားပါ — status၊ init၊ pull `--ff-only`၊ push (**force ဘယ်တော့မှ မလုပ်ပါဘူး**)၊ import က နာမည်နဲ့ upsert လုပ်ပါတယ်။ Dirty tree/conflict တွေဆိုရင် report နဲ့ ရပ်သွားပါမယ်။ စက်ပေါ်မှာ `git` လိုပါတယ်။
-- **Performance, monitoring & health** — database/table အရွယ်အစားတွေ၊ connection တွေ (server limit ပြပေးတဲ့နေရာမှာ ပါပြီး)၊ uptime၊ cache ratio၊ slow query တွေ၊ ဒီ app ရဲ့ connection-pool status နဲ့ server က ပြပေးတဲ့နေရာမှာ best-effort deadlock counter ပါ။ 15s auto-refresh toggle ပါပါတယ်။ မရနိုင်တဲ့ ကိန်းဂဏန်းတွေက **မှတ်ချက်နဲ့တကွ n/a** ပြပါတယ် — ဘယ်တော့မှ တီထွင်မပြောပါဘူး။ Dashboard က read-only ပါ — query ကို kill မလုပ်သလို server ကိုလည်း မပြောင်းပါ။
+- **Performance Analyzer** — database/table အရွယ်အစားတွေ (catalog က ခွဲပြတဲ့နေရာမှာ index အချိုးပါ)၊ **evidence အလိုက် အဆင့်စီထားတဲ့ bottleneck များ** (ပြေးနေသော/နှေးသော query များ၊ cache၊ connection ဖိအား၊ deadlock များ၊ ကြီးလွန်းသော/index များလွန်းသော table များ၊ အားနည်းသော health category များ — တစ်ခုစီမှာ တိုင်းထားတဲ့ ကိန်းဂဏန်းတွေ ကိုးကားထားပါတယ်)၊ local **query execution-time stat များ** (အရေအတွက်/ပျမ်းမျှ/p95/အနှေးဆုံး/error များ)၊ **explain box** (relative cost bar ပါတဲ့ plan tree၊ sequential/full-scan detection၊ ရတဲ့နေရာမှာ EXPLAIN ANALYZE)၊ table အလိုက် **index drill-down** (ပြတဲ့နေရာမှာ usage scan များ၊ unused/duplicate flag များ၊ အကြံပြုချက်များ) နဲ့ n/a နေရာတွေ ရှင်းအောင် **ဒီ driver က ဘာတွေ ပြသလဲ** စာရင်းပါ (ဥပမာ SQLite မှာ index-usage stat နဲ့ plan cost မရှိပါ၊ SQL Server plan XML ကို parse မလုပ်ပါ၊ Oracle cache/slow stat ကို မစုပါ၊ NoSQL က ဒီနေရာမှာ n/a ပါ)။ **အကြံပြုချက်သက်သက်ပါ** — အကြံပြုထားတဲ့ index SQL က ကိုယ်တိုင် ပြန်စစ်ဖို့ copy-only ဖြစ်ပြီး app က index ကို အလိုအလျောက် ဘယ်တော့မှ မဖန်တီးပါ။ ဒါ့အပြင် monitoring နဲ့ health dashboard လည်း ပါပါတယ် — database/table အရွယ်အစားတွေ၊ connection တွေ (server limit ပြပေးတဲ့နေရာမှာ ပါပြီး)၊ uptime၊ cache ratio၊ slow query တွေ၊ ဒီ app ရဲ့ connection-pool status နဲ့ server က ပြပေးတဲ့နေရာမှာ best-effort deadlock counter ပါ။ 15s auto-refresh toggle ပါပါတယ်။ မရနိုင်တဲ့ ကိန်းဂဏန်းတွေက **မှတ်ချက်နဲ့တကွ n/a** ပြပါတယ် — ဘယ်တော့မှ တီထွင်မပြောပါဘူး။ Dashboard က read-only ပါ — query ကို kill မလုပ်သလို server ကိုလည်း မပြောင်းပါ။
   - **Running queries**: ဒီ database မှာ လက်ရှိပြေးနေသော statement တွေ (account က မြင်ခွင့်ရှိရင် အခြား session များပါ — MySQL မှာ အခြား session အတွက် `PROCESS`၊ SQL Server မှာ `VIEW SERVER STATE` လိုပါတယ်)။ Query တစ်ခုက **long-query threshold** (default 30 စက္ကန့်; dashboard မှာတင် သို့မဟုတ် Settings → Monitoring မှာ ပြင်နိုင်) ကျော်ပြေးရင် warning banner ပြပါတယ်။
   - **Size history**: database/table size snapshot တွေကို app.db မှာ (size ပဲ၊ row data ဘယ်တော့မှ မပါ; profile တစ်ခုလျှင် နောက်ဆုံး 200) dashboard ကြည့်ချိန် — ၁၀ မိနစ်တစ်ခါအများဆုံး — နဲ့ Settings → Monitoring schedule (default နေ့စဉ်) အတိုင်း app ဖွင့်ထားစဉ် connected session များအတွက် သိမ်းပါတယ်။ Snapshot အတွက် remote profile ကို အလိုအလျောက် connect မလုပ်သလို app ပိတ်ထားချိန်မှာလည်း ဘာမှ မပြေးပါ။ Database နဲ့ table အလိုက် growth chart ကို သိမ်းထားတဲ့ snapshot တွေက ဆွဲပြပါတယ်။
   - **Health score**: category ငါးခု — connection (server connection limit ရဲ့ အချိုး), index (primary key မရှိတဲ့ table များ, usage stat ရှိရင် unused index များ), data quality (orphan foreign-key row များ, FK 20 ခုအထိ စစ်), slow query (worst average နဲ့ threshold ကျော်ပြေးနေသော query များ) နဲ့ size growth (snapshot များအကြား)။ Category တိုင်းမှာ evidence စာရင်းပါပြီး formula အတိအကျကို dashboard မှာ တစ်ချက်နှိပ်ကြည့်နိုင်ပါတယ်။ တိုင်းမရတဲ့ category က n/a ပြပြီး overall score ထဲ မပါပါ — ဘယ်တော့မှ မှန်းမပြောပါ။

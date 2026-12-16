@@ -142,6 +142,9 @@ type PerfTableSize struct {
 	Table     string `json:"table"`
 	Rows      int64  `json:"rows"`
 	SizeBytes int64  `json:"sizeBytes"`
+	// IndexBytes is the index share of SizeBytes where the catalog
+	// separates it; -1 when the driver does not report it.
+	IndexBytes int64 `json:"indexBytes"`
 }
 
 // PerfSlowQuery is one slow/recent statement summary. Source says

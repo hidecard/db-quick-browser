@@ -60,7 +60,8 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		stats.TableSizes = tableSizes(ctx, db, `
 			SELECT c.relname,
 				CASE WHEN c.reltuples < 0 THEN -1 ELSE c.reltuples::bigint END,
-				pg_total_relation_size(c.oid)
+				pg_total_relation_size(c.oid),
+			pg_indexes_size(c.oid)
 			FROM pg_class c
 			JOIN pg_namespace n ON n.oid = c.relnamespace
 			WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
@@ -98,7 +99,8 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		}
 		stats.TableSizes = tableSizes(ctx, db, `
 			SELECT TABLE_NAME, COALESCE(TABLE_ROWS, -1),
-				COALESCE(data_length + index_length, -1)
+				COALESCE(data_length + index_length, -1),
+				COALESCE(index_length, -1)
 			FROM information_schema.TABLES
 			WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'
 			ORDER BY data_length + index_length DESC LIMIT 20`)
@@ -131,12 +133,35 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			stats.DatabaseSizeBytes = pageCount * pageSize
 		}
 		stats.TableSizes = tableSizes(ctx, db, `
-			SELECT name, SUM(ncell), SUM(pgsize) FROM dbstat
+			SELECT name, SUM(ncell), SUM(pgsize), -1 FROM dbstat
 			WHERE name IN (SELECT name FROM sqlite_master WHERE type = 'table')
 			GROUP BY name ORDER BY SUM(pgsize) DESC LIMIT 20`)
+		// Index share from dbstat: index b-trees are named in
+		// sqlite_master with their table.
+		if len(stats.TableSizes) > 0 {
+			if rows, err := db.QueryContext(ctx, `
+				SELECT m.tbl_name, SUM(d.pgsize) FROM dbstat d
+				JOIN sqlite_master m ON m.name = d.name AND m.type = 'index'
+				GROUP BY m.tbl_name`); err == nil {
+				byTable := map[string]int64{}
+				for rows.Next() {
+					var table string
+					var bytes sql.NullInt64
+					if rows.Scan(&table, &bytes) == nil && bytes.Valid {
+						byTable[table] = bytes.Int64
+					}
+				}
+				rows.Close()
+				for i := range stats.TableSizes {
+					if bytes, ok := byTable[stats.TableSizes[i].Table]; ok {
+						stats.TableSizes[i].IndexBytes = bytes
+					}
+				}
+			}
+		}
 		if len(stats.TableSizes) == 0 {
 			stats.TableSizes = tableSizes(ctx, db, `
-				SELECT name, -1, -1 FROM sqlite_master
+				SELECT name, -1, -1, -1 FROM sqlite_master
 				WHERE type = 'table' AND name NOT LIKE 'sqlite\_%' ESCAPE '\'
 				ORDER BY name LIMIT 20`)
 			note("Per-table sizes unavailable (dbstat not compiled into this SQLite build); table names only")
@@ -158,7 +183,8 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		// multiply the row count by the number of allocation units.
 		stats.TableSizes = tableSizes(ctx, db, `
 			SELECT t.name, COALESCE(r.rows, -1),
-				COALESCE(a.pages * 8192, -1)
+				COALESCE(a.pages * 8192, -1),
+				COALESCE(ix.pages * 8192, -1)
 			FROM sys.tables t
 			JOIN sys.schemas s ON s.schema_id = t.schema_id
 			LEFT JOIN (
@@ -171,6 +197,13 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 				JOIN sys.allocation_units au ON au.container_id = p.hobt_id
 				GROUP BY p.object_id
 			) a ON a.object_id = t.object_id
+			LEFT JOIN (
+				SELECT p.object_id, SUM(au.total_pages) AS pages
+				FROM sys.partitions p
+				JOIN sys.allocation_units au ON au.container_id = p.hobt_id
+				WHERE p.index_id > 1
+				GROUP BY p.object_id
+			) ix ON ix.object_id = t.object_id
 			WHERE s.name = @p1
 			ORDER BY a.pages DESC OFFSET 0 ROWS FETCH NEXT 20 ROWS ONLY`, schema)
 		if v, ok := scalar(`SELECT COUNT(*) FROM sys.dm_exec_sessions
@@ -213,7 +246,8 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 				note("Database size unavailable (user_segments not readable)")
 			}
 			stats.TableSizes = tableSizes(ctx, db, `
-				SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1)
+				SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1),
+					NVL(ix.bytes, -1)
 				FROM user_tables t
 				LEFT JOIN (
 					SELECT segment_name, SUM(bytes) AS bytes
@@ -221,6 +255,12 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 					WHERE segment_type LIKE 'TABLE%'
 					GROUP BY segment_name
 				) s ON s.segment_name = t.table_name
+				LEFT JOIN (
+					SELECT i.table_name, SUM(sg.bytes) AS bytes
+					FROM user_indexes i
+					JOIN user_segments sg ON sg.segment_name = i.index_name
+					GROUP BY i.table_name
+				) ix ON ix.table_name = t.table_name
 				ORDER BY s.bytes DESC NULLS LAST
 				FETCH FIRST 20 ROWS ONLY`)
 		} else {
@@ -231,13 +271,22 @@ func Collect(ctx context.Context, db *sql.DB, d drivers.Dialect,
 				note("Database size unavailable (all_segments not readable for this owner)")
 			}
 			stats.TableSizes = tableSizes(ctx, db, `
-				SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1)
+				SELECT t.table_name, NVL(t.num_rows, -1), NVL(s.bytes, -1),
+					NVL(ix.bytes, -1)
 				FROM all_tables t
 				LEFT JOIN (
 					SELECT segment_name, SUM(bytes) AS bytes FROM all_segments
 					WHERE owner = :1 AND segment_type LIKE 'TABLE%'
 					GROUP BY segment_name
 				) s ON s.segment_name = t.table_name
+				LEFT JOIN (
+					SELECT i.table_name, SUM(sg.bytes) AS bytes
+					FROM all_indexes i
+					JOIN all_segments sg ON sg.segment_name = i.index_name
+						AND sg.owner = i.owner
+					WHERE i.owner = :1
+					GROUP BY i.table_name
+				) ix ON ix.table_name = t.table_name
 				WHERE t.owner = :1
 				ORDER BY s.bytes DESC NULLS LAST
 				FETCH FIRST 20 ROWS ONLY`, owner)
@@ -276,16 +325,19 @@ func tableSizes(ctx context.Context, db *sql.DB, query string, args ...any) []mo
 	sizes := []model.PerfTableSize{}
 	for rows.Next() {
 		var size model.PerfTableSize
-		var rowCount, sizeBytes sql.NullInt64
-		if err := rows.Scan(&size.Table, &rowCount, &sizeBytes); err != nil {
+		var rowCount, sizeBytes, indexBytes sql.NullInt64
+		if err := rows.Scan(&size.Table, &rowCount, &sizeBytes, &indexBytes); err != nil {
 			return sizes
 		}
-		size.Rows, size.SizeBytes = -1, -1
+		size.Rows, size.SizeBytes, size.IndexBytes = -1, -1, -1
 		if rowCount.Valid {
 			size.Rows = rowCount.Int64
 		}
 		if sizeBytes.Valid {
 			size.SizeBytes = sizeBytes.Int64
+		}
+		if indexBytes.Valid {
+			size.IndexBytes = indexBytes.Int64
 		}
 		sizes = append(sizes, size)
 		if len(sizes) >= 20 {

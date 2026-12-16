@@ -386,9 +386,36 @@ func indexScans(ctx context.Context, db *sql.DB, d drivers.Dialect, table string
 			return nil, "No index usage rows in performance_schema for this table yet."
 		}
 		return out, "Usage counts come from performance_schema and reset when the server restarts or the table is truncated."
+	case "sqlserver":
+		rows, err := db.QueryContext(ctx,
+			`SELECT i.name, COALESCE(u.user_seeks + u.user_scans + u.user_lookups, 0)
+			 FROM sys.indexes i
+			 JOIN sys.tables t ON t.object_id = i.object_id
+			 LEFT JOIN sys.dm_db_index_usage_stats u
+			   ON u.object_id = i.object_id AND u.index_id = i.index_id
+			  AND u.database_id = DB_ID()
+			 WHERE t.name = @p1 AND i.name IS NOT NULL`, table)
+		if err != nil {
+			return nil, "Index usage stats unavailable (needs VIEW SERVER STATE): " + err.Error()
+		}
+		defer rows.Close()
+		out := map[string]int64{}
+		for rows.Next() {
+			var name string
+			var scans int64
+			if err := rows.Scan(&name, &scans); err == nil {
+				out[strings.ToLower(name)] = scans
+			}
+		}
+		if len(out) == 0 {
+			return nil, "No index usage rows for this table yet (stats reset at server restart)."
+		}
+		return out, "Usage counts come from sys.dm_db_index_usage_stats and reset when the server restarts."
 	case "oracle":
 		return nil, "Oracle index-usage monitoring (ALTER INDEX ... MONITORING USAGE) is not read here, so unused-index detection is unavailable. Duplicate/redundant detection still applies."
-	default:
+	case "sqlite":
 		return nil, "SQLite does not track per-index usage statistics, so unused-index detection is unavailable here. Duplicate/redundant detection still applies."
+	default:
+		return nil, "Index usage statistics are not available for driver " + d.Name() + ". Duplicate/redundant detection still applies."
 	}
 }

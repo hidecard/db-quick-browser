@@ -8,7 +8,7 @@ import {
   type KeyValue, type Page, type Profile,
   type ReferencedBy, type SavedQuery, type SecretStoreInfo,
   type DataFileResult, type ObjectProperties, type PluginInfo, type PoolStatus,
-  type SessionInfo, type Settings, type SSHKeyInfo, type TableDetail, type TableInfo,
+  type SessionInfo, type Settings, type SortSpec, type SSHKeyInfo, type TableDetail, type TableInfo,
   type UIState, type UpdateInfo,
 } from './lib/api';
 import { ExplorerTree } from './components/explorer';
@@ -28,6 +28,7 @@ const MigrationStudioView = lazy(() => import('./components/migration').then((m)
 const SnapshotView = lazy(() => import('./components/groupc').then((m) => ({ default: m.SnapshotView })));
 const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ default: m.CsvImportModal })));
 const ExploreView = lazy(() => import('./components/phase9'));
+const BulkEditModal = lazy(() => import('./components/studio78').then((m) => ({ default: m.BulkEditModal })));
 import { Palette } from './components/Palette';
 import {
   BottomPanel, Dashboard, HubScreen, Inspector, MenuBar, StudioSidebar,
@@ -183,6 +184,11 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [sortColumn, setSortColumn] = useState('');
   const [sortDesc, setSortDesc] = useState(false);
+  // Data Studio Phase 7 multi-column sort (Shift+click a header).
+  const [sorts, setSorts] = useState<SortSpec[]>([]);
+  const sortsRef = useRef<SortSpec[]>([]);
+  const [showBulkEdit, setShowBulkEdit] = useState(false);
+  const dragColumnRef = useRef('');
   const [form, setForm] = useState<Profile>(emptyProfile());
   const [urlInput, setUrlInput] = useState('');
   const [urlNote, setUrlNote] = useState('');
@@ -542,10 +548,12 @@ export default function App() {
     async (
       sess: SessionInfo, table: string, p: number, size: number,
       term: string, sort: string, desc: boolean, flts: Filter[] = [],
+      sortSpecs?: SortSpec[],
     ) => {
       try {
         const data = await api.FetchPage(sess.id, {
           table, page: p, pageSize: size, sortColumn: sort, sortDesc: desc,
+          sorts: sortSpecs ?? sortsRef.current,
           search: term, filters: flts,
         });
         setPage(data);
@@ -580,7 +588,10 @@ export default function App() {
       setSearch(term);
       setSortColumn(sort);
       setSortDesc(desc);
-      await loadPage(sess, table, opts?.page ?? 1, pageSize, term, sort, desc, flts);
+      const initialSorts = sort ? [{ column: sort, desc }] : [];
+      setSorts(initialSorts);
+      sortsRef.current = initialSorts;
+      await loadPage(sess, table, opts?.page ?? 1, pageSize, term, sort, desc, flts, initialSorts);
       persistUI({ table });
       touchRecent(sess.profileId, table);
     },
@@ -764,12 +775,26 @@ export default function App() {
     }, 300);
   };
 
-  const onSort = (column: string) => {
+  const onSort = (column: string, shiftKey = false) => {
     if (!session || !detail) return;
-    const desc = sortColumn === column ? !sortDesc : false;
-    setSortColumn(column);
-    setSortDesc(desc);
-    void loadPage(session, detail.table.name, 1, pageSize, search, column, desc, filters)
+    let next: SortSpec[];
+    if (shiftKey) {
+      // Shift+click: add a sort key, or flip/remove an existing one
+      // (asc -> desc -> removed), keeping the other keys' order.
+      const existing = sorts.find((s) => s.column === column);
+      if (!existing) next = [...sorts, { column, desc: false }];
+      else if (!existing.desc) next = sorts.map((s) => (s.column === column ? { ...s, desc: true } : s));
+      else next = sorts.filter((s) => s.column !== column);
+    } else {
+      const desc = sorts.length === 1 && sorts[0].column === column ? !sorts[0].desc : false;
+      next = [{ column, desc }];
+    }
+    setSorts(next);
+    sortsRef.current = next;
+    setSortColumn(next[0]?.column ?? '');
+    setSortDesc(next[0]?.desc ?? false);
+    void loadPage(session, detail.table.name, 1, pageSize, search,
+      next[0]?.column ?? '', next[0]?.desc ?? false, filters, next)
       .catch((e) => setError(errorMessage(e)));
   };
 
@@ -1465,6 +1490,64 @@ export default function App() {
   };
 
   const fkColumns = new Set(detail?.foreignKeys.map((fk) => fk.fromColumn) ?? []);
+  // Data Studio Phase 7: per-table column display order + widths,
+  // persisted in settings like pinned columns.
+  const columnLayoutKey = `${session?.profileId}:${detail?.table.name ?? ''}`;
+  const orderedColumns = (() => {
+    const cols = (page?.columns ?? []).map((c, ci) => ({ c, ci }));
+    const order = settings.columnOrder?.[columnLayoutKey] ?? [];
+    if (!order.length) return cols;
+    const rank = new Map(order.map((name, i) => [name, i]));
+    return [...cols].sort((a, b) =>
+      (rank.get(a.c.name) ?? order.length + a.ci) -
+      (rank.get(b.c.name) ?? order.length + b.ci));
+  })();
+  const columnWidths = settings.columnWidths?.[columnLayoutKey] ?? {};
+  const reorderColumn = (fromName: string, toName: string) => {
+    if (!fromName || fromName === toName) return;
+    const names = orderedColumns.map(({ c }) => c.name);
+    const from = names.indexOf(fromName);
+    const to = names.indexOf(toName);
+    if (from < 0 || to < 0) return;
+    names.splice(to, 0, names.splice(from, 1)[0]);
+    saveSettings({
+      ...settings,
+      columnOrder: { ...settings.columnOrder, [columnLayoutKey]: names },
+    });
+  };
+  const startColumnResize = (e: React.PointerEvent, columnName: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startWidth = columnWidths[columnName] ?? 160;
+    const move = (ev: PointerEvent) => {
+      const width = Math.max(72, Math.min(640, startWidth + ev.clientX - startX));
+      setSettings((cur) => ({
+        ...cur,
+        columnWidths: {
+          ...cur.columnWidths,
+          [columnLayoutKey]: { ...cur.columnWidths?.[columnLayoutKey], [columnName]: width },
+        },
+      }));
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      const width = Math.max(72, Math.min(640, startWidth + ev.clientX - startX));
+      saveSettings({
+        ...settingsRef.current,
+        columnWidths: {
+          ...settingsRef.current.columnWidths,
+          [columnLayoutKey]: {
+            ...settingsRef.current.columnWidths?.[columnLayoutKey],
+            [columnName]: width,
+          },
+        },
+      });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
 
   // --- Phase 4 derived: pinned / recent tables for the live profile ---
   const pinnedNames = session
@@ -1494,7 +1577,7 @@ export default function App() {
     table: detail.table.name,
     page: {
       table: detail.table.name, page: pageNum, pageSize,
-      sortColumn, sortDesc, search, filters,
+      sortColumn, sortDesc, sorts, search, filters,
     },
     defaultScope: filters.length > 0 || search ? 'filtered' : 'page',
   } : null);
@@ -2236,6 +2319,7 @@ export default function App() {
                     <span className="meta">
                       {session ? `${driverLabel(session.driver)} ${session.serverVersion} · ` : ''}
                       page {page.page} · {page.rows.length} rows
+                      {sorts.length > 0 && <> · sort: {sorts.map((s) => `${s.column} ${s.desc ? 'desc' : 'asc'}`).join(', ')}</>}
                       {detail.indexes.length > 0 && ` · ${detail.indexes.length} indexes`}
                       {page.routedTo && page.routedTo !== 'primary' && (
                         <span className="pill replica" title={page.routingNote ?? 'This page was read from the replica'}>
@@ -2263,6 +2347,14 @@ export default function App() {
                       <Icon name="trash" size={15} /> Delete selected ({selectedCount})
                     </button>
                     <button
+                      className="btn"
+                      disabled={applyBusy || !canEdit || selectedCount === 0}
+                      title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to bulk-edit them' : 'Set one column on every selected row (staged as pending changes)'}
+                      onClick={() => setShowBulkEdit(true)}
+                    >
+                      <Icon name="edit" size={15} /> Bulk edit ({selectedCount})
+                    </button>
+                    <button
                       className="btn" disabled={!canEdit}
                       title={canEdit ? 'Insert a new row' : editBlockReason}
                       onClick={() => setInsertState({ initial: null, duplicate: false })}
@@ -2270,7 +2362,7 @@ export default function App() {
                       <Icon name="plus" size={14} /> Row
                     </button>
                     <button className="btn primary" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}
-                      title="Export this table (CSV / Excel / JSON / SQL)" aria-label="Export table">
+                      title="Export this table (CSV / Excel / JSON / SQL / Parquet)" aria-label="Export table">
                       <Icon name="download" size={15} /> Export
                     </button>
                     <details className="more-menu" onKeyDown={(e) => {
@@ -2300,7 +2392,7 @@ export default function App() {
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowDesigner(true); }}>
                           <Icon name="tools" size={15} /> Table designer</button>
                         <button role="menuitem" disabled={readOnly}
-                          title={readOnly ? 'Read-only connection — import disabled' : 'Import CSV, Excel or JSON into a table'}
+                          title={readOnly ? 'Read-only connection — import disabled' : 'Import CSV, Excel, JSON or Parquet into a table'}
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowImport(true); }}>
                           <Icon name="upload" size={15} /> Import data</button>
                         <button role="menuitem" disabled={readOnly || detail.table.type === 'view'}
@@ -2378,15 +2470,24 @@ export default function App() {
                             </th>
                           )}
                           <th className="row-actions" title="Row actions"><span className="sr-only">Row actions</span></th>
-                          {page.columns.map((c, ci) => (
+                          {orderedColumns.map(({ c }, displayIndex) => {
+                            const sortIndex = sorts.findIndex((s) => s.column === c.name);
+                            const sortSpec = sortIndex >= 0 ? sorts[sortIndex] : undefined;
+                            return (
                             <th key={c.name} scope="col"
-                              aria-sort={sortColumn === c.name ? (sortDesc ? 'descending' : 'ascending') : undefined}
-                              className={[ci === 0 ? 'col-first' : '', (settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? 'col-pinned' : ''].join(' ')}
-                              title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort`}>
-                              <button type="button" className="th-sort" onClick={() => onSort(c.name)}
-                                aria-label={`Sort by ${c.name}${sortColumn === c.name ? (sortDesc ? ', currently descending' : ', currently ascending') : ''}`}>
+                              draggable
+                              onDragStart={() => { dragColumnRef.current = c.name; }}
+                              onDragOver={(e) => e.preventDefault()}
+                              onDrop={(e) => { e.preventDefault(); reorderColumn(dragColumnRef.current, c.name); }}
+                              style={columnWidths[c.name] ? { width: columnWidths[c.name], minWidth: columnWidths[c.name] } : undefined}
+                              aria-sort={sortSpec ? (sortSpec.desc ? 'descending' : 'ascending') : undefined}
+                              className={[displayIndex === 0 ? 'col-first' : '', (settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? 'col-pinned' : ''].join(' ')}
+                              title={`${c.type}${c.notNull ? ' NOT NULL' : ''} — click to sort, Shift+click to add a sort key, drag header to reorder`}>
+                              <button type="button" className="th-sort" onClick={(e) => onSort(c.name, e.shiftKey)}
+                                aria-label={`Sort by ${c.name}${sortSpec ? `, currently ${sortSpec.desc ? 'descending' : 'ascending'}${sorts.length > 1 ? `, sort key ${sortIndex + 1} of ${sorts.length}` : ''}` : ''}. Shift-click adds a sort key.`}>
                                 {c.name}{c.pk ? <> <Icon name="key" size={12} /></> : ''}{fkColumns.has(c.name) ? <> <Icon name="arrow-up-right" size={11} /></> : ''}
-                                {sortColumn === c.name ? (sortDesc ? <> <Icon name="chevron-down" size={12} /></> : <> <Icon name="chevron-up" size={12} /></>) : ''}
+                                {sortSpec ? (sortSpec.desc ? <> <Icon name="chevron-down" size={12} /></> : <> <Icon name="chevron-up" size={12} /></>) : ''}
+                                {sortSpec && sorts.length > 1 ? <span className="badge sort-key-badge">{sortIndex + 1}</span> : ''}
                               </button>
                               <button
                                 className="col-info" title={`Column stats for ${c.name}`} aria-label={`Column stats for ${c.name}`}
@@ -2403,8 +2504,15 @@ export default function App() {
                                   saveSettings({ ...settings, pinnedColumns: { ...settings.pinnedColumns, [key]: next } });
                                 }}
                               >{(settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(c.name) ? <Icon name="pin" size={14} /> : <Icon name="map-pin" size={14} />}</button>
+                              <span
+                                className="col-resize" role="separator" aria-orientation="vertical"
+                                aria-label={`Resize column ${c.name}`}
+                                title="Drag to resize column"
+                                onPointerDown={(e) => startColumnResize(e, c.name)}
+                              />
                             </th>
-                          ))}
+                            );
+                          })}
                         </tr>
                       </thead>
                       <tbody
@@ -2429,7 +2537,8 @@ export default function App() {
                           else if (e.key === 'Enter') {
                             e.preventDefault();
                             const row = page.rows[r];
-                            if (row && canEdit && !page.columns[c].pk) startEdit(row, row[c], page.columns[c]);
+                            const colIndex = orderedColumns[c]?.ci ?? c;
+                            if (row && canEdit && !page.columns[colIndex].pk) startEdit(row, row[colIndex], page.columns[colIndex]);
                             else if (row) openRowDetail(row);
                           }
                         }}
@@ -2487,7 +2596,8 @@ export default function App() {
                                   }}
                                 ><Icon name="bookmark" size={14} /></button>
                               </td>
-                              {row.map((cell, j) => {
+                              {orderedColumns.map(({ ci: j }, displayIndex) => {
+                                const cell = row[j];
                                 const col = page.columns[j];
                                 const id = pendingId(detail.table.name, rowKey, col.name);
                                 const pend = pending[id];
@@ -2510,11 +2620,11 @@ export default function App() {
                                 return (
                                   <td
                                     key={j}
-                                    data-cell={`${i},${j}`}
-                                    tabIndex={focusCell.r === i && focusCell.c === j ? 0 : -1}
-                                    onFocus={() => setFocusCell({ r: i, c: j })}
+                                    data-cell={`${i},${displayIndex}`}
+                                    tabIndex={focusCell.r === i && focusCell.c === displayIndex ? 0 : -1}
+                                    onFocus={() => setFocusCell({ r: i, c: displayIndex })}
                                     className={[
-                                      j === 0 ? 'col-first' : '',
+                                      displayIndex === 0 ? 'col-first' : '',
                                       (settings.pinnedColumns?.[`${session?.profileId}:${detail.table.name}`] ?? []).includes(col.name) ? 'col-pinned' : '',
                                       col.pk ? 'pk' : '',
                                       pend ? 'pending' : '',
@@ -3168,6 +3278,28 @@ export default function App() {
           onCancel={() => setLongEdit(null)}
         />
       ))}
+      {showBulkEdit && detail && page && (
+        <Suspense fallback={null}><BulkEditModal
+          table={detail.table.name}
+          columns={detail.columns}
+          selectedCount={selectedCount}
+          onClose={() => setShowBulkEdit(false)}
+          onApply={(column, value) => {
+            const colIndex = page.columns.findIndex((c) => c.name === column.name);
+            let staged = 0;
+            for (const row of page.rows) {
+              const key = keyOf(detail, row);
+              if (!selected[keySig(key)] || colIndex < 0) continue;
+              commitPending(column, key, cellValueOf(row[colIndex]), value);
+              staged += 1;
+            }
+            setShowBulkEdit(false);
+            setNotice(staged > 0
+              ? `Staged ${staged} pending change(s) to ${column.name} — review the SQL preview before applying.`
+              : 'No selected rows on this page to bulk-edit.');
+          }}
+        /></Suspense>
+      )}
       {insertState && detail && (
         <InsertDrawer
           detail={detail}
@@ -3249,12 +3381,12 @@ export default function App() {
             { id: 'explain', label: 'Explain current query', hint: 'plan tree, no execution' },
             { id: 'fake-data', label: 'Generate fake data…', hint: 'seeded rows for current table' },
             { id: 'ask-ai', label: 'Ask AI…', hint: 'SQL from a question (schema only)' },
-            { id: 'export', label: 'Export current table…', hint: 'CSV / Excel / JSON / NDJSON / SQL / plugin exporters' },
+            { id: 'export', label: 'Export current table…', hint: 'CSV / Excel / JSON / NDJSON / SQL / Parquet / plugin exporters' },
             { id: 'backup', label: 'Backup database…', hint: 'SQL dump / SQLite copy' },
             { id: 'restore', label: 'Restore from backup…', hint: 'preview + typed confirm' },
             { id: 'designer', label: 'Table designer…', hint: 'create/alter tables, columns, indexes, FKs' },
             { id: 'advisor', label: 'Index advisor…', hint: 'usage, duplicates, suggestions' },
-            { id: 'import', label: 'Import data…', hint: 'CSV / Excel / JSON wizard' },
+            { id: 'import', label: 'Import data…', hint: 'CSV / Excel / JSON / Parquet wizard with transforms and dry-run plan' },
             { id: 'erd', label: 'Open Schema Designer', hint: 'draft canvas, relationships, preview SQL' },
             { id: 'compare', label: 'Compare schemas…', hint: 'diff + migration SQL preview' },
             { id: 'power', label: 'Power tools…', hint: 'data diff, migration, anonymize, schedules, analytics' },

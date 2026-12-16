@@ -160,6 +160,7 @@ export function ExportModal({
             <option value="json">JSON (array)</option>
             <option value="ndjson">JSON Lines (.ndjson)</option>
             <option value="sql">SQL INSERT</option>
+            <option value="parquet">Parquet (.parquet)</option>
             {exporterPlugins.map((p) => (
               <option key={p.id} value={`plugin:${p.id}`}>
                 {p.name} (.{p.extension}) — plugin
@@ -182,7 +183,7 @@ export function ExportModal({
         <input id="fld-modals-3" value={filePath} disabled={running} placeholder={`~/Downloads/export.${exporterPlugins.find((p) => format === `plugin:${p.id}`)?.extension ?? format}`} spellCheck={false}
           onChange={(e) => setFilePath(e.target.value)} />
       </div>
-      <p className="hint">Streaming export — rows are written by the backend, not loaded into the UI. CSV cells starting with = + - @ are escaped. Plugin exporters are declarative templates; values are escaped for their format.</p>
+      <p className="hint">Streaming export — rows are written by the backend, not loaded into the UI. CSV cells starting with = + - @ are escaped. Parquet keeps integer/double/boolean types; decimal, date and JSON export as exact text. Plugin exporters are declarative templates; values are escaped for their format.</p>
       {(running || progress) && <ProgressBar progress={progress} />}
     </ModalShell>
   );

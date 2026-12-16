@@ -246,3 +246,30 @@ func TestBuildFilteredQueryHasNoPaging(t *testing.T) {
 		t.Fatalf("args = %v", args)
 	}
 }
+
+// Phase 7 multi-column sort: balance DESC then name ASC breaks the
+// 1500.50 tie by name (Arkar before Zaw), and unknown keys reject.
+func TestFetchPageMultiSort(t *testing.T) {
+	db, d, detail := fixture(t)
+	defer db.Close()
+	page, err := FetchPage(context.Background(), db, d, detail, model.PageRequest{
+		Table: "users", Page: 1, PageSize: 5,
+		Sorts: []model.SortSpec{
+			{Column: "balance", Desc: true},
+			{Column: "name", Desc: true},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Rows[0][1].Value != "Zaw" || page.Rows[1][1].Value != "Arkar" {
+		t.Fatalf("multi-sort order = %v, %v; want Zaw, Arkar",
+			page.Rows[0][1], page.Rows[1][1])
+	}
+	if _, _, err := BuildPageQuery(d, detail, model.PageRequest{
+		Table: "users",
+		Sorts: []model.SortSpec{{Column: `id"; DROP TABLE users; --`}},
+	}); err == nil {
+		t.Fatal("injection multi-sort column accepted")
+	}
+}

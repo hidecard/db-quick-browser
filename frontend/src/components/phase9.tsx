@@ -12,7 +12,7 @@ import {
   type Cell, type DataFileResult, type FormatLintResult, type GeoPreview,
   type GitSyncResult, type GitSyncStatus, type GlobalSearchResult,
   type MongoCollectionInfo, type MongoFindResult, type Notebook,
-  type NotebookCell, type PerfStats, type Profile, type QualityReport,
+  type NotebookCell, type PerfAnalysis, type PerfStats, type Profile, type QualityReport,
   type QueryResult, type RedisKeyDetail, type RedisScanResult,
   type SchemaDoc, type SessionInfo, type TableInfo, type UsersGrantsResult,
   type VectorSimilarityResult,
@@ -20,6 +20,7 @@ import {
 import { ResultChart, numericColumns } from './Chart';
 import { copyText } from './editing';
 import { EXPLORE_SECTIONS } from './exploreSections';
+import { IndexDrilldown, PerfAnalysisSections, PerfExplainBox } from './studio78';
 const QueryDiffView = lazy(() => import('./v080').then((m) => ({ default: m.QueryDiffView })));
 const CrossDbSection = lazy(() => import('./v100').then((m) => ({ default: m.CrossDbSection })));
 
@@ -1424,15 +1425,17 @@ function PerfSection(props: ExploreProps) {
   const { session, onGoConnections, onNotice } = props;
   const { busy, error, run } = useRun();
   const [stats, setStats] = useState<PerfStats | null>(null);
+  const [analysis, setAnalysis] = useState<PerfAnalysis | null>(null);
   const [auto, setAuto] = useState(false);
   const [threshold, setThreshold] = useState('');
   const [growthTable, setGrowthTable] = useState('');
   const load = useCallback(() => {
     if (!session) return;
     void run(async () => {
-      const next = await api.GetPerfStats(session.id);
-      setStats(next);
-      setThreshold(String(next.longQueryThresholdSec));
+      const next = await api.GetPerfAnalysis(session.id);
+      setAnalysis(next);
+      setStats(next.stats);
+      setThreshold(String(next.stats.longQueryThresholdSec));
     }, 'check the connection is still live');
   }, [session, run]);
   useEffect(() => { load(); }, [load]);
@@ -1458,11 +1461,12 @@ function PerfSection(props: ExploreProps) {
   }, 'saving the threshold needs app storage');
   return (
     <section className="card">
-      <h3><Icon name="chart-line" size={16} /> Performance, monitoring &amp; health</h3>
+      <h3><Icon name="gauge" size={16} /> Performance Analyzer</h3>
       <p className="muted">Server size, connections, cache, slowest and currently
-        running queries, size history and a transparent health score. Anything
-        the server does not report shows as n/a — never guessed. Read-only:
-        nothing here changes the server.</p>
+        running queries, size history and a transparent health score, plus
+        evidence-ranked bottlenecks and an explain box. Anything the server
+        does not report shows as n/a — never guessed. Read-only: nothing
+        here changes the server, and index SQL is copy-only for your review.</p>
       <div className="toolbar wrap">
         <button className="btn primary" disabled={busy} onClick={load}>
           {busy ? 'Loading…' : <><Icon name="refresh" size={14} /> Refresh</>}</button>
@@ -1510,6 +1514,10 @@ function PerfSection(props: ExploreProps) {
           {stats.pool.note && <p className="muted">{stats.pool.note}</p>}
           {stats.deadlocks.note && <p className="muted">{stats.deadlocks.note}</p>}
           {stats.notes.map((n) => <p key={n} className="muted">{n}</p>)}
+          {analysis && <PerfAnalysisSections analysis={analysis} onNotice={onNotice} />}
+
+          <h4 className="section-h">EXPLAIN A QUERY</h4>
+          <PerfExplainBox sessionId={session.id} onNotice={onNotice} />
 
           <h4 className="section-h">HEALTH{stats.health.score >= 0 ? ` — ${stats.health.score}/100` : ' — NOT ENOUGH MEASURED DATA'}</h4>
           <div className="health-grid">
@@ -1582,16 +1590,18 @@ function PerfSection(props: ExploreProps) {
           {stats.tableSizes.length === 0 && <p className="hint">No table sizes reported by this server.</p>}
           {stats.tableSizes.length > 0 && (
             <div className="table-scroll"><table className="mini-table">
-              <thead><tr><th>Table</th><th>Rows</th><th>Size</th><th /></tr></thead>
+              <thead><tr><th>Table</th><th>Rows</th><th>Size</th><th>Indexes</th><th><span className="sr-only">Size bar</span></th><th>Drill-down</th></tr></thead>
               <tbody>
                 {stats.tableSizes.map((t) => (
                   <tr key={t.table}>
                     <td>{t.table}</td>
                     <td>{t.rows < 0 ? 'n/a' : t.rows.toLocaleString()}</td>
                     <td>{fmtBytes(t.sizeBytes)}</td>
+                    <td>{t.indexBytes < 0 ? 'n/a' : fmtBytes(t.indexBytes)}</td>
                     <td className="bar-cell">
                       <span className="size-bar" style={{ width: `${Math.max(2, (Math.max(0, t.sizeBytes) / maxSize) * 100)}%` }} />
                     </td>
+                    <td><IndexDrilldown sessionId={session.id} table={t.table} onNotice={onNotice} /></td>
                   </tr>
                 ))}
               </tbody>

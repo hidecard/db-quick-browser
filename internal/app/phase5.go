@@ -29,7 +29,7 @@ func (a *App) PickImportFile() (string, error) {
 	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Import data file",
 		Filters: []runtime.FileFilter{
-			{DisplayName: "Data files (*.csv;*.tsv;*.xlsx;*.json;*.ndjson)", Pattern: "*.csv;*.tsv;*.xlsx;*.json;*.ndjson"},
+			{DisplayName: "Data files (*.csv;*.tsv;*.xlsx;*.json;*.ndjson;*.parquet)", Pattern: "*.csv;*.tsv;*.xlsx;*.json;*.ndjson;*.parquet"},
 			{DisplayName: "All files (*.*)", Pattern: "*.*"},
 		},
 	})

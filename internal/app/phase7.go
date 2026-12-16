@@ -10,6 +10,7 @@ import (
 	"dbquickbrowser/internal/ddl"
 	"dbquickbrowser/internal/explain"
 	"dbquickbrowser/internal/model"
+	"dbquickbrowser/internal/perfstats"
 	"dbquickbrowser/internal/restore"
 	"dbquickbrowser/internal/updatecheck"
 	"dbquickbrowser/internal/version"
@@ -245,9 +246,11 @@ func (a *App) ExplainWithAdvice(sessionID, sqlText string, analyze bool) (model.
 		}
 	}
 	collect(result.Root)
+	suggestions := advisor.SuggestFromExplain(s.dialect, sqlText, result, details)
 	return model.ExplainAdvice{
 		Explain:     result,
-		Suggestions: advisor.SuggestFromExplain(s.dialect, sqlText, result, details),
+		Suggestions: suggestions,
+		Analysis:    perfstats.AnalyzePlan(result, suggestions),
 	}, nil
 }
 

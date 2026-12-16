@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon';
 import {
   api, errorMessage, onProgress,
   type CSVColumnMapping, type CSVPreview, type ERDResult,
-  type ImportCSVResult, type Profile, type ProgressEvent,
+  type ImportCSVResult, type ImportPlanPreview, type Profile, type ProgressEvent,
   type SchemaCompareResult, type SessionInfo, type TableInfo,
 } from '../lib/api';
 import { ModalShell } from './modals';
@@ -13,6 +13,13 @@ import { copyText } from './editing';
 // ---------------------------------------------------------------- CSV import
 
 interface MapRow extends CSVColumnMapping { skip: boolean }
+
+const TRANSFORM_SUGGESTIONS = [
+  'trim', 'trim|upper', 'trim|lower', 'trim|title', 'collapse-space',
+  'trim|null-if-empty', 'null-if:N/A', 'default:unknown',
+  'replace:MM=>Myanmar', 'date:date', 'date:datetime', 'date:iso',
+  'round:2', 'abs',
+];
 
 // Backend type vocabulary for CSV mapping/inference.
 const TYPE_SUGGESTIONS = ['text', 'int', 'float', 'bool', 'date'];
@@ -42,6 +49,10 @@ export function CsvImportModal({
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<ProgressEvent | null>(null);
   const [result, setResult] = useState<ImportCSVResult | null>(null);
+  const [removeDuplicates, setRemoveDuplicates] = useState(false);
+  const [duplicateColumns, setDuplicateColumns] = useState('');
+  const [plan, setPlan] = useState<ImportPlanPreview | null>(null);
+  const [planBusy, setPlanBusy] = useState(false);
   const [error, setError] = useState('');
   const jobRef = useRef('');
 
@@ -63,10 +74,11 @@ export function CsvImportModal({
     setPreview(pv);
     setHasHeader(pv.hasHeader);
     setMapping(pv.headers.map((h, i) => ({
-      source: h, target: h, type: pv.inferredTypes[i] ?? 'text', skip: false,
+      source: h, target: h, type: pv.inferredTypes[i] ?? 'text', skip: false, transform: '',
     })));
+    setPlan(null);
     const base = (path.split(/[\\/]/).pop() ?? 'imported')
-      .replace(/\.(csv|tsv|xlsx|json|ndjson|jsonl)$/i, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^(\d)/, '_$1');
+      .replace(/\.(csv|tsv|xlsx|json|ndjson|jsonl|parquet)$/i, '').replace(/[^A-Za-z0-9_]+/g, '_').replace(/^(\d)/, '_$1');
     setNewTable((cur) => cur || base || 'imported');
     setResult(null);
     setProgress(null);
@@ -102,19 +114,34 @@ export function CsvImportModal({
     if (readOnly) problems.push('This connection is read-only — import is disabled');
   }
 
+  const buildRequest = (jobId: string) => ({
+    jobId, filePath, table: target, createTable: targetMode === 'create',
+    hasHeader: preview && (preview.format === 'json' || preview.format === 'parquet') ? true : hasHeader,
+    conflictMode, emptyAsNull, format: preview?.format ?? '', sheet,
+    removeDuplicates,
+    duplicateColumns: duplicateColumns.split(',').map((s) => s.trim()).filter(Boolean),
+    // Empty target = skip this source column (backend contract).
+    mapping: mapping.map((m) => ({
+      source: m.source, target: m.skip ? '' : m.target.trim(),
+      type: m.type.trim(), transform: (m.transform ?? '').trim(),
+    })),
+  });
+
+  const previewPlan = async () => {
+    if (!preview || problems.length > 0) return;
+    setPlanBusy(true); setError('');
+    try {
+      setPlan(await api.PreviewImportPlan(sessionId, buildRequest('plan-preview')));
+    } catch (e) { setError(errorMessage(e)); } finally { setPlanBusy(false); }
+  };
+
   const start = async () => {
     if (!preview || problems.length > 0) return;
     const jobId = `import-${Date.now()}`;
     jobRef.current = jobId;
     setRunning(true); setError(''); setResult(null); setProgress(null);
     try {
-      const res = await api.ImportData(sessionId, {
-        jobId, filePath, table: target, createTable: targetMode === 'create',
-        hasHeader: preview.format === 'json' ? true : hasHeader,
-        conflictMode, emptyAsNull, format: preview.format, sheet,
-        // Empty target = skip this source column (backend contract).
-        mapping: mapping.map((m) => ({ source: m.source, target: m.skip ? '' : m.target.trim(), type: m.type.trim() })),
-      });
+      const res = await api.ImportData(sessionId, buildRequest(jobId));
       setResult(res);
       onImported(target);
     } catch (e) { setError(errorMessage(e)); } finally { setRunning(false); }
@@ -125,7 +152,7 @@ export function CsvImportModal({
 
   return (
     <ModalShell
-      title="Import data (CSV / Excel / JSON)"
+      title="Import data (CSV / Excel / JSON / Parquet)"
       onClose={onClose}
       footer={(
         <>
@@ -137,6 +164,15 @@ export function CsvImportModal({
             <button className="btn" onClick={onClose}>{result ? 'Done' : 'Close'}</button>
           )}
           <span className="sp" />
+          {preview && !result && (
+            <button
+              className="btn" disabled={running || planBusy || problems.length > 0}
+              title={problems[0] ?? 'Dry-run mapping, transforms, type conversion and duplicate removal — writes nothing'}
+              onClick={() => void previewPlan()}
+            >
+              <Icon name="eye" size={14} /> {planBusy ? 'Checking…' : 'Preview plan (dry run)'}
+            </button>
+          )}
           {preview && !result && (
             <button
               className="btn primary" disabled={running || problems.length > 0}
@@ -154,7 +190,7 @@ export function CsvImportModal({
       </div>
       {readOnly && <div className="warn-banner"><Icon name="lock" size={14} /> Read-only connection — you can preview, but importing is disabled.</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
-      {!preview && <p className="hint">Choose a CSV, Excel (.xlsx) or JSON file — you will review the preview, column mapping, and target table here before importing. JSON nested values import as JSON text; JSON null stays NULL.</p>}
+      {!preview && <p className="hint">Choose a CSV, Excel (.xlsx), JSON or Parquet file — you will review the preview, column mapping, transforms and a dry-run plan here before importing. JSON nested values import as JSON text; JSON/Parquet null stays NULL. SQL dumps use Restore backup (statement preview + typed confirm).</p>}
 
       {preview && (
         <>
@@ -178,7 +214,8 @@ export function CsvImportModal({
               </select>
             </div>
           )}
-          {preview.format !== 'json' && (
+          {preview.note && <p className="hint">{preview.note}</p>}
+          {preview.format !== 'json' && preview.format !== 'parquet' && (
           <label className="switch">
             <input type="checkbox" checked={hasHeader} disabled={running}
               onChange={(e) => {
@@ -242,12 +279,14 @@ export function CsvImportModal({
 
           <h4 className="section-h">COLUMN MAPPING</h4>
           <datalist id="csv-types">{TYPE_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
+          <datalist id="csv-transforms">{TRANSFORM_SUGGESTIONS.map((t) => <option key={t} value={t} />)}</datalist>
+          <p className="hint">Transforms run before type conversion, pipe-separated: trim, upper, lower, title, collapse-space, null-if-empty, null-if:&lt;value&gt;, default:&lt;value&gt;, replace:&lt;old&gt;=&gt;&lt;new&gt;, prefix:/suffix:, date:date|datetime|iso, round:&lt;places&gt;, abs. NULL stays NULL except default:. Slash dates read day-first (17/12/2026) — check the dry-run sample.</p>
           {existingColumns.length > 0 && (
             <datalist id="csv-existing-cols">{existingColumns.map((c) => <option key={c} value={c} />)}</datalist>
           )}
           <div className="gridwrap">
             <table aria-label="Column mapping">
-              <thead><tr><th>Source column</th><th aria-hidden="true"><Icon name="arrow-right" size={13} /></th><th>Target column</th><th>Type</th><th>Skip</th></tr></thead>
+              <thead><tr><th>Source column</th><th aria-hidden="true"><Icon name="arrow-right" size={13} /></th><th>Target column</th><th>Type</th><th>Transform</th><th>Skip</th></tr></thead>
               <tbody>
                 {mapping.map((m, i) => (
                   <tr key={`${m.source}-${i}`} className={m.skip ? 'map-skip' : undefined}>
@@ -261,6 +300,11 @@ export function CsvImportModal({
                       <input aria-label={`Type for ${m.source}`} value={m.type} disabled={m.skip || running}
                         list="csv-types" style={{ width: 110 }}
                         onChange={(e) => setMapping((cur) => cur.map((x, j) => (j === i ? { ...x, type: e.target.value } : x)))} />
+                    </td>
+                    <td>
+                      <input aria-label={`Transform for ${m.source}`} value={m.transform ?? ''} disabled={m.skip || running}
+                        list="csv-transforms" style={{ width: 150 }} placeholder="trim|upper"
+                        onChange={(e) => { setPlan(null); setMapping((cur) => cur.map((x, j) => (j === i ? { ...x, transform: e.target.value } : x))); }} />
                     </td>
                     <td>
                       <input type="checkbox" aria-label={`Skip column ${m.source}`} checked={m.skip} disabled={running}
@@ -286,7 +330,58 @@ export function CsvImportModal({
                 onChange={(e) => setEmptyAsNull(e.target.checked)} />
               Empty cells become NULL
             </label>
+            <label className="switch" style={{ alignSelf: 'end' }}>
+              <input type="checkbox" checked={removeDuplicates} disabled={running}
+                onChange={(e) => { setRemoveDuplicates(e.target.checked); setPlan(null); }} />
+              Remove duplicate rows (first wins)
+            </label>
+            <div className="field">
+              <label htmlFor="csv-dup-cols">Duplicate key columns (blank = all mapped)</label>
+              <input id="csv-dup-cols" value={duplicateColumns} disabled={running || !removeDuplicates}
+                placeholder="id, email"
+                onChange={(e) => { setDuplicateColumns(e.target.value); setPlan(null); }} />
+            </div>
           </div>
+          {plan && (
+            <div aria-live="polite">
+              <div className={plan.errorCount > 0 ? 'warn-banner' : 'notice-box'} style={{ marginTop: 12 }}>
+                <Icon name={plan.errorCount > 0 ? 'warn' : 'check'} size={14} className={plan.errorCount > 0 ? 'warn' : 'ok'} />{' '}
+                Dry run ({plan.format.toUpperCase()}): {plan.validRows.toLocaleString()} valid
+                of {plan.scannedRows.toLocaleString()} scanned
+                {plan.duplicatesRemoved > 0 && <> · {plan.duplicatesRemoved.toLocaleString()} duplicates would be removed</>}
+                {plan.errorCount > 0 && <> · {plan.errorCount.toLocaleString()} row error(s)</>}
+                {' '}— nothing was written.
+              </div>
+              {plan.notes.map((n) => <p key={n} className="hint">{n}</p>)}
+              {plan.sample.length > 0 && (
+                <div className="gridwrap" style={{ maxHeight: 180, overflowY: 'auto' }}>
+                  <table aria-label="Transformed sample">
+                    <thead><tr>{plan.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
+                    <tbody>
+                      {plan.sample.map((row, i) => (
+                        <tr key={i}>{row.map((v, j) => (
+                          <td key={j}>{plan.sampleNulls[i]?.[j]
+                            ? <span className="null">NULL</span> : v}</td>
+                        ))}</tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              {plan.errors.length > 0 && (
+                <div className="gridwrap" style={{ maxHeight: 160, overflowY: 'auto' }}>
+                  <table aria-label="Dry-run row errors">
+                    <thead><tr><th>Row</th><th>Error</th></tr></thead>
+                    <tbody>
+                      {plan.errors.slice(0, 50).map((e, i) => (
+                        <tr key={i}><td>{e.row}</td><td style={{ whiteSpace: 'normal' }}>{e.message}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
           {problems.length > 0 && !running && (
             <div className="warn-banner" role="alert">{problems.map((p) => <div key={p}><Icon name="warn" size={14} className="warn" /> {p}</div>)}</div>
           )}
@@ -315,6 +410,7 @@ export function CsvImportModal({
               ? <><Icon name="warn" size={15} className="warn" /> Import aborted — nothing was inserted into <b>{target}</b> (rolled back).</>
               : <><Icon name="check" size={14} className="ok" /> Imported into <b>{target}</b>: {result.rowsInserted.toLocaleString()} inserted</>}
             {result.rowsSkipped > 0 && <> · {result.rowsSkipped.toLocaleString()} skipped</>}
+            {(result.duplicatesRemoved ?? 0) > 0 && <> · {(result.duplicatesRemoved ?? 0).toLocaleString()} duplicates removed</>}
             {result.errors.length > 0 && <> · {result.errors.length.toLocaleString()} error(s)</>}
           </div>
           {result.errors.length > 0 && (

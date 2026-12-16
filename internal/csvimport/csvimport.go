@@ -29,6 +29,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"dbquickbrowser/internal/datastudio"
 	"dbquickbrowser/internal/drivers"
 	"dbquickbrowser/internal/model"
 )
@@ -272,6 +273,9 @@ func PreviewWithOptions(path, format, sheet string) (model.CSVPreview, error) {
 	}
 	if format == "json" {
 		return previewJSON(path)
+	}
+	if format == "parquet" {
+		return previewParquet(path)
 	}
 	src, sheets, err := openSource(path, format, sheet, nil)
 	if err != nil {
@@ -553,6 +557,20 @@ type resolvedColumn struct {
 	sourceIndex int
 	target      string
 	typ         string
+	transform   string
+}
+
+// convertWithTransform applies the column's transform chain (Phase 7)
+// then the usual type conversion.
+func convertWithTransform(cell sourceCell, col resolvedColumn, dialectName string, emptyAsNull bool) (any, error) {
+	if col.transform != "" {
+		text, isNull, err := datastudio.ApplyTransform(col.transform, cell.text, cell.isNull)
+		if err != nil {
+			return nil, err
+		}
+		cell = sourceCell{text: text, isNull: isNull}
+	}
+	return convertCell(cell, col.typ, dialectName, emptyAsNull)
 }
 
 // resolveMapping turns the request mapping (or the default identity
@@ -607,7 +625,14 @@ func resolveMapping(req model.CSVImportRequest, headers, inferred []string) ([]r
 			return nil, model.NewError("invalid_csv",
 				"Unknown column type: "+m.Type+" (use int, float, bool, date or text)", "", false)
 		}
-		resolved = append(resolved, resolvedColumn{sourceIndex: idx, target: target, typ: typ})
+		if err := datastudio.ValidateTransform(m.Transform); err != nil {
+			return nil, model.NewError("invalid_csv",
+				"Column "+m.Source+": "+err.Error(), "", false)
+		}
+		resolved = append(resolved, resolvedColumn{
+			sourceIndex: idx, target: target, typ: typ,
+			transform: strings.TrimSpace(m.Transform),
+		})
 	}
 	if len(resolved) == 0 {
 		return nil, model.NewError("invalid_csv",
@@ -647,8 +672,8 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	// from the preview guess: re-derive source names accordingly.
 	headers := preview.Headers
 	inferred := preview.InferredTypes
-	if preview.Format == "json" {
-		req.HasHeader = true // JSON keys are the headers; no header row exists
+	if preview.Format == "json" || preview.Format == "parquet" {
+		req.HasHeader = true // keys/schema are the headers; no header row exists
 	}
 	if req.HasHeader != preview.HasHeader {
 		// Recompute from the file head with the chosen interpretation.
@@ -661,6 +686,12 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 	if err != nil {
 		return result, err
 	}
+	dupIndexes, err := duplicateIndexes(req, columns)
+	if err != nil {
+		return result, err
+	}
+	seenRows := map[string]bool{}
+	var pendingDupKey string
 
 	// Existence checks up front for clear errors (and because MySQL
 	// DDL implicit-commits, we never want a surprise CREATE failure
@@ -775,7 +806,7 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			result.Errors = appendCapped(result.Errors, rowErr)
 			continue
 		}
-		if preview.Format != "json" && req.HasHeader && recordNo == 1 {
+		if preview.Format != "json" && preview.Format != "parquet" && req.HasHeader && recordNo == 1 {
 			continue
 		}
 		if len(record) > len(headers) {
@@ -797,7 +828,7 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 		args := make([]any, len(columns))
 		var convErr error
 		for i, col := range columns {
-			args[i], convErr = convertCell(record[col.sourceIndex], col.typ, d.Name(), req.EmptyAsNull)
+			args[i], convErr = convertWithTransform(record[col.sourceIndex], col, d.Name(), req.EmptyAsNull)
 			if convErr != nil {
 				convErr = fmt.Errorf("column %s: %w", col.target, convErr)
 				break
@@ -815,6 +846,22 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 			processed++
 			reportProgress(progress, processed)
 			continue
+		}
+
+		pendingDupKey = ""
+		if req.RemoveDuplicates {
+			keyValues := make([]any, len(dupIndexes))
+			for i, idx := range dupIndexes {
+				keyValues[i] = args[idx]
+			}
+			key := datastudio.DedupeKey(keyValues)
+			if seenRows[key] {
+				result.DuplicatesRemoved++
+				processed++
+				reportProgress(progress, processed)
+				continue
+			}
+			pendingDupKey = key // marked seen only after a successful insert
 		}
 
 		if mode == "skip" {
@@ -849,6 +896,10 @@ func Import(ctx context.Context, db *sql.DB, d drivers.Dialect,
 				}
 			}
 			result.RowsInserted++
+			if pendingDupKey != "" {
+				seenRows[pendingDupKey] = true
+				pendingDupKey = ""
+			}
 		}
 		processed++
 		reportProgress(progress, processed)
@@ -939,4 +990,32 @@ func headersFor(path, format, sheet string, hasHeader bool) ([]string, []string,
 		headers = append(headers, fmt.Sprintf("column%d", len(headers)+1))
 	}
 	return headers, InferTypes(sample, width), nil
+}
+
+// duplicateIndexes resolves req.DuplicateColumns (target names) to
+// indexes into the resolved mapping; empty means every mapped column.
+func duplicateIndexes(req model.CSVImportRequest, columns []resolvedColumn) ([]int, error) {
+	if len(req.DuplicateColumns) == 0 {
+		indexes := make([]int, len(columns))
+		for i := range columns {
+			indexes[i] = i
+		}
+		return indexes, nil
+	}
+	var indexes []int
+	for _, name := range req.DuplicateColumns {
+		found := -1
+		for i, col := range columns {
+			if strings.EqualFold(col.target, strings.TrimSpace(name)) {
+				found = i
+				break
+			}
+		}
+		if found < 0 {
+			return nil, model.NewError("invalid_csv",
+				"Duplicate-key column is not mapped: "+name, "", false)
+		}
+		indexes = append(indexes, found)
+	}
+	return indexes, nil
 }

@@ -19,6 +19,7 @@ type CSVPreview struct {
 	Format        string     `json:"format"` // csv | xlsx | json
 	SheetNames    []string   `json:"sheetNames"`
 	TotalRows     int64      `json:"totalRows"`
+	Note          string     `json:"note,omitempty"`
 }
 
 // CSVColumnMapping maps one CSV source column (header name, or
@@ -29,6 +30,11 @@ type CSVColumnMapping struct {
 	Source string `json:"source"`
 	Target string `json:"target"`
 	Type   string `json:"type"`
+	// Transform is an optional pipe-separated rule chain applied
+	// before type conversion (Data Studio Phase 7), e.g.
+	// "trim|upper", "null-if-empty", "date:iso". See
+	// internal/datastudio for the vocabulary.
+	Transform string `json:"transform,omitempty"`
 }
 
 // CSVImportRequest describes one import job. CreateTable creates Table
@@ -53,6 +59,11 @@ type CSVImportRequest struct {
 	Format       string             `json:"format"`            // csv | xlsx | json (empty = infer from extension)
 	Sheet        string             `json:"sheet"`             // XLSX sheet name (empty = first sheet)
 	MaxRows      int64              `json:"maxRows,omitempty"` // 0 = no cap; file-query mode caps at 500000
+	// RemoveDuplicates drops later rows whose mapped values repeat
+	// an earlier row (after transforms/conversion). DuplicateColumns
+	// names target columns forming the key; empty = all mapped.
+	RemoveDuplicates bool     `json:"removeDuplicates,omitempty"`
+	DuplicateColumns []string `json:"duplicateColumns,omitempty"`
 }
 
 // CSVRowError is one failed row. Row is the 1-based record number in
@@ -69,10 +80,11 @@ type CSVRowError struct {
 // the frontend (a non-nil error would discard it). Errors is capped
 // at 100 entries; RowsSkipped counts every skipped row.
 type CSVImportResult struct {
-	RowsInserted int64         `json:"rowsInserted"`
-	RowsSkipped  int64         `json:"rowsSkipped"`
-	Errors       []CSVRowError `json:"errors"`
-	Truncated    bool          `json:"truncated"` // MaxRows cap stopped the import early
+	RowsInserted      int64         `json:"rowsInserted"`
+	RowsSkipped       int64         `json:"rowsSkipped"`
+	Errors            []CSVRowError `json:"errors"`
+	Truncated         bool          `json:"truncated"` // MaxRows cap stopped the import early
+	DuplicatesRemoved int64         `json:"duplicatesRemoved,omitempty"`
 }
 
 // --- ERD (read-only) ---

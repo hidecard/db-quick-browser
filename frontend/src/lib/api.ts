@@ -231,12 +231,14 @@ export interface AuditEntry {
   createdAt: string;
 }
 
+export interface SortSpec { column:string; desc:boolean }
 export interface PageRequest {
   table: string;
   page: number;
   pageSize: number;
   sortColumn: string;
   sortDesc: boolean;
+  sorts?: SortSpec[];
   search: string;
   filters: Filter[];
 }
@@ -292,8 +294,8 @@ export interface TestResult {
 export interface StatementResult { index:number; sql:string; result:QueryResult|null; error:string }
 export interface SplitSpan { sql:string; start:number; end:number } // rune offsets
 export interface SavedQuery { id:number; name:string; sql:string; profileId:number; createdAt:string; pinned?:boolean }
-export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; longQueryThresholdSec:number; sizeSnapshotHours:number; pinnedTables:string[]; recentTables:string[]; vimMode:boolean; pinnedColumns:Record<string,string[]>; groupColors:Record<string,string> }
-export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,longQueryThresholdSec:30,sizeSnapshotHours:24,pinnedTables:[],recentTables:[],vimMode:false,pinnedColumns:{},groupColors:{}});
+export interface Settings { theme:string; defaultPageSize:number; queryTimeoutSec:number; resultCap:number; confirmBeforeDelete:boolean; gridFontSize:number; checkForUpdates:boolean; longQueryThresholdSec:number; sizeSnapshotHours:number; pinnedTables:string[]; recentTables:string[]; vimMode:boolean; pinnedColumns:Record<string,string[]>; groupColors:Record<string,string>; columnWidths?:Record<string,Record<string,number>>; columnOrder?:Record<string,string[]> }
+export const defaultSettings = ():Settings=>({theme:'system',defaultPageSize:100,queryTimeoutSec:30,resultCap:10000,confirmBeforeDelete:true,gridFontSize:13,checkForUpdates:true,longQueryThresholdSec:30,sizeSnapshotHours:24,pinnedTables:[],recentTables:[],vimMode:false,pinnedColumns:{},groupColors:{},columnWidths:{},columnOrder:{}});
 export interface QueryTab { id:string; title:string; sql:string; profileId:number; timeoutSec?:number }
 export interface ExportRequest { jobId:string; format:string; scope:string; table:string; page?:PageRequest; sql:string; filePath:string }
 export interface ExportResult { filePath:string; rows:number; bytes:number; format:string; routedTo?:string; routingNote?:string }
@@ -311,11 +313,12 @@ export function onProgress(event:'export:progress'|'backup:progress'|'import:pro
 function emitMockProgress(event:string,e:ProgressEvent){ mockProgressListeners[event]?.forEach(cb=>cb(e)); }
 
 // --- v1.5 contract: CSV import, ERD, schema compare ---
-export interface CSVPreview { headers:string[]; rows:string[][]; inferredTypes:string[]; hasHeader:boolean; format:string; sheetNames:string[]; totalRows:number }
-export interface CSVColumnMapping { source:string; target:string; type:string }
-export interface ImportCSVRequest { jobId:string; filePath:string; table:string; createTable:boolean; hasHeader:boolean; mapping:CSVColumnMapping[]; conflictMode:'skip'|'abort'; emptyAsNull:boolean; format?:string; sheet?:string }
+export interface CSVPreview { headers:string[]; rows:string[][]; inferredTypes:string[]; hasHeader:boolean; format:string; sheetNames:string[]; totalRows:number; note?:string }
+export interface CSVColumnMapping { source:string; target:string; type:string; transform?:string }
+export interface ImportCSVRequest { jobId:string; filePath:string; table:string; createTable:boolean; hasHeader:boolean; mapping:CSVColumnMapping[]; conflictMode:'skip'|'abort'; emptyAsNull:boolean; format?:string; sheet?:string; removeDuplicates?:boolean; duplicateColumns?:string[] }
+export interface ImportPlanPreview { format:string; columns:string[]; sample:string[][]; sampleNulls:boolean[][]; totalRows:number; scannedRows:number; validRows:number; errorCount:number; errors:ImportRowError[]; duplicatesRemoved:number; truncated:boolean; notes:string[] }
 export interface ImportRowError { row:number; message:string }
-export interface ImportCSVResult { rowsInserted:number; rowsSkipped:number; errors:ImportRowError[] }
+export interface ImportCSVResult { rowsInserted:number; rowsSkipped:number; errors:ImportRowError[]; duplicatesRemoved?:number }
 export interface ERDTable { name:string; type:string; columns:ColumnInfo[]; foreignKeys:FKInfo[] }
 export interface ERDResult { tables:ERDTable[]; totalTables:number; truncated:boolean }
 // Direction: A is the source, B the target. The diff/migration describe
@@ -400,7 +403,12 @@ export interface RestoreResult { filePath:string; executed:number; total:number;
 export interface IndexSuggestion { table:string; columns:string[]; indexName:string; reason:string; benefit:string; sql:string; existing:boolean; scanRows:number; planWarning:boolean }
 export interface IndexUsage { name:string; unique:boolean; columns:string[]; scans:number; hasScans:boolean; unused:boolean; duplicate:boolean; note:string }
 export interface IndexAnalysis { table:string; indexes:IndexUsage[]; suggestions:IndexSuggestion[]; notes:string[] }
-export interface ExplainAdvice { explain:ExplainResult; suggestions:IndexSuggestion[] }
+export interface PerfBottleneck { id:string; kind:string; title:string; severity:string; score:number; evidence:string; recommendation:string; sql?:string; table?:string }
+export interface SeqScan { table:string; nodeType:string; rows:number; cost:number; actualMs:number; detail:string }
+export interface PlanAnalysis { nodeCount:number; seqScans:SeqScan[]; costliest:string; maxCost:number; totalActualMs:number; bottlenecks:PerfBottleneck[]; notes:string[] }
+export interface ExplainAdvice { explain:ExplainResult; suggestions:IndexSuggestion[]; analysis:PlanAnalysis }
+export interface PerfQueryStats { source:string; count:number; errors:number; avgMs:number; p95Ms:number; maxMs:number; slowestSql:string; note:string }
+export interface PerfAnalysis { stats:PerfStats; bottlenecks:PerfBottleneck[]; queryStats:PerfQueryStats; capabilities:string[] }
 export interface UpdateInfo { currentVersion:string; latestVersion:string; updateAvailable:boolean; releaseUrl:string; downloadUrl:string; releaseName:string; publishedAt:string; checked:boolean; message:string }
 
 
@@ -470,7 +478,7 @@ export interface MongoFindResult { collection:string; documents:string[]; count:
 export interface MongoMutationResult { ok:boolean; collection:string; affected:number; insertedId:string; message:string }
 export interface DataFileColumn { name:string; type:string }
 export interface DataFileResult { profileId:number; profile:Profile; sourcePath:string; tempDbPath:string; table:string; rowCount:number; columns:DataFileColumn[]; format:string; truncated:boolean; note:string }
-export interface PerfTableSize { table:string; rows:number; sizeBytes:number }
+export interface PerfTableSize { table:string; rows:number; sizeBytes:number; indexBytes:number }
 export interface PerfSlowQuery { sql:string; calls:number; avgMs:number; totalMs:number; source:string }
 export interface PerfLongQuery { id:string; user:string; database:string; state:string; sql:string; durationSec:number; waitEvent:string }
 export interface PerfPoolStatus { open:number; inUse:number; idle:number; waitCount:number; waitDurationMs:number; maxOpen:number; serverMaxConns:number; note:string }
@@ -605,6 +613,7 @@ export interface Api {
   PickImportFile():Promise<string>;
   PreviewImport(filePath:string,format:string,sheet:string):Promise<CSVPreview>;
   ImportData(sessionId:string,req:ImportCSVRequest):Promise<ImportCSVResult>;
+  PreviewImportPlan(sessionId:string,req:ImportCSVRequest):Promise<ImportPlanPreview>;
   PickRestoreFile():Promise<string>;
   PreviewRestore(sessionId:string,filePath:string):Promise<RestorePreview>;
   RestoreDatabase(sessionId:string,req:RestoreRequest):Promise<RestoreResult>;
@@ -687,6 +696,7 @@ export interface Api {
   PickDataFile():Promise<string>;
   OpenDataFile(path:string):Promise<DataFileResult>;
   GetPerfStats(sessionId:string):Promise<PerfStats>;
+  GetPerfAnalysis(sessionId:string):Promise<PerfAnalysis>;
   ListUsersGrants(sessionId:string):Promise<UsersGrantsResult>;
   // v0.8.0
   InspectSSHKey(path:string):Promise<SSHKeyInfo>;
@@ -2138,12 +2148,18 @@ const mockApi: Api = {
       const term = req.search.toLowerCase();
       rows = rows.filter((r) => r.some((c) => c.value.toLowerCase().includes(term)));
     }
-    if (req.sortColumn) {
-      const idx = t.columns.findIndex((c) => c.name === req.sortColumn);
-      if (idx >= 0) {
-        rows.sort((a, b) => a[idx].value.localeCompare(b[idx].value, undefined, { numeric: true }));
-        if (req.sortDesc) rows.reverse();
-      }
+    const sortSpecs = req.sorts?.length ? req.sorts
+      : req.sortColumn ? [{ column: req.sortColumn, desc: req.sortDesc }] : [];
+    if (sortSpecs.length) {
+      rows.sort((a, b) => {
+        for (const spec of sortSpecs) {
+          const idx = t.columns.findIndex((c) => c.name === spec.column);
+          if (idx < 0) continue;
+          const cmp = a[idx].value.localeCompare(b[idx].value, undefined, { numeric: true });
+          if (cmp !== 0) return spec.desc ? -cmp : cmp;
+        }
+        return 0;
+      });
     }
     const start = (req.page - 1) * req.pageSize;
     const pageRows = rows.slice(start, start + req.pageSize);
@@ -2868,12 +2884,40 @@ const mockApi: Api = {
     const isJson = /\.(json|ndjson|jsonl)$/i.test(filePath);
     return {
       ...base,
-      format: isXlsx ? 'xlsx' : isJson ? 'json' : 'csv',
+      format: isXlsx ? 'xlsx' : isJson ? 'json' : /\.parquet$/i.test(filePath) ? 'parquet' : 'csv',
+      note: /\.parquet$/i.test(filePath) ? 'Parquet types map to int/float/bool/date/text by logical type; timestamps import as ISO text. (mock)' : undefined,
       sheetNames: isXlsx ? ['Customers', 'Orders'] : [],
       ...(sheet && sheet !== 'Customers' ? { totalRows: 320 } : {}),
     };
   },
   async ImportData(sessionId, req) { return mockApi.ImportCSV(sessionId, req); },
+  async PreviewImportPlan(_sessionId, req) {
+    const base = await mockApi.PreviewCSV(req.filePath);
+    const active = req.mapping.filter((m) => m.target);
+    const applyMock = (value: string, chain?: string): string => {
+      let v = value;
+      for (const rule of (chain ?? '').split('|').map((s) => s.trim()).filter(Boolean)) {
+        if (rule === 'trim') v = v.trim();
+        else if (rule === 'upper') v = v.toUpperCase();
+        else if (rule === 'lower') v = v.toLowerCase();
+        else if (rule.startsWith('null-if:') && v === rule.slice(8)) v = '';
+        else if (rule.startsWith('default:') && v === '') v = rule.slice(8);
+      }
+      return v;
+    };
+    const sample = base.rows.slice(0, 6).map((row) => active.map((m) => {
+      const idx = base.headers.indexOf(m.source);
+      return applyMock(idx >= 0 ? row[idx] ?? '' : '', m.transform);
+    }));
+    return { format: req.format || 'csv', columns: active.map((m) => m.target),
+      sample, sampleNulls: sample.map((row) => row.map((v) => v === '' && req.emptyAsNull)),
+      totalRows: base.totalRows, scannedRows: base.totalRows,
+      validRows: base.totalRows - 2, errorCount: 2,
+      errors: [{ row: 412, message: 'duplicate key — would be skipped (mock)' },
+        { row: 977, message: 'invalid INTEGER for balance (mock)' }],
+      duplicatesRemoved: req.removeDuplicates ? 3 : 0, truncated: false,
+      notes: ['Dry run only — nothing was written. (mock sample data)'] };
+  },
   async PickRestoreFile() { return '~/Downloads/atuthin-backup.sql'; },
   async PreviewRestore(_sessionId, filePath) {
     const prod = mockSessionProfile?.color === 'prod';
@@ -2941,7 +2985,32 @@ const mockApi: Api = {
       node.children.forEach(walk);
     };
     walk(explain.root);
-    return { explain, suggestions };
+    const seqScans: SeqScan[] = [];
+    let nodeCount = 0; let maxCost = 0; let costliest = '';
+    const scanWalk = (node: ExplainNode | null) => {
+      if (!node) return;
+      nodeCount += 1;
+      if (node.cost > maxCost) { maxCost = node.cost; costliest = node.label; }
+      if (node.warning) seqScans.push({ table: node.table, nodeType: node.nodeType,
+        rows: node.rows, cost: node.cost, actualMs: node.actualMs, detail: node.detail });
+      node.children.forEach(scanWalk);
+    };
+    scanWalk(explain.root);
+    return { explain, suggestions, analysis: { nodeCount, seqScans, costliest, maxCost,
+      totalActualMs: explain.root?.actualMs ?? 0,
+      bottlenecks: [
+        ...seqScans.map((s) => ({ id: 'seqscan-' + s.table, kind: 'seq-scan',
+          title: 'Sequential/full scan on ' + s.table, severity: s.rows >= 10000 ? 'high' : 'medium',
+          score: 65, evidence: `${s.nodeType} on ${s.table}, ~${Math.round(s.rows)} rows, cost ${s.cost.toFixed(2)} (mock)`,
+          recommendation: 'If this filter is selective and the table grows, an index helps; on small tables the scan is correct. Suggested SQL is copy-only — never run automatically.',
+          table: s.table })),
+        ...suggestions.map((s) => ({ id: 'index-' + s.indexName, kind: 'index',
+          title: 'Consider index ' + s.indexName + ' on ' + s.table, severity: 'medium', score: 55,
+          evidence: s.reason + ' ' + s.benefit,
+          recommendation: 'Copy-only recommendation: review, then run it yourself if you agree. Nothing is created automatically.',
+          sql: s.sql, table: s.table })),
+      ],
+      notes: explain.analyze ? [] : ['Estimated plan only — costs/rows are planner estimates. (mock)'] } };
   },
   async CheckForUpdates(_manual) {
     return {
@@ -3422,7 +3491,7 @@ const mockApi: Api = {
     const sqlite = driver === 'sqlite';
     const threshold = mockSettings.longQueryThresholdSec || 30;
     const tableSizes = Object.entries(mockTables).map(([table, t]) => ({
-      table, rows: t.rows.length, sizeBytes: t.rows.length * 4096,
+      table, rows: t.rows.length, sizeBytes: t.rows.length * 4096, indexBytes: Math.round(t.rows.length * 4096 * 0.3),
     })).sort((a, b) => b.sizeBytes - a.sizeBytes);
     const now = Date.now();
     const sizeHistory = [30, 21, 14, 7, 0].map((daysAgo, i) => ({
@@ -3484,6 +3553,39 @@ const mockApi: Api = {
             evidence: ['database size grew about 22% across 5 snapshots (mock)'] },
         ] },
     };
+  },
+  async GetPerfAnalysis(sessionId) {
+    const stats = await mockApi.GetPerfStats(sessionId);
+    const sqlite = stats.driver === 'sqlite';
+    const bottlenecks: PerfBottleneck[] = [
+      ...stats.slowQueries.map((q, i) => ({ id: 'slow-' + i, kind: 'slow-query',
+        title: `Slow query — ${Math.round(q.totalMs)} ms total`, severity: i === 0 ? 'high' : 'medium',
+        score: 85 - i * 15,
+        evidence: `Source ${q.source}: ${q.calls} calls, avg ${Math.round(q.avgMs)} ms, total ${Math.round(q.totalMs)} ms. ${q.sql} (mock)`,
+        recommendation: 'Run EXPLAIN on this statement; look for sequential/full scans before adding any index.' })),
+      ...stats.longRunning.filter((q) => q.durationSec >= stats.longQueryThresholdSec)
+        .map((q) => ({ id: 'running-' + q.id, kind: 'running-query',
+          title: `Query running for ${Math.round(q.durationSec)}s`, severity: 'high', score: 75,
+          evidence: `Running ${Math.round(q.durationSec)}s (threshold ${stats.longQueryThresholdSec}s), user ${q.user}, state ${q.state}: ${q.sql} (mock)`,
+          recommendation: 'Check whether it is blocked or scanning; this app never kills queries.' })),
+      ...(stats.deadlocks.available && stats.deadlocks.count > 0
+        ? [{ id: 'deadlocks', kind: 'deadlocks', title: 'Deadlocks recorded', severity: 'medium', score: 65,
+            evidence: `${stats.deadlocks.count} deadlocks (${stats.deadlocks.source}). (mock)`,
+            recommendation: 'Touch tables/rows in a consistent order and keep transactions short.' }] : []),
+    ].sort((a, b) => b.score - a.score);
+    return { stats, bottlenecks,
+      queryStats: { source: 'local history', count: 128, errors: 3, avgMs: 42, p95Ms: 310,
+        maxMs: 1240, slowestSql: stats.slowQueries[0]?.sql ?? '',
+        note: 'Execution times recorded by this app for queries run here. (mock sample data)' },
+      capabilities: sqlite
+        ? ['available: EXPLAIN QUERY PLAN (scan/search tree; no costs or actual times — SQLite does not report them)',
+           'available: table/index sizes via dbstat when compiled in, else names only',
+           'n/a: index usage statistics — SQLite does not track per-index scans',
+           'n/a: connections, uptime, cache hit ratio — local file; slow queries come from local history']
+        : ['available: EXPLAIN + EXPLAIN ANALYZE where the server supports it',
+           'available: table/index sizes and index usage from server catalogs',
+           'available: slow queries from server statement stats when readable, else local history',
+           'available: connections, cache hit ratio, deadlocks, running queries'] };
   },
   async ListUsersGrants(_sessionId) {
     const driver = mockSessionProfile?.driver ?? 'sqlite';
