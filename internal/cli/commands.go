@@ -32,12 +32,16 @@ func (e *env) cmdProfiles(args []string) int {
 	}
 	cf := e.newFlags("profiles list")
 	format := cf.fs.String("format", "table", "table|json")
+	jsonOut := cf.fs.Bool("json", false, "JSON output")
 	pos, err := e.parse(cf, usage, args[1:])
 	if err != nil {
 		return e.fail(err)
 	}
 	if len(pos) > 0 {
 		return e.fail(usageErr("unexpected argument %q\n%s", pos[0], usage))
+	}
+	if *jsonOut {
+		*format = "json"
 	}
 	if *format != "table" && *format != "json" {
 		return e.fail(usageErr("--format must be table or json\n%s", usage))
@@ -103,6 +107,7 @@ func (e *env) cmdPing(args []string) int {
 	cf := e.newFlags("ping")
 	profileRef := cf.fs.String("profile", "", "profile id or name")
 	format := cf.fs.String("format", "table", "table|json")
+	jsonOut := cf.fs.Bool("json", false, "JSON output")
 	pos, err := e.parse(cf, usage, args)
 	if err != nil {
 		return e.fail(err)
@@ -112,6 +117,9 @@ func (e *env) cmdPing(args []string) int {
 	}
 	if err := requireProfileFlag(*profileRef, usage); err != nil {
 		return e.fail(err)
+	}
+	if *jsonOut {
+		*format = "json"
 	}
 	if *format != "table" && *format != "json" {
 		return e.fail(usageErr("--format must be table or json\n%s", usage))

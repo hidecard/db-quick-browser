@@ -7,6 +7,13 @@ Usage:
   dbqb [--data-dir DIR] <command> [flags] [args]
 
 Commands:
+  connection list|test     List profiles / test a connection (--json)
+  schema inspect|diff      Inspect schema / diff two profiles (--json)
+  migration generate|status|validate
+                           Generate up/down files, list saved, verify checksums
+  data export              Export a table (alias of export)
+  backup create|verify     Catalogue backup (gzip/encrypt) / verify + restore test
+  test run                 Read-only SQL assertions or basic quality tests (CI)
   profiles list            List saved connection profiles (never passwords)
   query                    Run SQL against a profile
   export                   Export a table to CSV/JSON (streaming)
@@ -30,8 +37,15 @@ Data directory: --data-dir DIR, else $DBQB_DATA_DIR, else
 
 Safety: read-only profiles reject mutations; destructive statements
 (DROP/TRUNCATE/ALTER, UPDATE/DELETE without WHERE) require --yes.
+All commands are non-interactive: overwrites and destructive actions
+need an explicit --yes, never a prompt. Backup passphrases come from
+a named environment variable (--passphrase-env), never argv, and
+secrets are never printed.
 
-Exit codes: 0 success · 1 failure · 2 usage error · 3 guard refusal
+Exit codes: 0 success · 1 failure (incl. backup-verify / test-run /
+migration-validate failure, schema diff with --fail-on-diff) ·
+2 usage error · 3 guard refusal (read-only mutation, destructive
+statement or overwrite without --yes)
 
 Examples:
   dbqb profiles list
@@ -47,6 +61,14 @@ Examples:
   dbqb redis get --profile cache session:abc --format json
   dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
   dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
+  dbqb connection list --json
+  dbqb schema inspect --profile shop --json
+  dbqb schema diff --profile-a staging --profile-b prod --fail-on-diff
+  dbqb migration generate --source staging --target prod --name add_users --out database/migrations
+  dbqb migration validate --json
+  dbqb backup create --profile shop --out backups/shop.db.gz.enc --compress --passphrase-env BACKUP_PASSPHRASE
+  dbqb backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
+  dbqb test run --profile shop --file tests.json --json
 `
 
 var commandHelpText = map[string]string{
@@ -174,6 +196,102 @@ Examples:
   dbqb mongo find --profile logs --collection events --limit 20
   dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --format json
   dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
+  dbqb connection list --json
+  dbqb schema inspect --profile shop --json
+  dbqb schema diff --profile-a staging --profile-b prod --fail-on-diff
+  dbqb migration generate --source staging --target prod --name add_users --out database/migrations
+  dbqb migration validate --json
+  dbqb backup create --profile shop --out backups/shop.db.gz.enc --compress --passphrase-env BACKUP_PASSPHRASE
+  dbqb backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
+  dbqb test run --profile shop --file tests.json --json
+`,
+
+	"connection": `Usage: dbqb connection list [--json]
+       dbqb connection test --profile <id|name> [--json]
+
+List saved connection profiles (never passwords) or test one
+connection. Aliases of profiles list / ping with uniform --json.
+
+Examples:
+  dbqb connection list --json
+  dbqb connection test --profile prod-mysql --json
+`,
+	"schema": `Usage: dbqb schema inspect --profile <id|name> [--table T] [--json]
+       dbqb schema diff --profile-a <id|name> --profile-b <id|name>
+                        [--json] [--fail-on-diff]
+
+inspect lists tables/views with column/index/FK counts and a schema
+hash, or one table in detail. diff compares source (desired) with
+target and prints added/removed/changed tables plus a migration SQL
+preview (never executed). --fail-on-diff exits 1 when schemas
+differ, for CI gates. Read-only.
+
+Examples:
+  dbqb schema inspect --profile shop --table users --json
+  dbqb schema diff --profile-a staging --profile-b prod --fail-on-diff
+`,
+	"migration": `Usage: dbqb migration generate --source <id|name> --target <id|name>
+                              [--name NAME] [--out DIR] [--yes] [--json]
+       dbqb migration status [--profile <id|name>] [--json]
+       dbqb migration validate [--dir DIR] [--json]
+
+generate builds the up/down migration plan from source (desired) to
+target and prints it, or writes <version>_<name>.up.sql/.down.sql
+with a checksum header to --out (existing files need --yes).
+Nothing is executed — apply in Migration Studio with typed confirm.
+status lists saved migrations and their last run. validate
+recomputes checksums (app.db saved migrations, or files in --dir)
+and exits 1 on any mismatch or duplicate.
+
+Examples:
+  dbqb migration generate --source staging --target prod --name add_users --out database/migrations
+  dbqb migration status --json
+  dbqb migration validate --dir database/migrations --json
+`,
+	"data": `Usage: dbqb data export --profile <id|name> --table T
+                        [--format csv|json|ndjson|sql|xlsx] [--json]
+                        [--out file] [--limit N]
+
+Alias of export. --json selects JSON data output. Import is
+desktop-only (preview + mapping); SQL files run via query --file
+with the same guards.
+`,
+	"backup": `Usage: dbqb backup create --profile <id|name> --out FILE [--table T]
+                          [--compress] [--passphrase-env VAR] [--yes] [--json]
+       dbqb backup verify --file FILE [--passphrase-env VAR]
+                          [--restore-test] [--json]
+
+create writes a catalogue backup (SQLite file copy, SQL dump for
+other drivers / single table), optional gzip and AES-256-GCM
+encryption. The passphrase is read from the named environment
+variable — never argv, never printed, never stored. A manifest
+sidecar (tables, row counts, SHA-256) is written and the backup is
+recorded in the shared catalogue as UNVERIFIED. Existing --out
+needs --yes (exit 3 otherwise).
+
+verify checks the SHA-256 checksum and integrity (SQLite
+integrity_check / SQL parse); --restore-test also restores SQLite
+backups into a scratch database and compares tables/row counts
+(server dumps honestly report not-run). Exit 1 on failure.
+
+Examples:
+  BACKUP_PASSPHRASE=... dbqb backup create --profile shop --out backups/shop.db.gz.enc --compress --passphrase-env BACKUP_PASSPHRASE
+  BACKUP_PASSPHRASE=... dbqb backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
+`,
+	"test": `Usage: dbqb test run --profile <id|name> --file tests.json [--json]
+       dbqb test run --profile <id|name> --table T [--json]
+
+Basic CI tests, always read-only. --file is JSON:
+  {"tests":[{"name":"users exist","sql":"SELECT COUNT(*) FROM users",
+             "expect":"scalar>=1"}]}
+expect: no-error | rows>=N | rows==N | scalar>=N | scalar==VALUE |
+scalar!=VALUE. Non-SELECT statements are refused per test, never
+executed. --table runs basic data-quality tests (readable, no
+orphan FK rows, no duplicate key groups). Exit 1 when any test
+fails, 0 when all pass.
+
+Example:
+  dbqb test run --profile shop --file tests.json --json
 `,
 	"version": `Usage: dbqb version
 

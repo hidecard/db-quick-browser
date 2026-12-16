@@ -622,7 +622,19 @@ dbqb redis export --profile cache --pattern "user:*" --out users.json
 dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
 dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
 dbqb help query                          # per-command help + examples
+# Studio command များ (Phase 13, --json အားလုံးပါ; dbes = dbqb alias):
+dbes connection list --json
+dbes schema inspect --profile shop --json
+dbes schema diff --profile-a staging --profile-b prod --fail-on-diff
+dbes migration generate --source staging --target prod --name add_users --out database/migrations
+dbes migration validate --dir database/migrations --json
+dbes backup create --profile shop --out backups/shop.db.gz.enc --compress --passphrase-env BACKUP_PASSPHRASE
+dbes backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
+dbes test run --profile shop --file tests.json --json
 ```
+
+အပြည့်အစုံ reference + CI ဥပမာများ: [docs/CLI.md](docs/CLI.md)
+(English + မြန်မာ)။
 
 `--profile` က numeric id သို့မဟုတ် profile နာမည်ကို ယူပါတယ်။ `query` က
 statement အများအပြားကို လက်ခံပါတယ် (argument သို့မဟုတ် `--file`);

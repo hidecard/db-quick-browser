@@ -139,6 +139,18 @@ dispatch:
 		return e.cmdRedis(rest)
 	case "mongo":
 		return e.cmdMongo(rest)
+	case "connection":
+		return e.cmdConnection(rest)
+	case "schema":
+		return e.cmdSchema(rest)
+	case "migration":
+		return e.cmdMigration(rest)
+	case "data":
+		return e.cmdData(rest)
+	case "backup":
+		return e.cmdBackup(rest)
+	case "test":
+		return e.cmdTest(rest)
 	default:
 		fmt.Fprintf(stderr, "error: unknown command %q\n\n", cmd)
 		fmt.Fprint(stderr, e.help())

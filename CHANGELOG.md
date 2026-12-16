@@ -14,6 +14,25 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Database Engineering Studio — Phase 13 (CLI & Automation).**
+  The `dbes` command set (`dbqb` alias kept, identical commands):
+  `connection list|test`, `schema inspect|diff` (with CI
+  `--fail-on-diff`), `migration generate|status|validate`
+  (generate writes checksummed up/down files; apply stays
+  desktop-only behind typed confirm), `data export`,
+  `backup create|verify` (gzip + AES-256-GCM encryption with the
+  passphrase read from a named environment variable — never argv,
+  never printed, never stored; manifest sidecar + shared
+  catalogue; verify runs checksum/integrity and an optional
+  restore test), and `test run` (read-only SQL assertions from a
+  JSON file, or basic data-quality tests per table). Uniform
+  `--json` on the Studio commands (plus `profiles list`/`ping`),
+  non-interactive explicit `--yes` confirm guards (overwrites
+  refuse with exit 3), and the documented exit-code contract
+  0 success / 1 failure (incl. verify/test/validate failure) /
+  2 usage / 3 guard refusal — tested, with CI examples in
+  `docs/CLI.md` (English + Myanmar).
+
 - **Database Engineering Studio — Phase 12 (Projects).**
   Git-friendly project folders: `project.json` (name, description,
   dev/staging/prod environment profiles mapped to connection
