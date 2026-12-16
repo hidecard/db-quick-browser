@@ -331,6 +331,16 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 - **Backup / dump** — SQLite consistent copy (`VACUUM INTO`), MySQL
   `SHOW CREATE TABLE` + data, PostgreSQL reconstructed DDL + data +
   FKs; streaming, progress + cancel, timestamped filename.
+- **Backup & Restore studio (Phase 11)** — catalogue/history with
+  manifest sidecars (tables, row counts, SHA-256), full + single-table
+  backup, gzip compression, AES-256-GCM passphrase encryption
+  (Argon2id; passphrase never stored, so scheduled jobs cannot
+  encrypt), checksum + integrity verification and a restore test into
+  a scratch SQLite database (server dumps: checksum + parse, restore
+  test honestly not-run), manifest comparison, restore preview,
+  restore to a new SQLite file, scheduled backup jobs (app-open only)
+  with retention policies (keep newest N or D days). A backup is only
+  labelled **verified** after verification passes.
 - **Restore** — preview first (statement count, tables, destructive
   statements highlighted), type the target profile name to confirm
   (extra confirmation for prod-labelled targets; read-only refused).

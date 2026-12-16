@@ -583,6 +583,7 @@ func (a *App) startScheduler() {
 		defer ticker.Stop()
 		for range ticker.C {
 			a.maybeScheduledSnapshots()
+			a.maybeBackupJobs()
 			store, err := a.requireStore()
 			if err != nil {
 				continue

@@ -376,6 +376,18 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 - **Backup / dump** — SQLite consistent copy (`VACUUM INTO`), MySQL
   `SHOW CREATE TABLE` + data, PostgreSQL ပြန်တည်ဆောက်ထားတဲ့ DDL + data
   + FK များ; streaming, progress + cancel, timestamp ပါတဲ့ filename။
+- **Backup & Restore studio (Phase 11)** — manifest sidecar များ
+  (table များ, row count များ, SHA-256) ပါတဲ့ catalogue/history,
+  full + table တစ်ခုတည်း backup, gzip compression, AES-256-GCM
+  passphrase encryption (Argon2id; passphrase ကို ဘယ်တော့မှ မသိမ်းပါ,
+  ဒါကြောင့် scheduled job တွေက encrypt မလုပ်နိုင်ပါ), checksum +
+  integrity verification နဲ့ scratch SQLite database ထဲ restore test
+  (server dump များအတွက် checksum + parse သာ, restore test ကို
+  not-run လို့ အမှန်အတိုင်း ပြပါတယ်), manifest comparison, restore
+  preview, SQLite file အသစ်ထဲ restore, retention policy (အသစ်ဆုံး N
+  ခု သို့မဟုတ် D ရက်) ပါတဲ့ scheduled backup job များ (app ဖွင့်ထားစဉ်
+  သာ)။ Verification အောင်မြင်မှသာ backup ကို **verified** လို့
+  တံဆိပ်ကပ်ပါတယ်။
 - **Restore** — အရင် preview (statement count, table များ, destructive
   statement တွေကို highlight လုပ်ထားပါတယ်), confirm လုပ်ဖို့ target
   profile နာမည်ကို ရိုက်ထည့်ပါ (prod label တပ်ထားတဲ့ target အတွက်

@@ -29,6 +29,7 @@ const SnapshotView = lazy(() => import('./components/groupc').then((m) => ({ def
 const CsvImportModal = lazy(() => import('./components/v15').then((m) => ({ default: m.CsvImportModal })));
 const ExploreView = lazy(() => import('./components/phase9'));
 const BulkEditModal = lazy(() => import('./components/studio78').then((m) => ({ default: m.BulkEditModal })));
+const BackupStudioView = lazy(() => import('./components/studio11').then((m) => ({ default: m.BackupStudioView })));
 import { Palette } from './components/Palette';
 import {
   BottomPanel, Dashboard, HubScreen, Inspector, MenuBar, StudioSidebar,
@@ -2148,14 +2149,10 @@ export default function App() {
           )}
 
           {tab === 'backup' && (
-            <HubScreen title="Backup & Restore"
-              phaseNote="Backup and restore (preview + typed confirm) work today. The backup catalogue, verification/restore-test, encryption and retention policies are Phase 11 — a backup is never labelled verified without an integrity check."
-              tools={[
-                { icon: 'save', label: 'Backup database…', desc: 'SQL dump / SQLite copy of the connected database.', disabled: !session, reason: 'connect first', action: () => setShowBackup(true) },
-                { icon: 'undo', label: 'Restore from backup…', desc: 'Preview first; typed confirm for destructive restores.', disabled: !session, reason: 'connect first', action: () => setShowRestore(true) },
-                { icon: 'calendar-clock', label: 'Scheduled export', desc: 'Recurring exports while the app is open (no daemon claim).', action: () => changeTab('power') },
-                { icon: 'archive', label: 'Backup catalogue & verify', desc: 'History, checksum verification and restore tests arrive in Phase 11.', disabled: true, reason: 'Phase 11' },
-              ]} />
+            <Suspense fallback={<p className="hint" role="status">Loading Backup &amp; Restore studio…</p>}>
+              <BackupStudioView profiles={profiles} session={session} tables={tables}
+                onError={setError} onNotice={setNotice} />
+            </Suspense>
           )}
 
           {tab === 'activity' && (

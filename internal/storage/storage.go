@@ -21,7 +21,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 13
+const schemaVersion = 14
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -431,6 +431,49 @@ func (s *Store) migrate() error {
 			finished_at TEXT NOT NULL DEFAULT ''
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_migration_runs_migration ON migration_runs(migration_id, id DESC)`,
+		// v14: Studio Phase 11 — backup catalogue/history and
+		// scheduled backup jobs. Manifest metadata only: no row data,
+		// and never an encryption passphrase (passphrases are not
+		// stored anywhere; scheduled jobs therefore cannot encrypt).
+		`CREATE TABLE IF NOT EXISTS backup_catalogue (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			job_id INTEGER NOT NULL DEFAULT 0,
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			profile_name TEXT NOT NULL DEFAULT '',
+			driver TEXT NOT NULL DEFAULT '',
+			scope TEXT NOT NULL DEFAULT 'full',
+			table_name TEXT NOT NULL DEFAULT '',
+			file_path TEXT NOT NULL DEFAULT '',
+			kind TEXT NOT NULL DEFAULT 'sql',
+			bytes INTEGER NOT NULL DEFAULT 0,
+			sha256 TEXT NOT NULL DEFAULT '',
+			compressed INTEGER NOT NULL DEFAULT 0,
+			encrypted INTEGER NOT NULL DEFAULT 0,
+			status TEXT NOT NULL DEFAULT 'unverified',
+			verify_detail TEXT NOT NULL DEFAULT '',
+			manifest_json TEXT NOT NULL DEFAULT '{}',
+			created_at TEXT NOT NULL,
+			verified_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_backup_catalogue_job ON backup_catalogue(job_id, id DESC)`,
+		`CREATE TABLE IF NOT EXISTS backup_jobs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL DEFAULT '',
+			profile_id INTEGER NOT NULL DEFAULT 0,
+			scope TEXT NOT NULL DEFAULT 'full',
+			table_name TEXT NOT NULL DEFAULT '',
+			folder TEXT NOT NULL DEFAULT '',
+			frequency TEXT NOT NULL DEFAULT 'daily',
+			time_of_day TEXT NOT NULL DEFAULT '02:00',
+			weekday INTEGER NOT NULL DEFAULT 1,
+			compress INTEGER NOT NULL DEFAULT 0,
+			keep_n INTEGER NOT NULL DEFAULT 0,
+			keep_days INTEGER NOT NULL DEFAULT 0,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			last_run_at TEXT NOT NULL DEFAULT '',
+			last_status TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL
+		)`,
 		fmt.Sprintf(`INSERT INTO meta(key, value) VALUES('schema_version', '%d')
 			ON CONFLICT(key) DO UPDATE SET value = excluded.value`, schemaVersion),
 	}

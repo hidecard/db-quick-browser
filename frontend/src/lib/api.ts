@@ -400,6 +400,17 @@ export interface DiagramSQL { dialect:string; sql:string; issues:DiagramIssue[] 
 export interface RestorePreview { filePath:string; bytes:number; statementCount:number; tables:string[]; destructiveCount:number; destructivePreview:string[]; kinds:string[]; warnings:string[]; targetProfile:string; targetReadOnly:boolean; targetProduction:boolean; requiresExtraConfirm:boolean }
 export interface RestoreRequest { jobId:string; filePath:string; confirmText:string; extraConfirm:boolean }
 export interface RestoreResult { filePath:string; executed:number; total:number; durationMs:number; error?:string }
+// Studio Phase 11: Backup & Restore catalogue (passphrase is transient,
+// never stored; status is unverified until checksum+integrity pass).
+export interface BackupTableCount { name:string; rows:number }
+export interface BackupEntry { id:number; jobId:number; profileId:number; profileName:string; driver:string; scope:string; table?:string; filePath:string; kind:string; bytes:number; sha256:string; compressed:boolean; encrypted:boolean; status:string; verifyDetail:string; tables:BackupTableCount[]; totalRows:number; fileExists:boolean; createdAt:string; verifiedAt?:string }
+export interface BackupCreateRequest { scope:string; table:string; destDir:string; compress:boolean; encrypt:boolean; passphrase?:string }
+export interface BackupVerifyResult { backupId:number; filePath:string; passed:boolean; checksumOk:boolean; integrityOk:boolean; restoreTest:string; checks:string[]; tables:BackupTableCount[]; detail:string; verifiedAt:string }
+export interface BackupCompareRow { table:string; change:string; rowsA:number; rowsB:number; delta:number }
+export interface BackupComparison { aName:string; bName:string; rows:BackupCompareRow[]; added:number; removed:number; changed:number; same:number; note:string }
+export interface BackupJob { id:number; name:string; profileId:number; scope:string; table:string; folder:string; frequency:string; timeOfDay:string; weekday:number; compress:boolean; keepN:number; keepDays:number; enabled:boolean; lastRunAt:string; lastStatus:string; nextRunAt:string; createdAt:string }
+export interface RetentionPreview { jobId:number; keepN:number; keepDays:number; keep:BackupEntry[]; delete:BackupEntry[]; note:string }
+
 export interface IndexSuggestion { table:string; columns:string[]; indexName:string; reason:string; benefit:string; sql:string; existing:boolean; scanRows:number; planWarning:boolean }
 export interface IndexUsage { name:string; unique:boolean; columns:string[]; scans:number; hasScans:boolean; unused:boolean; duplicate:boolean; note:string }
 export interface IndexAnalysis { table:string; indexes:IndexUsage[]; suggestions:IndexSuggestion[]; notes:string[] }
@@ -697,6 +708,23 @@ export interface Api {
   OpenDataFile(path:string):Promise<DataFileResult>;
   GetPerfStats(sessionId:string):Promise<PerfStats>;
   GetPerfAnalysis(sessionId:string):Promise<PerfAnalysis>;
+  // Studio Phase 11 Backup & Restore
+  PickBackupFolder():Promise<string>;
+  CreateBackup(sessionId:string,req:BackupCreateRequest):Promise<BackupEntry>;
+  ListBackups():Promise<BackupEntry[]>;
+  VerifyBackup(id:number,passphrase:string,restoreTest:boolean):Promise<BackupVerifyResult>;
+  CompareBackups(idA:number,idB:number):Promise<BackupComparison>;
+  DeleteBackup(id:number,confirmText:string):Promise<void>;
+  PreviewBackupRestore(sessionId:string,id:number):Promise<RestorePreview>;
+  RestoreBackupIntoSession(sessionId:string,id:number,passphrase:string,confirmText:string,extraConfirm:boolean):Promise<RestoreResult>;
+  RestoreBackupToNewDB(id:number,passphrase:string,destPath:string,confirmText:string):Promise<RestoreResult>;
+  ListBackupJobs():Promise<BackupJob[]>;
+  SaveBackupJob(job:BackupJob):Promise<BackupJob>;
+  DeleteBackupJob(id:number):Promise<void>;
+  RunBackupJobNow(id:number):Promise<BackupEntry>;
+  PreviewRetention(jobId:number):Promise<RetentionPreview>;
+  ApplyRetentionNow(jobId:number,confirmText:string):Promise<number>;
+
   ListUsersGrants(sessionId:string):Promise<UsersGrantsResult>;
   // v0.8.0
   InspectSSHKey(path:string):Promise<SSHKeyInfo>;
@@ -1958,6 +1986,38 @@ function mockPlan(req: GeneratePlanRequest): MigrationPlan {
     ignored: req.ignored,
   };
 }
+
+
+// Studio Phase 11 mock catalogue (sample data, browser preview only).
+let mockBackupSeq = 4;
+let mockBackups: BackupEntry[] = [
+  { id:3, jobId:1, profileId:1, profileName:'atuthin-local', driver:'sqlite', scope:'full',
+    filePath:'~/Backups/atuthin-20261217-020000.db.gz', kind:'sqlite-file', bytes:1843200,
+    sha256:'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90',
+    compressed:true, encrypted:false, status:'verified',
+    verifyDetail:'Checksum, integrity and restore test passed. Restore test: pass.',
+    tables:[{name:'courses',rows:385},{name:'lessons',rows:39736},{name:'users',rows:1284}],
+    totalRows:41405, fileExists:true, createdAt:'2026-12-17T02:00:00Z', verifiedAt:'2026-12-17T02:00:04Z' },
+  { id:2, jobId:0, profileId:1, profileName:'atuthin-local', driver:'sqlite', scope:'table', table:'users',
+    filePath:'~/Backups/atuthin-20261216-213000-users.sql.gz.enc', kind:'sql', bytes:92160,
+    sha256:'b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1',
+    compressed:true, encrypted:true, status:'unverified', verifyDetail:'',
+    tables:[{name:'users',rows:1279}], totalRows:1279, fileExists:true,
+    createdAt:'2026-12-16T21:30:00Z' },
+  { id:1, jobId:1, profileId:1, profileName:'atuthin-local', driver:'sqlite', scope:'full',
+    filePath:'~/Backups/atuthin-20261216-020000.db.gz', kind:'sqlite-file', bytes:1794048,
+    sha256:'c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2',
+    compressed:true, encrypted:false, status:'failed',
+    verifyDetail:'Verification failed — see checks.',
+    tables:[{name:'courses',rows:385},{name:'lessons',rows:39610},{name:'users',rows:1279}],
+    totalRows:41274, fileExists:true, createdAt:'2026-12-16T02:00:00Z', verifiedAt:'2026-12-16T02:01:00Z' },
+];
+let mockBackupJobs: BackupJob[] = [
+  { id:1, name:'nightly-atuthin', profileId:1, scope:'full', table:'', folder:'~/Backups',
+    frequency:'daily', timeOfDay:'02:00', weekday:1, compress:true, keepN:7, keepDays:30,
+    enabled:true, lastRunAt:'2026-12-17T02:00:00Z', lastStatus:'ok: atuthin-20261217-020000.db.gz',
+    nextRunAt:'2026-12-18T02:00:00Z', createdAt:'2026-12-10T09:00:00Z' },
+];
 
 const mockApi: Api = {
   async ListProfiles() {
@@ -3586,6 +3646,124 @@ const mockApi: Api = {
            'available: table/index sizes and index usage from server catalogs',
            'available: slow queries from server statement stats when readable, else local history',
            'available: connections, cache hit ratio, deadlocks, running queries'] };
+  },
+  async PickBackupFolder(){ return '~/Backups'; },
+  async CreateBackup(_sessionId, req){
+    if (req.encrypt && (req.passphrase ?? '').length < 8)
+      throw new Error('validation: Encryption passphrase must be at least 8 characters');
+    const tables = req.scope === 'table'
+      ? [{ name: req.table, rows: 1284 }]
+      : [{name:'courses',rows:385},{name:'lessons',rows:39736},{name:'users',rows:1284}];
+    const ext = (req.scope === 'full' ? '.db' : '.sql') + (req.compress ? '.gz' : '') + (req.encrypt ? '.enc' : '');
+    const entry: BackupEntry = {
+      id: mockBackupSeq++, jobId: 0, profileId: 1, profileName: 'atuthin-local',
+      driver: 'sqlite', scope: req.scope, table: req.table || undefined,
+      filePath: `${req.destDir || '~/Backups'}/atuthin-backup-${Date.now()}${ext}`,
+      kind: req.scope === 'full' ? 'sqlite-file' : 'sql', bytes: 1048576,
+      sha256: 'd4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3',
+      compressed: req.compress, encrypted: req.encrypt, status: 'unverified',
+      verifyDetail: '', tables, totalRows: tables.reduce((n,t)=>n+t.rows,0),
+      fileExists: true, createdAt: new Date().toISOString(),
+    };
+    mockBackups = [entry, ...mockBackups];
+    return entry;
+  },
+  async ListBackups(){ return [...mockBackups]; },
+  async VerifyBackup(id, passphrase, restoreTest){
+    const entry = mockBackups.find((b)=>b.id===id);
+    if (!entry) throw new Error('not_found: Backup not found in the catalogue');
+    if (entry.encrypted && !passphrase)
+      throw new Error('passphrase_required: This backup is encrypted — enter its passphrase to continue');
+    const passed = entry.id !== 1;
+    entry.status = passed ? 'verified' : 'failed';
+    entry.verifiedAt = new Date().toISOString();
+    entry.verifyDetail = passed
+      ? 'Checksum, integrity and restore test passed. (mock sample data)'
+      : 'Verification failed — see checks. (mock sample data)';
+    return { backupId:id, filePath:entry.filePath, passed, checksumOk:passed,
+      integrityOk:passed, restoreTest: restoreTest ? (passed ? 'pass' : 'fail') : 'not-run',
+      checks: passed
+        ? ['OK SHA-256 checksum matches manifest','OK SQLite integrity_check ok',
+           ...(restoreTest ? ['OK restore test: tables and row counts match manifest'] : [])]
+        : ['FAIL checksum mismatch — file changed since backup'],
+      tables: entry.tables, detail: entry.verifyDetail, verifiedAt: entry.verifiedAt };
+  },
+  async CompareBackups(idA, idB){
+    const a = mockBackups.find((b)=>b.id===idA); const b = mockBackups.find((x)=>x.id===idB);
+    if (!a || !b) throw new Error('not_found: Backup not found in the catalogue');
+    const names = [...new Set([...a.tables.map(t=>t.name), ...b.tables.map(t=>t.name)])].sort();
+    const rows = names.map((name)=>{
+      const ta = a.tables.find(t=>t.name===name); const tb = b.tables.find(t=>t.name===name);
+      const change = !ta ? 'added' : !tb ? 'removed' : ta.rows!==tb.rows ? 'rows-changed' : 'same';
+      return { table:name, change, rowsA:ta?.rows??0, rowsB:tb?.rows??0, delta:(tb?.rows??0)-(ta?.rows??0) };
+    });
+    return { aName:a.filePath.split('/').pop()??'', bName:b.filePath.split('/').pop()??'', rows,
+      added:rows.filter(r=>r.change==='added').length, removed:rows.filter(r=>r.change==='removed').length,
+      changed:rows.filter(r=>r.change==='rows-changed').length, same:rows.filter(r=>r.change==='same').length,
+      note:'Manifest diff: table set and row counts only — row contents are not compared.' };
+  },
+  async DeleteBackup(id, confirmText){
+    if (confirmText.trim() !== 'DELETE')
+      throw new Error('confirm_required: Type DELETE to confirm deleting this backup file');
+    mockBackups = mockBackups.filter((b)=>b.id!==id);
+  },
+  async PreviewBackupRestore(_sessionId, id){
+    const entry = mockBackups.find((b)=>b.id===id);
+    if (!entry) throw new Error('not_found: Backup not found in the catalogue');
+    return { filePath:entry.filePath, bytes:entry.bytes, statementCount:entry.tables.length,
+      tables:entry.tables.map(t=>t.name), destructiveCount:entry.tables.length,
+      destructivePreview:entry.tables.map(t=>`Replace table ${t.name} (${t.rows} rows in backup)`),
+      kinds:[`${entry.kind}: ${entry.scope}`],
+      warnings:[...(entry.encrypted?['Encrypted backup — the passphrase is required to restore and is never stored.']:[]),
+        ...(entry.status!=='verified'?[`This backup is ${entry.status} — run Verify before relying on it.`]:[])],
+      targetProfile:'atuthin-local', targetReadOnly:false, targetProduction:false,
+      requiresExtraConfirm:false };
+  },
+  async RestoreBackupIntoSession(_sessionId, id, _passphrase, confirmText, _extraConfirm){
+    const entry = mockBackups.find((b)=>b.id===id);
+    if (!entry) throw new Error('not_found: Backup not found in the catalogue');
+    if (confirmText.trim() !== 'atuthin-local')
+      return { filePath:entry.filePath, executed:0, total:entry.tables.length, durationMs:0,
+        error:'confirm_required: Type the target profile name (atuthin-local) to confirm the restore' };
+    return { filePath:entry.filePath, executed:entry.tables.length, total:entry.tables.length, durationMs:120 };
+  },
+  async RestoreBackupToNewDB(id, _passphrase, destPath, confirmText){
+    const entry = mockBackups.find((b)=>b.id===id);
+    if (!entry) throw new Error('not_found: Backup not found in the catalogue');
+    const base = destPath.split('/').pop() ?? '';
+    if (confirmText.trim() !== base)
+      throw new Error(`confirm_required: Type the new database file name (${base}) to confirm`);
+    return { filePath:destPath, executed:entry.tables.length, total:entry.tables.length, durationMs:90 };
+  },
+  async ListBackupJobs(){ return [...mockBackupJobs]; },
+  async SaveBackupJob(job){
+    const saved = { ...job, id: job.id || Math.max(0,...mockBackupJobs.map(j=>j.id))+1,
+      nextRunAt:'2026-12-18T02:00:00Z', createdAt: job.createdAt || new Date().toISOString() };
+    mockBackupJobs = [...mockBackupJobs.filter(j=>j.id!==saved.id), saved];
+    return saved;
+  },
+  async DeleteBackupJob(id){ mockBackupJobs = mockBackupJobs.filter(j=>j.id!==id); },
+  async RunBackupJobNow(id){
+    const job = mockBackupJobs.find(j=>j.id===id);
+    if (!job) throw new Error('not_found: Backup job not found');
+    const entry = await mockApi.CreateBackup('', { scope:job.scope, table:job.table,
+      destDir:job.folder, compress:job.compress, encrypt:false });
+    entry.jobId = id;
+    job.lastRunAt = new Date().toISOString();
+    job.lastStatus = 'ok: ' + entry.filePath.split('/').pop();
+    return entry;
+  },
+  async PreviewRetention(jobId){
+    const job = mockBackupJobs.find(j=>j.id===jobId);
+    if (!job) throw new Error('not_found: Backup job not found');
+    const mine = mockBackups.filter(b=>b.jobId===jobId);
+    return { jobId, keepN:job.keepN, keepDays:job.keepDays, keep:mine, delete:[],
+      note:'Kept when among the newest KeepN OR younger than KeepDays (0 disables a rule). Only backups created by this job are considered.' };
+  },
+  async ApplyRetentionNow(_jobId, confirmText){
+    if (confirmText.trim() !== 'DELETE')
+      throw new Error('confirm_required: Type DELETE to confirm applying retention (files are removed)');
+    return 0;
   },
   async ListUsersGrants(_sessionId) {
     const driver = mockSessionProfile?.driver ?? 'sqlite';

@@ -14,6 +14,28 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Database Engineering Studio — Phase 11 (Backup & Restore).**
+  Backup catalogue/history (app.db v14) with manifest sidecars
+  (tables, row counts, SHA-256 of file and plain dump): full backup
+  (SQLite consistent file copy; MySQL/PostgreSQL/Oracle SQL dumps
+  with stated fidelity limits) and single-table SQL dumps, gzip
+  compression, AES-256-GCM passphrase encryption (Argon2id key
+  derivation, chunked streaming; the passphrase is never stored
+  anywhere, so scheduled jobs compress but cannot encrypt — stated
+  in the UI), checksum + integrity verification, restore test into
+  a scratch SQLite database comparing tables/row counts to the
+  manifest (server-driver dumps: checksum + parse only, restore
+  test honestly reported not-run), manifest comparison, restore
+  preview, typed-confirm restore into the session (read-only
+  refused), restore to a new SQLite database file, scheduled
+  backup jobs (app-open scheduler, no daemon claim) with retention
+  policies (keep newest N or younger than D days, preview before
+  typed-confirm apply), and audit entries for
+  backup/verify/restore/delete/retention. A backup starts
+  UNVERIFIED and is only labelled verified after verification
+  passes. Screenshots at 1280/390 light/dark and axe 0 on the
+  Backup studio (browser mock).
+
 - **Database Engineering Studio — Phases 7+8 (Data Studio +
   Performance Analyzer).** Data Studio: multi-column sorting
   (Shift+click, asc/desc/remove, key numbers), column
