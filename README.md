@@ -24,7 +24,7 @@ interface), plus a pure-Go `dbqb` command-line companion. Made for
 daily quick use: open a database, browse tables, run a query, get
 out. Not a DBeaver clone.
 
-> **Status: v0.10.0 released.**
+> **Status: v0.11.0 released.**
 > Group C adds the **declarative plugin system** (exporter templates,
 > faker locales, theme colours — JSON manifests only, no code runs).
 > Group B adds the product website + WASM web demo in
@@ -613,7 +613,7 @@ Pages enable** (owner step in
 source in [website/](website/), deployed by
 `.github/workflows/pages.yml`).
 
-- **Releases** (tagged versions, latest **v0.10.0**):
+- **Releases** (tagged versions, latest **v0.11.0**):
   https://github.com/hidecard/db-quick-browser/releases
 - **Latest build artifacts** (any push):
   open the
@@ -681,8 +681,8 @@ wails build -platform linux/amd64 -tags webkit2_41 -trimpath # Linux binary
 wails build -platform darwin/universal -trimpath             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/db-quick-browser 0.10.0 dist-artifacts
-./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.10.0 dist-artifacts
+./scripts/package-deb.sh build/bin/db-quick-browser 0.11.0 dist-artifacts
+./scripts/package-dmg.sh build/bin/db-quick-browser.app 0.11.0 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
@@ -747,7 +747,7 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/storage   app.db: profiles, history, audit, settings,
    │                      schedules, bookmarks (schema v6)
    ├── internal/jsonutil  Shared JSON helpers
-   ├── internal/version   Single version constant (0.10.0)
+   ├── internal/version   Single version constant (0.11.0)
    └── internal/model     DTOs + AppError (the binding contract)
 ```
 
@@ -828,7 +828,7 @@ Verified in the build environment (Go 1.27.5, Node 24):
   drive-through (skip link, sidebar Enter, tab arrows, grid arrows,
   More menu, palette, dialog trap/focus-return) passes; no
   horizontal overflow at 390px or 1280px.
-- `dbqb` smoke: `dbqb version` → `dbqb 0.10.0`; `dbqb help` verified
+- `dbqb` smoke: `dbqb version` → `dbqb 0.11.0`; `dbqb help` verified
   against this README's CLI section.
 
 **Not verified yet:** launching the actual Wails desktop window (no
