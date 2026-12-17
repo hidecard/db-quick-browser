@@ -2,7 +2,7 @@
 #
 # Status: draft only — NOT submitted to Flathub and not yet verified
 # with flatpak-builder. Filled values: 1.0.0 and
-# 97df8af91c4fd5096f195d64e5b405f1102c9e832a0c6f8f41e2be96e73c573e / dc8a967ec53c8906eb0ef8e6faa0b891842786d5f979d225880d18c203407edd are filled by
+# 97df8af91c4fd5096f195d64e5b405f1102c9e832a0c6f8f41e2be96e73c573e / 610c498914cfbd8e0cf65dc6e6a70c9db0ef78ccb23b7d271c84074ee7095051 are filled by
 # scripts/update-packaging.sh from the GitHub release assets.
 #
 # This draft repacks the prebuilt Linux release tarball. Flathub
@@ -32,7 +32,8 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 database-engineering-studio /app/bin/database-engineering-studio
-      - install -Dm755 dbqb_1.0.0_linux_amd64 /app/bin/dbqb
+      - install -Dm755 dbes_1.0.0_linux_amd64 /app/bin/dbes
+      - ln -s dbes /app/bin/dbqb
       - install -Dm644 db-quick-browser.desktop /app/share/applications/io.github.hidecard.DBQuickBrowser.desktop
       - install -Dm644 db-quick-browser.png /app/share/icons/hicolor/512x512/apps/io.github.hidecard.DBQuickBrowser.png
     sources:
@@ -40,9 +41,9 @@ modules:
         url: https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/database-engineering-studio_1.0.0_linux_amd64.tar.gz
         sha256: 97df8af91c4fd5096f195d64e5b405f1102c9e832a0c6f8f41e2be96e73c573e
       - type: file
-        url: https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/dbqb_1.0.0_linux_amd64
-        sha256: dc8a967ec53c8906eb0ef8e6faa0b891842786d5f979d225880d18c203407edd
-        dest-filename: dbqb_1.0.0_linux_amd64
+        url: https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/dbes_1.0.0_linux_amd64
+        sha256: 610c498914cfbd8e0cf65dc6e6a70c9db0ef78ccb23b7d271c84074ee7095051
+        dest-filename: dbes_1.0.0_linux_amd64
       # TODO(owner): desktop file + icon + AppStream metainfo must be
       # added (from build/linux/ and build/appicon.png in the repo,
       # renamed to the app-id) before this can build or be submitted.
