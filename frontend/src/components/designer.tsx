@@ -22,6 +22,7 @@ import {
   type SavedDiagram, type SchemaSnapshotMeta, type SessionInfo,
 } from '../lib/api';
 import { Icon } from './Icon';
+import { MoreMenu } from './MoreMenu';
 import { ModalShell } from './modals';
 
 const NODE_W = 248;
@@ -704,24 +705,28 @@ function DesignerInner({ session, onOpenTable, onError, onNotice, onSchemaChange
       <div className="toolbar designer-tools" role="toolbar" aria-label="Designer tools">
         <button className="btn small" onClick={addTable} disabled={!diagram}><Icon name="plus" size={14} /> New table</button>
         <button className="btn small" onClick={() => setShowRelationship(true)} disabled={!diagram}><Icon name="link" size={14} /> Relationship</button>
-        <button className="btn small" onClick={undo} disabled={past.length === 0} aria-label="Undo (Ctrl+Z)"><Icon name="undo" size={14} /> Undo</button>
-        <button className="btn small" onClick={redo} disabled={future.length === 0} aria-label="Redo (Ctrl+Y)"><Icon name="redo" size={14} /> Redo</button>
-        <button className="btn small" disabled={!diagram} onClick={() => { if (diagram) { commit(autoLayout(diagram)); window.setTimeout(() => void flow.fitView({ padding: 0.15, duration: 300 }), 50); } }}>
-          <Icon name="layers" size={14} /> Auto-layout
-        </button>
-        <button className="btn small" onClick={() => void flow.fitView({ padding: 0.15, duration: 300 })}>Fit</button>
-        <label className="designer-check">
-          <input type="checkbox" checked={snap} onChange={(e) => setSnap(e.target.checked)} /> Grid snap
-        </label>
         <span className="sp" />
-        <button className="btn small" disabled={!diagram} onClick={exportSVG}><Icon name="download" size={14} /> SVG</button>
-        <button className="btn small" disabled={!diagram} onClick={exportPNG}><Icon name="download" size={14} /> PNG</button>
-        <button className="btn small" disabled={!diagram} title="Print-ready HTML — choose Save as PDF in the print dialog" onClick={exportPrintPDF}>
-          <Icon name="download" size={14} /> PDF (via print)
-        </button>
-        <button className="btn small" disabled={loading} onClick={() => loadFromDB()}>
-          <Icon name="refresh" size={14} /> {loading ? 'Loading…' : 'Reload from DB'}
-        </button>
+        <MoreMenu small groups={[
+          { label: 'Edit', items: [
+            { label: 'Undo', icon: 'undo', hint: 'Ctrl+Z', disabled: past.length === 0, action: undo },
+            { label: 'Redo', icon: 'redo', hint: 'Ctrl+Y', disabled: future.length === 0, action: redo },
+            { label: 'Auto-layout', icon: 'layers', disabled: !diagram,
+              action: () => { if (diagram) { commit(autoLayout(diagram)); window.setTimeout(() => void flow.fitView({ padding: 0.15, duration: 300 }), 50); } } },
+            { label: 'Fit to screen', icon: 'window', action: () => void flow.fitView({ padding: 0.15, duration: 300 }) },
+            { label: 'Grid snap', icon: 'grid', checked: snap, action: () => setSnap((v) => !v) },
+          ] },
+          { label: 'Export diagram', items: [
+            { label: 'Export SVG', icon: 'download', disabled: !diagram, action: exportSVG },
+            { label: 'Export PNG', icon: 'download', disabled: !diagram, action: exportPNG },
+            { label: 'Export PDF (via print)', icon: 'download', disabled: !diagram, action: exportPrintPDF },
+          ] },
+          { label: 'Diagram file', items: [
+            { label: 'Save diagram', icon: 'save', disabled: !diagram, action: () => void saveDiagram() },
+            { label: 'Generate SQL', icon: 'code', disabled: !diagram, action: () => void generateSQL() },
+            { label: 'Schema history', icon: 'history', action: () => setShowSnapshots(true) },
+            { label: loading ? 'Loading…' : 'Reload from DB', icon: 'refresh', disabled: loading, action: () => loadFromDB() },
+          ] },
+        ]} />
       </div>
 
       <div className={`designer-draftbar${changeCount > 0 ? ' dirty' : ''}`} role="status">
@@ -734,10 +739,12 @@ function DesignerInner({ session, onOpenTable, onError, onNotice, onSchemaChange
                   : 'No draft changes'}
         </span>
         <span className="sp" />
-        <button className="btn small" disabled={!diagram} onClick={() => setShowChanges((s) => !s)}>
-          {showChanges ? 'Hide changes' : 'Show changes'}
-        </button>
-        <button className="btn small" disabled={changeCount === 0 && !layoutDirty} onClick={discardDraft}>Discard draft</button>
+        <MoreMenu small groups={[{ items: [
+          { label: showChanges ? 'Hide changes' : 'Show changes', icon: 'eye', disabled: !diagram,
+            action: () => setShowChanges((s) => !s) },
+          { label: 'Discard draft', icon: 'trash', danger: true,
+            disabled: changeCount === 0 && !layoutDirty, action: discardDraft },
+        ] }]} />
         <button className="btn small" disabled={!diagram} onClick={() => { setConfirmText(''); setShowPreview(true); }}>
           <Icon name="eye" size={14} /> Preview SQL
         </button>
@@ -753,9 +760,6 @@ function DesignerInner({ session, onOpenTable, onError, onNotice, onSchemaChange
         <input id="designer-name" className="designer-name-input" value={diagram?.name ?? ''}
           aria-label="Diagram name"
           onChange={(e) => setDiagram((d) => (d ? { ...d, name: e.target.value } : d))} />
-        <button className="btn small" disabled={!diagram} onClick={() => void saveDiagram()}>
-          <Icon name="save" size={14} /> Save diagram
-        </button>
         <select className="pagesize" aria-label="Saved diagrams for this connection" value={savedPick}
           onChange={(e) => setSavedPick(e.target.value)}>
           <option value="">Saved diagrams…</option>
@@ -764,19 +768,15 @@ function DesignerInner({ session, onOpenTable, onError, onNotice, onSchemaChange
           ))}
         </select>
         <button className="btn small" disabled={!savedPick} onClick={() => void loadSaved()}>Load</button>
-        <button className="btn small danger" disabled={!savedPick} onClick={() => void deleteSaved()}>Delete</button>
-        <span className="sp" />
-        <label className="meta" htmlFor="designer-sql-dialect">Diagram SQL</label>
+        <label className="meta" htmlFor="designer-sql-dialect">SQL dialect</label>
         <select id="designer-sql-dialect" className="pagesize" value={sqlDialect}
           onChange={(e) => setSqlDialect(e.target.value)}>
           {DIALECTS.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
-        <button className="btn small" disabled={!diagram} onClick={() => void generateSQL()}>
-          <Icon name="code" size={14} /> Generate SQL
-        </button>
-        <button className="btn small" onClick={() => setShowSnapshots(true)}>
-          <Icon name="history" size={14} /> Schema history
-        </button>
+        <MoreMenu small groups={[{ items: [
+          { label: 'Delete saved diagram', icon: 'trash', danger: true, disabled: !savedPick,
+            action: () => void deleteSaved() },
+        ] }]} />
       </div>
 
       {sqlText && (

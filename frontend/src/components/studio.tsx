@@ -4,6 +4,7 @@
 // the existing views — no engine feature is reimplemented here.
 import { useEffect, useRef, useState } from 'react';
 import { Icon, DriverIcon, type IconName } from './Icon';
+import { MoreMenu } from './MoreMenu';
 import {
   api,
   type AuditEntry, type HistoryEntry, type ObjectProperties, type Page,
@@ -34,33 +35,37 @@ export const TAB_ICONS: Record<StudioTab, IconName> = {
   power: 'tools', tools: 'tools',
 };
 
-/** The 13 primary studio destinations (spec §2.2). `primary` items stay in
- *  the 390px bottom bar; the rest live behind its More sheet. */
-export const STUDIO_NAV: { id: StudioTab; label: string; icon: IconName; primary?: boolean }[] = [
-  { id: 'home', label: 'Overview', icon: 'home', primary: true },
-  { id: 'connections', label: 'Connections', icon: 'database', primary: true },
-  { id: 'projects', label: 'Projects', icon: 'folder' },
-  { id: 'sql', label: 'SQL Studio', icon: 'code', primary: true },
-  { id: 'erd', label: 'Schema Designer', icon: 'hexagon' },
-  { id: 'builder', label: 'Query Builder', icon: 'sliders' },
-  { id: 'migration', label: 'Migration Studio', icon: 'branch' },
-  { id: 'grid', label: 'Data Studio', icon: 'grid', primary: true },
-  { id: 'explore', label: 'Performance', icon: 'gauge' },
-  { id: 'dataeng', label: 'Data Engineering', icon: 'shuffle' },
-  { id: 'testing', label: 'Testing', icon: 'flask' },
-  { id: 'backup', label: 'Backup & Restore', icon: 'archive' },
-  { id: 'activity', label: 'Activity History', icon: 'activity' },
+/** Simple sidebar (Smith, 2026-12-17): 3 groups, 10 items. Everything
+ *  else (Connections, Projects, Query Builder, Data Engineering, Testing,
+ *  Activity) stays reachable from Tools, the dashboard and Ctrl K.
+ *  `primary` items stay in the 390px bottom bar; the rest behind More. */
+export const STUDIO_NAV_GROUPS: { label: string; items: { id: StudioTab; label: string; icon: IconName; primary?: boolean }[] }[] = [
+  { label: 'Work', items: [
+    { id: 'home', label: 'Home', icon: 'home', primary: true },
+    { id: 'grid', label: 'Data', icon: 'grid', primary: true },
+    { id: 'sql', label: 'SQL', icon: 'code', primary: true },
+    { id: 'erd', label: 'Designer', icon: 'hexagon' },
+  ] },
+  { label: 'Engineering', items: [
+    { id: 'compare', label: 'Compare', icon: 'compare' },
+    { id: 'migration', label: 'Migrations', icon: 'branch' },
+    { id: 'explore', label: 'Performance', icon: 'gauge' },
+    { id: 'backup', label: 'Backup', icon: 'archive' },
+  ] },
+  { label: 'More', items: [
+    { id: 'tools', label: 'Tools', icon: 'tools', primary: true },
+  ] },
 ];
+
+export const STUDIO_NAV = STUDIO_NAV_GROUPS.flatMap((g) => g.items);
 
 /** Which sidebar item lights up for each workspace tab. Performance routes
  *  to Explore (perf section by default from the sidebar); other Explore
  *  sections keep Performance lit only while perf is the section. */
 export function navActiveFor(tab: StudioTab, exploreSection: string): StudioTab | '' {
-  if (tab === 'conn') return 'connections';
-  if (tab === 'compare') return 'migration';
-  if (tab === 'power') return 'dataeng';
-  if (tab === 'tools') return '';
-  if (tab === 'explore') return exploreSection === 'perf' ? 'explore' : '';
+  if (tab === 'conn' || tab === 'connections') return 'home';
+  if (['projects', 'builder', 'dataeng', 'testing', 'activity', 'power', 'tools'].includes(tab)) return 'tools';
+  if (tab === 'explore') return exploreSection === 'perf' ? 'explore' : 'tools';
   return tab;
 }
 
@@ -87,22 +92,29 @@ export function StudioSidebar({ tab, exploreSection, collapsed, onNavigate, onSe
           : (idx + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
         items[next].focus();
       }}>
-      {STUDIO_NAV.map(({ id, label, icon, primary }) => (
-        <button key={id} type="button"
-          className={`rail-item${active === id ? ' on' : ''}${primary ? ' nav-primary' : ' nav-secondary'}`}
-          aria-current={active === id ? 'page' : undefined} title={label} aria-label={label}
-          onClick={() => go(id)}>
-          <Icon name={icon} size={18} /><span className="rail-label">{label}</span>
-        </button>
+      {STUDIO_NAV_GROUPS.map((g) => (
+        <div key={g.label} className="rail-group">
+          <span className="rail-group-label">{g.label}</span>
+          {g.items.map(({ id, label, icon, primary }) => (
+            <button key={id} type="button"
+              className={`rail-item${active === id ? ' on' : ''}${primary ? ' nav-primary' : ' nav-secondary'}`}
+              aria-current={active === id ? 'page' : undefined} title={label} aria-label={label}
+              onClick={() => go(id)}>
+              <Icon name={icon} size={18} /><span className="rail-label">{label}</span>
+            </button>
+          ))}
+          {g.label === 'More' && (
+            <button type="button" className="rail-item nav-settings nav-secondary" title="Settings" aria-label="Settings" onClick={onSettings}>
+              <Icon name="gear" size={18} /><span className="rail-label">Settings</span>
+            </button>
+          )}
+        </div>
       ))}
       <button type="button" className="rail-item nav-more" title="More studios" aria-label="More studios"
         aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)}>
         <Icon name="menu" size={18} /><span className="rail-label">More</span>
       </button>
       <span className="sp" />
-      <button type="button" className="rail-item nav-settings" title="Settings" aria-label="Settings" onClick={onSettings}>
-        <Icon name="gear" size={18} /><span className="rail-label">Settings</span>
-      </button>
       {moreOpen && (
         <div className="nav-sheet" role="menu" aria-label="All studios">
           {STUDIO_NAV.filter((n) => !n.primary).map(({ id, label, icon }) => (
@@ -527,15 +539,6 @@ export function Dashboard(p: DashboardProps) {
     })),
   ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
 
-  const quick: [IconName, string, () => void, boolean, string][] = [
-    ['plus', 'New connection', p.onNewConnection, false, ''],
-    ['code', 'New SQL query', p.onNewSql, false, ''],
-    ['folder', 'Open project', p.onOpenProject, false, 'Git-friendly project folder: schema, migrations, queries, diagrams'],
-    ['hexagon', 'Open Schema Designer', p.onCreateErd, !p.session, 'Connect first'],
-    ['upload', 'Import data', p.onImport, !p.session, 'Connect first'],
-    ['compare', 'Compare schema', p.onCompare, false, ''],
-  ];
-
   return (
     <section className="dashboard" aria-label="Overview dashboard">
       <div className="home-head">
@@ -550,12 +553,20 @@ export function Dashboard(p: DashboardProps) {
       </div>
 
       <div className="quick-actions" aria-label="Quick actions">
-        {quick.map(([icon, label, fn, disabled, reason]) => (
-          <button key={label} type="button" className="btn" disabled={disabled}
-            title={disabled ? reason : (reason || undefined)} onClick={fn}>
-            <Icon name={icon} size={15} /> {label}
-          </button>
-        ))}
+        <button type="button" className="btn" onClick={p.onNewSql}>
+          <Icon name="code" size={15} /> New SQL query
+        </button>
+        <MoreMenu groups={[
+          { label: 'Start', items: [
+            { label: 'Open project', icon: 'folder', hint: 'Git-friendly folder', action: p.onOpenProject },
+            { label: 'Open data file', icon: 'package', action: p.onOpenDataFile },
+          ] },
+          { label: 'With a connection', items: [
+            { label: 'Open Schema Designer', icon: 'hexagon', disabled: !p.session, reason: 'Connect first', action: p.onCreateErd },
+            { label: 'Import data', icon: 'upload', disabled: !p.session, reason: 'Connect first', action: p.onImport },
+            { label: 'Compare schema', icon: 'compare', action: p.onCompare },
+          ] },
+        ]} />
       </div>
 
       {recentProjects.length > 0 && (
@@ -684,14 +695,12 @@ export function Dashboard(p: DashboardProps) {
                     <button type="button" className="btn primary" disabled={p.busy} onClick={() => p.onConnect(prof)}>
                       <Icon name="zap" size={14} /> Open
                     </button>
-                    {prof.driver !== 'redis' && prof.driver !== 'mongodb' && (
-                      <button type="button" className="btn" disabled={p.busy} onClick={() => p.onConnect(prof, 'sql')}>
-                        <Icon name="code" size={14} /> SQL
-                      </button>
-                    )}
-                    <button type="button" className="btn" onClick={() => p.onEdit(prof)}>
-                      <Icon name="edit" size={14} /> Edit
-                    </button>
+                    <MoreMenu small groups={[{ items: [
+                      ...(prof.driver !== 'redis' && prof.driver !== 'mongodb'
+                        ? [{ label: 'Open in SQL Studio', icon: 'code' as IconName, disabled: p.busy, action: () => p.onConnect(prof, 'sql') }]
+                        : []),
+                      { label: 'Edit connection', icon: 'edit', action: () => p.onEdit(prof) },
+                    ] }]} />
                   </div>
                 </article>
               ))}

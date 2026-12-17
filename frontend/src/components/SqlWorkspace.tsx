@@ -9,6 +9,7 @@
 // switch is never silent.
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from './Icon';
+import { MoreMenu } from './MoreMenu';
 import {
   api, errorMessage, isConnectionLost,
   type ClassifyResult, type ExplainResult, type IndexSuggestion, type HistoryEntry, type ParamValue,
@@ -846,37 +847,33 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           title="Explain plan for the selected / current statement (does not execute it)">
           <Icon name="search" size={15} /> Explain
         </button>
-        <button className="btn" aria-pressed={showDiff}
-          onClick={() => setShowDiff((v) => !v)}
-          title="Diff this query result against another SELECT (added = source only)">
-          <Icon name="compare" size={15} /> Diff results
-        </button>
-        <button className="btn" onClick={() => void openAI()}
-          title="Ask AI for SQL (schema names/types only — never row data)">
-          <Icon name="sparkles" size={15} /> Ask AI
-        </button>
-        <button className="btn" disabled={!active.sql.trim()}
-          title="Format SQL and show lint warnings (Explore, Format & lint)"
-          aria-label="Format SQL"
-          onClick={() => void api.FormatAndLint(active.sql).then((r) => {
-            updateTab(active.id, { sql: r.formatted });
-            props.onNotice(r.warnings.length
-              ? `Formatted · ${r.warnings.length} lint warning${r.warnings.length === 1 ? '' : 's'}: ${r.warnings.map((w) => w.rule).join(', ')}`
-              : 'Formatted · no lint warnings');
-          }).catch((e) => props.onError(errorMessage(e)))}>
-          <Icon name="sparkles" size={15} /> Format
-        </button>
-        <button className="btn" disabled={running} onClick={() => void run(editorRef.current?.getSelection() || '')}
-          title="Run selected text">
-          <Icon name="play" size={13} /> Selected
-        </button>
-        <button className="btn" disabled={running} onClick={() => void runStatementUnderCursor()}
-          title="Run statement under cursor (Ctrl+Enter)">
-          <Icon name="play" size={13} /> Statement
-        </button>
+        <MoreMenu groups={[
+          { label: 'Run', items: [
+            { label: 'Run selected text', icon: 'play', disabled: running, action: () => void run(editorRef.current?.getSelection() || '') },
+            { label: 'Run statement under cursor', icon: 'play', hint: 'Ctrl+Enter', disabled: running, action: () => void runStatementUnderCursor() },
+          ] },
+          { label: 'Help write SQL', items: [
+            { label: 'Format SQL', icon: 'sparkles', disabled: !active.sql.trim(),
+              action: () => void api.FormatAndLint(active.sql).then((r) => {
+                updateTab(active.id, { sql: r.formatted });
+                props.onNotice(r.warnings.length
+                  ? `Formatted \u00b7 ${r.warnings.length} lint warning${r.warnings.length === 1 ? '' : 's'}: ${r.warnings.map((w) => w.rule).join(', ')}`
+                  : 'Formatted \u00b7 no lint warnings');
+              }).catch((e) => props.onError(errorMessage(e))) },
+            { label: 'Ask AI for SQL', icon: 'sparkles', hint: 'schema only', action: () => void openAI() },
+            { label: showDiff ? 'Hide result diff' : 'Diff results', icon: 'compare', checked: showDiff,
+              action: () => setShowDiff((v) => !v) },
+          ] },
+          { label: 'Transaction', items: [
+            { label: 'Begin transaction', icon: 'layers',
+              disabled: txBusy || running || Boolean(activeProfile?.readOnly) || Boolean(txByTab[active.id]?.active),
+              reason: activeProfile?.readOnly ? 'Read-only connection' : txByTab[active.id]?.active ? 'Already open' : undefined,
+              action: () => void txAction('begin') },
+          ] },
+        ]} />
         <button className="btn primary run-btn" disabled={running} onClick={() => void run(active.sql)}
           title="Run all statements (Ctrl+Enter runs the statement under the cursor)">
-          <Icon name="play" size={14} /> Run all <span className="kbd-key">Ctrl ↵</span>
+          <Icon name="play" size={14} /> Run all <span className="kbd-key">Ctrl Enter</span>
         </button>
         {running && (
           <button className="btn danger" onClick={() => void api.CancelQuery(active.id).catch(() => {})}>
@@ -885,6 +882,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         )}
       </div>
 
+      {txByTab[active.id]?.active && (
       <div className="toolbar tx-bar" aria-label="Transaction controls">
         <span className="meta"><Icon name="layers" size={14} /> Transaction</span>
         {txByTab[active.id]?.active ? (
@@ -903,15 +901,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
               <Icon name="undo" size={14} /> Rollback
             </button>
           </>
-        ) : (
-          <button type="button" className="btn small" disabled={txBusy || running || Boolean(activeProfile?.readOnly)}
-            title={activeProfile?.readOnly
-              ? 'Read-only connection — write transactions cannot be started'
-              : 'Begin an explicit transaction pinned to this tab and its bound connection'}
-            onClick={() => void txAction('begin')}>
-            <Icon name="play" size={13} /> Begin transaction
-          </button>
-        )}
+        ) : null}
         <span className="hint tx-note">
           {activeProfile?.readOnly
             ? 'Read-only connection: write transactions are refused (backend + session lock).'
@@ -919,6 +909,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
               ?? 'Statements run inside the transaction until commit/rollback; closing the tab, disconnecting or reconnecting rolls back.')}
         </span>
       </div>
+      )}
 
       {showDiff && (
         <div style={{ marginBottom: 12 }}>
