@@ -75,7 +75,7 @@ func (a *App) ImportLicense(content string) (model.EditionStatus, error) {
 		return model.EditionStatus{}, model.NewError("license_too_large",
 			"Licence file is too large", "A licence file is a small JSON document.", true)
 	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil { // #nosec G703 -- fixed license.json path next to app.db
 		return model.EditionStatus{}, model.NewError("license_write_failed",
 			"Could not store the licence file", err.Error(), true)
 	}

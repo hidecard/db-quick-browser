@@ -61,7 +61,7 @@ func keygen(args []string) {
 		fatal("generate key: %v", err)
 	}
 	// O_EXCL: never silently overwrite an existing private key.
-	f, err := os.OpenFile(*out+".private", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	f, err := os.OpenFile(*out+".private", os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600) // #nosec G703 -- offline operator tool: path explicitly named by Smith
 	if err != nil {
 		fatal("create private key file: %v", err)
 	}
@@ -72,7 +72,7 @@ func keygen(args []string) {
 		fatal("close private key: %v", err)
 	}
 	pubB64 := base64.StdEncoding.EncodeToString(pub)
-	if err := os.WriteFile(*out+".public", []byte(pubB64+"\n"), 0o644); err != nil { // #nosec G306 -- public key
+	if err := os.WriteFile(*out+".public", []byte(pubB64+"\n"), 0o644); err != nil { // #nosec G306 G703 -- public key, operator-named offline path
 		fatal("write public key: %v", err)
 	}
 	fmt.Printf("Private key: %s.private (KEEP OFFLINE, never commit, back up encrypted)\n", *out)
@@ -133,7 +133,7 @@ func sign(args []string) {
 	if err != nil {
 		fatal("encode: %v", err)
 	}
-	if err := os.WriteFile(*out, append(b, '\n'), 0o644); err != nil { // #nosec G306 -- licence file is given to the customer
+	if err := os.WriteFile(*out, append(b, '\n'), 0o644); err != nil { // #nosec G306 G703 -- licence file for the customer, operator-named offline path
 		fatal("write licence: %v", err)
 	}
 	fmt.Printf("Wrote %s (license %s, %s, %d seats, expires %s)\n",
