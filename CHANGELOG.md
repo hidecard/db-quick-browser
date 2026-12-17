@@ -10,7 +10,7 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
-## [Unreleased]
+## [1.1.1] - 2026-12-17
 
 ### Changed
 
@@ -20,6 +20,13 @@ tags; nothing is listed that did not ship in that range.
   `AppOverlays`, …), hooks (`useKeyboardShortcuts`, `useConnectionForm`)
   and lib helpers (`profile`, `studioMenus`). `App.tsx` is now the
   1,252-line state/controller shell. UI and behaviour unchanged.
+
+### Added
+
+- Project website and in-browser SQLite demo are live on GitHub Pages
+  (https://hidecard.github.io/db-quick-browser/ and `demo/`).
+- Repository About description, website link and 20 topics updated for
+  Database Engineering Studio.
 
 ## [1.1.0] - 2026-12-17
 
