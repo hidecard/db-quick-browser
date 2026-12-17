@@ -34,7 +34,8 @@ cask "db-quick-browser" do
   caveats <<~EOS
     DB Quick-Browser builds are not yet code-signed or notarized.
     On first launch, right-click the app and choose Open.
-    The dbqb command-line companion is available separately:
+    The dbes command-line companion is available separately
+    (formula name unchanged, installs dbes + dbqb alias):
       brew install hidecard/tap/dbqb
   EOS
 end
