@@ -128,7 +128,7 @@
     faq7_a: "App UI က English ဖြစ်ပေမယ့် README နဲ့ user guide အပြည့်အစုံကို မြန်မာလို ရနိုင်ပြီး ဒီ website ရဲ့ အပေါ်မှာ EN/မြန်မာ switcher ပါပါတယ်။",
     faq8_q: "Source ကနေ ဘယ်လို build လုပ်ရမလဲ။",
     faq8_a: "Go ≥ 1.26၊ Node ≥ 20 နဲ့ Wails v2 CLI လိုပါတယ်။ README ရဲ့ “Build from source” အပိုင်းမှာ OS အလိုက် command တွေ ပါပြီး CI ကလည်း script အတူတူပဲ သုံးပါတယ်။",
-    footer_lic: "DB Quick-Browser · MIT License · Copyright 2026 Arkar Yan",
+    footer_lic: "Database Engineering Studio · MIT License · Copyright 2026 Arkar Yan",
     footer_releases: "Release များ",
     footer_changelog: "Changelog",
     footer_demo: "Web demo"

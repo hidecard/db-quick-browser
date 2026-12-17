@@ -2,7 +2,7 @@
 
 **Design. Query. Compare. Engineer.**
 
-*Formerly DB Quick-Browser — same app, same data directory, same safety model. The CLI is now `dbes` (`dbqb` remains as a deprecated alias for one release cycle); the repository keeps its name until v1.0.*
+*Formerly DB Quick-Browser — same app, same data directory, same safety model. The CLI is now `dbes` (`dbqb` remains as a deprecated alias for one release cycle); the repository still keeps its old name, so URLs are unchanged.*
 
 **English** | [မြန်မာ](README.my.md) ·
 📖 [User Guide (English)](docs/USER_GUIDE.md) ·
@@ -30,7 +30,10 @@ command-line companion (`dbqb` alias kept one cycle). Local-first and
 offline-capable; read-only profiles are locked at the database session
 level.
 
-> **Status: v1.0.0 released.**
+> **Status: v1.0.0 released.** Studio Phases 1–13 are done;
+> Phase 14 (Team Collaboration) is skipped for now (later phase,
+> separate spec) and Phase 15 (Licensing & Distribution) is
+> pending an editions decision — neither is built.
 > Group C adds the **declarative plugin system** (exporter templates,
 > faker locales, theme colours — JSON manifests only, no code runs).
 > Group B adds the product website + WASM web demo in
@@ -43,10 +46,11 @@ level.
 > versioning, the advanced query workspace, monitoring + health
 > score, a 12-version database compatibility matrix in CI,
 > security scanning (CodeQL, gosec, staticcheck, govulncheck,
-> secret scan) and release SBOM + `SHA256SUMS`. Phase 10 added
+> secret scan) and release SBOM + `SHA256SUMS`. Pre-Studio
+> Phase 10 added
 > passphrase-protected SSH keys, inline FK hover preview, the Visual
 > Query Builder, query-result diff and read-only `dbqb redis` /
-> `dbqb mongo` CLI commands. Phase 9 added the
+> `dbqb mongo` CLI commands. Pre-Studio Phase 9 added the
 > **Explore** tab (global search, data
 > quality, schema docs, SQL notebooks, formatter/linter, offline
 > geo map, pgvector similarity, saved-query Git sync, Redis/MongoDB
@@ -80,7 +84,7 @@ transaction (audit-logged, rollback on row-count mismatch).*
 anonymize copy: per-column rules, before/after preview,
 deterministic seed so the same source value maps to the same fake.*
 
-<img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
+<img src="build/appicon.png" alt="Database Engineering Studio icon" width="128">
 
 ## Quick start (5 minutes)
 
@@ -97,8 +101,9 @@ deterministic seed so the same source value maps to the same fake.*
 4. **Edit safely** — change a cell, review the generated SQL
    preview, then confirm. Nothing is written before the preview.
 5. **Query** — press `Ctrl+K` to jump anywhere, or open the SQL
-   runner and press `Ctrl+Enter`. The left rail groups everything by job — Start,
-   Browse, Query, Design and Tools.
+   runner and press `Ctrl+Enter`. The 13-studio sidebar groups
+   everything by job — Overview, Connections, Projects, SQL Studio,
+   Schema Designer, Migration, Data, Performance, Backup and more.
 
 Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md).
@@ -171,7 +176,7 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   `reads → <replica>` badge plus per-result pills show where a query
   ran; if the replica is down the read falls back to the primary
   with a notice (SQL errors are never retried). Replication lag is
-  the operator's — a replica can be behind. The `dbqb` CLI stays
+  the operator's — a replica can be behind. The `dbes` CLI stays
   primary-only.
 - **Passwords in the OS keyring** — Windows Credential Manager /
   macOS Keychain / Linux Secret Service, never in `app.db` or
@@ -597,33 +602,36 @@ backend messages with a next step:
   cancel; export CSV/JSON). Everything here is read-only; federated
   sides are fetched from each profile's primary.
 
-## Command-line companion (`dbqb`)
+## Command-line companion (`dbes`)
 
-`dbqb` is a pure-Go CLI that shares the desktop app's saved profiles
+`dbes` is a pure-Go CLI that shares the desktop app's saved profiles
 (`app.db` in the OS config directory; override with `--data-dir DIR`
 or `$DBQB_DATA_DIR`), passwords (same OS keyring / encrypted
 fallback, never printed), SSH tunnels and safety guards. CI builds
-it next to the desktop app (`dbqb_<version>_<os>` in the same
-artifacts and in release assets since v0.7.0); from source: `go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`.
+it next to the desktop app (`dbes_<version>_<os>` in the same
+artifacts and release assets, with the deprecated `dbqb_<version>_<os>`
+alias binary alongside for one release cycle); from source:
+`go build -trimpath -ldflags="-s -w" -o dbes ./cmd/dbes`
+(alias: `-o dbqb ./cmd/dbqb`).
 
 ```bash
-dbqb profiles list                       # id/name/driver/host/database/group/read-only
-dbqb ping --profile prod-mysql           # SQL, Redis and MongoDB profiles
-dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
-dbqb query --profile 2 --format csv --file report.sql > report.csv
-dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
-dbqb export --profile shop --table users --format csv --out users.csv
-dbqb schema-doc --profile shop --format md --out schema.md   # or html
-dbqb diff --profile-a staging --profile-b prod --table users # counts only
-dbqb search --profile shop "yangon"      # global text search
-dbqb quality --profile shop --table users --format json
-dbqb redis scan --profile cache --pattern "session:*" --limit 50
-dbqb redis get --profile cache session:abc --format json
-dbqb redis export --profile cache --pattern "user:*" --out users.json
-dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
-dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
-dbqb help query                          # per-command help + examples
-# Studio commands (Phase 13, uniform --json; dbes = dbqb alias):
+dbes profiles list                       # id/name/driver/host/database/group/read-only
+dbes ping --profile prod-mysql           # SQL, Redis and MongoDB profiles
+dbes query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbes query --profile 2 --format csv --file report.sql > report.csv
+dbes query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbes export --profile shop --table users --format csv --out users.csv
+dbes schema-doc --profile shop --format md --out schema.md   # or html
+dbes diff --profile-a staging --profile-b prod --table users # counts only
+dbes search --profile shop "yangon"      # global text search
+dbes quality --profile shop --table users --format json
+dbes redis scan --profile cache --pattern "session:*" --limit 50
+dbes redis get --profile cache session:abc --format json
+dbes redis export --profile cache --pattern "user:*" --out users.json
+dbes mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbes mongo export --profile logs --collection events --format ndjson --out events.ndjson
+dbes help query                          # per-command help + examples
+# Studio commands (Phase 13, uniform --json; dbqb = deprecated alias):
 dbes connection list --json
 dbes schema inspect --profile shop --json
 dbes schema diff --profile-a staging --profile-b prod --fail-on-diff
@@ -645,10 +653,10 @@ destructive statements (`DROP`/`TRUNCATE`/`ALTER`,
 rows (CSV/JSON/NDJSON/SQL/XLSX, no cap unless `--limit`); `diff`
 scans at most 50,000 rows per side by default and reports
 truncation. Redis/MongoDB profiles refuse SQL commands with a clear
-message and instead get read-only verbs (v0.8.0): `dbqb redis
+message and instead get read-only verbs (v0.8.0): `dbes redis
 get|scan|export` (`--pattern`, `--limit` default 100/max 10000 for
 scan; values capped at 64 KiB / 200 entries, truncation flagged;
-export is JSON) and `dbqb mongo find|export` (`--collection`,
+export is JSON) and `dbes mongo find|export` (`--collection`,
 `--filter` extended JSON, `--limit` find default 50/max 200, export
 default 1000/max 10000, JSON/NDJSON). There is deliberately no
 set/delete/insert/update verb, so read-only profiles work and
@@ -783,10 +791,10 @@ source in [website/](website/), deployed by
 
 | Platform | Files |
 |---|---|
-| Windows (amd64) | `db-quick-browser_<version>_windows_amd64_installer.exe` (NSIS installer), `db-quick-browser_<version>_windows_amd64.exe` (portable) |
-| Linux (amd64) | `db-quick-browser_<version>_amd64.deb` (Debian/Ubuntu), `db-quick-browser_<version>_linux_amd64.tar.gz` |
-| macOS (universal) | `db-quick-browser_<version>_macos.dmg` (Apple Silicon + Intel), `db-quick-browser_<version>_macos_app.zip` |
-| CLI (all platforms) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
+| Windows (amd64) | `database-engineering-studio_<version>_windows_amd64_installer.exe` (NSIS installer), `database-engineering-studio_<version>_windows_amd64.exe` (portable) |
+| Linux (amd64) | `database-engineering-studio_<version>_amd64.deb` (Debian/Ubuntu), `database-engineering-studio_<version>_linux_amd64.tar.gz` |
+| macOS (universal) | `database-engineering-studio_<version>_macos.dmg` (Apple Silicon + Intel), `database-engineering-studio_<version>_macos_app.zip` |
+| CLI (all platforms) | `dbes_<version>_windows_amd64.exe`, `dbes_<version>_linux_amd64`, `dbes_<version>_macos_universal` (plus deprecated `dbqb_<version>_*` alias binaries) |
 
 Install per OS:
 
@@ -795,7 +803,7 @@ Install per OS:
   [WebView2 runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)
   (preinstalled on Windows 11 and most Windows 10 machines).
 - **Linux (Debian/Ubuntu)** —
-  `sudo apt install ./db-quick-browser_<version>_amd64.deb`
+  `sudo apt install ./database-engineering-studio_<version>_amd64.deb`
   (declares GTK 3 + WebKitGTK 4.1 dependencies). Other distros:
   extract the `.tar.gz` and run the binary (needs `libgtk-3-0`,
   `libwebkit2gtk-4.1-0` equivalents).
@@ -881,7 +889,7 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/nosql     Redis + MongoDB standalone browsers (stateless)
    ├── internal/filequery Parquet/CSV/JSON -> temp SQLite file-query mode
    ├── internal/perfstats Performance dashboard + user/grants viewer
-   ├── internal/cli       dbqb command-line companion (cmd/dbqb entry)
+   ├── internal/cli       dbes command-line companion (cmd/dbes + cmd/dbqb alias)
    ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
@@ -916,7 +924,7 @@ internal/app        Wails bound methods, session registry, error mapping,
 
 ```text
 main.go                  Wails entry, embeds frontend/dist
-cmd/dbqb/                dbqb CLI entry point
+cmd/dbes/                dbes CLI entry point (cmd/dbqb/ = deprecated alias)
 wails.json               Wails project config
 build/appicon.png        App icon (1024×1024)
 build/linux/             .desktop entry for the .deb package
@@ -971,7 +979,7 @@ Verified in the build environment (Go 1.27.5, Node 24):
   the `matrix` profile for local runs. First matrix run
   (2026-12-13, commit `ae6cab6`): all 12 matrix jobs passed, plus
   the primary full live suite.
-- **Size** (measured): `dbqb` CLI stripped (`-trimpath -ldflags
+- **Size** (measured): `dbes` CLI stripped (`-trimpath -ldflags
   "-s -w"`) is **25.6 MB on Linux**; the GUI cross-compiled for
   Windows is **41 MB**. UPX is deliberately **not** used: it trips
   antivirus heuristics on unsigned binaries, breaks macOS code
@@ -991,7 +999,8 @@ Verified in the build environment (Go 1.27.5, Node 24):
   drive-through (skip link, sidebar Enter, tab arrows, grid arrows,
   More menu, palette, dialog trap/focus-return) passes; no
   horizontal overflow at 390px or 1280px.
-- `dbqb` smoke: `dbqb version` → `dbes 1.0.0`; `dbqb help` verified
+- `dbes` smoke: `dbes version` → `dbes 1.0.0`; `dbqb` alias
+  `dbqb version` → `dbes 1.0.0`; `dbes help` verified
   against this README's CLI section.
 
 **Not verified yet:** launching the actual Wails desktop window (no

@@ -1,4 +1,12 @@
-# Real-machine checklist
+# Real-machine checklist — Database Engineering Studio
+
+Design. Query. Compare. Engineer. (Formerly DB Quick-Browser;
+the data directory and repository still use the old name.)
+Current release: **v1.0.0** — Studio Phases 1–13 done; Phase 14
+(Team Collaboration) skipped for now, Phase 15 (Licensing &
+Distribution) pending an editions decision, so neither has
+screens to check. There is no separate Myanmar file; the Myanmar
+summary below covers this checklist.
 
 Everything in CI runs headless: it cannot prove the packaged app
 behaves on a real desktop (native dialogs, OS keyring, drag-and-drop,
@@ -12,7 +20,12 @@ tick what passes, and report failures with the template at the end.
 > ကို Windows / Ubuntu / macOS တကယ့်စက်တွေမှာ လက်တွေ့စမ်းပြီး
 > အောင်မြင်တာကို အမှတ်ခြစ်၊ မအောင်မြင်တာကို အောက်ဆုံးက template
 > နဲ့ report လုပ်ပါ။ Password/passphrase အစစ်တွေကို report ထဲ
-> ဘယ်တော့မှ မထည့်ပါနဲ့။
+> ဘယ်တော့မှ မထည့်ပါနဲ့။ v1.0.0 မှာ Studio Phase 1–13 ပြီးပါပြီ;
+> Phase 14 ကို လောလောဆယ် ကျော်ထားပြီး Phase 15 က ဆုံးဖြတ်ချက်
+> စောင့်နေဆဲပါ။ IDE shell / dashboard / explorer / SQL Studio /
+> designer / diff+migration / backup verify / projects / `dbes`
+> CLI (`dbqb` alias) တို့ကို အောက်က Studio screens အပိုင်းမှာ
+> စစ်ပါ။
 
 ## Before you start
 
@@ -35,22 +48,28 @@ tick what passes, and report failures with the template at the end.
       blank WebView2), text is crisp at 100% and 125%/150% scaling.
 - [ ] Portable `*_windows_amd64.exe` launches from a folder with
       spaces in its path, without installing.
-- [ ] `dbqb_<version>_windows_amd64.exe version` and `dbqb help`
-      work in PowerShell and cmd.
+- [ ] `dbes_<version>_windows_amd64.exe version` and `dbes help`
+      work in PowerShell and cmd; the deprecated
+      `dbqb_<version>_windows_amd64.exe version` alias also runs
+      and reports the same version.
 - [ ] Uninstall removes the app; user data under
       `%AppData%\db-quick-browser` is left or removed as documented
       (record which).
-- Expected: app opens to the Connections/onboarding screen within a
-  few seconds; no missing-DLL or WebView2 errors.
+- Expected: app opens to the IDE shell (menu bar, 13-studio
+  sidebar, workspace tabs, inspector, bottom panel) with the
+  Overview dashboard — or first-run onboarding on a fresh profile
+  — within a few seconds; no missing-DLL or WebView2 errors.
 
 ## Ubuntu — .deb
 
-- [ ] `sudo apt install ./db-quick-browser_<version>_amd64.deb`
+- [ ] `sudo apt install ./database-engineering-studio_<version>_amd64.deb`
       resolves GTK 3 / WebKitGTK 4.1 dependencies cleanly.
 - [ ] App launches from the desktop entry and from a terminal;
       window renders under Wayland and/or X11 (record which).
-- [ ] `dbqb_<version>_linux_amd64 version` runs.
-- [ ] `sudo apt remove db-quick-browser` uninstalls cleanly.
+- [ ] `dbes_<version>_linux_amd64 version` runs (and the
+      deprecated `dbqb_<version>_linux_amd64` alias).
+- [ ] `sudo apt remove database-engineering-studio` uninstalls
+      cleanly.
 - Expected: no blank window; if the window is blank, record
   `ldd`/WebKitGTK versions in the report.
 
@@ -60,7 +79,8 @@ tick what passes, and report failures with the template at the end.
 - [ ] First launch: Gatekeeper right-click → Open works (unsigned
       build); later launches open normally.
 - [ ] Universal binary runs on Apple Silicon and/or Intel (record
-      which); `dbqb_<version>_macos_universal version` runs.
+      which); `dbes_<version>_macos_universal version` runs
+      (and the deprecated `dbqb_<version>_macos_universal` alias).
 - [ ] Retina rendering is crisp; window resize/minimise/full-screen
       behave.
 - Expected: no "app is damaged" error (that would mean quarantine/
@@ -112,13 +132,13 @@ passphrase if you use passphrase keys):
 
 - [ ] Connect a profile; tables/columns load; grid paging, sorting,
       filtering and search return correct rows.
-- [ ] Run a SELECT in the SQL tab; results, duration and row count
+- [ ] Run a SELECT in SQL Studio; results, duration and row count
       render; a syntax error shows a readable message.
 - [ ] Edit a cell on a writable copy: preview shows the SQL with
       masked sensitive params; confirm applies; audit log entry
       appears.
 - [ ] Read-only profile: banner shows, mutation buttons disabled,
-      and a hand-typed `UPDATE` in the SQL tab is rejected.
+      and a hand-typed `UPDATE` in SQL Studio is rejected.
 - [ ] Large result (10k+ rows) truncates with the truncation notice
       instead of freezing the window.
 - Expected: no bridge errors in the UI; numbers/dates/NULL/empty
@@ -169,6 +189,77 @@ passphrase if you use passphrase keys):
       in-flight write is reported as unknown-outcome, never
       silently retried.
 - Expected: no data loss beyond the documented draft behaviour.
+
+## Studio screens (v1.0.0, Phases 1–13)
+
+Run these in the real Wails window on each OS, light and dark,
+at a narrow (~390px) and a normal window width. Use throwaway
+databases only; never test writes, migrations or restores
+against production.
+
+- [ ] **IDE shell + dashboard (Phase 1)** — menu bar, 13-studio
+      sidebar (Overview / Connections / Projects / SQL Studio /
+      Schema Designer / Query Builder / Migration Studio / Data
+      Studio / Performance / Data Engineering / Testing / Backup
+      & Restore / Activity History), workspace tabs, inspector
+      and bottom panel all render; no placeholder screens remain;
+      sidebar collapse, tab close/reorder and panel resize work;
+      Overview dashboard shows real counts or an honest empty
+      state, never invented numbers.
+- [ ] **Connections + Database Explorer (Phase 2)** — create,
+      group, search and favourite a profile; explorer tree
+      (connection → database/schema → table/view → columns,
+      indexes, FKs) expands without freezing; read-only profile
+      shows its banner everywhere, including the explorer.
+- [ ] **SQL Studio (Phase 3)** — query tabs, per-driver
+      highlighting, `Ctrl/Cmd+Enter` (all / selection / statement),
+      parameters, result grid + chart, history and saved queries;
+      a destructive statement without confirm is refused; query
+      cancel leaves the session usable.
+- [ ] **Schema Designer (Phase 4)** — open a throwaway schema,
+      add/rename a column and a FK visually; the generated DDL
+      preview matches what apply executes; read-only profile
+      cannot apply; ERD pan/zoom + PNG/SVG export legible in
+      dark mode (see ERD export above).
+- [ ] **Schema diff + Migration Studio (Phases 5–6)** — diff two
+      throwaway schemas; generated up/down migration files carry
+      checksums and honest TODO comments where reversal is
+      unsafe; apply requires the typed confirm and is refused on
+      a read-only target; a tampered migration file fails
+      validation instead of running.
+- [ ] **Data Studio / Performance / Data Engineering / Testing
+      (Phases 7–10)** — import/export round-trip on a copy,
+      performance panel renders real metrics or an honest
+      unavailable state, a pipeline dry-run shows sample + counts
+      before any write, and a Testing Studio suite reports
+      pass/fail/skip/error with an exportable report; a non-SELECT
+      test assertion is refused, never executed.
+- [ ] **Backup & Restore + verify (Phase 11)** — create a backup
+      (compressed, and encrypted with a passphrase) of a
+      throwaway database; catalogue/history lists it with its
+      manifest; **verify** passes checksum/integrity and the
+      optional restore test; corrupting a copy of the backup
+      makes verify fail; restore into a scratch target only,
+      never over the original without the typed confirm.
+- [ ] **Projects (Phase 12)** — create/open a project folder;
+      `project.json` holds connection *references* only (no
+      passwords — grep the folder for your canary password);
+      dev/staging/prod environment switch re-points studios
+      without leaking credentials; pipelines/tests export and
+      re-import cleanly.
+- [ ] **`dbes` CLI (Phase 13)** — in a real terminal:
+      `dbes version`, `dbes connection list --json`,
+      `dbes schema diff --profile-a A --profile-b B --fail-on-diff`
+      (exit 1 on drift), `dbes migration validate --dir …`,
+      `dbes backup create` + `dbes backup verify --restore-test`
+      (passphrase via `--passphrase-env`, never argv), and
+      `dbes test run --suite tests/suite.json` (exit 1 on
+      failure); an overwrite without `--yes` refuses with exit 3;
+      the deprecated `dbqb` alias binary runs the same commands.
+- Expected: every studio opens without a blank/black screen in
+  light and dark, no text is white-on-white or overlapped at
+  narrow width, and every write path shows its preview/confirm
+  before touching a database.
 
 ## How to report
 

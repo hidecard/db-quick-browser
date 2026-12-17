@@ -3,6 +3,10 @@
 [English](USER_GUIDE.md) | **မြန်မာ** · [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
 ဒီလမ်းညွှန်မှာ **Database Engineering Studio** (အရင်က DB Quick-Browser၊ v1.0.0) ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ studio sidebar (Overview / Connections / SQL Studio / Schema Designer / Data Studio စသည်)၊ `dbes` command-line companion (`dbqb` alias ဆက်ထား)၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
+Design. Query. Compare. Engineer. — v1.0.0 မှာ Studio Phase 1–13
+ပြီးပါပြီ။ Phase 14 (Team Collaboration) ကို လောလောဆယ်
+ကျော်ထားပြီး Phase 15 (Licensing & Distribution) က editions
+ဆုံးဖြတ်ချက် စောင့်နေဆဲပါ — နှစ်ခုလုံး မဆောက်ရသေးပါ။
 
 ဒီလမ်းညွှန်ထဲက screenshot တွေက interactive UI preview ကနေ ယူထားတာဖြစ်ပြီး **sample data (နမူနာ data)** သာ ပြထားပါတယ် — layout ကို ပြဖို့အတွက်ဖြစ်ပြီး တကယ့် database မဟုတ်ပါဘူး။
 
@@ -24,7 +28,7 @@
 - [13. Redis နှင့် MongoDB](#13-redis-and-mongodb)
 - [14. Data file များ (Parquet / CSV / JSON)](#14-data-files-parquet--csv--json)
 - [15. Theme နှင့် settings](#15-themes-and-settings)
-- [16. Command line (`dbqb`)](#16-command-line-dbqb)
+- [16. Command line (`dbes`)](#16-command-line-dbes)
 - [17. Keyboard shortcut များ](#17-keyboard-shortcuts)
 - [18. လုံခြုံရေး — read-only ဆိုတာ တကယ် read-only ပါ](#18-safety-read-only-means-read-only)
 - [19. ပြဿနာဖြေရှင်းခြင်းနှင့် အမေးများသောမေးခွန်းများ](#19-troubleshooting-and-faq)
@@ -37,13 +41,13 @@
 
 | Platform | File | Install လုပ်ပုံ |
 |---|---|---|
-| Windows | `db-quick-browser_<version>_windows_amd64_installer.exe` | Installer ကို run ပါ |
-| Windows (portable) | `db-quick-browser_<version>_windows_amd64.exe` | တန်းပြီး run လိုက်ပါ — install လုပ်စရာ မလိုပါဘူး |
-| Linux (Debian/Ubuntu) | `db-quick-browser_<version>_amd64.deb` | `sudo apt install ./db-quick-browser_<version>_amd64.deb` |
-| Linux (အခြား) | `db-quick-browser_<version>_linux_amd64.tar.gz` | Extract လုပ်ပြီး binary ကို run ပါ (GTK 3 + WebKitGTK 4.1 လိုပါတယ်) |
-| macOS | `db-quick-browser_<version>_macos.dmg` | ဖွင့်ပြီး app ကို Applications ထဲ ဆွဲထည့်ပါ |
-| macOS (zip) | `db-quick-browser_<version>_macos_app.zip` | Unzip လုပ်ပြီး run ပါ |
-| CLI (အားလုံး) | `dbqb_<version>_<os>` | `PATH` ထဲ ထည့်ထားပါ ([§16](#16-command-line-dbqb) ကို ကြည့်ပါ) |
+| Windows | `database-engineering-studio_<version>_windows_amd64_installer.exe` | Installer ကို run ပါ |
+| Windows (portable) | `database-engineering-studio_<version>_windows_amd64.exe` | တန်းပြီး run လိုက်ပါ — install လုပ်စရာ မလိုပါဘူး |
+| Linux (Debian/Ubuntu) | `database-engineering-studio_<version>_amd64.deb` | `sudo apt install ./database-engineering-studio_<version>_amd64.deb` |
+| Linux (အခြား) | `database-engineering-studio_<version>_linux_amd64.tar.gz` | Extract လုပ်ပြီး binary ကို run ပါ (GTK 3 + WebKitGTK 4.1 လိုပါတယ်) |
+| macOS | `database-engineering-studio_<version>_macos.dmg` | ဖွင့်ပြီး app ကို Applications ထဲ ဆွဲထည့်ပါ |
+| macOS (zip) | `database-engineering-studio_<version>_macos_app.zip` | Unzip လုပ်ပြီး run ပါ |
+| CLI (အားလုံး) | `dbes_<version>_<os>` | `PATH` ထဲ ထည့်ထားပါ ([§16](#16-command-line-dbes) ကို ကြည့်ပါ) |
 
 လိုအပ်ချက်များ —
 
@@ -215,7 +219,7 @@ Connect လုပ်တဲ့အခါ —
 - Replication lag က သင် စီမံရမှာပါ — replica က primary ထက်
   နောက်ကျနေနိုင်ပါတယ်၊ ဒါကြောင့် အခုမှ ရေးလိုက်တဲ့ row တွေ
   read တွေမှာ မပေါ်သေးနိုင်ပါ။
-- Redis/MongoDB profile တွေမှာ replica မရှိနိုင်ပါ၊ `dbqb` CLI
+- Redis/MongoDB profile တွေမှာ replica မရှိနိုင်ပါ၊ `dbes` CLI
   က primary ကိုပဲ အမြဲ သုံးပါတယ်။
 
 <a id="37-where-passwords-live"></a>
@@ -644,56 +648,59 @@ Thai faker၊ Midnight Teal theme) ကို `examples/plugins/` တွင်
 ထားသည်။ Format အပြည့်အစုံနှင့် လုံခြုံရေး နယ်နိမိတ်ကို
 [PLUGINS.my.md](PLUGINS.my.md) တွင် ကြည့်ပါ။
 
-<a id="16-command-line-dbqb"></a>
-## 16. Command line (`dbqb`)
+<a id="16-command-line-dbes"></a>
+## 16. Command line (`dbes`)
 
-`dbqb` က pure-Go CLI companion ပါ။ Desktop app ရဲ့ save လုပ်ထားတဲ့ profile တွေ (OS config directory ထဲက `app.db`)၊ password တွေ (OS keyring / encrypted fallback အတူတူပဲ၊ ဘယ်တော့မှ print မလုပ်ပါဘူး)၊ SSH tunnel တွေနဲ့ safety guard တွေကို မျှဝေသုံးပါတယ်။ `dbqb_<version>_<os>` ကို Releases ကနေ download လုပ်ပြီး `PATH` ထဲ ထည့်ပါ၊ ဒါမှမဟုတ် ကိုယ်တိုင် build လုပ်ပါ —
-`go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`။
+`dbes` က pure-Go CLI companion ပါ (`dbqb` က တစ်ခု release cycle
+အတွက် deprecated alias ဖြစ်ပြီး command တွေ အတူတူပါပဲ;
+`dbqb_<version>_<os>` alias asset ကိုလည်း တွဲထည့်ပေးပါတယ်)။ Desktop app ရဲ့ save လုပ်ထားတဲ့ profile တွေ (OS config directory ထဲက `app.db`)၊ password တွေ (OS keyring / encrypted fallback အတူတူပဲ၊ ဘယ်တော့မှ print မလုပ်ပါဘူး)၊ SSH tunnel တွေနဲ့ safety guard တွေကို မျှဝေသုံးပါတယ်။ `dbes_<version>_<os>` ကို Releases ကနေ download လုပ်ပြီး `PATH` ထဲ ထည့်ပါ၊ ဒါမှမဟုတ် ကိုယ်တိုင် build လုပ်ပါ —
+`go build -trimpath -ldflags="-s -w" -o dbes ./cmd/dbes`
+(alias: `-o dbqb ./cmd/dbqb`)။
 
 ```text
-dbqb [--data-dir DIR] <command> [flags] [args]
+dbes [--data-dir DIR] <command> [flags] [args]
 ```
 
 Data directory — `--data-dir DIR`၊ မဟုတ်ရင် `$DBQB_DATA_DIR`၊ မဟုတ်ရင် `<OS config dir>/db-quick-browser` (desktop app နဲ့ အတူတူပဲ) ပါ။ `--profile` က numeric id ဒါမှမဟုတ် profile နာမည်ကို လက်ခံပါတယ်။
 
 | Command | လုပ်ဆောင်ချက် |
 |---|---|
-| `dbqb profiles list [--format table\|json]` | Profile တွေ စာရင်းပြပါ (id/name/driver/host/database/group/read-only၊ password တွေ ဘယ်တော့မှ မပြပါဘူး) |
-| `dbqb ping --profile <id\|name> [--format table\|json]` | Connection တစ်ခု စမ်းပါ (SQL၊ Redis၊ MongoDB)၊ server version + latency ပြပေးပါတယ် |
-| `dbqb query --profile <id\|name> [--format table\|csv\|json] [--limit N] [--yes] "<SQL>"` | SQL run ပါ၊ `--file query.sql` လည်း ရပါတယ် |
-| `dbqb export --profile <id\|name> --table T [--format csv\|json\|ndjson\|sql\|xlsx] [--out file] [--limit N]` | Table တစ်ခုလုံးကို stream ထုတ်ပါ |
-| `dbqb schema-doc --profile <id\|name> [--format md\|html] [--out file]` | Schema documentation generate လုပ်ပါ |
-| `dbqb diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Profile တွေကြား table တစ်ခုကို နှိုင်းယှဉ်ပါ (အရေအတွက်သာ) |
-| `dbqb search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Table တွေအားလုံးမှာ global text search လုပ်ပါ |
-| `dbqb quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report ပါ |
-| `dbqb redis get --profile <id\|name> [--format table\|json] <key>` | Redis key တစ်ခု ပြပါ (string/hash/list/set/zset၊ value ကို 64 KiB / entry 200 cap၊ truncation ဖော်ပြပါတယ်) |
-| `dbqb redis scan --profile <id\|name> [--pattern P] [--limit N] [--format table\|json]` | Pattern နဲ့ ကိုက်တဲ့ key တွေ စာရင်းပြပါ (default `*`၊ `--limit` default 100၊ အများဆုံး 10000) |
-| `dbqb redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | ကိုက်တဲ့ key + value တွေကို JSON export လုပ်ပါ (hash = object၊ list/set = array၊ zset = [{member,score}]) |
-| `dbqb mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Document တွေ ရှာပါ (`--limit` default 50၊ အများဆုံး 200၊ truncation report လုပ်ပါတယ်) |
-| `dbqb mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Document တွေ export လုပ်ပါ (default limit 1000၊ အများဆုံး 10000) |
-| `dbqb version` | Version ပြပါ (desktop app နဲ့ အတူတူပဲ) |
-| `dbqb help [command]` | Help၊ ဒါမှမဟုတ် ဥပမာတွေပါတဲ့ command အလိုက် help ပါ |
+| `dbes profiles list [--format table\|json]` | Profile တွေ စာရင်းပြပါ (id/name/driver/host/database/group/read-only၊ password တွေ ဘယ်တော့မှ မပြပါဘူး) |
+| `dbes ping --profile <id\|name> [--format table\|json]` | Connection တစ်ခု စမ်းပါ (SQL၊ Redis၊ MongoDB)၊ server version + latency ပြပေးပါတယ် |
+| `dbes query --profile <id\|name> [--format table\|csv\|json] [--limit N] [--yes] "<SQL>"` | SQL run ပါ၊ `--file query.sql` လည်း ရပါတယ် |
+| `dbes export --profile <id\|name> --table T [--format csv\|json\|ndjson\|sql\|xlsx] [--out file] [--limit N]` | Table တစ်ခုလုံးကို stream ထုတ်ပါ |
+| `dbes schema-doc --profile <id\|name> [--format md\|html] [--out file]` | Schema documentation generate လုပ်ပါ |
+| `dbes diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Profile တွေကြား table တစ်ခုကို နှိုင်းယှဉ်ပါ (အရေအတွက်သာ) |
+| `dbes search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Table တွေအားလုံးမှာ global text search လုပ်ပါ |
+| `dbes quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report ပါ |
+| `dbes redis get --profile <id\|name> [--format table\|json] <key>` | Redis key တစ်ခု ပြပါ (string/hash/list/set/zset၊ value ကို 64 KiB / entry 200 cap၊ truncation ဖော်ပြပါတယ်) |
+| `dbes redis scan --profile <id\|name> [--pattern P] [--limit N] [--format table\|json]` | Pattern နဲ့ ကိုက်တဲ့ key တွေ စာရင်းပြပါ (default `*`၊ `--limit` default 100၊ အများဆုံး 10000) |
+| `dbes redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | ကိုက်တဲ့ key + value တွေကို JSON export လုပ်ပါ (hash = object၊ list/set = array၊ zset = [{member,score}]) |
+| `dbes mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Document တွေ ရှာပါ (`--limit` default 50၊ အများဆုံး 200၊ truncation report လုပ်ပါတယ်) |
+| `dbes mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Document တွေ export လုပ်ပါ (default limit 1000၊ အများဆုံး 10000) |
+| `dbes version` | Version ပြပါ (desktop app နဲ့ အတူတူပဲ) |
+| `dbes help [command]` | Help၊ ဒါမှမဟုတ် ဥပမာတွေပါတဲ့ command အလိုက် help ပါ |
 
 ဥပမာများ —
 
 ```bash
-dbqb profiles list
-dbqb ping --profile prod-mysql
-dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
-dbqb query --profile 2 --format csv --file report.sql > report.csv
-dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
-dbqb export --profile shop --table users --format csv --out users.csv
-dbqb schema-doc --profile shop --format md --out schema.md
-dbqb diff --profile-a staging --profile-b prod --table users
-dbqb search --profile shop "yangon"
-dbqb quality --profile shop --table users --format json
-dbqb redis scan --profile cache --pattern "session:*" --limit 50
-dbqb redis get --profile cache session:abc --format json
-dbqb redis export --profile cache --pattern "user:*" --out users.json
-dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
-dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
-dbqb help redis
-dbqb help query
+dbes profiles list
+dbes ping --profile prod-mysql
+dbes query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbes query --profile 2 --format csv --file report.sql > report.csv
+dbes query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbes export --profile shop --table users --format csv --out users.csv
+dbes schema-doc --profile shop --format md --out schema.md
+dbes diff --profile-a staging --profile-b prod --table users
+dbes search --profile shop "yangon"
+dbes quality --profile shop --table users --format json
+dbes redis scan --profile cache --pattern "session:*" --limit 50
+dbes redis get --profile cache session:abc --format json
+dbes redis export --profile cache --pattern "user:*" --out users.json
+dbes mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbes mongo export --profile logs --collection events --format ndjson --out events.ndjson
+dbes help redis
+dbes help query
 ```
 
 လုံခြုံရေးနှင့် ကန့်သတ်ချက်များ —
@@ -703,9 +710,22 @@ dbqb help query
 - `export` က `--limit` မပေးရင် cap မရှိဘဲ row အလိုက် stream လုပ်ပါတယ်။ Export မအောင်မြင်ရင် partial file ကို ဖျက်ပစ်ပါတယ်။ Default output က stdout ပါ (summary က stderr ဆီ သွားပါတယ်)။
 - `diff` က default အနေနဲ့ တစ်ဘက်ကို row အများဆုံး 50,000 scan လုပ်ပြီး truncation ကို report လုပ်ပါတယ်။ Read-only ဖြစ်လို့ ဘာမှ မရေးပါဘူး။
 - `search` cap များ — table 200၊ table တစ်ခုကို text column 50၊ hit 500 ပါ။ `--limit` က table တစ်ခုချင်းစီအတွက် hit တွေကို cap လုပ်ပါတယ် (default 20၊ အများဆုံး 100)။
-- Redis/MongoDB profile တွေက SQL command တွေကို ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပယ်ပါတယ်။ အစား read-only `dbqb redis get|scan|export` နဲ့ `dbqb mongo find|export` verb တွေကို သုံးပါ (`ping` လည်း ရပါတယ်)။ Set/delete/insert/update verb ကို တမင် မထည့်ထားလို့ read-only profile တွေမှာလည်း အလုပ်လုပ်ပြီး ဘာမှ မပြောင်းလဲပါ။ MongoDB `--filter` က extended JSON ပါ (`{"$oid": "…"}` ရပါတယ်)။ Stdout ကို ရေးတဲ့အခါ export summary တွေက stderr ဆီ သွားလို့ pipe တွေ သန့်နေပါမယ်။
+- Redis/MongoDB profile တွေက SQL command တွေကို ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပယ်ပါတယ်။ အစား read-only `dbes redis get|scan|export` နဲ့ `dbes mongo find|export` verb တွေကို သုံးပါ (`ping` လည်း ရပါတယ်)။ Set/delete/insert/update verb ကို တမင် မထည့်ထားလို့ read-only profile တွေမှာလည်း အလုပ်လုပ်ပြီး ဘာမှ မပြောင်းလဲပါ။ MongoDB `--filter` က extended JSON ပါ (`{"$oid": "…"}` ရပါတယ်)။ Stdout ကို ရေးတဲ့အခါ export summary တွေက stderr ဆီ သွားလို့ pipe တွေ သန့်နေပါမယ်။
 
-Exit code များ — `0` အောင်မြင် · `1` မအောင်မြင် · `2` usage error · `3` safety-guard က ငြင်းပယ်တာပါ။ ဒါကြောင့် `dbqb` ကို script တွေထဲမှာ လုံလုံခြုံခြုံ သုံးလို့ရပါတယ် — guard ငြင်းပယ်တာနဲ့ တကယ့် failure ကို ခွဲခြားနိုင်ပါတယ်။
+Exit code များ — `0` အောင်မြင် · `1` မအောင်မြင် · `2` usage error · `3` safety-guard က ငြင်းပယ်တာပါ။ ဒါကြောင့် `dbes` ကို script တွေထဲမှာ လုံလုံခြုံခြုံ သုံးလို့ရပါတယ် — guard ငြင်းပယ်တာနဲ့ တကယ့် failure ကို ခွဲခြားနိုင်ပါတယ်။
+
+Studio command များ (Phase 13, `--json` အားလုံးပါ, non-interactive
+`--yes` guard များနဲ့) က automation နဲ့ CI အတွက်ပါ:
+
+```bash
+dbes connection list --json
+dbes schema diff --profile-a staging --profile-b prod --fail-on-diff
+dbes migration generate --source staging --target prod --name add_users --out database/migrations
+dbes backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
+dbes test run --profile shop --suite tests/suite.json --report report.html --json
+```
+
+အပြည့်အစုံနဲ့ CI ဥပမာများ: [CLI.md](CLI.md) (English + မြန်မာ)။
 
 <a id="17-keyboard-shortcuts"></a>
 ## 17. Keyboard shortcut များ
@@ -765,22 +785,22 @@ account နဲ့ ချိတ်ပြီး profile မှာလည်း Read
 
 ```sql
 -- PostgreSQL
-CREATE ROLE dbqb_ro LOGIN PASSWORD '…';
-GRANT CONNECT ON DATABASE shop TO dbqb_ro;
-GRANT USAGE ON SCHEMA public TO dbqb_ro;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO dbqb_ro;
+CREATE ROLE dbes_ro LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE shop TO dbes_ro;
+GRANT USAGE ON SCHEMA public TO dbes_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO dbes_ro;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT ON TABLES TO dbqb_ro;
+  GRANT SELECT ON TABLES TO dbes_ro;
 
 -- MySQL / MariaDB
-CREATE USER 'dbqb_ro'@'%' IDENTIFIED BY '…';
-GRANT SELECT, SHOW VIEW ON shop.* TO 'dbqb_ro'@'%';
+CREATE USER 'dbes_ro'@'%' IDENTIFIED BY '…';
+GRANT SELECT, SHOW VIEW ON shop.* TO 'dbes_ro'@'%';
 
 -- SQL Server (login + database user, SELECT သက်သက်)
-CREATE LOGIN dbqb_ro WITH PASSWORD = '…';
+CREATE LOGIN dbes_ro WITH PASSWORD = '…';
 USE shop;
-CREATE USER dbqb_ro FOR LOGIN dbqb_ro;
-ALTER ROLE db_datareader ADD MEMBER dbqb_ro;
+CREATE USER dbes_ro FOR LOGIN dbes_ro;
+ALTER ROLE db_datareader ADD MEMBER dbes_ro;
 -- db_datareader က SELECT သက်သက်ပါ၊ db_datawriter/ddladmin မထည့်ပါနဲ့။
 ```
 
@@ -822,7 +842,7 @@ GTK 3 + WebKitGTK 4.1 install လုပ်ထားလား စစ်ပါ (De
 - Server က run နေပြီး ရောက်နိုင်လား (host/port/firewall)။
 - Cloud database ဆိုရင် သင့် IP ကို allow-list လုပ်ထားလား။
 - SSH ကနေဆိုရင် bastion ကို ရောက်နိုင်ပြီး သင့် key ကို လက်ခံလား။
-- **Test Connection** ကို စမ်းကြည့်ပါ — version၊ ကြာချိန်နဲ့ အတိအကျ error ကို ပြပေးပါမယ်။ `dbqb ping --profile <name>` က terminal ကနေ အတူတူပဲ ပေးပါမယ်။
+- **Test Connection** ကို စမ်းကြည့်ပါ — version၊ ကြာချိန်နဲ့ အတိအကျ error ကို ပြပေးပါမယ်။ `dbes ping --profile <name>` က terminal ကနေ အတူတူပဲ ပေးပါမယ်။
 
 <a id="host-key-changed-ssh-error"></a>
 ### "Host key changed" SSH error
@@ -893,7 +913,7 @@ Oracle ကို support လုပ်ပါတယ် (pure-Go `go-ora` driver၊
 | Anonymize | Personal field တွေကို လက်တွေ့ကျတဲ့ fake တွေနဲ့ အစားထိုးပြီး data copy လုပ်တာပါ။ |
 | BYOK | Bring your own key — သင့်ရဲ့ AI provider API key ကို သင်ကိုယ်တိုင် ပေးရတာပါ။ |
 | `app.db` | App ရဲ့ ကိုယ်ပိုင် local SQLite store ပါ (profile/history/settings)။ သင့်ရဲ့ database မဟုတ်ပါဘူး။ |
-| `dbqb` | Profile တွေနဲ့ safety guard တွေကို မျှဝေသုံးတဲ့ command-line companion ပါ။ |
+| `dbes` | Profile တွေနဲ့ safety guard တွေကို မျှဝေသုံးတဲ့ command-line companion ပါ (`dbqb` = deprecated alias, တစ်ခု release cycle)။ |
 
 ---
 

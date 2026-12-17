@@ -12,6 +12,9 @@ Designer / Query Builder / Migration Studio / Data Studio / Performance /
 Data Engineering / Testing / Backup & Restore / Activity History), the
 `dbes` command-line companion (`dbqb` alias kept one cycle), keyboard
 shortcuts, and troubleshooting. Design. Query. Compare. Engineer.
+Studio Phases 1–13 are done in v1.0.0; Phase 14 (Team
+Collaboration) is skipped for now and Phase 15 (Licensing &
+Distribution) is pending an editions decision — neither is built.
 
 Screenshots in this guide come from the interactive UI preview with
 **sample data** — they show the layout, not a real database.
@@ -33,7 +36,7 @@ Screenshots in this guide come from the interactive UI preview with
 - [13. Redis and MongoDB](#13-redis-and-mongodb)
 - [14. Data files (Parquet / CSV / JSON)](#14-data-files-parquet--csv--json)
 - [15. Themes and settings](#15-themes-and-settings)
-- [16. Command line (`dbqb`)](#16-command-line-dbqb)
+- [16. Command line (`dbes`)](#16-command-line-dbes)
 - [17. Keyboard shortcuts](#17-keyboard-shortcuts)
 - [18. Safety: read-only means read-only](#18-safety-read-only-means-read-only)
 - [19. Troubleshooting and FAQ](#19-troubleshooting-and-faq)
@@ -47,13 +50,13 @@ Download the file for your operating system from
 
 | Platform | File | How to install |
 |---|---|---|
-| Windows | `db-quick-browser_<version>_windows_amd64_installer.exe` | Run the installer |
-| Windows (portable) | `db-quick-browser_<version>_windows_amd64.exe` | Just run it — no install |
-| Linux (Debian/Ubuntu) | `db-quick-browser_<version>_amd64.deb` | `sudo apt install ./db-quick-browser_<version>_amd64.deb` |
-| Linux (other) | `db-quick-browser_<version>_linux_amd64.tar.gz` | Extract and run the binary (needs GTK 3 + WebKitGTK 4.1) |
-| macOS | `db-quick-browser_<version>_macos.dmg` | Open, drag the app to Applications |
-| macOS (zip) | `db-quick-browser_<version>_macos_app.zip` | Unzip and run |
-| CLI (all) | `dbqb_<version>_<os>` | Put it on your `PATH` (see [§16](#16-command-line-dbqb)) |
+| Windows | `database-engineering-studio_<version>_windows_amd64_installer.exe` | Run the installer |
+| Windows (portable) | `database-engineering-studio_<version>_windows_amd64.exe` | Just run it — no install |
+| Linux (Debian/Ubuntu) | `database-engineering-studio_<version>_amd64.deb` | `sudo apt install ./database-engineering-studio_<version>_amd64.deb` |
+| Linux (other) | `database-engineering-studio_<version>_linux_amd64.tar.gz` | Extract and run the binary (needs GTK 3 + WebKitGTK 4.1) |
+| macOS | `database-engineering-studio_<version>_macos.dmg` | Open, drag the app to Applications |
+| macOS (zip) | `database-engineering-studio_<version>_macos_app.zip` | Unzip and run |
+| CLI (all) | `dbes_<version>_<os>` | Put it on your `PATH` (see [§16](#16-command-line-dbes)) |
 
 Requirements:
 
@@ -268,7 +271,7 @@ link as replicas of this (primary) profile. When you connect:
   instead of silently restarting; the partial file is removed.)
 - Replication lag is yours to manage: a replica can be behind the
   primary, so just-written rows may not appear in reads yet.
-- Redis/MongoDB profiles cannot have replicas, and the `dbqb` CLI
+- Redis/MongoDB profiles cannot have replicas, and the `dbes` CLI
   always uses the primary.
 
 ### 3.7 Where passwords live
@@ -997,17 +1000,20 @@ Teal theme) are in `examples/plugins/`; the full format and
 security boundary are in [PLUGINS.md](PLUGINS.md).
 
 
-## 16. Command line (`dbqb`)
+## 16. Command line (`dbes`)
 
-`dbqb` is the pure-Go CLI companion. It shares the desktop app's
+`dbes` is the pure-Go CLI companion (`dbqb` is a deprecated alias
+for one release cycle — identical commands; the `dbqb_<version>_<os>`
+alias asset ships alongside). It shares the desktop app's
 saved profiles (`app.db` in the OS config directory), passwords
 (same OS keyring / encrypted fallback, never printed), SSH tunnels
-and safety guards. Download `dbqb_<version>_<os>` from Releases and
+and safety guards. Download `dbes_<version>_<os>` from Releases and
 put it on your `PATH`, or build it:
-`go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`.
+`go build -trimpath -ldflags="-s -w" -o dbes ./cmd/dbes`
+(alias: `-o dbqb ./cmd/dbqb`).
 
 ```text
-dbqb [--data-dir DIR] <command> [flags] [args]
+dbes [--data-dir DIR] <command> [flags] [args]
 ```
 
 Data directory: `--data-dir DIR`, else `$DBQB_DATA_DIR`, else
@@ -1016,42 +1022,42 @@ Data directory: `--data-dir DIR`, else `$DBQB_DATA_DIR`, else
 
 | Command | What it does |
 |---|---|
-| `dbqb profiles list [--format table\|json]` | List profiles (id/name/driver/host/database/group/read-only; never passwords) |
-| `dbqb ping --profile <id\|name> [--format table\|json]` | Test a connection (SQL, Redis, MongoDB); prints server version + latency |
-| `dbqb query --profile <id\|name> [--format table\|csv\|json] [--limit N] [--yes] "<SQL>"` | Run SQL; `--file query.sql` also works |
-| `dbqb export --profile <id\|name> --table T [--format csv\|json\|ndjson\|sql\|xlsx] [--out file] [--limit N]` | Stream a whole table out |
-| `dbqb schema-doc --profile <id\|name> [--format md\|html] [--out file]` | Generate schema documentation |
-| `dbqb diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Compare a table between profiles (counts only) |
-| `dbqb search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Global text search across tables |
-| `dbqb quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report |
-| `dbqb redis get --profile <id\|name> [--format table\|json] <key>` | Show one Redis key (string/hash/list/set/zset; value capped 64 KiB / 200 entries, truncation flagged) |
-| `dbqb redis scan --profile <id\|name> [--pattern P] [--limit N] [--format table\|json]` | List keys matching a pattern (default `*`, `--limit` default 100, max 10000) |
-| `dbqb redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | Export matching keys + values as JSON (hash = object, list/set = array, zset = [{member,score}]) |
-| `dbqb mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Find documents (`--limit` default 50, max 200; truncation reported) |
-| `dbqb mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Export documents (default limit 1000, max 10000) |
-| `dbqb version` | Print the version (same as the desktop app) |
-| `dbqb help [command]` | Help, or per-command help with examples |
+| `dbes profiles list [--format table\|json]` | List profiles (id/name/driver/host/database/group/read-only; never passwords) |
+| `dbes ping --profile <id\|name> [--format table\|json]` | Test a connection (SQL, Redis, MongoDB); prints server version + latency |
+| `dbes query --profile <id\|name> [--format table\|csv\|json] [--limit N] [--yes] "<SQL>"` | Run SQL; `--file query.sql` also works |
+| `dbes export --profile <id\|name> --table T [--format csv\|json\|ndjson\|sql\|xlsx] [--out file] [--limit N]` | Stream a whole table out |
+| `dbes schema-doc --profile <id\|name> [--format md\|html] [--out file]` | Generate schema documentation |
+| `dbes diff --profile-a A --profile-b B --table T [--format table\|json] [--limit N]` | Compare a table between profiles (counts only) |
+| `dbes search --profile <id\|name> [--limit N] [--format table\|json] "<term>"` | Global text search across tables |
+| `dbes quality --profile <id\|name> --table T [--format table\|json\|csv]` | Data-quality report |
+| `dbes redis get --profile <id\|name> [--format table\|json] <key>` | Show one Redis key (string/hash/list/set/zset; value capped 64 KiB / 200 entries, truncation flagged) |
+| `dbes redis scan --profile <id\|name> [--pattern P] [--limit N] [--format table\|json]` | List keys matching a pattern (default `*`, `--limit` default 100, max 10000) |
+| `dbes redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | Export matching keys + values as JSON (hash = object, list/set = array, zset = [{member,score}]) |
+| `dbes mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Find documents (`--limit` default 50, max 200; truncation reported) |
+| `dbes mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Export documents (default limit 1000, max 10000) |
+| `dbes version` | Print the version (same as the desktop app) |
+| `dbes help [command]` | Help, or per-command help with examples |
 
 Examples:
 
 ```bash
-dbqb profiles list
-dbqb ping --profile prod-mysql
-dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
-dbqb query --profile 2 --format csv --file report.sql > report.csv
-dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
-dbqb export --profile shop --table users --format csv --out users.csv
-dbqb schema-doc --profile shop --format md --out schema.md
-dbqb diff --profile-a staging --profile-b prod --table users
-dbqb search --profile shop "yangon"
-dbqb quality --profile shop --table users --format json
-dbqb redis scan --profile cache --pattern "session:*" --limit 50
-dbqb redis get --profile cache session:abc --format json
-dbqb redis export --profile cache --pattern "user:*" --out users.json
-dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
-dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
-dbqb help redis
-dbqb help query
+dbes profiles list
+dbes ping --profile prod-mysql
+dbes query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbes query --profile 2 --format csv --file report.sql > report.csv
+dbes query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbes export --profile shop --table users --format csv --out users.csv
+dbes schema-doc --profile shop --format md --out schema.md
+dbes diff --profile-a staging --profile-b prod --table users
+dbes search --profile shop "yangon"
+dbes quality --profile shop --table users --format json
+dbes redis scan --profile cache --pattern "session:*" --limit 50
+dbes redis get --profile cache session:abc --format json
+dbes redis export --profile cache --pattern "user:*" --out users.json
+dbes mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbes mongo export --profile logs --collection events --format ndjson --out events.ndjson
+dbes help redis
+dbes help query
 ```
 
 Safety and limits:
@@ -1070,16 +1076,29 @@ Safety and limits:
 - `search` caps: 200 tables, 50 text columns per table, 500 hits;
   `--limit` caps hits per table (default 20, max 100).
 - Redis/MongoDB profiles refuse SQL commands with a clear message;
-  use the read-only `dbqb redis get|scan|export` and
-  `dbqb mongo find|export` verbs instead (plus `ping`). There is
+  use the read-only `dbes redis get|scan|export` and
+  `dbes mongo find|export` verbs instead (plus `ping`). There is
   deliberately no set/delete/insert/update verb, so read-only
   profiles work and nothing mutates. MongoDB `--filter` is extended
   JSON (`{"$oid": "…"}` works). Export summaries go to stderr when
   writing to stdout, so pipes stay clean.
 
 Exit codes: `0` success · `1` failure · `2` usage error ·
-`3` safety-guard refusal. That makes `dbqb` safe to use in scripts:
+`3` safety-guard refusal. That makes `dbes` safe to use in scripts:
 a guard refusal is distinguishable from a real failure.
+
+Studio commands (Phase 13, uniform `--json`, non-interactive
+`--yes` guards) cover automation and CI:
+
+```bash
+dbes connection list --json
+dbes schema diff --profile-a staging --profile-b prod --fail-on-diff
+dbes migration generate --source staging --target prod --name add_users --out database/migrations
+dbes backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
+dbes test run --profile shop --suite tests/suite.json --report report.html --json
+```
+
+Full reference + CI examples: [CLI.md](CLI.md) (English + Myanmar).
 
 ## 17. Keyboard shortcuts
 
@@ -1156,22 +1175,22 @@ Examples (adapt names; run as an admin, once):
 
 ```sql
 -- PostgreSQL
-CREATE ROLE dbqb_ro LOGIN PASSWORD '…';
-GRANT CONNECT ON DATABASE shop TO dbqb_ro;
-GRANT USAGE ON SCHEMA public TO dbqb_ro;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO dbqb_ro;
+CREATE ROLE dbes_ro LOGIN PASSWORD '…';
+GRANT CONNECT ON DATABASE shop TO dbes_ro;
+GRANT USAGE ON SCHEMA public TO dbes_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO dbes_ro;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-  GRANT SELECT ON TABLES TO dbqb_ro;
+  GRANT SELECT ON TABLES TO dbes_ro;
 
 -- MySQL / MariaDB
-CREATE USER 'dbqb_ro'@'%' IDENTIFIED BY '…';
-GRANT SELECT, SHOW VIEW ON shop.* TO 'dbqb_ro'@'%';
+CREATE USER 'dbes_ro'@'%' IDENTIFIED BY '…';
+GRANT SELECT, SHOW VIEW ON shop.* TO 'dbes_ro'@'%';
 
 -- SQL Server (login + database user, SELECT only)
-CREATE LOGIN dbqb_ro WITH PASSWORD = '…';
+CREATE LOGIN dbes_ro WITH PASSWORD = '…';
 USE shop;
-CREATE USER dbqb_ro FOR LOGIN dbqb_ro;
-ALTER ROLE db_datareader ADD MEMBER dbqb_ro;
+CREATE USER dbes_ro FOR LOGIN dbes_ro;
+ALTER ROLE db_datareader ADD MEMBER dbes_ro;
 -- db_datareader is SELECT-only; do NOT add db_datawriter/ddladmin.
 ```
 
@@ -1215,7 +1234,7 @@ declares them). On other distros install the equivalents.
 - For cloud databases, is your IP allow-listed?
 - Through SSH: is the bastion reachable and your key accepted?
 - Try **Test Connection** — it reports version, duration and the
-  exact error. `dbqb ping --profile <name>` gives the same from a
+  exact error. `dbes ping --profile <name>` gives the same from a
   terminal.
 
 ### "Host key changed" SSH error
@@ -1308,7 +1327,7 @@ Parquet/CSV/JSON files work today via file-query mode
 | Anonymize | Copying data with personal fields replaced by realistic fakes. |
 | BYOK | Bring your own key — you supply your AI provider API key. |
 | `app.db` | The app's own local SQLite store (profiles/history/settings). Not your database. |
-| `dbqb` | The command-line companion sharing profiles and safety guards. |
+| `dbes` | The command-line companion sharing profiles and safety guards (`dbqb` = deprecated alias, one release cycle). |
 
 ---
 

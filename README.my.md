@@ -2,7 +2,7 @@
 
 **Design. Query. Compare. Engineer.**
 
-*အရင်က DB Quick-Browser — app အတူတူ၊ data directory အတူတူ၊ safety model အတူတူပါပဲ။ CLI က အခု `dbes` ဖြစ်ပြီး `dbqb` ကို deprecated alias အဖြစ် တစ်ခု release cycle ဆက်ထားပေးပါတယ်။ Repository နာမည်ကို v1.0 အထိ မပြောင်းသေးပါ။*
+*အရင်က DB Quick-Browser — app အတူတူ၊ data directory အတူတူ၊ safety model အတူတူပါပဲ။ CLI က အခု `dbes` ဖြစ်ပြီး `dbqb` ကို deprecated alias အဖြစ် တစ်ခု release cycle ဆက်ထားပေးပါတယ်။ Repository နာမည်ဟောင်းကိုပဲ ဆက်သုံးနေသေးလို့ URL တွေ မပြောင်းပါ။*
 
 [![Build](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml/badge.svg)](https://github.com/hidecard/db-quick-browser/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/hidecard/db-quick-browser)](https://github.com/hidecard/db-quick-browser/releases)
@@ -30,7 +30,11 @@ command-line companion (`dbqb` alias ကို တစ်ခု cycle ဆက်�
 ပါဝင်ပါတယ်။ Local-first ဖြစ်ပြီး offline သုံးနိုင်ပါတယ်။ Read-only
 profile တွေကို database session level မှာ lock ထားပါတယ်။
 
-> **အခြေအနေ: v1.0.0 ထုတ်ပြီးပါပြီ။** Group C မှာ **declarative plugin
+> **အခြေအနေ: v1.0.0 ထုတ်ပြီးပါပြီ။** Studio Phase 1–13 ပြီးပါပြီ။
+> Phase 14 (Team Collaboration) ကို လောလောဆယ် ကျော်ထားပြီး
+> (နောက်မှ phase သီးခြား spec နဲ့)၊ Phase 15 (Licensing &
+> Distribution) က editions ဆုံးဖြတ်ချက် စောင့်နေဆဲပါ —
+> နှစ်ခုလုံး မဆောက်ရသေးပါ။ Group C မှာ **declarative plugin
 > system** (exporter template များ၊ faker locale များ၊ theme
 > အရောင်များ — JSON manifest သက်သက်၊ code မ run ပါ) ပါဝင်ပါတယ်။
 > Group B မှာ product website + WASM web demo (`website/`၊ GitHub
@@ -45,10 +49,10 @@ profile တွေကို database session level မှာ lock ထားပါ
 > health score၊ CI မှာ database version ၁၂ မျိုးစစ်တဲ့ compatibility
 > matrix၊ security scanning (CodeQL, gosec, staticcheck,
 > govulncheck, secret scan) နဲ့ release SBOM + `SHA256SUMS` တို့
-> ပါဝင်ပါတယ်။ Phase 10 မှာ
+> ပါဝင်ပါတယ်။ Studio မတိုင်ခင် Phase 10 မှာ
 > passphrase ခံထားတဲ့ SSH key များ၊ inline FK hover preview၊
 > Visual Query Builder၊ query-result diff နဲ့ read-only
-> `dbqb redis` / `dbqb mongo` CLI command များ ပါဝင်ပါတယ်။ Phase 9 မှာ
+> `dbqb redis` / `dbqb mongo` CLI command များ ပါဝင်ပါတယ်။ Studio မတိုင်ခင် Phase 9 မှာ
 > **Explore** tab (global search, data quality, schema docs, SQL
 > notebooks, formatter/linter, offline geo map, pgvector similarity,
 > saved-query Git sync, Redis/MongoDB browsers, data files,
@@ -63,9 +67,9 @@ profile တွေကို database session level မှာ lock ထားပါ
 > Release history: [CHANGELOG.md](CHANGELOG.md)
 >
 
-<img src="build/appicon.png" alt="DB Quick-Browser icon" width="128">
+<img src="build/appicon.png" alt="Database Engineering Studio icon" width="128">
 
-![DB Quick-Browser data grid](docs/images/grid.png)
+![Database Engineering Studio data grid](docs/images/grid.png)
 
 *Sidebar connection များနဲ့ table များပါတဲ့ data grid — interactive UI
 preview က screenshot ဖြစ်ပြီး sample data နဲ့ပါ၊ တကယ့် database မဟုတ်ပါ။
@@ -105,8 +109,9 @@ copy: column အလိုက် rule များ၊ before/after preview၊ sou
    ကို ပြန်ကြည့်ပါ, ပြီးရင် confirm လုပ်ပါ။ Preview မတိုင်ခင် ဘာမှ
    မရေးပါ။
 5. **Query လုပ်ပါ** — နေရာတိုင်းကို ခုန်ဖို့ `Ctrl+K` နှိပ်ပါ, သို့မဟုတ်
-   SQL runner ကို ဖွင့်ပြီး `Ctrl+Enter` နှိပ်ပါ။ Left rail က
-   Start / Browse / Query / Design / Tools အဖြစ် အုပ်စုခွဲထားပါတယ်။
+   SQL runner ကို ဖွင့်ပြီး `Ctrl+Enter` နှိပ်ပါ။ 13-studio sidebar က Overview / Connections / Projects /
+   SQL Studio / Schema Designer / Migration / Data / Performance /
+   Backup စသည်ဖြင့် အလုပ်အလိုက် အုပ်စုခွဲထားပါတယ်။
 
 Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 [အသုံးပြုသူ လမ်းညွှန်](docs/USER_GUIDE.my.md)။
@@ -188,7 +193,7 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   ပြပါတယ်; replica down ဖြစ်နေရင် read က primary ဆီ notice
   နဲ့အတူ fallback လုပ်ပါတယ် (SQL error တွေကို ဘယ်တော့မှ
   retry မလုပ်ပါ)။ Replication lag က operator ရဲ့ တာဝန်ပါ —
-  replica က နောက်ကျနေနိုင်ပါတယ်။ `dbqb` CLI က primary-only
+  replica က နောက်ကျနေနိုင်ပါတယ်။ `dbes` CLI က primary-only
   အဖြစ် ဆက်ရှိနေပါတယ်။
 - **Password များ OS keyring ထဲမှာ** — Windows Credential Manager /
   macOS Keychain / Linux Secret Service၊ `app.db` ထဲမှာဖြစ်စေ plaintext
@@ -622,37 +627,39 @@ plain-language backend message များ ပါပါတယ်:
   federated side တွေကို profile တစ်ခုစီရဲ့ primary ကနေ fetch
   လုပ်ပါတယ်။
 
-<a id="command-line-companion-dbqb"></a>
+<a id="command-line-companion-dbes"></a>
 
-## Command-line companion (`dbqb`)
+## Command-line companion (`dbes`)
 
-`dbqb` က desktop app ရဲ့ သိမ်းထားတဲ့ profile များ (OS config directory
+`dbes` က desktop app ရဲ့ သိမ်းထားတဲ့ profile များ (OS config directory
 ထဲက `app.db`; `--data-dir DIR` သို့မဟုတ် `$DBQB_DATA_DIR` ဖြင့် override
 လုပ်ပါ), password များ (OS keyring / encrypted fallback အတူတူ,
 ဘယ်တော့မှ print မလုပ်ပါ), SSH tunnel များနဲ့ safety guard များကို
 မျှဝေသုံးတဲ့ pure-Go CLI ပါ။ CI က desktop app ဘေးမှာ build လုပ်ပါတယ်
-(artifact အတူတူထဲမှာ `dbqb_<version>_<os>`, v0.7.0 ကစပြီး release asset
-များထဲမှာ ပါပါတယ် — v0.6.0 က CLI မတိုင်ခင်ကပါ); source ကနေ:
-`go build -trimpath -ldflags="-s -w" -o dbqb ./cmd/dbqb`။
+(artifact အတူတူထဲမှာ `dbes_<version>_<os>`, deprecated
+`dbqb_<version>_<os>` alias binary ကိုလည်း တစ်ခု release cycle
+အတွက် တွဲထည့်ပေးပါတယ်); source ကနေ:
+`go build -trimpath -ldflags="-s -w" -o dbes ./cmd/dbes`
+(alias: `-o dbqb ./cmd/dbqb`)။
 
 ```bash
-dbqb profiles list                       # id/name/driver/host/database/group/read-only
-dbqb ping --profile prod-mysql           # SQL, Redis and MongoDB profiles
-dbqb query --profile shop "SELECT id, name FROM users LIMIT 10"
-dbqb query --profile 2 --format csv --file report.sql > report.csv
-dbqb query --profile shop --format json --limit 500 "SELECT * FROM orders"
-dbqb export --profile shop --table users --format csv --out users.csv
-dbqb schema-doc --profile shop --format md --out schema.md   # or html
-dbqb diff --profile-a staging --profile-b prod --table users # counts only
-dbqb search --profile shop "yangon"      # global text search
-dbqb quality --profile shop --table users --format json
-dbqb redis scan --profile cache --pattern "session:*" --limit 50
-dbqb redis get --profile cache session:abc --format json
-dbqb redis export --profile cache --pattern "user:*" --out users.json
-dbqb mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
-dbqb mongo export --profile logs --collection events --format ndjson --out events.ndjson
-dbqb help query                          # per-command help + examples
-# Studio command များ (Phase 13, --json အားလုံးပါ; dbes = dbqb alias):
+dbes profiles list                       # id/name/driver/host/database/group/read-only
+dbes ping --profile prod-mysql           # SQL, Redis and MongoDB profiles
+dbes query --profile shop "SELECT id, name FROM users LIMIT 10"
+dbes query --profile 2 --format csv --file report.sql > report.csv
+dbes query --profile shop --format json --limit 500 "SELECT * FROM orders"
+dbes export --profile shop --table users --format csv --out users.csv
+dbes schema-doc --profile shop --format md --out schema.md   # or html
+dbes diff --profile-a staging --profile-b prod --table users # counts only
+dbes search --profile shop "yangon"      # global text search
+dbes quality --profile shop --table users --format json
+dbes redis scan --profile cache --pattern "session:*" --limit 50
+dbes redis get --profile cache session:abc --format json
+dbes redis export --profile cache --pattern "user:*" --out users.json
+dbes mongo find --profile logs --collection events --filter '{"level":"error"}' --limit 20
+dbes mongo export --profile logs --collection events --format ndjson --out events.ndjson
+dbes help query                          # per-command help + examples
+# Studio command များ (Phase 13, --json အားလုံးပါ; dbqb = deprecated alias):
 dbes connection list --json
 dbes schema inspect --profile shop --json
 dbes schema diff --profile-a staging --profile-b prod --fail-on-diff
@@ -676,10 +683,10 @@ statement အများအပြားကို လက်ခံပါတယ်
 အနေနဲ့ တစ်ဖက်စီ row 50,000 အထိပဲ scan လုပ်ပြီး truncation ကို
 အစီရင်ခံပါတယ်။ Redis/MongoDB profile တွေက SQL command တွေကို
 ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပြီး အစား read-only verb တွေ ရပါတယ်
-(v0.8.0): `dbqb redis get|scan|export` (`--pattern`၊ scan အတွက်
+(v0.8.0): `dbes redis get|scan|export` (`--pattern`၊ scan အတွက်
 `--limit` default 100/အများဆုံး 10000; value တွေကို 64 KiB / entry
 200 မှာ cap လုပ်ပြီး truncation ကို ဖော်ပြပါတယ်; export က JSON ပါ)
-နဲ့ `dbqb mongo find|export` (`--collection`၊ `--filter` extended
+နဲ့ `dbes mongo find|export` (`--collection`၊ `--filter` extended
 JSON၊ `--limit` find default 50/အများဆုံး 200, export default
 1000/အများဆုံး 10000, JSON/NDJSON)။ Set/delete/insert/update verb ကို
 တမင် မထည့်ထားလို့ read-only profile တွေမှာလည်း အလုပ်လုပ်ပြီး ဘာမှ
@@ -830,10 +837,10 @@ WASM SQLite [web demo](https://hidecard.github.io/db-quick-browser/demo/)
 
 | Platform | File များ |
 |---|---|
-| Windows (amd64) | `db-quick-browser_<version>_windows_amd64_installer.exe` (NSIS installer), `db-quick-browser_<version>_windows_amd64.exe` (portable) |
-| Linux (amd64) | `db-quick-browser_<version>_amd64.deb` (Debian/Ubuntu), `db-quick-browser_<version>_linux_amd64.tar.gz` |
-| macOS (universal) | `db-quick-browser_<version>_macos.dmg` (Apple Silicon + Intel), `db-quick-browser_<version>_macos_app.zip` |
-| CLI (platform အားလုံး, **v0.7.0 ကစပြီး release asset များထဲမှာ ပါပါတယ်**) | `dbqb_<version>_windows_amd64.exe`, `dbqb_<version>_linux_amd64`, `dbqb_<version>_macos_universal` |
+| Windows (amd64) | `database-engineering-studio_<version>_windows_amd64_installer.exe` (NSIS installer), `database-engineering-studio_<version>_windows_amd64.exe` (portable) |
+| Linux (amd64) | `database-engineering-studio_<version>_amd64.deb` (Debian/Ubuntu), `database-engineering-studio_<version>_linux_amd64.tar.gz` |
+| macOS (universal) | `database-engineering-studio_<version>_macos.dmg` (Apple Silicon + Intel), `database-engineering-studio_<version>_macos_app.zip` |
+| CLI (platform အားလုံး) | `dbes_<version>_windows_amd64.exe`, `dbes_<version>_linux_amd64`, `dbes_<version>_macos_universal` (deprecated `dbqb_<version>_*` alias binary များပါ တွဲပါ) |
 
 OS အလိုက် install လုပ်ပါ:
 
@@ -843,7 +850,7 @@ OS အလိုက် install လုပ်ပါ:
   လိုအပ်ပါတယ် (Windows 11 နဲ့ Windows 10 machine အများစုမှာ ကြိုတင်
   install လုပ်ထားပါတယ်)။
 - **Linux (Debian/Ubuntu)** —
-  `sudo apt install ./db-quick-browser_<version>_amd64.deb`
+  `sudo apt install ./database-engineering-studio_<version>_amd64.deb`
   (GTK 3 + WebKitGTK 4.1 dependency များကို ကြေညာထားပါတယ်)။ အခြား
   distro များ: `.tar.gz` ကို extract လုပ်ပြီး binary ကို run ပါ
   (`libgtk-3-0`, `libwebkit2gtk-4.1-0` နှင့် ညီမျှတာများ လိုအပ်ပါတယ်)။
@@ -936,7 +943,7 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/nosql     Redis + MongoDB standalone browsers (stateless)
    ├── internal/filequery Parquet/CSV/JSON -> temp SQLite file-query mode
    ├── internal/perfstats Performance dashboard + user/grants viewer
-   ├── internal/cli       dbqb command-line companion (cmd/dbqb entry)
+   ├── internal/cli       dbes command-line companion (cmd/dbes + cmd/dbqb alias)
    ├── internal/secrets   OS keyring passwords (+ encrypted-file fallback)
    ├── internal/schema    Lazy introspection + per-session cache
    ├── internal/query     Grid query builder, SQL runner, typed cells
@@ -967,7 +974,7 @@ internal/app        Wails bound methods, session registry, error mapping,
 
 ```text
 main.go                  Wails entry, embeds frontend/dist
-cmd/dbqb/                dbqb CLI entry point
+cmd/dbes/                dbes CLI entry point (cmd/dbqb/ = deprecated alias)
 wails.json               Wails project config
 build/appicon.png        App icon (1024×1024)
 build/linux/             .desktop entry for the .deb package
@@ -1025,7 +1032,7 @@ Build environment မှာ စမ်းသပ်အတည်ပြုထား�
   profile အောက်မှာ local run အတွက် မှန်တင်ထားပါတယ်။ ပထမ
   matrix run (2026-12-13, commit `ae6cab6`): matrix job 12 ခုလုံး
   pass ပြီး primary full live suite လည်း pass ပါတယ်။
-- **အရွယ်အစား** (တိုင်းတာထားပါတယ်): `dbqb` CLI stripped (`-trimpath
+- **အရွယ်အစား** (တိုင်းတာထားပါတယ်): `dbes` CLI stripped (`-trimpath
   -ldflags "-s -w"`) က **Linux မှာ 25.6 MB**; Windows အတွက်
   cross-compile လုပ်ထားတဲ့ GUI က **41 MB**။ UPX ကို တမင် **မသုံးပါ**:
   unsigned binary တွေမှာ antivirus heuristic တွေကို ထိခိုက်စေပါတယ်,
@@ -1047,7 +1054,8 @@ Build environment မှာ စမ်းသပ်အတည်ပြုထား�
   drive-through (skip link, sidebar Enter, tab arrow များ, grid arrow
   များ, More menu, palette, dialog trap/focus-return) pass ပါတယ်;
   390px သို့မဟုတ် 1280px မှာ horizontal overflow မရှိပါ။
-- `dbqb` smoke: `dbqb version` → `dbes 1.0.0`; `dbqb help` ကို ဒီ
+- `dbes` smoke: `dbes version` → `dbes 1.0.0`; `dbqb` alias
+  `dbqb version` → `dbes 1.0.0`; `dbes help` ကို ဒီ
   README ရဲ့ CLI section နဲ့ တိုက်ဆိုင် စမ်းသပ်ထားပါတယ်။
 
 **မစမ်းသပ်ရသေးပါ:** တကယ့် Wails desktop window ကို launch လုပ်ခြင်း

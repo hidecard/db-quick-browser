@@ -1,5 +1,5 @@
 # Winget installer manifest.
-# PLACEHOLDERS: 1.0.0 and 74180f119f0d677a6e008d715e0f8096a51e91cfe4076394b7f4ebf02d39ff8e are
+# Filled values: 1.0.0 and 74180f119f0d677a6e008d715e0f8096a51e91cfe4076394b7f4ebf02d39ff8e are
 # filled by scripts/update-packaging.sh from the GitHub release
 # assets. The release installer is an NSIS installer (silent: /S).
 # Builds are currently unsigned, so SmartScreen may warn on first run.

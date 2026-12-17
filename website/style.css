@@ -1,4 +1,4 @@
-/* DB Quick-Browser product site. Dark theme tokens match the app
+/* Database Engineering Studio product site (formerly DB Quick-Browser). Dark theme tokens match the app
    (frontend/src/styles.css :root[data-theme="dark"]). Pure static CSS. */
 :root{
   --bg:#0f172a; --bg-deep:#020617; --surface:#111c30; --surface-2:#16233c;

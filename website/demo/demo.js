@@ -1,4 +1,4 @@
-/* DB Quick-Browser web demo: sql.js (SQLite/WASM, MIT) over an
+/* Database Engineering Studio web demo (formerly DB Quick-Browser): sql.js (SQLite/WASM, MIT) over an
    in-memory sample shop database. Demo subset only — no server,
    no real database connections. Engine loads from cdnjs pinned
    1.10.3 with SRI (see index.html); failure shows the fallback. */
@@ -15,7 +15,7 @@
     loading: "SQLite (WebAssembly) ကို load လုပ်နေပါတယ်…",
     fb_title: "Demo engine ကို load လုပ်လို့ မရပါ။",
     fb_body: "sql.js ကို cdnjs CDN ကနေ load လုပ်ပါတယ် (pinned version + Subresource Integrity hash)။ သင့် network သို့မဟုတ် browser က ပိတ်ထားတာ ဖြစ်နိုင်ပါတယ်။ Connection စစ်ပြီး reload လုပ်ပါ၊ ဒါမှမဟုတ် desktop app ကို ဒေါင်းလုဒ်လုပ်ပါ — သူက CDN လုံးဝ မလိုပါ။",
-    fb_dl: "DB Quick-Browser ကို ဒေါင်းလုဒ်လုပ်ရန်",
+    fb_dl: "Database Engineering Studio ကို ဒေါင်းလုဒ်လုပ်ရန်",
     tables: "Table များ",
     reset: "နမူနာ data ကို reset လုပ်ရန်",
     reset_hint: "INSERT / UPDATE / DELETE တွေက in-memory copy ပေါ်မှာပဲ run ပါတယ်။ Reset က မူလနမူနာကို ပြန်ထားပေးပါတယ်။",
@@ -23,7 +23,7 @@
     runner_hint: "In-memory copy ပေါ်မှာ SELECT, WITH, INSERT, UPDATE, DELETE ခွင့်ပြုပါတယ်။ DDL (DROP/ALTER/CREATE), PRAGMA နဲ့ ATTACH ကို ငြင်းပါတယ် — Reset ကိုပဲ သုံးပါ။",
     sql_label: "SQL",
     run: "Run (Ctrl+Enter)",
-    footer: "DB Quick-Browser · MIT License · Demo engine: sql.js (MIT) via cdnjs, pinned + SRI",
+    footer: "Database Engineering Studio · MIT License · Demo engine: sql.js (MIT) via cdnjs, pinned + SRI",
     back: "Product site သို့ ပြန်သွားရန်"
   };
   var MSG = {

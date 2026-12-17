@@ -1,6 +1,6 @@
 # Homebrew formula for the dbqb CLI companion (tap-ready).
 #
-# PLACEHOLDERS: 1.0.0 and 280980996ab1dcda59075169742afb05b819e94b639295180fff0baf257392b9 are
+# Filled values: 1.0.0 and 280980996ab1dcda59075169742afb05b819e94b639295180fff0baf257392b9 are
 # filled by scripts/update-packaging.sh from the GitHub release assets.
 # Do not publish this file with placeholders still in it.
 #

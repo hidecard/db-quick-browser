@@ -1,1 +1,48 @@
-{"architecture":{"64bit":{"hash":["98a5c809e4baac0868cb3b6a32c6e85015f24f24075bacd17a554dade6928f69","1dd34d682dcb2210e71e45d7cc1721c7082dca235ddbad91e90124bfba963778"],"url":["https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/database-engineering-studio_1.0.0_windows_amd64.exe#/db-quick-browser.exe","https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/dbqb_1.0.0_windows_amd64.exe#/dbqb.exe"]}},"autoupdate":{"architecture":{"64bit":{"url":["https://github.com/hidecard/db-quick-browser/releases/download/v$version/database-engineering-studio_$version_windows_amd64.exe#/db-quick-browser.exe","https://github.com/hidecard/db-quick-browser/releases/download/v$version/dbqb_$version_windows_amd64.exe#/dbqb.exe"]}}},"bin":["dbqb.exe",["db-quick-browser.exe","db-quick-browser"]],"checkver":{"github":"https://github.com/hidecard/db-quick-browser"},"description":"Fast, safe-by-default local database quick-browser for SQLite, MySQL, PostgreSQL and SQL Server, with Redis/MongoDB browsers and the dbqb CLI companion.","homepage":"https://github.com/hidecard/db-quick-browser","license":"MIT","notes":["Builds are unsigned: Windows SmartScreen may warn on first run (More info -> Run anyway).","Needs the Microsoft Edge WebView2 runtime (preinstalled on Windows 11 and most Windows 10 machines).","PLACEHOLDER hashes (__SHA256_...__) are filled by scripts/update-packaging.sh; do not publish with placeholders."],"shortcuts":[["db-quick-browser.exe","DB Quick-Browser"]],"version":"1.0.0"}
+{
+  "architecture": {
+    "64bit": {
+      "hash": [
+        "98a5c809e4baac0868cb3b6a32c6e85015f24f24075bacd17a554dade6928f69",
+        "1dd34d682dcb2210e71e45d7cc1721c7082dca235ddbad91e90124bfba963778"
+      ],
+      "url": [
+        "https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/database-engineering-studio_1.0.0_windows_amd64.exe#/database-engineering-studio.exe",
+        "https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/dbqb_1.0.0_windows_amd64.exe#/dbqb.exe"
+      ]
+    }
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": [
+          "https://github.com/hidecard/db-quick-browser/releases/download/v$version/database-engineering-studio_$version_windows_amd64.exe#/database-engineering-studio.exe",
+          "https://github.com/hidecard/db-quick-browser/releases/download/v$version/dbqb_$version_windows_amd64.exe#/dbqb.exe"
+        ]
+      }
+    }
+  },
+  "bin": [
+    "dbqb.exe",
+    [
+      "database-engineering-studio.exe",
+      "database-engineering-studio"
+    ]
+  ],
+  "checkver": {
+    "github": "https://github.com/hidecard/db-quick-browser"
+  },
+  "description": "Database Engineering Studio: local-first database engineering platform for SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, Oracle, Redis and MongoDB, with the dbes CLI (dbqb alias).",
+  "homepage": "https://github.com/hidecard/db-quick-browser",
+  "license": "MIT",
+  "notes": [
+    "Builds are unsigned: Windows SmartScreen may warn on first run (More info -> Run anyway).",
+    "Needs the Microsoft Edge WebView2 runtime (preinstalled on Windows 11 and most Windows 10 machines)."
+  ],
+  "shortcuts": [
+    [
+      "database-engineering-studio.exe",
+      "Database Engineering Studio"
+    ]
+  ],
+  "version": "1.0.0"
+}

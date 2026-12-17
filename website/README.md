@@ -1,4 +1,10 @@
-# DB Quick-Browser — product website
+# Database Engineering Studio — product website
+
+Design. Query. Compare. Engineer. (Formerly DB Quick-Browser;
+repo/URLs still use the old name. Current release v1.0.0 —
+Studio Phases 1–13 done, Phase 14 skipped for now, Phase 15
+pending an editions decision. CLI is `dbes`, `dbqb` deprecated
+alias for one release cycle.)
 
 Pure static HTML/CSS/JS, no build step. Dark theme tokens match the
 app (`frontend/src/styles.css`). EN/MY language switcher for the

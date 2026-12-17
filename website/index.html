@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Database Engineering Studio — Design. Query. Compare. Engineer.</title>
-<meta name="description" content="A fast, safe-by-default local database quick-browser for SQLite, MySQL, PostgreSQL, SQL Server and Oracle, with Redis and MongoDB browsers and Parquet/CSV/JSON file query. Go + Wails, MIT licensed.">
+<meta name="description" content="Database Engineering Studio — Design. Query. Compare. Engineer. A professional, safe-by-default local database engineering studio for SQLite, MySQL, PostgreSQL, SQL Server and Oracle, with Redis and MongoDB browsers and Parquet/CSV/JSON file query. Go + Wails, MIT licensed.">
 <link rel="icon" href="images/appicon.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -75,8 +75,8 @@
       <h3 data-i18n="f_explore_t">Explore</h3>
       <p data-i18n="f_explore">Standalone Redis browser (SCAN pages, type/TTL, capped values, confirmed mutations) and MongoDB browser (collections, extended-JSON find, confirmed insert/update/delete), schema docs, and the advanced query workspace.</p></div>
     <div class="card"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></div>
-      <h3 data-i18n="f_cli_t">CLI companion (<code>dbqb</code>)</h3>
-      <p data-i18n="f_cli">A pure-Go command-line companion sharing the same profiles and safety layers, including read-only <code>dbqb redis</code> and <code>dbqb mongo</code> commands — handy for scripts and quick checks without opening the app.</p></div>
+      <h3 data-i18n="f_cli_t">CLI companion (<code>dbes</code>)</h3>
+      <p data-i18n="f_cli">A pure-Go command-line companion sharing the same profiles and safety layers, including read-only <code>dbes redis</code> and <code>dbes mongo</code> commands (<code>dbqb</code> deprecated alias kept one cycle) — handy for scripts and quick checks without opening the app.</p></div>
   </div>
 </section>
 
@@ -137,9 +137,9 @@
       <a class="btn primary dl-asset" data-asset="macos" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_mac_btn">macOS — latest release</span></a>
     </div>
     <div class="card dl-card">
-      <h3 data-i18n="dl_cli_t">CLI (<code>dbqb</code>)</h3>
+      <h3 data-i18n="dl_cli_t">CLI (<code>dbes</code>)</h3>
       <p data-i18n="dl_cli">The pure-Go command-line companion for all three platforms, attached to the same release.</p>
-      <p class="pattern"><code>dbqb_&lt;version&gt;_windows_amd64.exe</code><br><code>dbqb_&lt;version&gt;_linux_amd64</code><br><code>dbqb_&lt;version&gt;_macos_universal</code></p>
+      <p class="pattern"><code>dbes_&lt;version&gt;_windows_amd64.exe</code><br><code>dbes_&lt;version&gt;_linux_amd64</code><br><code>dbes_&lt;version&gt;_macos_universal</code><br>(plus deprecated <code>dbqb_&lt;version&gt;_*</code> alias binaries)</p>
       <a class="btn dl-asset" data-asset="cli" href="https://github.com/hidecard/db-quick-browser/releases/latest"><span data-i18n="dl_cli_btn">CLI — latest release</span></a>
     </div>
   </div>
@@ -201,7 +201,7 @@
   <details><summary data-i18n="faq5_q">Which databases are supported?</summary>
     <p data-i18n="faq5_a">SQLite, MySQL/MariaDB, PostgreSQL, SQL Server and Oracle as full SQL dialects; Redis and MongoDB as standalone browsers; Parquet/CSV/JSON files via a temporary read-only SQLite import. Native DuckDB is on the roadmap but deferred — its Go driver needs CGO and this build is pure Go.</p></details>
   <details><summary data-i18n="faq6_q">Is there a command-line version?</summary>
-    <p data-i18n="faq6_a">Yes — <code>dbqb</code>, a pure-Go CLI companion attached to every release for Windows, Linux and macOS, including read-only Redis and MongoDB commands.</p></details>
+    <p data-i18n="faq6_a">Yes — <code>dbes</code> (with <code>dbqb</code> as a deprecated alias for one release cycle), a pure-Go CLI companion attached to every release for Windows, Linux and macOS, including read-only Redis and MongoDB commands.</p></details>
   <details><summary data-i18n="faq7_q">The interface is English — is there Myanmar documentation?</summary>
     <p data-i18n="faq7_a">The app UI is English, but the README and the full user guide are available in Myanmar, and this website has an EN/မြန်မာ switcher at the top.</p></details>
   <details><summary data-i18n="faq8_q">How do I build it from source?</summary>
@@ -211,7 +211,7 @@
 </main>
 
 <footer><div class="wrap">
-  <span data-i18n="footer_lic">DB Quick-Browser · MIT License · Copyright 2026 Arkar Yan</span>
+  <span data-i18n="footer_lic">Database Engineering Studio · MIT License · Copyright 2026 Arkar Yan</span>
   <nav>
     <a href="https://github.com/hidecard/db-quick-browser">GitHub</a>
     <a href="https://github.com/hidecard/db-quick-browser/releases" data-i18n="footer_releases">Releases</a>

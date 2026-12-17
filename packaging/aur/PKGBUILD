@@ -1,6 +1,6 @@
 # AUR package for DB Quick-Browser (binary release tarball).
 #
-# PLACEHOLDERS: 1.0.0, 97df8af91c4fd5096f195d64e5b405f1102c9e832a0c6f8f41e2be96e73c573e and
+# Filled values: 1.0.0, 97df8af91c4fd5096f195d64e5b405f1102c9e832a0c6f8f41e2be96e73c573e and
 # dc8a967ec53c8906eb0ef8e6faa0b891842786d5f979d225880d18c203407edd are filled by scripts/update-packaging.sh from
 # the GitHub release assets. Do not publish to the AUR with
 # placeholders still in it. Owner steps: docs/PACKAGING.md.
@@ -15,7 +15,7 @@ arch=('x86_64')
 url="https://github.com/hidecard/db-quick-browser"
 license=('MIT')
 depends=('gtk3' 'webkit2gtk-4.1')
-provides=('db-quick-browser' 'dbqb')
+provides=('database-engineering-studio' 'dbqb' 'dbes')
 conflicts=('db-quick-browser')
 source=(
   "database-engineering-studio_${pkgver}_linux_amd64.tar.gz::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/database-engineering-studio_${pkgver}_linux_amd64.tar.gz"
@@ -27,9 +27,9 @@ sha256sums=(
 )
 
 package() {
-  # The release tarball contains the GUI binary named db-quick-browser
+  # The release tarball contains the GUI binary named database-engineering-studio
   # (see .github/workflows/build.yml, "Build Linux (tar.gz + .deb)").
-  install -Dm755 "${srcdir}/db-quick-browser" "${pkgdir}/usr/bin/db-quick-browser"
+  install -Dm755 "${srcdir}/database-engineering-studio" "${pkgdir}/usr/bin/database-engineering-studio"
   install -Dm755 "${srcdir}/dbqb_${pkgver}_linux_amd64" "${pkgdir}/usr/bin/dbqb"
 
   # Desktop entry + icon are in the source repo (build/linux/,
@@ -40,11 +40,11 @@ package() {
 Type=Application
 Name=DB Quick-Browser
 Comment=Local database quick-browser for SQLite, MySQL, PostgreSQL, SQL Server, Redis and MongoDB
-Exec=db-quick-browser
+Exec=database-engineering-studio
 Icon=db-quick-browser
 Terminal=false
 Categories=Development;Database;
-StartupWMClass=db-quick-browser
+StartupWMClass=database-engineering-studio
 EOF
   # TODO(owner): install the icon from the tagged source, e.g.
   #   install -Dm644 build/appicon.png \

@@ -1,5 +1,5 @@
 # Winget version manifest (multi-file set).
-# PLACEHOLDER: 1.0.0 is filled by scripts/update-packaging.sh.
+# Filled value: 1.0.0 is filled by scripts/update-packaging.sh.
 # Submit by PR to microsoft/winget-pkgs under
 # manifests/h/hidecard/DBQuickBrowser/<version>/ — owner steps in
 # docs/PACKAGING.md. Do not submit with placeholders still in it.

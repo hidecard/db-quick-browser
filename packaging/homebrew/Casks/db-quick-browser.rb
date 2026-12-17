@@ -1,6 +1,6 @@
 # Homebrew Cask for the DB Quick-Browser desktop app (tap-ready).
 #
-# PLACEHOLDERS: 1.0.0 and 39302f411c8daf9df3f31cc6e7e6b317fe9d698679b44b4ffde6e758b323a197 are filled by
+# Filled values: 1.0.0 and 39302f411c8daf9df3f31cc6e7e6b317fe9d698679b44b4ffde6e758b323a197 are filled by
 # scripts/update-packaging.sh from the GitHub release assets. Do not
 # publish this file with placeholders still in it.
 #
@@ -24,7 +24,7 @@ cask "db-quick-browser" do
   # Universal binary (Apple Silicon + Intel); WebKit is provided by macOS.
   depends_on macos: ">= :big_sur"
 
-  app "db-quick-browser.app"
+  app "database-engineering-studio.app"
 
   zap trash: [
     "~/Library/Application Support/db-quick-browser",

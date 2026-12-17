@@ -8,6 +8,10 @@ fallback, **never printed**), SSH tunnels and safety guards are shared
 with the desktop app (`app.db` in the OS config directory; override
 with `--data-dir DIR` or `$DBQB_DATA_DIR`).
 
+Release assets: `dbes_<version>_<os>` (plus the deprecated
+`dbqb_<version>_<os>` alias binary for one release cycle); from
+source: `go build -trimpath -ldflags="-s -w" -o dbes ./cmd/dbes`.
+
 All commands are **non-interactive**: nothing prompts. Overwrites and
 destructive actions need an explicit `--yes`. Every Studio command
 supports `--json` for scripting/CI.
@@ -120,6 +124,11 @@ Profile များ၊ password များ (OS keyring / encrypted fallback,
 app နှင့် မျှဝေသုံးသည် (`--data-dir DIR` သို့မဟုတ်
 `$DBQB_DATA_DIR` ဖြင့် override လုပ်နိုင်သည်)။
 
+Release asset များ: `dbes_<version>_<os>` (deprecated
+`dbqb_<version>_<os>` alias binary ကိုလည်း တစ်ခု release cycle
+အတွက် တွဲထည့်ပေးသည်); source ကနေ:
+`go build -trimpath -ldflags="-s -w" -o dbes ./cmd/dbes`။
+
 Command အားလုံး **non-interactive** ဖြစ်သည် — prompt မမေးပါ။
 Overwrite နှင့် destructive action များအတွက် `--yes` ကို အတိအလင်း
 ပေးရမည်။ Studio command တိုင်းတွင် scripting/CI အတွက် `--json`
@@ -132,7 +141,7 @@ Overwrite နှင့် destructive action များအတွက် `--yes`
 | 0 | အောင်မြင်သည် (verify/test/validate အောင်မြင်ခြင်းအပါအဝင်) |
 | 1 | မအောင်မြင်ပါ — runtime/query error, backup-verify မအောင်မြင်, test-run မအောင်မြင်, migration checksum မကိုက်, `--fail-on-diff` ဖြင့် schema ကွာခြား |
 | 2 | Usage error (command/flag မှား, လိုအပ်သော flag မပါ, passphrase env var မရှိ) |
-| 3 | Safety-guard ငြင်းပယ်မှု (read-only mutation, `--yes` မပါဘဲ destructive statement သို့မဟုတ် file overwrite) |
+| 3 | Safety-guard ငြင်းပယ်မှု (read-only mutation, `--yes` မပါဘဲ destructive statement သို့မဟုတ် file overwrite, Redis/MongoDB profile ကို SQL command) |
 
 ## Studio command များ (Phase 13)
 

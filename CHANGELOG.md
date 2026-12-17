@@ -12,6 +12,29 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Fixed
+
+- Dashboard connection cards no longer clip off-screen at 390px
+  (grid `minmax(0,1fr)`); SQL Run kbd hint no longer truncates.
+- Packaging manifests install the renamed
+  `database-engineering-studio` binary/app (AUR, Flatpak,
+  Homebrew cask, Scoop) instead of the pre-rename name.
+
+### Added
+
+- `docs/EDITIONS.md` — editions/licensing decision document
+  (no licensing gates; decision pending).
+
+### Changed
+
+- Documentation audit after v1.0.0: README / User Guide / CLI /
+  website / real-machine checklist now consistently use the
+  Database Engineering Studio name and the `dbes` CLI (`dbqb`
+  deprecated alias), correct `database-engineering-studio_*` /
+  `dbes_*` release-asset names, and state the phase status
+  (Phases 1–13 done; Phase 14 skipped for now; Phase 15 pending
+  an editions decision). No code or behaviour change.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
