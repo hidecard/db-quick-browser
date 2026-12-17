@@ -1,10 +1,13 @@
 # Editions & licensing — decision document
 
-Status: **decision pending (Smith)**. This document changes nothing:
-no licence code, no feature gates, no repository or GitHub setting
-changes. It exists so the choice is made deliberately, before any
-future feature is placed on the wrong side of a boundary that cannot
-be moved afterwards.
+Status: **decided — open-core (Smith, 2026-12-17)**. The Phase 15
+foundation is implemented: edition/feature registry
+(`internal/edition`), offline Ed25519 licence verification
+(`internal/license`), Settings > Edition & Licence, and the offline
+`tools/licensegen` tool. **No existing feature is gated** — everything
+through v1.0.0 stays free MIT forever (§2), and a licence only ever
+unlocks future Professional modules (§4). Phase 14 (Team) is skipped
+for now. Remaining decisions are in §8.
 
 Context: Database Engineering Studio v1.0.0 (2026-12-17) is public
 and MIT-licensed (`LICENSE`, Copyright (c) 2026 Arkar Yan (hidecard)).
@@ -28,16 +31,15 @@ MIT (see §2).
   app ကို MIT ဆက်ထား၊ အနာဂတ် Team/Professional feature အသစ်များ
   ကိုသာ သီးခြား အခကြေးငွေ module အဖြစ် ထားခြင်း၊ (၃) အနာဂတ်
   version များကို source-available (ဥပမာ BSL) ပြောင်းခြင်း။
-- အကြံပြုချက်: **(၁) ကို အခု ရွေးပါ။** အသုံးပြုသူ အရေအတွက်၊
-  အဖွဲ့အစည်း တောင်းဆိုမှု သက်သေ မရှိသေးဘဲ licence စနစ်
-  ဆောက်ခြင်းသည် အချိန်ကုန်ပြီး SignPath free signing
-  (proprietary code ပါလျှင် မရပါ) နှင့် Flathub တင်ခွင့်ကိုပါ
-  ထိခိုက်နိုင်သည်။ Team server ကဲ့သို့ feature အသစ် အမှန်တကယ်
-  လိုအပ်လာမှသာ (၂) ကို ပြန်စဉ်းစားပါ။
+- Smith ဆုံးဖြတ်ချက် (2026-12-17): **(၂) Open-core** ကို ရွေးပြီး
+  foundation (registry + offline licence verify + Settings UI)
+  တည်ဆောက်ပြီးပြီ။ Professional feature အစစ် မရှိသေးပါ —
+  price, ပထမ Pro feature, private repo ဆုံးဖြတ်ရန် ကျန်သည် (§8)။
+  SignPath/Flathub ကိစ္စ §5 အတိုင်း သတိထားရမည်။
 - Safety feature များ (read-only lock, SQL preview, audit log,
   backup verify, security fix) ကို မည်သည့်အခါမျှ အခကြေးငွေ
   နောက်တွင် မထားသင့်ပါ။
-- ဆုံးဖြတ်ရန် checklist ကို §8 တွင် ထားသည်။
+- ကျန်ဆုံးဖြတ်ချက် checklist ကို §8 တွင် ထားသည်။
 
 ---
 
@@ -154,7 +156,7 @@ versions of existing limits. Artificial limits on the free core
   either, but each paid artefact doubles the manifest/signing/
   update-channel work in `docs/PACKAGING.md`.
 
-## 6. Offline licence design sketch (only if option B is chosen)
+## 6. Offline licence design (implemented foundation, 2026-12-17)
 
 Design goals, matching the product's local-first character: **no
 mandatory cloud, no phone-home, no DRM that breaks offline use.**
@@ -189,56 +191,89 @@ mandatory cloud, no phone-home, no DRM that breaks offline use.**
   test and ship fully without it (also what keeps SignPath/Flathub
   paths open for the Community build).
 
-This is a sketch, not a spec. Building it before there is a feature
-worth licensing would be pure overhead.
+Implemented as designed, with one deliberate simplification: an
+expired licence falls back to Community immediately (grace/perpetual
+fallback can be added when the first paid feature exists — existing
+MIT features are unaffected either way). Mechanics:
 
-## 7. Recommendation
+- `internal/license` verifies the Ed25519 signature + expiry locally;
+  the public key is injected at build time via
+  `-ldflags -X dbquickbrowser/internal/license.PublicKeyBase64=...`.
+  Community/dev builds embed no key and always run as Community.
+- `tools/licensegen keygen|sign` is Smith's offline tool: it creates
+  the key pair (private key file 0600, refuses overwrite) and issues
+  signed licence files. The private key must never enter git or CI.
+  No production key pair exists yet — generating and backing it up
+  is a Smith action (§8).
+- `internal/edition` is the extension boundary: Community features
+  are always usable; a future module registers new features and they
+  need module + licence entitlement. Registering a module that
+  shadows a Community feature is rejected in code.
+- Settings > Edition & Licence shows edition/licensee/seats/expiry,
+  imports a licence file, and removes it. Invalid/expired shows the
+  reason and stays Community.
 
-**Stay fully open MIT now (option A).** Reasons, in order:
+## 7. Decided direction, pricing and channels (sketch)
 
-1. There is not yet proven demand to monetise: no user/team counts,
-   no inbound "can we buy this" evidence in the repo record.
-   Licence infrastructure without a buyer is cost, not revenue.
-2. Everything valuable already shipped is MIT anyway (§2); the only
-   sellable future asset is a Team layer that does not exist.
-   Building it speculatively, behind a licence, before knowing if
-   teams want it, inverts the order of evidence.
-3. Option A keeps every distribution door open — SignPath free
-   signing, Flathub, package managers — and those (signed,
-   easy installs) are the current adoption bottleneck, not features.
-4. A is reversible: B can still be chosen for genuinely new Team
-   features later. C is the only option that burns trust that
-   cannot be re-earned, and it converts nobody while adoption is
-   still being built.
+Smith chose **open-core** on 2026-12-17, with Phase 14 (Team)
+skipped for now. The foundation above is built; no Professional
+feature exists yet, so nothing is sellable today. When the first
+genuinely-new Pro feature (§4) is ready, the open choices are:
 
-Monetisation available under A, when Smith wants it: paid support/
-SLA, training (EN/MY), consulting/migration help, sponsorships, and
-optional hosted extras that are services rather than code gates.
-Revisit B when a concrete trigger fires (§8), not on a schedule.
+**Pricing models to choose from (not decided):**
 
-## 8. Decision checklist for Smith
+| Model | Shape | Notes |
+|---|---|---|
+| One-time per seat | Pay once, licence file with long/perpetual expiry for that major version | Simplest offline story; matches licence-file design; upgrade fee per major version |
+| Annual subscription | Licence expires yearly, renewal issues a new file | Recurring revenue; expiry fallback to Community must stay painless; needs renewal reminders |
+| Myanmar local pricing | Lower MMK price via local payment (e.g. KBZPay/Wave) + manual licence issuing | Fits local teams; manual issuing is fine at small volume with `licensegen` |
+| International pricing | USD via a merchant-of-record (e.g. Paddle/Lemon Squeezy) handling tax/VAT | Needed before selling abroad at scale; they take a percentage |
 
-Answer in order; stop at the first "no".
+Indicative anchors only (Smith to set): comparable DB tools charge
+roughly USD 99–299/seat/year for professional tiers; a one-time
+licence is often priced at 2–3x the annual rate. A Myanmar-local
+price would sensibly be a fraction of the international one.
 
-1. [ ] Is there evidence of demand — users/teams asking for team
-       features, support contracts, or procurement paperwork?
-       If no → stay A, revisit when evidence appears.
-2. [ ] Is the thing they want genuinely new (§4), not a v1.0.0
-       feature (§2) or a safety feature (§3)? If no → it ships MIT.
-3. [ ] Am I willing to run the business side: pricing, invoicing,
-       tax, refunds, licence issuing, support SLA? If no → sell
-       services under A instead.
-4. [ ] Do I accept losing/confirming SignPath free signing for any
-       combined binary, and budgeting paid signing if needed (§5)?
-5. [ ] Module boundary decided before code: separate private repo,
-       core builds without it, contributor terms written down (§2.3,
-       §6)?
-6. [ ] Licence terms drafted (seats, perpetual fallback, grace,
-       refund) and reviewed — not copied from another product?
-7. [ ] Announcement written that states plainly: core stays MIT,
-       nothing existing moves behind a paywall, security fixes stay
-       free for everyone (§3)?
+**Sales channels:** direct (website + manual/MoR checkout + licence
+file by email), later possibly resellers. App stores are a poor fit
+for licence-file desktop software. Support/training/consulting
+(EN/MY) can be sold under any model, starting now.
 
-If 1–7 are all yes, option B is a legitimate choice and §6 is the
-starting sketch. Until then, the standing decision is **A: public
-MIT, no licence code, no gates**.
+**Legal notes:**
+
+- MIT code stays MIT: anyone may fork v1.0.0 (and future Community
+  releases). The paid asset is the new module code + support, not
+  control of the core.
+- The name "Database Engineering Studio" is a trademark matter,
+  separate from the code licence: forks should not present
+  themselves as the official product. A short trademark note in the
+  repo is recommended before selling.
+- A licence terms document (seats, expiry/fallback, refunds,
+  liability) must be drafted before the first sale — not copied
+  from another product. Myanmar/international tax treatment of
+  software sales needs local advice.
+- Contributor terms: if community contributions arrive, decide CLA
+  vs keeping the Pro module 100% first-party before merging code
+  near the boundary (§2.3).
+
+## 8. Remaining decisions for Smith
+
+Foundation done; these are still open, roughly in order:
+
+1. [ ] **First Professional feature** — which genuinely-new item
+       from §4 gets built first (audit export / compliance reports
+       are single-user and don't need Phase 14; team review/SSO do)?
+2. [ ] **Private repo** for the Professional module, and the build
+       variant that links it (Community build must stay module-free
+       for SignPath/Flathub, §5).
+3. [ ] **Production signing key** — run `tools/licensegen keygen`
+       offline, back up the private key encrypted in two places,
+       embed the public key in Professional builds. Losing the
+       private key means issuing a new key + new licences.
+4. [ ] **Price + model** — one-time vs subscription, Myanmar vs
+       international pricing, sales channel / merchant-of-record (§7).
+5. [ ] **Licence terms + trademark note** drafted before first sale.
+6. [ ] **Announcement** stating plainly: core stays MIT, nothing
+       existing moves behind a paywall, security fixes stay free (§3).
+7. [ ] SignPath eligibility confirmed for the Community build once
+       a combined Pro binary exists (§5).

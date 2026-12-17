@@ -381,7 +381,7 @@ export function ColumnStatsPopover({
 
 export function SettingsModal({
   settings, isProd, onSave, onClose, aiSection, updateSection,
-  pluginThemes, pluginSection,
+  pluginThemes, pluginSection, licenseSection,
 }: {
   settings: Settings;
   isProd: boolean;
@@ -395,6 +395,8 @@ export function SettingsModal({
   pluginThemes?: PluginInfo[];
   /** Plugin manager (own actions; injected to avoid import cycle). */
   pluginSection?: React.ReactNode;
+  /** Phase 15 edition/licence status (injected to avoid import cycle). */
+  licenseSection?: React.ReactNode;
 }) {
   const [draft, setDraft] = useState<Settings>({ ...settings });
   const [query, setQuery] = useState('');
@@ -547,7 +549,7 @@ export function SettingsModal({
         <span className="meta">Normal/insert/visual modes via CodeMirror Vim; Ctrl+Enter still runs</span>
       </label>
       )}
-      {q && !['theme','page','timeout','cap','font','delete','update','vim','appearance','query','editor','safety','monitoring','long','snapshot','health','performance','plugin','exporter','faker']
+      {q && !['theme','page','timeout','cap','font','delete','update','vim','appearance','query','editor','safety','monitoring','long','snapshot','health','performance','plugin','exporter','faker','edition','licence','license','professional','community']
         .some((k) => k.includes(q) || q.includes(k)) && (
         <p className="hint">No settings match “{query}” — try “theme”, “timeout” or “vim”.</p>
       )}
@@ -557,6 +559,7 @@ export function SettingsModal({
       </p>
       {show('plugins exporter faker theme install') && pluginSection}
       {aiSection}
+      {show('edition licence license professional community') && licenseSection}
       {updateSection}
     </ModalShell>
   );

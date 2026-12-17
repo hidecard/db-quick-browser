@@ -22,8 +22,16 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
-- `docs/EDITIONS.md` — editions/licensing decision document
-  (no licensing gates; decision pending).
+- Open-core foundation (Phase 15, Smith chose open-core
+  2026-12-17): edition/feature registry (`internal/edition`),
+  offline Ed25519 licence verification (`internal/license`),
+  Settings > Edition & Licence status/import, and the offline
+  `tools/licensegen` keygen/sign tool. Everything in v1.0.0 stays
+  free MIT forever — no existing feature is gated; a licence only
+  ever unlocks future Professional modules, and an invalid/expired
+  licence falls back to Community. `docs/EDITIONS.md` records the
+  decided direction, pricing/channel options and remaining
+  decisions.
 
 ### Changed
 

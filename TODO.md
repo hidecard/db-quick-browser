@@ -475,10 +475,13 @@ here), not when the code merely exists. Released as v0.9.0 on
       remain (HubScreen component removed)
 - [ ] Phase 14 Team Collaboration — later phase, separate spec,
       skipped until Smith reopens it
-- [ ] Phase 15 Licensing & Distribution — pending Smith's
-      editions decision (docs/STUDIO_SPEC.md §10.3); repo stays
-      public MIT, version stays 0.11.0, no tag/release until he
-      decides
+- [x] Phase 15 Licensing foundation — Smith chose open-core
+      (2026-12-17): edition/feature registry + offline Ed25519
+      licence verify + Settings edition UI; v1.0.0 features stay
+      free MIT forever, no gates. Remaining Smith decisions:
+      price, first Professional feature, private repo, production
+      signing key (docs/EDITIONS.md). Distribution submits still
+      owner actions.
 - [ ] **[Smith only]** Enable GitHub Pages (Settings -> Pages ->
       Source = GitHub Actions) for website/demo; real-desktop
       (Windows/macOS/Linux Wails window) verification; signing

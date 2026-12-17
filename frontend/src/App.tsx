@@ -59,6 +59,7 @@ const UpdateSettingsSection = lazy(() => import('./components/phase7').then((m) 
 const PowerView = lazy(() => import('./components/phase8').then((m) => ({ default: m.PowerView })));
 const QueryBuilderView = lazy(() => import('./components/v080').then((m) => ({ default: m.QueryBuilderView })));
 const PluginManagerSection = lazy(() => import('./components/plugins').then((m) => ({ default: m.PluginManagerSection })));
+const LicenseSettingsSection = lazy(() => import('./components/edition').then((m) => ({ default: m.LicenseSettingsSection })));
 
 interface NavEntry {
   table: string;
@@ -3516,6 +3517,7 @@ export default function App() {
           isProd={isProd}
           aiSection={<Suspense fallback={null}><AISettingsSection /></Suspense>}
           updateSection={<Suspense fallback={null}><UpdateSettingsSection /></Suspense>}
+          licenseSection={<Suspense fallback={null}><LicenseSettingsSection /></Suspense>}
           pluginThemes={plugins.filter((p) => p.type === 'theme' && p.enabled && !p.error)}
           pluginSection={(
             <Suspense fallback={null}>

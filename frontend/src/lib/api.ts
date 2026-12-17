@@ -450,6 +450,14 @@ export interface PerfQueryStats { source:string; count:number; errors:number; av
 export interface PerfAnalysis { stats:PerfStats; bottlenecks:PerfBottleneck[]; queryStats:PerfQueryStats; capabilities:string[] }
 export interface UpdateInfo { currentVersion:string; latestVersion:string; updateAvailable:boolean; releaseUrl:string; downloadUrl:string; releaseName:string; publishedAt:string; checked:boolean; message:string }
 
+// Phase 15 open-core: edition status. Community is the default and
+// the fallback for any missing/invalid/expired licence.
+export interface EditionStatus {
+  edition: string; licensed: boolean; licensee?: string; licenseId?: string;
+  seats?: number; issuedAt?: string; expiresAt?: string; features?: string[];
+  expired?: boolean; keyConfigured: boolean; message?: string;
+}
+
 
 
 // --- Phase 8 power tools ---
@@ -660,6 +668,9 @@ export interface Api {
   ExplainWithAdvice(sessionId:string,sql:string,analyze:boolean):Promise<ExplainAdvice>;
   CheckForUpdates(manual:boolean):Promise<UpdateInfo>;
   GetAppVersion():Promise<string>;
+  GetEditionStatus():Promise<EditionStatus>;
+  ImportLicense(content:string):Promise<EditionStatus>;
+  RemoveLicense():Promise<EditionStatus>;
   DataDiff(req:DataDiffRequest):Promise<DataDiffResult>;
   PreviewDataSync(req:DataDiffRequest):Promise<SyncPreview>;
   ApplyDataSync(token:string):Promise<{applied:number}>;
@@ -3255,6 +3266,27 @@ const mockApi: Api = {
     };
   },
   async GetAppVersion() { return '1.0.0'; },
+  async GetEditionStatus() {
+    return { edition: 'community', licensed: false, keyConfigured: false };
+  },
+  async ImportLicense(content) {
+    // Mock: parse the envelope shape only (no signature check in the
+    // browser preview); the real backend verifies Ed25519 offline.
+    try {
+      const env = JSON.parse(content) as { payload?: { edition?: string; licensee?: string; seats?: number; expiresAt?: string; features?: string[] } };
+      const p = env.payload;
+      if (p && (p.edition === 'professional' || p.edition === 'team')) {
+        return { edition: p.edition, licensed: true, licensee: p.licensee,
+          seats: p.seats, expiresAt: p.expiresAt, features: p.features,
+          keyConfigured: false, message: 'Mock preview: signature not checked.' };
+      }
+    } catch { /* fall through to Community */ }
+    return { edition: 'community', licensed: false, keyConfigured: false,
+      message: 'Licence file is not valid; Community edition applies. (mock)' };
+  },
+  async RemoveLicense() {
+    return { edition: 'community', licensed: false, keyConfigured: false };
+  },
   async DataDiff(_req) {
     return { columns:['id','name','city'], keyColumns:['id'], added:1, removed:1, changed:1, unchanged:42,
       sourceScanned:44, targetScanned:44, truncated:false, durationMs:12,
