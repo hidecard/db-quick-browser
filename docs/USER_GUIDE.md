@@ -4,7 +4,7 @@
 [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
 This guide explains how to use **Database Engineering Studio**
-(formerly DB Quick-Browser; v1.0.0) day to
+(formerly DB Quick-Browser; v1.1.0) day to
 day: connecting to databases, browsing and editing data safely,
 running SQL, importing/exporting, backups, design tools, the simple-sidebar
 sidebar (Overview / Connections / Projects / SQL Studio / Schema
@@ -12,7 +12,7 @@ Designer / Query Builder / Migration Studio / Data Studio / Performance /
 Data Engineering / Testing / Backup & Restore / Activity History), the
 `dbes` command-line companion (`dbqb` alias kept one cycle), keyboard
 shortcuts, and troubleshooting. Design. Query. Compare. Engineer.
-Studio Phases 1–13 are done in v1.0.0; Phase 14 (Team
+Studio Phases 1–13 are done (since v1.0.0); Phase 14 (Team
 Collaboration) is skipped for now. Phase 15 (Licensing &
 Distribution) is decided — **open-core**: everything through
 v1.0.0 is Community edition (free, MIT, forever, no licence

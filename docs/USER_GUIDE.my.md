@@ -2,8 +2,8 @@
 
 [English](USER_GUIDE.md) | **မြန်မာ** · [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-ဒီလမ်းညွှန်မှာ **Database Engineering Studio** (အရင်က DB Quick-Browser၊ v1.0.0) ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ studio sidebar (Overview / Connections / SQL Studio / Schema Designer / Data Studio စသည်)၊ `dbes` command-line companion (`dbqb` alias ဆက်ထား)၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
-Design. Query. Compare. Engineer. — v1.0.0 မှာ Studio Phase 1–13
+ဒီလမ်းညွှန်မှာ **Database Engineering Studio** (အရင်က DB Quick-Browser၊ v1.1.0) ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ studio sidebar (Overview / Connections / SQL Studio / Schema Designer / Data Studio စသည်)၊ `dbes` command-line companion (`dbqb` alias ဆက်ထား)၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
+Design. Query. Compare. Engineer. — v1.1.0 မှာ Studio Phase 1–13
 ပြီးပါပြီ။ Phase 14 (Team Collaboration) ကို လောလောဆယ်
 ကျော်ထားပြီး Phase 15 (Licensing & Distribution) ကို
 ဆုံးဖြတ်ပြီးပါပြီ — **open-core** ဖြစ်ပါတယ်။ v1.0.0 အထိ

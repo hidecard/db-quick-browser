@@ -5,8 +5,7 @@
 Package manager များအတွက် manifest များသည်
 [`packaging/`](../packaging/) ထဲတွင် ရှိသည်။ ၎င်းတို့တွင် လက်ရှိ
 နောက်ဆုံး release ၏ တကယ့် version + sha256 တန်ဖိုးများ ပါဝင်ပြီး
-(v1.0.0၊ commit `de2dfdd` "Packaging manifests for v1.0.0" ဖြင့်
-ဖြည့်ထားသည်၊ manifest တိုင်းကို 2026-12-17 တွင် internal
+(v1.1.0၊ v1.1.0 release ပြီးနောက် update လုပ်ထားသည်၊ manifest တိုင်းကို 2026-12-17 တွင် internal
 consistency အတွက် ပြန်စစ်ထားသည် — အောက်က "သိရှိထားသော
 manifest ချို့ယွင်းချက်များ" ကို ကြည့်ပါ) release တိုင်းပြီးနောက်
 နေရာတွင်ပင် update လုပ်သည် —
@@ -54,20 +53,20 @@ universal `.dmg` + app `.zip`၊ OS အလိုက် `dbes` CLI binary နှ�
 deprecated `dbqb` alias binary (release တစ်ခုစာ ဆက်ထား)၊ SPDX
 SBOM တစ်ခုနှင့် `SHA256SUMS` — အားလုံး **unsigned** ဖြစ်သည်
 (SmartScreen / Gatekeeper က ပထမဆုံး run တွင် သတိပေးသည်)။
-SBOM asset ထဲတွင် tag ပါပြီး (`..._v1.0.0_sbom...`) အခြား asset
-တိုင်းက bare version (`..._1.0.0_...`) သုံးကြောင်း သတိပြုပါ။
+SBOM asset ထဲတွင် tag ပါပြီး (`..._v1.1.0_sbom...`) အခြား asset
+တိုင်းက bare version (`..._1.1.0_...`) သုံးကြောင်း သတိပြုပါ။
 အန္တရာယ်မရှိသော်လည်း workflow ထဲတွင် တစ်ချိန်ချိန် ပုံမှန်ဖြစ်အောင်
 လုပ်သင့်သည်။
 
 ## သိရှိထားသော manifest ချို့ယွင်းချက်များ — မည်သည့်နေရာသို့မျှ မတင်သွင်းခင် ပြင်ပါ
 
-2026-12-17 တွင် `.github/workflows/build.yml` ထဲက v1.0.0 asset
+2026-12-17 တွင် `.github/workflows/build.yml` ထဲက v1.1.0 asset
 အမည်များနှင့် တိုက်ဆိုင် အတည်ပြုထားသည်။ Manifest ရှစ်ခုလုံးတွင်
-version `1.0.0`၊ `database-engineering-studio_*` download URL များ
+version `1.1.0`၊ `database-engineering-studio_*` download URL များ
 နှင့် ပုံစံမှန်သော 64-hex sha256 တန်ဖိုးများ ပါဝင်ပြီး asset
 မျှဝေသော manifest များအကြား hash များ ကိုက်ညီသည် (Linux
 tarball + `dbes` Linux သည် AUR နှင့် Flatpak တွင် တူညီသည်)။
-Hash အားလုံးကို 2026-12-17 တွင် live v1.0.0 `SHA256SUMS` release
+Hash အားလုံးကို 2026-12-17 တွင် live v1.1.0 `SHA256SUMS` release
 asset နှင့် ပြန်လည် အတည်ပြုထားသည်။ အောက်က ချို့ယွင်းချက် 1၊ 2၊
 4 နှင့် 5 ကို 2026-12-17 တွင် ပြင်ပြီးပြီ (binary/app အမည်များ ယခု
 `database-engineering-studio`၊ placeholder comment များ ပြန်ရေး၊

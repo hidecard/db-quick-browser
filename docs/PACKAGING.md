@@ -4,8 +4,8 @@
 
 Manifests for package managers live in [`packaging/`](../packaging/).
 They currently carry the latest release's real version + sha256
-values (v1.0.0, filled by commit `de2dfdd` "Packaging manifests for
-v1.0.0"; every manifest was re-checked for internal consistency on
+values (v1.1.0, updated after the v1.1.0 release;
+every manifest was re-checked for internal consistency on
 2026-12-17 — see "Known manifest defects" below) and are updated in
 place after every release:
 
@@ -46,19 +46,19 @@ Current state of the artifacts (asset names are
 `.zip`, the `dbes` CLI binary per OS plus the deprecated `dbqb`
 alias binary (kept one release cycle), an SPDX SBOM and
 `SHA256SUMS` — all **unsigned** (SmartScreen / Gatekeeper warn on
-first run). Note the SBOM asset embeds the tag (`..._v1.0.0_sbom...`)
-while every other asset uses the bare version (`..._1.0.0_...`);
+first run). Note the SBOM asset embeds the tag (`..._v1.1.0_sbom...`)
+while every other asset uses the bare version (`..._1.1.0_...`);
 harmless, but worth normalising in the workflow someday.
 
 ## Known manifest defects — fix BEFORE submitting anywhere
 
-Verified 2026-12-17 against the v1.0.0 asset names in
+Verified 2026-12-17 against the v1.1.0 asset names in
 `.github/workflows/build.yml`. All eight manifests carry version
-`1.0.0`, `database-engineering-studio_*` download URLs and
+`1.1.0`, `database-engineering-studio_*` download URLs and
 well-formed 64-hex sha256 values, and hashes agree across manifests
 that share an asset (Linux tarball + `dbes` Linux identical in AUR
 and Flatpak). All hashes were re-verified 2026-12-17 against the
-live v1.0.0 `SHA256SUMS` release asset.
+live v1.1.0 `SHA256SUMS` release asset.
 Defects 1, 2, 4 and 5 below were fixed 2026-12-17 (binary/app names
 now `database-engineering-studio`, placeholder comments reworded,
 Scoop description/shortcut updated, CLI asset migrated

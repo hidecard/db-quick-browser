@@ -4,7 +4,7 @@
 
 Design. Query. Compare. Engineer. (Formerly DB Quick-Browser;
 the data directory and repository still use the old name.)
-Current release: **v1.0.0** — Studio Phases 1–13 done; Phase 14
+Current release: **v1.1.0** — Studio Phases 1–13 done; Phase 14
 (Team Collaboration) skipped for now. Phase 15 (Licensing &
 Distribution) is decided (open-core): the Community edition is
 free MIT and the first Professional feature, Audit Export &
@@ -197,7 +197,7 @@ passphrase if you use passphrase keys):
       silently retried.
 - Expected: no data loss beyond the documented draft behaviour.
 
-## Studio screens (v1.0.0, Phases 1–13)
+## Studio screens (v1.1.0, Phases 1–13)
 
 Run these in the real Wails window on each OS, light and dark,
 at a narrow (~390px) and a normal window width. Use throwaway

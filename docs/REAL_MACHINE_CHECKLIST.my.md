@@ -4,7 +4,7 @@
 
 Design. Query. Compare. Engineer. (အရင်က DB Quick-Browser၊ data
 directory နှင့် repository က နာမည်ဟောင်းကို ဆက်သုံးသည်။)
-လက်ရှိ release — **v1.0.0** — Studio Phase 1–13 ပြီးပါပြီ။
+လက်ရှိ release — **v1.1.0** — Studio Phase 1–13 ပြီးပါပြီ။
 Phase 14 (Team Collaboration) ကို လောလောဆယ် ကျော်ထားသည်။
 Phase 15 (Licensing & Distribution) ကို ဆုံးဖြတ်ပြီးပါပြီ
 (open-core) — Community edition က အခမဲ့ MIT ဖြစ်ပြီး ပထမဆုံး
@@ -216,7 +216,7 @@ OS တိုင်းအတွက် password ပါသော profile တစ်�
 - မျှော်လင့်ချက် — မှတ်တမ်းတင်ထားသော draft ပြုမူပုံထက်ကျော်သော
   data ဆုံးရှုံးမှု မရှိပါ။
 
-## Studio screen များ (v1.0.0၊ Phase 1–13)
+## Studio screen များ (v1.1.0၊ Phase 1–13)
 
 ၎င်းတို့ကို OS တိုင်းတွင် တကယ့် Wails window ထဲတွင် light နှင့်
 dark၊ ကျဉ်းသော (~390px) နှင့် ပုံမှန် window အကျယ်တွင် run ပါ။
