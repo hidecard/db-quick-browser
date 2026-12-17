@@ -34,6 +34,7 @@ const ProjectsView = lazy(() => import('./components/studio12').then((m) => ({ d
 const DataEngineeringView = lazy(() => import('./components/studio910').then((m) => ({ default: m.DataEngineeringView })));
 const TestingView = lazy(() => import('./components/studio910').then((m) => ({ default: m.TestingView })));
 import { Palette } from './components/Palette';
+import { MoreMenu } from './components/MoreMenu';
 import {
   BottomPanel, Dashboard, Inspector, MenuBar, StudioSidebar,
   WorkspaceTabs, type MenuDef, type StudioMessage, type StudioTab,
@@ -617,6 +618,7 @@ export default function App() {
   const navigateStudio = useCallback((id: Tab) => {
     if (id === 'explore') { openExplore('perf'); return; }
     if (id === 'migration') setMigrationOpened(true);
+    if (id === 'compare') setCompareOpened(true);
     changeTab(id);
   }, [changeTab, openExplore]);
 
@@ -1805,21 +1807,23 @@ export default function App() {
         <button className="top-search" onClick={() => setShowPalette(true)} title="Search tables, columns and commands (Ctrl+K)" aria-label="Search tables, columns, commands… Ctrl K">
           <Icon name="search" size={15} /><span className="top-search-label">Search tables, columns, commands…</span><span className="kbd-key">Ctrl K</span>
         </button>
-        <button className="icon-btn" onClick={() => openExplore('search')} title="Search every table (Ctrl+Shift+F)" aria-label="Global search (Ctrl+Shift+F)" data-topbar="compass"><Icon name="compass" size={16} /></button>
-        <button className="icon-btn" onClick={() => saveSettings({ ...settingsRef.current, theme: dark ? 'light' : 'dark' })}
-          title={dark ? 'Switch to Studio Light' : 'Switch to Studio Dark'}
-          aria-label={dark ? 'Switch to Studio Light theme' : 'Switch to Studio Dark theme'}>
-          <Icon name={dark ? 'sun' : 'moon'} size={16} />
-        </button>
-        <button className="icon-btn" onClick={() => { setBottomTab('messages'); setBottomOpen(true); }}
-          title={`Notifications${messages.length ? ` (${messages.length} message${messages.length === 1 ? '' : 's'})` : ''}`}
-          aria-label="Notifications — open messages panel"><Icon name="bell" size={16} /></button>
-        <button className="icon-btn" onClick={() => setInspectorOpen((v) => !v)}
-          title={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
-          aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'} aria-pressed={inspectorOpen} data-topbar="inspector">
-          <Icon name="panel-right" size={16} />
-        </button>
-        <button className="icon-btn" onClick={() => setShowSettings(true)} title="Settings" aria-label="Open settings"><Icon name="gear" size={16} /></button>
+        <MoreMenu groups={[
+          { label: 'Find', items: [
+            { label: 'Search every table', icon: 'compass', hint: 'Ctrl+Shift+F', action: () => openExplore('search') },
+          ] },
+          { label: 'View', items: [
+            { label: dark ? 'Switch to Studio Light' : 'Switch to Studio Dark', icon: dark ? 'sun' : 'moon',
+              action: () => saveSettings({ ...settingsRef.current, theme: dark ? 'light' : 'dark' }) },
+            { label: inspectorOpen ? 'Hide inspector' : 'Show inspector', icon: 'panel-right', checked: inspectorOpen,
+              action: () => setInspectorOpen((v) => !v) },
+            { label: `Notifications${messages.length ? ` (${messages.length})` : ''}`, icon: 'bell',
+              action: () => { setBottomTab('messages'); setBottomOpen(true); } },
+          ] },
+          { items: [
+            { label: 'Settings', icon: 'gear', action: () => setShowSettings(true) },
+            { label: 'Keyboard shortcuts', icon: 'keyboard', hint: '?', action: () => setShowShortcuts(true) },
+          ] },
+        ]} />
       </div>
 
       </header>
@@ -2188,6 +2192,21 @@ export default function App() {
                   <p className="hint">Every tool in one place — pick a job. Writes always go through SQL preview and confirm.</p>
                 </div>
               </div>
+              <h3 className="tools-group">Studios</h3>
+              <div className="conn-cards">
+                {([
+                  ['connections', 'database', 'Connections', 'Add, edit, group and favourite connection profiles.'],
+                  ['projects', 'folder', 'Projects', 'Git-friendly project folders: schema, migrations, queries.'],
+                  ['builder', 'sliders', 'Query Builder', 'Build queries visually, preview the SQL.'],
+                  ['dataeng', 'shuffle', 'Data Engineering', 'Pipelines: map, transform, validate, batch-load.'],
+                  ['testing', 'flask', 'Testing', 'Schema, integrity and SQL assertion suites.'],
+                  ['activity', 'activity', 'Activity History', 'Query history, audit log and compliance export.'],
+                ] as [Tab, IconName, string, string][]).map(([id, icon, label, desc]) => (
+                  <button key={id} type="button" className="tool-card" onClick={() => changeTab(id)}>
+                    <Icon name={icon} size={20} /><span className="tool-card-name">{label}</span><span className="hint">{desc}</span>
+                  </button>
+                ))}
+              </div>
               <h3 className="tools-group">Find &amp; check</h3>
               <div className="conn-cards">
                 {([
@@ -2330,33 +2349,17 @@ export default function App() {
                       value={search} onChange={(e) => onSearch(e.target.value)}
                     />
                     <button
-                      className={showFilters ? 'btn primary' : 'btn'}
+                      className={showFilters ? 'btn on' : 'btn'}
                       onClick={() => setShowFilters((v) => !v)}
                     >
                       <Icon name="sliders" size={15} /> Filters{filters.length > 0 ? ` (${filters.length})` : ''}
-                    </button>
-                    <button
-                      className="btn danger"
-                      disabled={applyBusy || !canEdit || selectedCount === 0}
-                      title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to delete them' : 'Delete selected rows'}
-                      onClick={requestDelete}
-                      >
-                      <Icon name="trash" size={15} /> Delete selected ({selectedCount})
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={applyBusy || !canEdit || selectedCount === 0}
-                      title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to bulk-edit them' : 'Set one column on every selected row (staged as pending changes)'}
-                      onClick={() => setShowBulkEdit(true)}
-                    >
-                      <Icon name="edit" size={15} /> Bulk edit ({selectedCount})
                     </button>
                     <button
                       className="btn" disabled={!canEdit}
                       title={canEdit ? 'Insert a new row' : editBlockReason}
                       onClick={() => setInsertState({ initial: null, duplicate: false })}
                     >
-                      <Icon name="plus" size={14} /> Row
+                      <Icon name="plus" size={14} /> Add row
                     </button>
                     <button className="btn primary" onClick={() => { const ctx = gridExportCtx(); if (ctx) setExportCtx(ctx); }}
                       title="Export this table (CSV / Excel / JSON / SQL / Parquet)" aria-label="Export table">
@@ -2379,6 +2382,16 @@ export default function App() {
                       }}>
                       <summary className="btn" title="More table tools" aria-label="More table tools" aria-haspopup="menu">More <Icon name="chevron-down" size={13} /></summary>
                       <div className="more-items" role="menu">
+                        <p className="menu-group">Selected rows ({selectedCount})</p>
+                        <button role="menuitem" disabled={applyBusy || !canEdit || selectedCount === 0}
+                          title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to bulk-edit them' : 'Set one column on every selected row (staged as pending changes)'}
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setShowBulkEdit(true); }}>
+                          <Icon name="edit" size={15} /> Bulk edit selected</button>
+                        <button role="menuitem" className="danger-item" disabled={applyBusy || !canEdit || selectedCount === 0}
+                          title={!canEdit ? editBlockReason : selectedCount === 0 ? 'Select rows with the checkboxes to delete them' : 'Delete selected rows'}
+                          onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; requestDelete(); }}>
+                          <Icon name="trash" size={15} /> Delete selected</button>
+                        <p className="menu-group">Table tools</p>
                         <button role="menuitem" title="Generate Laravel / Go / TypeScript code for this table"
                           onClick={(e) => { (e.currentTarget.closest('details') as HTMLDetailsElement).open = false; setCodegenTable(detail.table.name); }}>
                           <Icon name="code" size={15} /> Generate code</button>

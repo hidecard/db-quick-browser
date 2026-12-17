@@ -1556,3 +1556,26 @@ label.field input[type="checkbox"] { width: auto; flex: none; margin: 0; }
 /* Audit Export & Compliance panel (Professional, Activity History) */
 .audit-export .switch { display: flex; align-items: center; gap: 8px; }
 .audit-export .switch input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+
+/* --- Simple UI (Smith, 2026-12-17): fewer, clearer buttons --- */
+.btn { min-height: 44px; }
+.btn.small { min-height: 40px; }
+.icon-btn { width: 44px; height: 44px; }
+.btn.on { border-color: var(--accent); color: var(--accent-soft-text); background: var(--accent-soft-bg); }
+.more-wrap { position: relative; display: inline-block; }
+.more-drop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 60; min-width: 240px;
+  max-width: min(320px, 92vw); background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; box-shadow: 0 14px 36px var(--shadow); padding: 6px; }
+.more-drop .menu-item { min-height: 44px; }
+.menu-item.danger-item, .more-items button.danger-item { color: var(--danger-bright, #f87171); }
+.rail-group { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+.rail-group-label { font-size: 11px; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--muted); padding: 4px 10px 2px; }
+.studio-nav .rail-item { min-height: 44px; }
+.studio-nav.collapsed .rail-group-label { display: none; }
+@media (max-width: 900px) { .rail-group-label { display: none; } }
+@media (max-width: 640px) {
+  .rail-group { display: contents; }
+  .more-drop { right: auto; left: 0; }
+  .titlebar .more-drop { right: 0; left: auto; }
+}
