@@ -62,7 +62,7 @@ Screenshots in this guide come from the interactive UI preview with
 
 Download the file for your operating system from
 [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases)
-(latest: **v1.0.0**).
+(latest: **v1.1.0**).
 
 | Platform | File | How to install |
 |---|---|---|
@@ -1404,7 +1404,7 @@ Parquet/CSV/JSON files work today via file-query mode
 
 ---
 
-*Database Engineering Studio v1.0.0 · [README](../README.md) ·
+*Database Engineering Studio v1.1.0 · [README](../README.md) ·
 [မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned.
 Community edition is MIT licensed; `pro/` Professional modules
 are source-available under a commercial licence — see

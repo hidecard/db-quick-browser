@@ -55,7 +55,7 @@ production signing key မဆုံးဖြတ်ရသေးသောကြေ
 <a id="1-install"></a>
 ## 1. Install လုပ်ခြင်း
 
-သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v1.0.0**)။
+သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v1.1.0**)။
 
 | Platform | File | Install လုပ်ပုံ |
 |---|---|---|
@@ -987,7 +987,7 @@ Oracle ကို support လုပ်ပါတယ် (pure-Go `go-ora` driver၊
 
 ---
 
-*Database Engineering Studio v1.0.0 · [README](../README.md) ·
+*Database Engineering Studio v1.1.0 · [README](../README.md) ·
 [English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ။
 Community edition က MIT License ဖြစ်ပြီး `pro/` Professional
 module များက commercial licence ဖြင့် source-available
