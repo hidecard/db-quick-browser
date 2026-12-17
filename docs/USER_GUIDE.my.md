@@ -17,6 +17,16 @@ production signing key မဆုံးဖြတ်ရသေးသောကြေ
 
 ဒီလမ်းညွှန်ထဲက screenshot တွေက interactive UI preview ကနေ ယူထားတာဖြစ်ပြီး **sample data (နမူနာ data)** သာ ပြထားပါတယ် — layout ကို ပြဖို့အတွက်ဖြစ်ပြီး တကယ့် database မဟုတ်ပါဘူး။
 
+> **ရိုးရှင်းသော UI:** sidebar တွင် အုပ်စု ၃ ခု / item ၁၀ ခုသာ ရှိသည် —
+> Work (Home, Data, SQL, Designer), Engineering (Compare, Migrations,
+> Performance, Backup), More (Tools, Settings)။ Connections, Projects,
+> Query Builder, Data Engineering, Testing, Activity History တို့သည်
+> **Tools** (နှင့် Ctrl K) ထဲတွင် ရှိသည်။ Screen တိုင်းတွင် အပြာ primary
+> action တစ်ခုသာ ထင်ရှားပြီး ကျန်သည်များသည် **More** menu ထဲတွင်၊
+> destructive action များသည် အနီရောင်ဖြင့် confirm အဆင့်နှင့်အတူ ရှိသည်။
+> Feature ဘာမှ မဖြုတ်ထားပါ။
+
+
 <a id="contents"></a>
 ## မာတိကာ
 

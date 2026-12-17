@@ -6,7 +6,7 @@
 This guide explains how to use **Database Engineering Studio**
 (formerly DB Quick-Browser; v1.0.0) day to
 day: connecting to databases, browsing and editing data safely,
-running SQL, importing/exporting, backups, design tools, the 13-studio
+running SQL, importing/exporting, backups, design tools, the simple-sidebar
 sidebar (Overview / Connections / Projects / SQL Studio / Schema
 Designer / Query Builder / Migration Studio / Data Studio / Performance /
 Data Engineering / Testing / Backup & Restore / Activity History), the
@@ -24,6 +24,15 @@ undecided).
 
 Screenshots in this guide come from the interactive UI preview with
 **sample data** — they show the layout, not a real database.
+
+> **Simple UI:** the sidebar has 3 groups / 10 items — Work (Home, Data,
+> SQL, Designer), Engineering (Compare, Migrations, Performance, Backup),
+> More (Tools, Settings). Connections, Projects, Query Builder, Data
+> Engineering, Testing and Activity History are in **Tools** (and Ctrl K).
+> Each screen shows one blue primary action; other actions are under the
+> **More** menu, destructive ones in red with their confirm step. Nothing
+> was removed.
+
 
 ## Contents
 
