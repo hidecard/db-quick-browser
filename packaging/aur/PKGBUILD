@@ -1,7 +1,7 @@
 # AUR package for DB Quick-Browser (binary release tarball).
 #
 # Filled values: 1.0.0, 97df8af91c4fd5096f195d64e5b405f1102c9e832a0c6f8f41e2be96e73c573e and
-# dc8a967ec53c8906eb0ef8e6faa0b891842786d5f979d225880d18c203407edd are filled by scripts/update-packaging.sh from
+# 610c498914cfbd8e0cf65dc6e6a70c9db0ef78ccb23b7d271c84074ee7095051 are filled by scripts/update-packaging.sh from
 # the GitHub release assets. Do not publish to the AUR with
 # placeholders still in it. Owner steps: docs/PACKAGING.md.
 #
@@ -10,7 +10,7 @@
 pkgname=db-quick-browser-bin
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="Fast, safe-by-default local database quick-browser (SQLite, MySQL, PostgreSQL, SQL Server, Redis, MongoDB) with dbqb CLI"
+pkgdesc="Fast, safe-by-default local database quick-browser (SQLite, MySQL, PostgreSQL, SQL Server, Redis, MongoDB) with dbes CLI (dbqb alias)"
 arch=('x86_64')
 url="https://github.com/hidecard/db-quick-browser"
 license=('MIT')
@@ -19,18 +19,20 @@ provides=('database-engineering-studio' 'dbqb' 'dbes')
 conflicts=('db-quick-browser')
 source=(
   "database-engineering-studio_${pkgver}_linux_amd64.tar.gz::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/database-engineering-studio_${pkgver}_linux_amd64.tar.gz"
-  "dbqb_${pkgver}_linux_amd64::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/dbqb_${pkgver}_linux_amd64"
+  "dbes_${pkgver}_linux_amd64::https://github.com/hidecard/db-quick-browser/releases/download/v${pkgver}/dbes_${pkgver}_linux_amd64"
 )
 sha256sums=(
   '97df8af91c4fd5096f195d64e5b405f1102c9e832a0c6f8f41e2be96e73c573e'
-  'dc8a967ec53c8906eb0ef8e6faa0b891842786d5f979d225880d18c203407edd'
+  '610c498914cfbd8e0cf65dc6e6a70c9db0ef78ccb23b7d271c84074ee7095051'
 )
 
 package() {
   # The release tarball contains the GUI binary named database-engineering-studio
   # (see .github/workflows/build.yml, "Build Linux (tar.gz + .deb)").
   install -Dm755 "${srcdir}/database-engineering-studio" "${pkgdir}/usr/bin/database-engineering-studio"
-  install -Dm755 "${srcdir}/dbqb_${pkgver}_linux_amd64" "${pkgdir}/usr/bin/dbqb"
+  install -Dm755 "${srcdir}/dbes_${pkgver}_linux_amd64" "${pkgdir}/usr/bin/dbes"
+  # Deprecated alias name kept during transition (same binary).
+  ln -s dbes "${pkgdir}/usr/bin/dbqb"
 
   # Desktop entry + icon are in the source repo (build/linux/,
   # build/appicon.png). When submitting to the AUR, either add them as
