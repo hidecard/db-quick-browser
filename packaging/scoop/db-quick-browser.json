@@ -3,11 +3,11 @@
     "64bit": {
       "hash": [
         "98a5c809e4baac0868cb3b6a32c6e85015f24f24075bacd17a554dade6928f69",
-        "1dd34d682dcb2210e71e45d7cc1721c7082dca235ddbad91e90124bfba963778"
+        "930e6579bc54e47e31843d1cfe51944e0dd192a09b79f96d63c90833bef4388f"
       ],
       "url": [
         "https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/database-engineering-studio_1.0.0_windows_amd64.exe#/database-engineering-studio.exe",
-        "https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/dbqb_1.0.0_windows_amd64.exe#/dbqb.exe"
+        "https://github.com/hidecard/db-quick-browser/releases/download/v1.0.0/dbes_1.0.0_windows_amd64.exe#/dbes.exe"
       ]
     }
   },
@@ -16,13 +16,17 @@
       "64bit": {
         "url": [
           "https://github.com/hidecard/db-quick-browser/releases/download/v$version/database-engineering-studio_$version_windows_amd64.exe#/database-engineering-studio.exe",
-          "https://github.com/hidecard/db-quick-browser/releases/download/v$version/dbqb_$version_windows_amd64.exe#/dbqb.exe"
+          "https://github.com/hidecard/db-quick-browser/releases/download/v$version/dbes_$version_windows_amd64.exe#/dbes.exe"
         ]
       }
     }
   },
   "bin": [
-    "dbqb.exe",
+    "dbes.exe",
+    [
+      "dbes.exe",
+      "dbqb"
+    ],
     [
       "database-engineering-studio.exe",
       "database-engineering-studio"
