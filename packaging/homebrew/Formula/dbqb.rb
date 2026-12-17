@@ -4,7 +4,7 @@
 # It downloads the dbes_* release asset and installs `dbes`
 # plus a `dbqb` alias symlink during the transition.
 #
-# Filled values: 1.0.0 and 00ed9faf772297aa683fae28059faf27127d52c9cc1768f9590607e72dff7db5 are
+# Filled values: 1.1.0 and 100a45739f1287356fdedd22e01170f8c69801fda2e826dfc07f57ceae181a4f are
 # filled by scripts/update-packaging.sh from the GitHub release assets.
 # Do not publish this file with placeholders still in it.
 #
@@ -14,9 +14,9 @@
 class Dbqb < Formula
   desc "dbes command-line companion for Database Engineering Studio, dbqb alias (shares profiles, keyring secrets and safety guards)"
   homepage "https://github.com/hidecard/db-quick-browser"
-  version "1.0.0"
+  version "1.1.0"
   url "https://github.com/hidecard/db-quick-browser/releases/download/v#{version}/dbes_#{version}_macos_universal"
-  sha256 "00ed9faf772297aa683fae28059faf27127d52c9cc1768f9590607e72dff7db5"
+  sha256 "100a45739f1287356fdedd22e01170f8c69801fda2e826dfc07f57ceae181a4f"
   license "MIT"
 
   def install
