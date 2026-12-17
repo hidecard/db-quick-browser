@@ -10,6 +10,17 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
+## [Unreleased]
+
+### Changed
+
+- Internal refactor: split the 3,611-line `App.tsx` monolith into
+  domain components (`AppHeader`, `ConnectionSidebar`, `HomeConnections`,
+  `StudioTabs`, `GridView`, `WorkspaceViews`, `ConnectionForm`,
+  `AppOverlays`, …), hooks (`useKeyboardShortcuts`, `useConnectionForm`)
+  and lib helpers (`profile`, `studioMenus`). `App.tsx` is now the
+  1,252-line state/controller shell. UI and behaviour unchanged.
+
 ## [1.1.0] - 2026-12-17
 
 ### Changed
