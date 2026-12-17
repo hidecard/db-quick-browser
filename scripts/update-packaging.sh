@@ -10,6 +10,11 @@
 #   scripts/update-packaging.sh --version 0.11.0 --sha256sums FILE
 #   scripts/update-packaging.sh --version 0.11.0 --assets-dir DIR
 #
+# CLI assets are dbes_* (the deprecated dbqb_* alias assets are no
+# longer used; a checkout still naming dbqb_* assets is migrated to
+# dbes_* by the substitutions below, installed dbqb alias names are
+# left alone).
+#
 # Default mode downloads the release's SHA256SUMS asset (no GitHub API,
 # so no rate limit). --sha256sums reads a local SHA256SUMS file;
 # --assets-dir hashes local asset files. --root DIR overrides the repo
@@ -24,12 +29,12 @@ REPO = "hidecard/db-quick-browser"
 # token -> asset filename template
 ASSETS = {
     "MACOS_APP_ZIP": "database-engineering-studio_{v}_macos_app.zip",
-    "DBQB_MACOS_UNIVERSAL": "dbqb_{v}_macos_universal",
+    "DBES_MACOS_UNIVERSAL": "dbes_{v}_macos_universal",
     "WINDOWS_PORTABLE_EXE": "database-engineering-studio_{v}_windows_amd64.exe",
     "WINDOWS_INSTALLER_EXE": "database-engineering-studio_{v}_windows_amd64_installer.exe",
-    "DBQB_WINDOWS_EXE": "dbqb_{v}_windows_amd64.exe",
+    "DBES_WINDOWS_EXE": "dbes_{v}_windows_amd64.exe",
     "LINUX_TAR_GZ": "database-engineering-studio_{v}_linux_amd64.tar.gz",
-    "DBQB_LINUX": "dbqb_{v}_linux_amd64",
+    "DBES_LINUX": "dbes_{v}_linux_amd64",
 }
 HEX = r"[0-9a-f]{64}"
 
@@ -92,12 +97,12 @@ def main():
     aur = re.findall(rf"'({HEX})'", texts[pkg / "aur/PKGBUILD"].split("sha256sums=(")[-1])
     old = {
         "MACOS_APP_ZIP": find("homebrew/Casks/db-quick-browser.rb", rf'^\s*sha256 "({HEX})"'),
-        "DBQB_MACOS_UNIVERSAL": find("homebrew/Formula/dbqb.rb", rf'^\s*sha256 "({HEX})"'),
+        "DBES_MACOS_UNIVERSAL": find("homebrew/Formula/dbqb.rb", rf'^\s*sha256 "({HEX})"'),
         "WINDOWS_PORTABLE_EXE": scoop_hashes[0] if len(scoop_hashes) > 0 else None,
-        "DBQB_WINDOWS_EXE": scoop_hashes[1] if len(scoop_hashes) > 1 else None,
+        "DBES_WINDOWS_EXE": scoop_hashes[1] if len(scoop_hashes) > 1 else None,
         "WINDOWS_INSTALLER_EXE": find("winget/hidecard.DBQuickBrowser.installer.yaml", rf"InstallerSha256:\s*({HEX})"),
         "LINUX_TAR_GZ": aur[0] if len(aur) > 0 else None,
-        "DBQB_LINUX": aur[1] if len(aur) > 1 else None,
+        "DBES_LINUX": aur[1] if len(aur) > 1 else None,
     }
     # old filled value / placeholder -> new value
     subs = {"__VERSION__": version}
@@ -105,8 +110,20 @@ def main():
         subs[old_version] = version
     for tok, h in new.items():
         subs[f"__SHA256_{tok}__"] = h
+        if tok.startswith("DBES_"):
+            # Pre-migration placeholder spelling still resolves.
+            subs[f"__SHA256_DBQB_{tok[5:]}__"] = h
         if old.get(tok) and old[tok] != h:
             subs[old[tok]] = h
+    # Migrate deprecated dbqb CLI asset names to dbes (filled-version
+    # and templated forms). Installed alias names (dbqb, dbqb.exe,
+    # #/dbqb.exe fragments, bin entries) are deliberately untouched:
+    # packages keep shipping the dbqb alias during the transition.
+    for suffix in ("linux_amd64", "macos_universal", "windows_amd64.exe"):
+        if old_version:
+            subs[f"dbqb_{old_version}_{suffix}"] = f"dbes_{version}_{suffix}"
+        for tmpl in ("#{version}", "${pkgver}", "$version"):
+            subs[f"dbqb_{tmpl}_{suffix}"] = f"dbes_{tmpl}_{suffix}"
     # Longest first so hashes/version never partially overlap.
     subs = {k: v for k, v in subs.items() if k != v}
     changed = 0
