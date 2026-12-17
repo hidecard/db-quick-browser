@@ -13,6 +13,7 @@
 [English](README.md) | **မြန်မာ**
 
 [User Guide (English)](docs/USER_GUIDE.md) · [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) · [Changelog](CHANGELOG.md) ·
+[Edition နှင့် licence](docs/EDITIONS.my.md) ·
 [Website](https://hidecard.github.io/db-quick-browser/) ·
 [Web demo](https://hidecard.github.io/db-quick-browser/demo/)
 *(website/demo က GitHub Pages enable လုပ်ဖို့ စောင့်နေပါတယ် —
@@ -33,8 +34,14 @@ profile တွေကို database session level မှာ lock ထားပါ
 > **အခြေအနေ: v1.0.0 ထုတ်ပြီးပါပြီ။** Studio Phase 1–13 ပြီးပါပြီ။
 > Phase 14 (Team Collaboration) ကို လောလောဆယ် ကျော်ထားပြီး
 > (နောက်မှ phase သီးခြား spec နဲ့)၊ Phase 15 (Licensing &
-> Distribution) က editions ဆုံးဖြတ်ချက် စောင့်နေဆဲပါ —
-> နှစ်ခုလုံး မဆောက်ရသေးပါ။ Group C မှာ **declarative plugin
+> Distribution) ကို ဆုံးဖြတ်ပြီးပါပြီ — **open-core** ဖြစ်ပါတယ်။
+> v1.0.0 အထိ အရာအားလုံး အခမဲ့ MIT (Community) အဖြစ် ဆက်ရှိပြီး
+> ပထမဆုံး Professional feature ဖြစ်တဲ့ Audit Export &
+> Compliance က [`pro/`](pro/README.md) ထဲမှာ source-available
+> (MIT မဟုတ်) အဖြစ် ပါဝင်ပါတယ် —
+> [docs/EDITIONS.my.md](docs/EDITIONS.my.md) ကို ကြည့်ပါ။ Price နှင့်
+> production signing key မဆုံးဖြတ်ရသေးသောကြောင့် ဘာမှ
+> မရောင်းသေးပါ။ Group C မှာ **declarative plugin
 > system** (exporter template များ၊ faker locale များ၊ theme
 > အရောင်များ — JSON manifest သက်သက်၊ code မ run ပါ) ပါဝင်ပါတယ်။
 > Group B မှာ product website + WASM web demo (`website/`၊ GitHub
@@ -251,8 +258,8 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   escaping နဲ့)။
 - **Column stats** — grid header ကနေ NULL %, distinct, min/max, max
   length (on-demand, cached)။
-- **Column pin (freeze) + row bookmark များ** — 📍 table အလိုက် column
-  တွေကို ဘယ်ဘက်မှာ pin လုပ်ပါ (persisted); 🔖 PK နဲ့ row တွေကို
+- **Column pin (freeze) + row bookmark များ** — table အလိုက် column
+  တွေကို ဘယ်ဘက်မှာ pin လုပ်ပါ (persisted); PK နဲ့ row တွေကို
   bookmark လုပ်ပြီး Power tools → Bookmarks ကနေ ပြန်ခုန်ပါ။
 - **Query result chart** — numeric result တွေပေါ်မှာ bar/line, X/Y
   picker များ၊ hand-rolled SVG, PNG/SVG download။
@@ -304,7 +311,7 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 - **Index advisor** — EXPLAIN seq/full scan တွေက filter/join/order
   column တွေကနေ index တစ်ခု အကြံပြုပါတယ် (ရိုးသားတဲ့ qualitative
   benefit, တီထွင်ထားတဲ့ speedup မပါပါ); တစ်ချက်နှိပ်ရုံနဲ့ apply
-  မလုပ်ခင် `CREATE INDEX` ကို preview ပြပါတယ်။ ⚡ Table အလိုက်
+  မလုပ်ခင် `CREATE INDEX` ကို preview ပြပါတယ်။ Table အလိုက်
   index များ: ရှိပြီးသား/duplicate/redundant-prefix, unindexed-FK
   အကြံပြုချက်များ, ရနိုင်တဲ့နေရာမှာ usage stats (PG
   `pg_stat_user_indexes`, MySQL performance_schema best-effort,
@@ -312,7 +319,7 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
 - **Destructive-statement guard** — top-level `WHERE` မပါတဲ့
   `UPDATE`/`DELETE` က အနီရောင် warning ရပါတယ်; `DROP`/`TRUNCATE`/`ALTER`
   က table နာမည်ကို ရိုက်ထည့်ဖို့ လိုအပ်ပါတယ်။
-- **AI SQL assistant (BYOK, opt-in)** — ✨ Ask AI ကို OpenAI-compatible
+- **AI SQL assistant (BYOK, opt-in)** — Ask AI ကို OpenAI-compatible
   endpoint မည်သည့်ဟာမဆို (local Ollama/LM Studio အပါအဝင်) မှတစ်ဆင့်
   သုံးနိုင်ပါတယ်။ Key က keyring ထဲမှာပဲ ရှိပါတယ်။ **Schema metadata +
   သင့်မေးခွန်းကိုပဲ ပို့ပါတယ် — row data ဘယ်တော့မှ မပို့ပါ။** SQL ကို
@@ -505,7 +512,7 @@ Walkthrough အပြည့်အစုံ: [User Guide](docs/USER_GUIDE.md) ·
   preview, source value အတူတူက fake အတူတူဆီပဲ အမြဲ map ဖြစ်အောင်
   deterministic seed (FK consistency), progress + cancel, read-only
   target ကို ငြင်းပါတယ်, audit log။
-- **Fake data generator** — 🎲 seeded test row များ (1–100,000):
+- **Fake data generator** — seeded test row များ (1–100,000):
   မြန်မာအမည်များ/မြို့များ, `09…` ဖုန်းများ, email, money, date များ,
   UUID, ရှိပြီးသား value တွေက enum; FK column တွေက တကယ့် parent key
   တွေကို sample လုပ်ပါတယ်; preview, transaction တစ်ခုတည်း, progress
@@ -645,7 +652,7 @@ preview count များက licence မလိုဘဲ ကြည့်နိ�
 [`pro/`](pro/README.md) ထဲမှာ source-available commercial licence
 (MIT မဟုတ်) ဖြင့် ရှိပြီး licence verification က လုံးဝ offline
 ဖြစ်ပါတယ် (Settings > Edition & Licence)။
-[docs/EDITIONS.md](docs/EDITIONS.md) ကို ကြည့်ပါ — price နှင့်
+[docs/EDITIONS.my.md](docs/EDITIONS.my.md) ကို ကြည့်ပါ — price နှင့်
 production signing key မဆုံးဖြတ်ရသေးသောကြောင့် ယနေ့ ဘာမှ
 မရောင်းသေးပါ။
 
@@ -693,7 +700,14 @@ dbes test run --profile shop --file tests.json --json
 ```
 
 အပြည့်အစုံ reference + CI ဥပမာများ: [docs/CLI.md](docs/CLI.md)
-(English + မြန်မာ)။
+(English) · [docs/CLI.my.md](docs/CLI.my.md) (မြန်မာ)။ Professional
+ audit verb များ — `dbes audit verify [--json]` နှင့်
+`dbes audit export --out DIR [--from DATE] [--to DATE]
+[--profile NAME] [--actor USER] [--kind KIND] [--redact-literals]
+[--json]` — နှစ်ခုလုံးက `audit-export` အခွင့်အရေးပါတဲ့
+Professional licence (`app.db` ဘေးက `license.json` သို့မဟုတ်
+`$DBES_LICENSE_FILE`) လိုပါတယ်။ မရှိလျှင် exit `3` ဖြင့် ငြင်းပြီး
+log ကို လုံးဝ မထိပါ။
 
 `--profile` က numeric id သို့မဟုတ် profile နာမည်ကို ယူပါတယ်။ `query` က
 statement အများအပြားကို လက်ခံပါတယ် (argument သို့မဟုတ် `--file`);
@@ -713,8 +727,9 @@ JSON၊ `--limit` find default 50/အများဆုံး 200, export defaul
 1000/အများဆုံး 10000, JSON/NDJSON)။ Set/delete/insert/update verb ကို
 တမင် မထည့်ထားလို့ read-only profile တွေမှာလည်း အလုပ်လုပ်ပြီး ဘာမှ
 မပြောင်းလဲပါ; `ping` က နှစ်ခုလုံးမှာ ရပါတယ်။ Exit code
-များ: `0` အောင်မြင်, `1` မအောင်မြင်, `2` usage error, `3` safety-guard
-ငြင်းဆိုမှု။
+များ: `0` အောင်မြင်, `1` မအောင်မြင် (audit hash chain ကျိုးခြင်းအပါအဝင်),
+`2` usage error, `3` safety-guard ငြင်းဆိုမှု (licence မရှိဘဲ
+Professional feature သုံးခြင်းအပါအဝင်)။
 
 <a id="keyboard-shortcuts"></a>
 
@@ -880,7 +895,7 @@ OS အလိုက် install လုပ်ပါ:
   သို့မဟုတ် app zip ကို unzip လုပ်ပါ။ Universal binary (Apple Silicon
   + Intel)။
 
-> ⚠️ **Build တွေက unsigned ပါ။** Windows SmartScreen က ပထမဆုံး run
+> **Build တွေက unsigned ပါ။** Windows SmartScreen က ပထမဆုံး run
 > မှာ သတိပေးနိုင်ပြီး ("More info" → "Run anyway"), macOS Gatekeeper က
 > ပထမအကြိမ်မှာ **right-click → Open** လိုအပ်ပါတယ်။
 

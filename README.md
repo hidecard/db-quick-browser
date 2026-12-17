@@ -5,9 +5,10 @@
 *Formerly DB Quick-Browser — same app, same data directory, same safety model. The CLI is now `dbes` (`dbqb` remains as a deprecated alias for one release cycle); the repository still keeps its old name, so URLs are unchanged.*
 
 **English** | [မြန်မာ](README.my.md) ·
-📖 [User Guide (English)](docs/USER_GUIDE.md) ·
+[User Guide (English)](docs/USER_GUIDE.md) ·
 [အသုံးပြုသူ လမ်းညွှန် (မြန်မာ)](docs/USER_GUIDE.my.md) ·
 [Changelog](CHANGELOG.md) ·
+[Editions & licensing](docs/EDITIONS.md) ·
 [Website](https://hidecard.github.io/db-quick-browser/) ·
 [Web demo](https://hidecard.github.io/db-quick-browser/demo/)
 *(website/demo pending GitHub Pages enable — see
@@ -32,8 +33,12 @@ level.
 
 > **Status: v1.0.0 released.** Studio Phases 1–13 are done;
 > Phase 14 (Team Collaboration) is skipped for now (later phase,
-> separate spec) and Phase 15 (Licensing & Distribution) is
-> pending an editions decision — neither is built.
+> separate spec). Phase 15 (Licensing & Distribution) is decided:
+> **open-core** — everything through v1.0.0 stays free MIT
+> (Community), and the first Professional feature, Audit Export &
+> Compliance, ships source-available in [`pro/`](pro/README.md)
+> (not MIT; see [docs/EDITIONS.md](docs/EDITIONS.md)). Nothing is
+> on sale yet: price and the production signing key are undecided.
 > Group C adds the **declarative plugin system** (exporter templates,
 > faker locales, theme colours — JSON manifests only, no code runs).
 > Group B adds the product website + WASM web demo in
@@ -225,8 +230,8 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   value / row as JSON / row as INSERT (dialect-correct escaping).
 - **Column stats** — NULL %, distinct, min/max, max length from the
   grid header (on-demand, cached).
-- **Column pin (freeze) + row bookmarks** — 📍 pin columns left per
-  table (persisted); 🔖 bookmark rows by PK and jump back from
+- **Column pin (freeze) + row bookmarks** — pin columns left per
+  table (persisted); bookmark rows by PK and jump back from
   Power tools → Bookmarks.
 - **Query result chart** — bar/line on numeric results, X/Y pickers,
   hand-rolled SVG, PNG/SVG download.
@@ -272,14 +277,14 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
 - **Index advisor** — EXPLAIN seq/full scans suggest an index from
   filter/join/order columns (honest qualitative benefit, no invented
   speedup); one click previews `CREATE INDEX` before applying.
-  ⚡ Indexes per table: existing/duplicate/redundant-prefix,
+  Indexes per table: existing/duplicate/redundant-prefix,
   unindexed-FK suggestions, usage stats where available (PG
   `pg_stat_user_indexes`, MySQL performance_schema best-effort,
   SQLite honestly n/a).
 - **Destructive-statement guard** — `UPDATE`/`DELETE` without a
   top-level `WHERE` gets a red warning; `DROP`/`TRUNCATE`/`ALTER`
   requires typing the table name.
-- **AI SQL assistant (BYOK, opt-in)** — ✨ Ask AI via any
+- **AI SQL assistant (BYOK, opt-in)** — Ask AI via any
   OpenAI-compatible endpoint (incl. local Ollama/LM Studio). Key in
   keyring only. **Only schema metadata + your question are sent —
   never row data.** SQL is previewed, never auto-run.
@@ -491,7 +496,7 @@ Full walkthrough: [User Guide](docs/USER_GUIDE.md) ·
   deterministic seed so the same source value always maps to the
   same fake (FK consistency), progress + cancel, read-only target
   rejected, audit log.
-- **Fake data generator** — 🎲 seeded test rows (1–100,000):
+- **Fake data generator** — seeded test rows (1–100,000):
   Myanmar names/cities, `09…` phones, email, money, dates, UUID,
   enum from existing values; FK columns sample real parent keys;
   preview, one transaction, progress + cancel.
@@ -661,8 +666,15 @@ dbes backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHR
 dbes test run --profile shop --suite tests/suite.json --report report.html --json
 ```
 
-Full reference + CI examples: [docs/CLI.md](docs/CLI.md) (English +
-Myanmar).
+Full reference + CI examples: [docs/CLI.md](docs/CLI.md) (English) ·
+[docs/CLI.my.md](docs/CLI.my.md) (မြန်မာ). Professional audit verbs:
+`dbes audit verify [--json]` and
+`dbes audit export --out DIR [--from DATE] [--to DATE]
+[--profile NAME] [--actor USER] [--kind KIND] [--redact-literals]
+[--json]` — both need a Professional licence entitling
+`audit-export` (`license.json` next to `app.db`, or
+`$DBES_LICENSE_FILE`); without one they exit `3` and never touch
+the log (see [Editions](#editions-community-free-and-professional)).
 
 `--profile` takes a numeric id or a profile name. `query` accepts
 several statements (argument or `--file`); all are guard-checked
@@ -680,7 +692,9 @@ export is JSON) and `dbes mongo find|export` (`--collection`,
 default 1000/max 10000, JSON/NDJSON). There is deliberately no
 set/delete/insert/update verb, so read-only profiles work and
 nothing mutates; `ping` works for both. Exit codes: `0` success,
-`1` failure, `2` usage error, `3` safety-guard refusal.
+`1` failure (including a broken audit hash chain), `2` usage
+error, `3` safety-guard refusal (including a Professional feature
+without a licence).
 
 ## Keyboard shortcuts
 
@@ -829,7 +843,7 @@ Install per OS:
 - **macOS** — open the `.dmg` and drag the app to Applications, or
   unzip the app zip. Universal binary (Apple Silicon + Intel).
 
-> ⚠️ **Builds are unsigned.** Windows SmartScreen may warn on first
+> **Builds are unsigned.** Windows SmartScreen may warn on first
 > run ("More info" → "Run anyway"), and macOS Gatekeeper requires
 > **right-click → Open** the first time.
 
