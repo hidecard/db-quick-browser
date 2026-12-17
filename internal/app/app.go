@@ -112,6 +112,9 @@ func (a *App) Startup(ctx context.Context) {
 	// Drag & drop: hand dropped file paths to the frontend, which
 	// decides (SQLite file -> open/create profile).
 	a.startScheduler()
+	// Professional scheduled audit export: app-open due check
+	// (no-op unless entitled + enabled + due).
+	go func() { _, _ = a.RunDueAuditExport() }()
 	runtime.OnFileDrop(ctx, func(x, y int, paths []string) {
 		runtime.EventsEmit(ctx, "file-drop", paths)
 	})

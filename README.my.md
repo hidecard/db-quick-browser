@@ -627,6 +627,28 @@ plain-language backend message များ ပါပါတယ်:
   federated side တွေကို profile တစ်ခုစီရဲ့ primary ကနေ fetch
   လုပ်ပါတယ်။
 
+### Edition များ — Community (အခမဲ့) နှင့် Professional
+
+v1.0.0 အထိ အရာအားလုံးသည် **Community edition — အခမဲ့၊ MIT licence
+ဖြင့် အမြဲတမ်း** ဖြစ်ပါတယ်။ Licence မလိုပါ၊ ရှိပြီးသား feature
+တစ်ခုကိုမှ gate မလုပ်ထားပါ။ ပထမဆုံး **Professional** feature က
+**Audit Export & Compliance** (Activity History > Compliance Export)
+ဖြစ်ပါတယ် — audit log ကို hash-chain ချိတ်ထားပြီး (entry တစ်ခုစီက
+ရှေ့ entry နဲ့ ချိတ်ဆက်ထားပါတယ်) Professional licence ရှိရင်
+hash-chain verification၊ filter ဖြင့် compliance export (HTML report
++ CSV + JSON + file အလိုက် hash ပါတဲ့ manifest၊ secret များကို
+အမြဲ redact လုပ်ပြီး SQL literal များကို ရွေးချယ် redact လုပ်နိုင်)၊
+retention ပါတဲ့ daily/weekly scheduled evidence export များနှင့်
+`dbes audit export|verify` တို့ကို သုံးနိုင်ပါတယ်။ Status နှင့်
+preview count များက licence မလိုဘဲ ကြည့်နိုင်ပြီး audit log ကိုယ်တိုင်
+ကလည်း licence မရှိဘဲ အပြည့်အဝ ဖတ်နိုင်ပါတယ်။ Professional code က
+[`pro/`](pro/README.md) ထဲမှာ source-available commercial licence
+(MIT မဟုတ်) ဖြင့် ရှိပြီး licence verification က လုံးဝ offline
+ဖြစ်ပါတယ် (Settings > Edition & Licence)။
+[docs/EDITIONS.md](docs/EDITIONS.md) ကို ကြည့်ပါ — price နှင့်
+production signing key မဆုံးဖြတ်ရသေးသောကြောင့် ယနေ့ ဘာမှ
+မရောင်းသေးပါ။
+
 <a id="command-line-companion-dbes"></a>
 
 ## Command-line companion (`dbes`)
@@ -1079,4 +1101,7 @@ real-machine run က စစ်ဆေးမှုပါ — ပျက်တာရ
 
 ## License
 
-MIT License ပါ — [LICENSE](LICENSE) ကို ကြည့်ပါ။ Copyright (c) 2026 Arkar Yan (hidecard).
+MIT License ပါ — [LICENSE](LICENSE) ကို ကြည့်ပါ။ Copyright (c) 2026 Arkar Yan (hidecard)။
+ခြွင်းချက် — [`pro/`](pro/README.md) (Professional module များ) သည်
+MIT မဟုတ်ဘဲ ၎င်း၏ commercial licence ([pro/LICENSE](pro/LICENSE))
+ဖြင့် source-available ဖြစ်ပါတယ်။

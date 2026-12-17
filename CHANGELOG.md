@@ -22,6 +22,22 @@ tags; nothing is listed that did not ship in that range.
 
 ### Added
 
+- **Audit Export & Compliance — first Professional feature**
+  (`audit-export`, source-available in `pro/` under `pro/LICENSE`,
+  not MIT): audit entries are now hash-chained with the OS actor
+  recorded (schema v17; older entries are honestly reported as
+  pre-chain), and Activity History gains a Compliance Export panel.
+  Community (free, no licence): audit log viewing plus export
+  status/preview counts. Professional licence unlocks hash-chain
+  verification, filtered compliance export (HTML + CSV + JSON +
+  manifest with per-file hashes; secrets always redacted, SQL
+  literals optionally), scheduled daily/weekly exports with
+  retention, and `dbes audit export|verify`. Settings > Edition &
+  Licence names the feature and points to Activity History. Price,
+  production signing key and private-repo decisions are still open
+  (`docs/EDITIONS.md` §8–§9, including self-generated-key trial
+  steps) — nothing is on sale yet.
+
 - Open-core foundation (Phase 15, Smith chose open-core
   2026-12-17): edition/feature registry (`internal/edition`),
   offline Ed25519 licence verification (`internal/license`),

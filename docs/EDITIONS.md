@@ -5,9 +5,13 @@ foundation is implemented: edition/feature registry
 (`internal/edition`), offline Ed25519 licence verification
 (`internal/license`), Settings > Edition & Licence, and the offline
 `tools/licensegen` tool. **No existing feature is gated** — everything
-through v1.0.0 stays free MIT forever (§2), and a licence only ever
-unlocks future Professional modules (§4). Phase 14 (Team) is skipped
-for now. Remaining decisions are in §8.
+through v1.0.0 stays free MIT forever (§2). The **first Professional
+feature has shipped in-tree: Audit Export & Compliance**
+(`audit-export`, source-available in `pro/`, not MIT — §4.1), with
+the audit log + hash chain staying Community/MIT and licence-free to
+read. Phase 14 (Team) is skipped for now. Price, production signing
+key and private-repo decisions remain open (§8), so nothing is on
+sale yet; §9 gives the trial steps with a self-generated key.
 
 Context: Database Engineering Studio v1.0.0 (2026-12-17) is public
 and MIT-licensed (`LICENSE`, Copyright (c) 2026 Arkar Yan (hidecard)).
@@ -33,8 +37,12 @@ MIT (see §2).
   version များကို source-available (ဥပမာ BSL) ပြောင်းခြင်း။
 - Smith ဆုံးဖြတ်ချက် (2026-12-17): **(၂) Open-core** ကို ရွေးပြီး
   foundation (registry + offline licence verify + Settings UI)
-  တည်ဆောက်ပြီးပြီ။ Professional feature အစစ် မရှိသေးပါ —
-  price, ပထမ Pro feature, private repo ဆုံးဖြတ်ရန် ကျန်သည် (§8)။
+  တည်ဆောက်ပြီးပြီ။ ပထမဆုံး Professional feature **Audit Export &
+  Compliance** ကို `pro/` ထဲမှာ source-available (MIT မဟုတ်)
+  အဖြစ် ထုတ်ပြီးပြီ (§4.1) — audit log နှင့် hash chain က
+  Community/MIT အဖြစ် licence မလိုဘဲ ဖတ်နိုင်ဆဲပါ။ Price,
+  production signing key, private repo ဆုံးဖြတ်ရန် ကျန်သည် (§8)။
+  ကိုယ်ပိုင် key ဖြင့် trial စမ်းနည်းကို §9 မှာ ထားသည်။
   SignPath/Flathub ကိစ္စ §5 အတိုင်း သတိထားရမည်။
 - Safety feature များ (read-only lock, SQL preview, audit log,
   backup verify, security fix) ကို မည်သည့်အခါမျှ အခကြေးငွေ
@@ -128,7 +136,8 @@ Roughly in order of plausibility for this product:
   config, managed update channel, fleet licence reporting
 - Compliance report packs (scheduled evidence exports built on the
   existing audit/backup/test data — the *reporting pack* is new, the
-  underlying data stays free)
+  underlying data stays free) — **shipped first, as Audit Export &
+  Compliance (§4.1)**
 - Priority support with an SLA, onboarding/training, migration
   consulting — services, sellable under option A today
 
@@ -137,6 +146,29 @@ Roughly in order of plausibility for this product:
 next to MIT neighbours), performance fixes, themes, or "unlimited"
 versions of existing limits. Artificial limits on the free core
 (connection counts, row caps) would be a take-back in spirit.
+
+### 4.1 Shipped: Audit Export & Compliance (`audit-export`)
+
+The first Professional module, implemented source-available in
+`pro/auditexport` under `pro/LICENSE` (commercial, not MIT; reading
+and building for evaluation is permitted, production/commercial use
+needs a licence entitling `audit-export`):
+
+- **Community/MIT (free, no licence):** the audit log itself, its
+  SHA-256 hash chain and OS-actor recording (schema v17; pre-v17
+  entries are honestly reported as pre-chain, never backfilled),
+  Activity History viewing, and export status/preview counts.
+- **Professional (licence required):** hash-chain verification
+  (tamper/gap detection), filtered compliance export bundles (HTML
+  report + CSV + JSON + `manifest.json` with per-file hashes and a
+  manifest hash; secrets always redacted, SQL literals optionally),
+  scheduled daily/weekly exports with retention pruning, and the
+  `dbes audit export|verify` CLI verbs.
+- UI: Activity History > Compliance Export panel (Community sees
+  counts + upsell; entitled users get filters/preview/export/verify/
+  schedule). Settings > Edition & Licence imports the licence.
+- Without a licence the gated calls return AppError
+  `professional_required` (CLI exits 3) and never touch the log.
 
 ## 5. Interaction with distribution (why this decision is not isolated)
 
@@ -189,7 +221,11 @@ mandatory cloud, no phone-home, no DRM that breaks offline use.**
 - **Boundary hygiene**: proprietary module in a separate private
   repo, loaded through a defined interface; the MIT core must build,
   test and ship fully without it (also what keeps SignPath/Flathub
-  paths open for the Community build).
+  paths open for the Community build). *Current state:* the first
+  module lives in-tree under `pro/` (source-available, `pro/LICENSE`)
+  behind the `internal/edition` registry; moving it to a private
+  repo and producing a module-free Community build variant is still
+  an open decision (§8) and matters for SignPath/Flathub (§5).
 
 Implemented as designed, with one deliberate simplification: an
 expired licence falls back to Community immediately (grace/perpetual
@@ -216,9 +252,10 @@ MIT features are unaffected either way). Mechanics:
 ## 7. Decided direction, pricing and channels (sketch)
 
 Smith chose **open-core** on 2026-12-17, with Phase 14 (Team)
-skipped for now. The foundation above is built; no Professional
-feature exists yet, so nothing is sellable today. When the first
-genuinely-new Pro feature (§4) is ready, the open choices are:
+skipped for now. The foundation above is built and the first
+Professional feature (Audit Export & Compliance, §4.1) is
+implemented, but with no price, production key or sales channel
+decided (§8) nothing is sellable today. The open choices are:
 
 **Pricing models to choose from (not decided):**
 
@@ -260,12 +297,13 @@ for licence-file desktop software. Support/training/consulting
 
 Foundation done; these are still open, roughly in order:
 
-1. [ ] **First Professional feature** — which genuinely-new item
-       from §4 gets built first (audit export / compliance reports
-       are single-user and don't need Phase 14; team review/SSO do)?
-2. [ ] **Private repo** for the Professional module, and the build
-       variant that links it (Community build must stay module-free
-       for SignPath/Flathub, §5).
+1. [x] **First Professional feature** — Audit Export & Compliance
+       (`audit-export`, §4.1), shipped source-available in `pro/`.
+       Next Professional/Team items from §4 are undecided.
+2. [ ] **Private repo** for the Professional module (currently
+       in-tree under `pro/`), and the build variant that links it
+       (Community build must stay module-free for SignPath/Flathub,
+       §5). Until then, do not claim a module-free Community build.
 3. [ ] **Production signing key** — run `tools/licensegen keygen`
        offline, back up the private key encrypted in two places,
        embed the public key in Professional builds. Losing the
@@ -277,3 +315,40 @@ Foundation done; these are still open, roughly in order:
        existing moves behind a paywall, security fixes stay free (§3).
 7. [ ] SignPath eligibility confirmed for the Community build once
        a combined Pro binary exists (§5).
+
+## 9. Trial steps (self-generated key, evaluation)
+
+Until a production key and price exist (§8), Smith (or an evaluator)
+can trial Audit Export & Compliance end to end with a throwaway key.
+Never commit the private key or use a trial key for real customers.
+
+```sh
+# 1. Generate a key pair offline (private key file is 0600 and
+#    refuses to overwrite; keep it out of git/CI).
+go run ./tools/licensegen keygen -out ~/offline/dbes-trial-key
+#    Prints the public key and the -ldflags line for step 3.
+
+# 2. Sign a licence entitling the audit-export feature.
+go run ./tools/licensegen sign -key ~/offline/dbes-trial-key.private \
+  -licensee "Trial" -edition professional -seats 1 \
+  -expires 2027-12-17 -features audit-export \
+  -out ~/offline/trial-license.json
+
+# 3. Build with the public key embedded (use the exact value
+#    keygen printed).
+go build -ldflags "-X dbquickbrowser/internal/license.PublicKeyBase64=<base64-from-keygen>" .
+#    Desktop/Wails builds take the same -ldflags value.
+
+# 4. Import ~/offline/trial-license.json in
+#    Settings > Edition & Licence, then open
+#    Activity History > Compliance Export: verify the hash chain,
+#    preview counts, export a bundle, enable a schedule.
+#    CLI: place the licence as license.json next to app.db (or set
+#    $DBES_LICENSE_FILE) and run `dbes audit verify` /
+#    `dbes audit export --out DIR`.
+```
+
+A build without the embedded public key, or with a missing/invalid/
+expired licence, simply runs as Community: the audit log stays
+readable and only export/verify are refused
+(`professional_required`).

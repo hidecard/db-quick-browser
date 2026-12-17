@@ -1,0 +1,53 @@
+Database Engineering Studio — Professional Modules Licence
+============================================================
+
+Copyright (c) 2026 Arkar Yan (hidecard). All rights reserved.
+
+This licence applies ONLY to the source code under the `pro/`
+directory of this repository ("Professional Modules"). It does NOT
+apply to the rest of Database Engineering Studio, which is licensed
+under the MIT License (see ../LICENSE). Everything released through
+v1.0.0 remains MIT-licensed and free forever; nothing in this licence
+restricts the Community edition.
+
+The Professional Modules are source-available, not open source.
+
+1. Grant. You may use the Professional Modules, in source or compiled
+   form as part of Database Engineering Studio, only while you hold a
+   valid Professional (or Team) licence for Database Engineering
+   Studio that entitles the corresponding feature(s), and only within
+   the seat count of that licence.
+
+2. Evaluation. You may read, build and run the Professional Modules
+   for evaluation purposes without a licence, for a reasonable
+   evaluation period. Evaluation does not include production use,
+   commercial use, or circumventing the licence checks in the
+   software.
+
+3. Restrictions. Except as expressly permitted above, you may not:
+   (a) redistribute, publish, sublicense, sell or otherwise transfer
+       the Professional Modules or any part of them, in source or
+       compiled form;
+   (b) modify the Professional Modules, or create derivative works
+       from them, other than local changes strictly necessary for
+       evaluation under section 2;
+   (c) remove or alter copyright, licence or attribution notices;
+   (d) use the Professional Modules to provide a competing product
+       or service.
+
+4. No warranty. THE PROFESSIONAL MODULES ARE PROVIDED "AS IS",
+   WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+   NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+   PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   PROFESSIONAL MODULES OR THE USE OR OTHER DEALINGS IN THEM, except
+   as provided in a separate written agreement (for example a
+   Professional licence with a support SLA).
+
+5. Termination. This licence terminates automatically if you breach
+   any of its terms. On termination you must stop using the
+   Professional Modules; the MIT-licensed Community edition is
+   unaffected.
+
+For Professional licensing, contact the copyright holder.

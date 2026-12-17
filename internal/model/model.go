@@ -411,6 +411,13 @@ type RowDetail struct {
 
 // AuditEntry is one applied ChangeSet in the local audit log. SQLPreview
 // holds the preview statements with masked params, never raw secrets.
+//
+// Actor/PrevHash/EntryHash are the v17 hash chain (Community/MIT core):
+// every entry appended since v17 records the OS username and a SHA-256
+// hash over the previous entry's hash plus this entry's canonical
+// fields (see AuditEntryHash), so later edits or deletions in app.db
+// are detectable. Entries written before v17 have empty hashes
+// ("pre-chain") and cannot be verified retroactively.
 type AuditEntry struct {
 	ID          int64  `json:"id"`
 	ProfileID   int64  `json:"profileId"`
@@ -420,6 +427,9 @@ type AuditEntry struct {
 	Affected    int64  `json:"affected"`
 	SQLPreview  string `json:"sqlPreview"`
 	CreatedAt   string `json:"createdAt"`
+	Actor       string `json:"actor,omitempty"`     // OS username that performed the action
+	PrevHash    string `json:"prevHash,omitempty"`  // EntryHash of the previous entry, "" at chain start
+	EntryHash   string `json:"entryHash,omitempty"` // SHA-256 hex, "" for pre-chain (pre-v17) entries
 }
 
 // ComputeEditable fills Editable/EditReason/KeyColumns from the columns

@@ -60,6 +60,7 @@ const PowerView = lazy(() => import('./components/phase8').then((m) => ({ defaul
 const QueryBuilderView = lazy(() => import('./components/v080').then((m) => ({ default: m.QueryBuilderView })));
 const PluginManagerSection = lazy(() => import('./components/plugins').then((m) => ({ default: m.PluginManagerSection })));
 const LicenseSettingsSection = lazy(() => import('./components/edition').then((m) => ({ default: m.LicenseSettingsSection })));
+const AuditExportPanel = lazy(() => import('./components/auditexport').then((m) => ({ default: m.AuditExportPanel })));
 
 interface NavEntry {
   table: string;
@@ -2170,6 +2171,10 @@ export default function App() {
                       <code>{h.sql.replace(/\s+/g, ' ').slice(0, 140)}</code>{' '}
                       <span className="hint">{h.durationMs} ms{h.success ? '' : ` · ${h.error ?? 'failed'}`}</span>
                     </li>))}</ul>}
+              <h3 className="tools-group">Compliance export (Professional)</h3>
+              <Suspense fallback={<p className="hint" role="status">Loading Compliance Export…</p>}>
+                <AuditExportPanel onNotice={setNotice} />
+              </Suspense>
               <h3 className="tools-group">Audit log (mutations, DDL, import, restore)</h3>
               <AuditList entries={audit} loading={auditLoading} onRefresh={() => void refreshAudit()} />
             </section>

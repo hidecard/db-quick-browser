@@ -151,6 +151,8 @@ dispatch:
 		return e.cmdBackup(rest)
 	case "test":
 		return e.cmdTest(rest)
+	case "audit":
+		return e.cmdAudit(rest)
 	default:
 		fmt.Fprintf(stderr, "error: unknown command %q\n\n", cmd)
 		fmt.Fprint(stderr, e.help())

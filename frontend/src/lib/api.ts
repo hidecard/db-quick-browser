@@ -458,6 +458,19 @@ export interface EditionStatus {
   expired?: boolean; keyConfigured: boolean; message?: string;
 }
 
+// Audit Export & Compliance (Professional feature "audit-export",
+// pro/auditexport). Status/preview counts are licence-free; verify
+// and export require a Professional licence (AppError code
+// professional_required). The audit log itself stays Community-free.
+export interface AuditExportFilter { from?:string; to?:string; profileName?:string; actor?:string; kind?:string }
+export interface AuditExportStatus { entitled:boolean; edition:string; totalEntries:number; chainedEntries:number; preChainEntries:number; chainValid:boolean; chainMessage:string; truncated?:boolean }
+export interface AuditExportPreview { entitled:boolean; totalEntries:number; matchingEntries:number; chainedEntries:number; preChainEntries:number; truncated?:boolean }
+export interface AuditChainVerification { total:number; chained:number; preChain:number; valid:boolean; brokenEntryId?:number; message:string; truncated?:boolean }
+export interface AuditExportFile { name:string; content:string }
+export interface AuditExportResult { files:AuditExportFile[]; entryCount:number; manifestHash:string; chainValid:boolean; chainMessage:string }
+export interface AuditExportPolicy { enabled:boolean; frequency:string; retentionDays:number; redactLiterals:boolean; lastRunAt?:string }
+export interface AuditExportRunResult { ran:boolean; reason?:string; directory?:string; entryCount?:number; pruned?:number; lastRunAt?:string }
+
 
 
 // --- Phase 8 power tools ---
@@ -671,6 +684,13 @@ export interface Api {
   GetEditionStatus():Promise<EditionStatus>;
   ImportLicense(content:string):Promise<EditionStatus>;
   RemoveLicense():Promise<EditionStatus>;
+  GetAuditExportStatus():Promise<AuditExportStatus>;
+  PreviewAuditExport(filter:AuditExportFilter):Promise<AuditExportPreview>;
+  VerifyAuditChain():Promise<AuditChainVerification>;
+  ExportAuditCompliance(filter:AuditExportFilter,redactLiterals:boolean):Promise<AuditExportResult>;
+  GetAuditExportPolicy():Promise<AuditExportPolicy>;
+  SetAuditExportPolicy(policy:AuditExportPolicy):Promise<AuditExportPolicy>;
+  RunDueAuditExport():Promise<AuditExportRunResult>;
   DataDiff(req:DataDiffRequest):Promise<DataDiffResult>;
   PreviewDataSync(req:DataDiffRequest):Promise<SyncPreview>;
   ApplyDataSync(token:string):Promise<{applied:number}>;
@@ -2203,6 +2223,17 @@ let mockRecents: RecentProject[] = [
   { path:'~/projects/shop-db', name:'Shop DB', lastOpenedAt:'2026-12-15T14:00:00Z', exists:true },
 ];
 
+// Browser-preview only: ?pro=1 simulates a Professional licence
+// entitling audit-export (sample data). Never affects the real
+// Wails backend, which verifies the licence offline.
+const mockProEntitled = (): boolean => {
+  try { return new URLSearchParams(window.location.search).get('pro') === '1'; }
+  catch { return false; }
+};
+let mockAuditExportPolicy: AuditExportPolicy = {
+  enabled: false, frequency: 'daily', retentionDays: 365, redactLiterals: true,
+};
+
 const mockApi: Api = {
   async ListProfiles() {
     return [...mockProfiles];
@@ -3267,6 +3298,10 @@ const mockApi: Api = {
   },
   async GetAppVersion() { return '1.0.0'; },
   async GetEditionStatus() {
+    // ?pro=1 browser-preview simulation (sample data, see below).
+    if (mockProEntitled()) return { edition: 'professional', licensed: true,
+      licensee: 'Sample Licensee (mock)', seats: 1, features: ['audit-export'],
+      keyConfigured: true, message: 'Mock preview: Professional licence simulated with ?pro=1.' };
     return { edition: 'community', licensed: false, keyConfigured: false };
   },
   async ImportLicense(content) {
@@ -3286,6 +3321,49 @@ const mockApi: Api = {
   },
   async RemoveLicense() {
     return { edition: 'community', licensed: false, keyConfigured: false };
+  },
+  // Audit Export mock (sample data): Community upsell by default;
+  // append ?pro=1 in the browser preview to simulate an entitled
+  // Professional licence with sample counts/verify/export success.
+  async GetAuditExportStatus() {
+    const entitled = mockProEntitled();
+    return { entitled, edition: entitled ? 'professional' : 'community',
+      totalEntries: 128, chainedEntries: 121, preChainEntries: 7,
+      chainValid: true,
+      chainMessage: 'Hash chain valid: 121 chained entries verified; 7 pre-chain entries predate the chain and cannot be verified. (mock sample data)' };
+  },
+  async PreviewAuditExport(filter) {
+    const narrowed = Boolean(filter.from || filter.to || filter.profileName || filter.actor || filter.kind);
+    return { entitled: mockProEntitled(), totalEntries: 128,
+      matchingEntries: narrowed ? 42 : 128,
+      chainedEntries: narrowed ? 40 : 121, preChainEntries: narrowed ? 2 : 7 };
+  },
+  async VerifyAuditChain() {
+    if (!mockProEntitled()) throw new Error('professional_required: Audit Export & Compliance is a Professional feature (mock)');
+    return { total: 128, chained: 121, preChain: 7, valid: true,
+      message: 'Hash chain valid: 121 chained entries verified; 7 pre-chain entries cannot be verified. (mock sample data)' };
+  },
+  async ExportAuditCompliance(_filter, redactLiterals) {
+    if (!mockProEntitled()) throw new Error('professional_required: Audit Export & Compliance is a Professional feature (mock)');
+    const note = `Mock sample compliance export. Redact literals: ${redactLiterals ? 'on' : 'off'}.\n`;
+    return { entryCount: 128, manifestHash: 'mock-manifest-sha256-sample',
+      chainValid: true, chainMessage: 'Hash chain valid. (mock sample data)',
+      files: [
+        { name: 'audit-compliance-report.html', content: '<!doctype html><title>Audit compliance report (mock)</title><p>' + note + '</p>' },
+        { name: 'audit-entries.csv', content: 'id,kind,profile\n1,update,atuthin-local\n' },
+        { name: 'audit-entries.json', content: JSON.stringify({ mock: true, entries: [] }, null, 2) },
+        { name: 'manifest.json', content: JSON.stringify({ mock: true, entryCount: 128, manifestHash: 'mock-manifest-sha256-sample' }, null, 2) },
+      ] };
+  },
+  async GetAuditExportPolicy() { return { ...mockAuditExportPolicy }; },
+  async SetAuditExportPolicy(policy) {
+    mockAuditExportPolicy = { ...policy, lastRunAt: mockAuditExportPolicy.lastRunAt };
+    return { ...mockAuditExportPolicy };
+  },
+  async RunDueAuditExport() {
+    if (!mockAuditExportPolicy.enabled) return { ran: false, reason: 'Scheduled audit export is disabled. (mock)' };
+    if (!mockProEntitled()) return { ran: false, reason: 'Professional licence required; scheduled audit export did not run. (mock)' };
+    return { ran: false, reason: 'Scheduled audit export is not due yet. (mock)', lastRunAt: mockAuditExportPolicy.lastRunAt };
   },
   async DataDiff(_req) {
     return { columns:['id','name','city'], keyColumns:['id'], added:1, removed:1, changed:1, unchanged:42,

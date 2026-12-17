@@ -953,6 +953,40 @@ tick confirm, then insert; read-only connections refuse the insert.
 Suites export to a project `tests/` folder and run in CI with
 `dbes test run --profile <name> --suite tests/suite.json`.
 
+## 14b. Audit Export & Compliance (Professional)
+
+Open **Activity History**. The audit log (mutations, DDL, import,
+restore, …) is free for everyone and stays fully readable without a
+licence. Each new entry is hash-chained to the previous one and
+records the OS actor; entries from before the chain existed are
+honestly labelled **pre-chain** — they cannot be verified and are
+never backfilled.
+
+The **Compliance Export** panel is the first Professional feature:
+
+- **Without a licence (Community)** you still see the counts — total,
+  hash-chained and pre-chain entries — and can preview how many
+  entries an export would include. Export and verification show an
+  upsell instead of running.
+- **With a Professional licence** (import it in Settings > Edition &
+  Licence; verification is offline) you can filter by date range,
+  profile, actor and kind, preview the matching counts, and export a
+  compliance bundle: HTML report, CSV, JSON and `manifest.json` with
+  per-file SHA-256 hashes and a manifest hash. Secrets are always
+  redacted; tick **Redact SQL literals** to also mask literal values
+  in SQL previews.
+- **Verify hash chain** recomputes every chained entry and reports
+  valid, broken (with the first broken entry ID), or nothing
+  verifiable yet when the log is all pre-chain.
+- **Scheduled export**: enable daily or weekly exports with a
+  retention period (0 keeps them forever). The bundle is written to
+  the local `audit-exports` folder when the app opens and an export
+  is due; older folders are pruned. It only runs while the app is
+  open — there is no background service.
+- CLI equivalent: `dbes audit export --out DIR` and
+  `dbes audit verify` (Professional licence required; without one
+  they refuse and never touch the log).
+
 ## 15. Themes and settings
 
 Settings has search and sections: **Appearance**, **Query &

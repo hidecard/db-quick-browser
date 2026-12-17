@@ -11,9 +11,11 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/user"
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"dbquickbrowser/internal/model"
@@ -21,7 +23,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-const schemaVersion = 16
+const schemaVersion = 17
 
 // Store wraps the app.db connection.
 type Store struct {
@@ -269,6 +271,10 @@ func (s *Store) migrate() error {
 		)`,
 		// v3: local audit log of applied grid edits (Phase 3). sql_preview
 		// holds masked preview statements, never raw secret values.
+		// v17 adds the hash chain: actor (OS username), prev_hash and
+		// entry_hash (SHA-256, model.AuditEntryHash). Pre-v17 rows keep
+		// empty hashes and are reported as pre-chain, never backfilled
+		// (a backfilled hash would prove nothing about the past).
 		`CREATE TABLE IF NOT EXISTS audit_log (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			profile_id INTEGER NOT NULL DEFAULT 0,
@@ -277,7 +283,10 @@ func (s *Store) migrate() error {
 			kind TEXT NOT NULL,
 			affected INTEGER NOT NULL DEFAULT 0,
 			sql_preview TEXT NOT NULL DEFAULT '',
-			created_at TEXT NOT NULL
+			created_at TEXT NOT NULL,
+			actor TEXT NOT NULL DEFAULT '',
+			prev_hash TEXT NOT NULL DEFAULT '',
+			entry_hash TEXT NOT NULL DEFAULT ''
 		)`,
 		// v6: Phase 8 power tools — scheduled exports + row bookmarks.
 		`CREATE TABLE IF NOT EXISTS export_schedules (
@@ -557,6 +566,21 @@ func (s *Store) migrate() error {
 	profileColsNow, err := s.tableColumns("profiles")
 	if err != nil {
 		return err
+	}
+	// v17: audit hash chain columns for databases created before v17
+	// (the CREATE TABLE above already has them for fresh installs).
+	auditCols, err := s.tableColumns("audit_log")
+	if err != nil {
+		return err
+	}
+	for _, col := range []string{"actor", "prev_hash", "entry_hash"} {
+		if auditCols[col] {
+			continue
+		}
+		if _, err := s.db.Exec(
+			`ALTER TABLE audit_log ADD COLUMN ` + col + ` TEXT NOT NULL DEFAULT ''`); err != nil {
+			return fmt.Errorf("migrate add audit_log.%s: %w", col, err)
+		}
 	}
 	for col, decl := range map[string]string{ // #nosec G101 -- column names only; secret values live in the secrets store
 		"ssh_enabled":         "INTEGER NOT NULL DEFAULT 0",
@@ -963,27 +987,107 @@ func (s *Store) SetSetting(key, value string) error {
 	return err
 }
 
-// --- Audit log (applied grid edits) ---
+// --- Audit log (applied grid edits, hash-chained since v17) ---
 
-// AddAudit records one successfully applied ChangeSet.
-func (s *Store) AddAudit(e model.AuditEntry) error {
-	_, err := s.db.Exec(`
-		INSERT INTO audit_log(profile_id, profile_name, table_name, kind,
-			affected, sql_preview, created_at)
-		VALUES(?,?,?,?,?,?,?)`,
-		e.ProfileID, e.ProfileName, e.Table, e.Kind, e.Affected,
-		e.SQLPreview, now())
-	return err
+// MaxAuditExportEntries caps ListAllAuditAscending. A log larger than
+// this is reported as truncated rather than silently cut, so chain
+// verification and compliance exports stay honest about coverage.
+const MaxAuditExportEntries = 100000
+
+var (
+	actorOnce  sync.Once
+	actorValue string
+)
+
+// auditActor is the OS username recorded on new audit entries,
+// resolved once (user.Current can be slow / cgo-backed). Falls back
+// to $USER/$USERNAME, then "unknown" — an audit entry is never
+// dropped just because the username lookup failed.
+func auditActor() string {
+	actorOnce.Do(func() {
+		if u, err := user.Current(); err == nil && strings.TrimSpace(u.Username) != "" {
+			actorValue = u.Username
+			return
+		}
+		for _, env := range []string{"USER", "USERNAME"} {
+			if v := strings.TrimSpace(os.Getenv(env)); v != "" {
+				actorValue = v
+				return
+			}
+		}
+		actorValue = "unknown"
+	})
+	return actorValue
 }
 
-// ListAudit returns the newest audit entries first.
+// AddAudit records one successfully applied ChangeSet, extending the
+// hash chain: inside one transaction it reads the previous entry's
+// hash, inserts the row (actor = OS username unless the caller set
+// one, created_at captured now unless preset), then fills entry_hash
+// = SHA-256(prev_hash + canonical fields incl. the new id), see
+// model.AuditEntryHash. The chain therefore detects later edits,
+// deletions and reordering of chained entries in app.db. The first
+// chained entry after pre-v17 rows has prev_hash "" — the chain
+// starts there; pre-chain rows are never backfilled.
+func (s *Store) AddAudit(e model.AuditEntry) error {
+	if strings.TrimSpace(e.Actor) == "" {
+		e.Actor = auditActor()
+	}
+	if e.CreatedAt == "" {
+		e.CreatedAt = now()
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // no-op after Commit
+	var prevHash string
+	err = tx.QueryRow(
+		`SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1`).Scan(&prevHash)
+	if err != nil && err != sql.ErrNoRows {
+		return err
+	}
+	e.PrevHash = prevHash
+	res, err := tx.Exec(`
+		INSERT INTO audit_log(profile_id, profile_name, table_name, kind,
+			affected, sql_preview, created_at, actor, prev_hash, entry_hash)
+		VALUES(?,?,?,?,?,?,?,?,?,'')`,
+		e.ProfileID, e.ProfileName, e.Table, e.Kind, e.Affected,
+		e.SQLPreview, e.CreatedAt, e.Actor, e.PrevHash)
+	if err != nil {
+		return err
+	}
+	id, err := res.LastInsertId()
+	if err != nil {
+		return err
+	}
+	e.ID = id
+	if _, err := tx.Exec(`UPDATE audit_log SET entry_hash = ? WHERE id = ?`,
+		model.AuditEntryHash(e), id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+const auditCols = `id, profile_id, profile_name, table_name, kind, affected,
+	sql_preview, created_at, actor, prev_hash, entry_hash`
+
+func scanAudit(rows interface{ Scan(...any) error }) (model.AuditEntry, error) {
+	var e model.AuditEntry
+	err := rows.Scan(&e.ID, &e.ProfileID, &e.ProfileName, &e.Table,
+		&e.Kind, &e.Affected, &e.SQLPreview, &e.CreatedAt,
+		&e.Actor, &e.PrevHash, &e.EntryHash)
+	return e, err
+}
+
+// ListAudit returns the newest audit entries first. Community feature:
+// always available, licence or not.
 func (s *Store) ListAudit(limit int) ([]model.AuditEntry, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
 	rows, err := s.db.Query(`
-		SELECT id, profile_id, profile_name, table_name, kind, affected,
-			sql_preview, created_at
+		SELECT `+auditCols+`
 		FROM audit_log ORDER BY id DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
@@ -991,12 +1095,41 @@ func (s *Store) ListAudit(limit int) ([]model.AuditEntry, error) {
 	defer rows.Close()
 	entries := []model.AuditEntry{}
 	for rows.Next() {
-		var e model.AuditEntry
-		if err := rows.Scan(&e.ID, &e.ProfileID, &e.ProfileName, &e.Table,
-			&e.Kind, &e.Affected, &e.SQLPreview, &e.CreatedAt); err != nil {
+		e, err := scanAudit(rows)
+		if err != nil {
 			return nil, err
 		}
 		entries = append(entries, e)
 	}
 	return entries, rows.Err()
+}
+
+// ListAllAuditAscending returns the whole audit log oldest-first for
+// chain verification and compliance export, capped at
+// MaxAuditExportEntries. truncated reports whether older entries
+// beyond the cap exist (the returned slice is then the FIRST cap
+// entries, so the chain prefix still verifies).
+func (s *Store) ListAllAuditAscending() (entries []model.AuditEntry, truncated bool, err error) {
+	rows, err := s.db.Query(`
+		SELECT `+auditCols+`
+		FROM audit_log ORDER BY id ASC LIMIT ?`, MaxAuditExportEntries+1)
+	if err != nil {
+		return nil, false, err
+	}
+	defer rows.Close()
+	entries = []model.AuditEntry{}
+	for rows.Next() {
+		e, err := scanAudit(rows)
+		if err != nil {
+			return nil, false, err
+		}
+		entries = append(entries, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	if len(entries) > MaxAuditExportEntries {
+		return entries[:MaxAuditExportEntries], true, nil
+	}
+	return entries, false, nil
 }

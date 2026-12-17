@@ -6,11 +6,11 @@
 // state can ever gate an existing feature.
 //
 // Future Professional capability must be genuinely new code. It
-// plugs in as a Module (typically from a separate private repo,
-// linked into a Professional build variant) and is usable only when
+// plugs in as a Module (source-available under pro/, under a
+// commercial licence — see pro/LICENSE) and is usable only when
 // BOTH the module is registered AND a valid offline licence entitles
-// the feature. The Community build registers no modules, needs no
-// licence, and is fully functional on its own.
+// the feature. Without a licence the app is fully functional
+// Community edition; no existing feature is ever gated.
 package edition
 
 import (
@@ -59,13 +59,16 @@ func CommunityFeatures() []Feature {
 }
 
 // FutureProfessionalFeatures are candidates for genuinely new paid
-// capability. None of these exist yet; listing them reserves feature
-// IDs for licence files. They are NOT available in this build.
+// capability; listing them reserves feature IDs for licence files.
+// "audit-export" is now provided by the source-available
+// pro/auditexport module (registered by the app/CLI, usable only
+// with a Professional licence entitling it); the rest do not exist
+// yet and are NOT available in this build.
 func FutureProfessionalFeatures() []Feature {
 	return []Feature{
 		{"team-review", "Team review & approval", "Second-person approval for production migrations", Team, "future"},
 		{"sso", "SSO (OIDC/SAML)", "Organisation single sign-on and provisioning", Team, "future"},
-		{"audit-export", "Advanced audit export", "Centralised audit stream to SIEM/syslog", Professional, "future"},
+		{"audit-export", "Audit Export & Compliance", "Hash-chained compliance export (HTML/CSV/JSON + signed manifest) with chain verification and scheduled evidence exports", Professional, "post-v1.0.0"},
 		{"compliance-reports", "Compliance report packs", "Scheduled evidence exports", Professional, "future"},
 		{"managed-deployment", "Managed deployment", "Silent install, pre-seeded config, fleet reporting", Professional, "future"},
 		{"priority-support", "Priority support", "Support SLA and onboarding", Professional, "future"},
@@ -201,10 +204,10 @@ func (r *Registry) Features() []Feature {
 	return out
 }
 
-// Default is the process-wide registry the app uses. The Community
-// build registers nothing into it. A Professional build variant
-// blank-imports its module package, whose init() calls
-// RegisterModule; core code never imports the module.
+// Default is the process-wide registry the app uses. Professional
+// modules register into it (the in-repo source-available
+// pro/auditexport module registers from the app/CLI layer); a module
+// alone entitles nothing without a verified licence.
 var Default = NewRegistry()
 
 // RegisterModule registers a module into Default. It panics on a

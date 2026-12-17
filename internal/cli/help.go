@@ -14,6 +14,7 @@ Commands:
   data export              Export a table (alias of export)
   backup create|verify     Catalogue backup (gzip/encrypt) / verify + restore test
   test run                 Read-only SQL assertions or basic quality tests (CI)
+  audit export|verify      Professional: compliance export bundle / hash-chain verify
   profiles list            List saved connection profiles (never passwords)
   query                    Run SQL against a profile
   export                   Export a table to CSV/JSON (streaming)
@@ -43,9 +44,10 @@ a named environment variable (--passphrase-env), never argv, and
 secrets are never printed.
 
 Exit codes: 0 success · 1 failure (incl. backup-verify / test-run /
-migration-validate failure, schema diff with --fail-on-diff) ·
-2 usage error · 3 guard refusal (read-only mutation, destructive
-statement or overwrite without --yes)
+migration-validate failure, schema diff with --fail-on-diff, broken
+audit chain) · 2 usage error · 3 guard refusal (read-only mutation,
+destructive statement or overwrite without --yes, Professional
+feature without a licence)
 
 Examples:
   dbqb profiles list
@@ -69,6 +71,8 @@ Examples:
   dbqb backup create --profile shop --out backups/shop.db.gz.enc --compress --passphrase-env BACKUP_PASSPHRASE
   dbqb backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHRASE --restore-test --json
   dbqb test run --profile shop --file tests.json --json
+  dbqb audit verify --json
+  dbqb audit export --out audit-evidence --from 2026-12-01 --redact-literals
 `
 
 var commandHelpText = map[string]string{
@@ -297,6 +301,32 @@ fails, 0 when all pass.
 
 Example:
   dbqb test run --profile shop --file tests.json --json
+`,
+	"audit": `Usage: dbqb audit export --out DIR [--from DATE|RFC3339] [--to DATE|RFC3339]
+                          [--profile NAME] [--actor USER] [--kind KIND]
+                          [--redact-literals] [--json]
+       dbqb audit verify [--json]
+
+Professional feature (Audit Export & Compliance): requires a
+Professional licence entitling audit-export (license.json next to
+app.db, or $DBES_LICENSE_FILE); without one both verbs exit 3. The
+audit log itself stays readable in the desktop app without a licence.
+
+export writes a compliance bundle to --out (required, created if
+missing; files 0600): audit-report.html, audit-entries.csv,
+audit-entries.json and manifest.json (counts, filter, chain result,
+per-file SHA-256, manifest hash). The hash chain is verified over
+the whole log; the filter only selects included entries. Secret
+patterns in SQL previews are always redacted; --redact-literals
+also replaces SQL string literals with ?. Pre-chain entries (before
+hash chaining) are reported honestly in the manifest/report.
+
+verify recomputes the audit hash chain over the whole log and
+exits 1 when it is broken (or nothing is chained yet).
+
+Examples:
+  dbqb audit verify --json
+  dbqb audit export --out audit-evidence --from 2026-12-01 --redact-literals
 `,
 	"version": `Usage: dbqb version
 

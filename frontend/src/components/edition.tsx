@@ -4,7 +4,8 @@ import { Icon } from './Icon';
 
 // Phase 15 open-core foundation: Settings > Edition.
 // Community is free MIT forever, including everything in v1.0.0.
-// A licence only ever unlocks future Professional modules; a
+// A licence unlocks Professional modules (first: Audit Export &
+// Compliance, Activity History); a
 // missing/invalid/expired licence falls back to Community and never
 // locks existing features or data. Verification is offline.
 export function LicenseSettingsSection() {
@@ -43,10 +44,18 @@ export function LicenseSettingsSection() {
       <p className="hint">
         Community edition is free and open source (MIT) — everything in
         v1.0.0 stays free forever, with no licence required. A licence
-        file only unlocks future Professional modules. Verification is
+        file only unlocks Professional modules. Verification is
         fully offline: nothing is sent anywhere, and an invalid or
         expired licence simply returns you to Community — your data and
         existing features are never locked.
+      </p>
+      <p className="hint">
+        <Icon name="shield" size={12} /> First Professional feature:{' '}
+        <strong>Audit Export &amp; Compliance</strong> — hash-chain
+        verification, filtered compliance export (HTML/CSV/JSON +
+        manifest) and scheduled evidence exports, in{' '}
+        <strong>Activity History &gt; Compliance Export</strong>. The
+        audit log itself stays free in Community.
       </p>
       {status && !status.keyConfigured && !status.licensed && (
         <p className="hint">

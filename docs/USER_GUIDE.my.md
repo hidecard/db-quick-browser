@@ -612,6 +612,46 @@ history တွင် ရှိသည်။ Seed profile များသည် de
 Suite များကို project `tests/` folder သို့ ထုတ်ပြီး CI တွင်
 `dbes test run --profile <name> --suite tests/suite.json` ဖြင့် run နိုင်သည်။
 
+## 14b. Audit Export & Compliance (Professional)
+
+**Activity History** ကို ဖွင့်ပါ။ Audit log (mutation၊ DDL၊ import၊
+restore စသည်) က လူတိုင်းအတွက် အခမဲ့ဖြစ်ပြီး licence မရှိဘဲ
+အပြည့်အဝ ဖတ်နိုင်ပါတယ်။ Entry အသစ်တစ်ခုစီကို ရှေ့ entry နဲ့
+hash-chain ချိတ်ထားပြီး OS actor ကို မှတ်ထားပါတယ်။ Chain မရှိခင်က
+entry များကို **pre-chain** ဟု ရိုးသားစွာ label တပ်ထားပါတယ် —
+၎င်းတို့ကို verify လုပ်၍ မရဘဲ နောက်မှ ပြန်ဖြည့်ခြင်းလည်း
+မလုပ်ပါ။
+
+**Compliance Export** panel က ပထမဆုံး Professional feature
+ဖြစ်ပါတယ် —
+
+- **Licence မရှိဘဲ (Community)** count များ — စုစုပေါင်း၊
+  hash-chained နှင့် pre-chain entry အရေအတွက် — ကို ကြည့်နိုင်ပြီး
+  export မှာ entry ဘယ်နှစ်ခု ပါမည်ကို preview ကြည့်နိုင်ပါတယ်။
+  Export နှင့် verification ကတော့ run မလုပ်ဘဲ upsell ပြပါတယ်။
+- **Professional licence ရှိလျှင်** (Settings > Edition & Licence
+  မှာ import လုပ်ပါ၊ verification က offline ဖြစ်ပါတယ်) date
+  range၊ profile၊ actor၊ kind တို့ဖြင့် filter လုပ်နိုင်ပြီး
+  ကိုက်ညီတဲ့ count ကို preview ကြည့်ကာ compliance bundle ကို
+  export လုပ်နိုင်ပါတယ် — HTML report၊ CSV၊ JSON နှင့် file
+  အလိုက် SHA-256 hash နှင့် manifest hash ပါတဲ့ `manifest.json`
+  တို့ပါ။ Secret များကို အမြဲ redact လုပ်ပြီး **Redact SQL
+  literals** ကို အမှတ်ခြစ်လျှင် SQL preview ထဲက literal
+  တန်ဖိုးများကိုပါ ဖုံးပေးပါတယ်။
+- **Verify hash chain** က chained entry အားလုံးကို ပြန်တွက်ပြီး
+  valid၊ broken (ပထမဆုံး ကျိုးတဲ့ entry ID နှင့်တကွ) သို့မဟုတ် log
+  အားလုံး pre-chain ဖြစ်နေလျှင် verify လုပ်စရာ မရှိသေးကြောင်း
+  report လုပ်ပါတယ်။
+- **Scheduled export** — retention ကာလ (0 ဆိုလျှင် အမြဲထား)
+  နှင့်အတူ daily သို့မဟုတ် weekly export ကို enable လုပ်နိုင်ပါတယ်။
+  App ဖွင့်ချိန်မှာ export due ဖြစ်နေလျှင် bundle ကို local
+  `audit-exports` folder ထဲ ရေးပြီး အဟောင်း folder များကို
+  prune လုပ်ပါတယ်။ App ဖွင့်ထားချိန်မှာသာ run ပါတယ် —
+  background service မရှိပါ။
+- CLI ဖြင့် — `dbes audit export --out DIR` နှင့်
+  `dbes audit verify` (Professional licence လိုပါတယ်၊ မရှိလျှင်
+  ငြင်းပြီး log ကို လုံးဝ မထိပါ)။
+
 ## 15. Theme နှင့် settings
 
 Settings မှာ search နဲ့ section တွေ ပါပါတယ် — **Appearance**၊ **Query & safety**၊ **Updates**၊ **Editor** တို့ပါ။

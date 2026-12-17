@@ -602,6 +602,25 @@ backend messages with a next step:
   cancel; export CSV/JSON). Everything here is read-only; federated
   sides are fetched from each profile's primary.
 
+### Editions: Community (free) and Professional
+
+Everything through v1.0.0 is **Community edition: free, MIT-licensed,
+forever** — no licence required, and no existing feature is gated.
+The first **Professional** feature is **Audit Export & Compliance**
+(Activity History > Compliance Export): the audit log is hash-chained
+(each entry links to the previous one), and a Professional licence
+unlocks hash-chain verification, filtered compliance export (HTML
+report + CSV + JSON + manifest with per-file hashes, secrets always
+redacted, SQL literals optionally redacted), scheduled daily/weekly
+evidence exports with retention, and `dbes audit export|verify`.
+Status and preview counts are licence-free, and the audit log itself
+stays fully readable without a licence. Professional code lives in
+[`pro/`](pro/README.md) under a source-available commercial licence
+(not MIT); licence verification is fully offline (Settings > Edition
+& Licence). See [docs/EDITIONS.md](docs/EDITIONS.md) — price and
+production signing key are not decided yet, so nothing is on sale
+today.
+
 ## Command-line companion (`dbes`)
 
 `dbes` is a pure-Go CLI that shares the desktop app's saved profiles
@@ -1022,3 +1041,6 @@ please report anything that breaks with a screenshot.
 ## License
 
 MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Arkar Yan (hidecard).
+Exception: [`pro/`](pro/README.md) (Professional modules) is
+source-available under its own commercial licence
+([pro/LICENSE](pro/LICENSE)), not MIT.
