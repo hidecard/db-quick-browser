@@ -44,7 +44,7 @@ func (e *env) auditEntitlement() (editionName string, entitled bool, reason stri
 		path = filepath.Join(filepath.Dir(e.store.Path()), "license.json")
 	}
 	pub, _ := auditPublicKey()
-	data, err := os.ReadFile(path) // #nosec G304 -- operator-named licence file / fixed path next to app.db
+	data, err := os.ReadFile(path) // #nosec G304,G703 -- operator-named licence file / fixed path next to app.db
 	if err != nil {
 		edition.Default.SetEntitlement("", nil, false)
 		return edition.Community, false,
