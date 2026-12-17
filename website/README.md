@@ -1,7 +1,7 @@
 # Database Engineering Studio — product website
 
 Design. Query. Compare. Engineer. (Formerly DB Quick-Browser;
-repo/URLs still use the old name. Current release v1.1.0 —
+repo/URLs still use the old name. Current release v1.1.1 —
 Studio Phases 1–13 done, Phase 14 skipped for now, Phase 15
 decided (open-core; Audit Export is the first Professional feature). CLI is `dbes`, `dbqb` deprecated
 alias for one release cycle.)
