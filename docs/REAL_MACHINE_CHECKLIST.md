@@ -4,7 +4,7 @@
 
 Design. Query. Compare. Engineer. (Formerly DB Quick-Browser;
 the data directory and repository still use the old name.)
-Current release: **v1.1.0** — Studio Phases 1–13 done; Phase 14
+Current release: **v1.1.1** — Studio Phases 1–13 done; Phase 14
 (Team Collaboration) skipped for now. Phase 15 (Licensing &
 Distribution) is decided (open-core): the Community edition is
 free MIT and the first Professional feature, Audit Export &
