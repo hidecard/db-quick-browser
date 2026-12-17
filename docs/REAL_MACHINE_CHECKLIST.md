@@ -1,12 +1,18 @@
 # Real-machine checklist — Database Engineering Studio
 
+**English** | [မြန်မာ](REAL_MACHINE_CHECKLIST.my.md)
+
 Design. Query. Compare. Engineer. (Formerly DB Quick-Browser;
 the data directory and repository still use the old name.)
 Current release: **v1.0.0** — Studio Phases 1–13 done; Phase 14
-(Team Collaboration) skipped for now, Phase 15 (Licensing &
-Distribution) pending an editions decision, so neither has
-screens to check. There is no separate Myanmar file; the Myanmar
-summary below covers this checklist.
+(Team Collaboration) skipped for now. Phase 15 (Licensing &
+Distribution) is decided (open-core): the Community edition is
+free MIT and the first Professional feature, Audit Export &
+Compliance, is source-available in `pro/` — check its screens
+(Activity History > Compliance Export, Settings > Edition &
+Licence) in the Studio screens section below, with and without a
+licence. A full Myanmar version is in
+[REAL_MACHINE_CHECKLIST.my.md](REAL_MACHINE_CHECKLIST.my.md).
 
 Everything in CI runs headless: it cannot prove the packaged app
 behaves on a real desktop (native dialogs, OS keyring, drag-and-drop,
@@ -21,8 +27,9 @@ tick what passes, and report failures with the template at the end.
 > အောင်မြင်တာကို အမှတ်ခြစ်၊ မအောင်မြင်တာကို အောက်ဆုံးက template
 > နဲ့ report လုပ်ပါ။ Password/passphrase အစစ်တွေကို report ထဲ
 > ဘယ်တော့မှ မထည့်ပါနဲ့။ v1.0.0 မှာ Studio Phase 1–13 ပြီးပါပြီ;
-> Phase 14 ကို လောလောဆယ် ကျော်ထားပြီး Phase 15 က ဆုံးဖြတ်ချက်
-> စောင့်နေဆဲပါ။ IDE shell / dashboard / explorer / SQL Studio /
+> Phase 14 ကို လောလောဆယ် ကျော်ထားပြီး Phase 15 ကို
+> open-core အဖြစ် ဆုံးဖြတ်ပြီးပါပြီ (Community MIT အခမဲ့၊
+> Audit Export & Compliance က `pro/` ထဲမှာ Professional)။ IDE shell / dashboard / explorer / SQL Studio /
 > designer / diff+migration / backup verify / projects / `dbes`
 > CLI (`dbqb` alias) တို့ကို အောက်က Studio screens အပိုင်းမှာ
 > စစ်ပါ။
@@ -256,6 +263,14 @@ against production.
       `dbes test run --suite tests/suite.json` (exit 1 on
       failure); an overwrite without `--yes` refuses with exit 3;
       the deprecated `dbqb` alias binary runs the same commands.
+- [ ] **Edition & Audit Export (Phase 15, open-core)** — without a
+      licence: Settings > Edition & Licence shows Community, the
+      audit log is fully readable, Compliance Export shows counts
+      and an upsell, and `dbes audit verify` exits 3 without
+      touching the log. With a trial licence (docs/EDITIONS.md §9):
+      import it, verify the hash chain, export a bundle, enable a
+      daily/weekly schedule, then remove the licence and confirm
+      the app returns to Community with no feature or data locked.
 - Expected: every studio opens without a blank/black screen in
   light and dark, no text is white-on-white or overlapped at
   narrow width, and every write path shows its preview/confirm

@@ -13,8 +13,14 @@ Data Engineering / Testing / Backup & Restore / Activity History), the
 `dbes` command-line companion (`dbqb` alias kept one cycle), keyboard
 shortcuts, and troubleshooting. Design. Query. Compare. Engineer.
 Studio Phases 1–13 are done in v1.0.0; Phase 14 (Team
-Collaboration) is skipped for now and Phase 15 (Licensing &
-Distribution) is pending an editions decision — neither is built.
+Collaboration) is skipped for now. Phase 15 (Licensing &
+Distribution) is decided — **open-core**: everything through
+v1.0.0 is Community edition (free, MIT, forever, no licence
+needed), and the first Professional feature, Audit Export &
+Compliance (§14b), is source-available in `pro/` under a
+commercial licence (not MIT). See [EDITIONS.md](EDITIONS.md);
+nothing is on sale yet (price and production signing key are
+undecided).
 
 Screenshots in this guide come from the interactive UI preview with
 **sample data** — they show the layout, not a real database.
@@ -35,6 +41,7 @@ Screenshots in this guide come from the interactive UI preview with
 - [12. Explore](#12-explore)
 - [13. Redis and MongoDB](#13-redis-and-mongodb)
 - [14. Data files (Parquet / CSV / JSON)](#14-data-files-parquet--csv--json)
+- [14b. Audit Export & Compliance (Professional)](#14b-audit-export--compliance-professional)
 - [15. Themes and settings](#15-themes-and-settings)
 - [16. Command line (`dbes`)](#16-command-line-dbes)
 - [17. Keyboard shortcuts](#17-keyboard-shortcuts)
@@ -65,7 +72,7 @@ Requirements:
 - **Linux** needs GTK 3 and WebKitGTK 4.1 (the `.deb` declares them).
 - **macOS** build is universal (Apple Silicon + Intel).
 
-> ⚠️ **Builds are unsigned.** On first run Windows SmartScreen may
+> **Builds are unsigned.** On first run Windows SmartScreen may
 > warn — click **More info → Run anyway**. On macOS, Gatekeeper
 > requires **right-click the app → Open** the first time. This is
 > expected for unsigned builds; see
@@ -356,7 +363,7 @@ Rules and limits:
 - On a **read-only profile** all editing is disabled and rejected
   again on the backend.
 
-> ⚠️ Editing production data is still editing production data. The
+> Editing production data is still editing production data. The
 > preview is your last chance to read the SQL — read it.
 
 ![Demo: pending change, SQL preview, confirm](images/demo-sql-preview.gif)
@@ -424,14 +431,14 @@ Rules and limits:
   from filter/join/order columns with an honest qualitative benefit
   (no invented speedup numbers). One click previews `CREATE INDEX`
   before applying.
-- **⚡ Indexes** per table lists existing indexes, duplicates and
+- **Indexes** per table lists existing indexes, duplicates and
   redundant prefixes, unindexed foreign keys, and usage stats where
   the server exposes them (PostgreSQL `pg_stat_user_indexes`, MySQL
   performance_schema best-effort, SQLite honestly n/a).
 
 ### AI SQL assistant (optional, bring your own key)
 
-✨ **Ask AI** works with any OpenAI-compatible endpoint, including
+**Ask AI** works with any OpenAI-compatible endpoint, including
 local Ollama/LM Studio. The API key lives in the keyring only.
 **Only schema metadata + your question are sent — never row data.**
 Generated SQL is shown as a preview card and never auto-runs; the
@@ -568,7 +575,7 @@ query, format (CSV/JSON/XLSX/SQL dump), target folder, filename
 template like `{table}_{date}_{time}`. **Run now**, last-run status
 and run history are included.
 
-> ⚠️ Schedules run **while the app is open** — there is no
+> Schedules run **while the app is open** — there is no
 > background daemon when it is closed. A missed run fires once on
 > next launch. Passwords stay in the keyring.
 
@@ -594,7 +601,7 @@ includes foreign keys). Progress + cancel; timestamped filename.
    reports exactly how many statements ran. Everything is
    audit-logged.
 
-> ⚠️ MySQL DDL implicitly commits, so a failed MySQL restore can be
+> MySQL DDL implicitly commits, so a failed MySQL restore can be
 > **partially applied**. The report says how far it got — check the
 > target before retrying. Always back up the target first.
 
@@ -762,7 +769,7 @@ LOCAL / STAGING / PROD pills on both sides.
 
 ![Demo: anonymize copy rules and before/after preview](images/demo-anonymize.gif)
 *Demo GIF from the UI preview with sample data.*
-- **Fake data generator** — 🎲 seeded test rows (1–100,000): Myanmar
+- **Fake data generator** — seeded test rows (1–100,000): Myanmar
   names/cities, `09…` phones, emails, money, dates, UUIDs, enums
   from existing values. FK columns sample real parent keys. Preview
   first; one transaction; progress + cancel.
@@ -899,7 +906,7 @@ SSH tunnel. TLS applies only when the mode is `required`.
   read-only profiles reject, audit-logged. Auth source is the
   database or `admin`.
 
-> ⚠️ Redis/MongoDB have no transaction preview like SQL editing.
+> Redis/MongoDB have no transaction preview like SQL editing.
 > The confirm dialog is the guard — read it, especially deletes.
 
 ## 14. Data files (Parquet / CSV / JSON)
@@ -983,14 +990,32 @@ The **Compliance Export** panel is the first Professional feature:
   the local `audit-exports` folder when the app opens and an export
   is due; older folders are pruned. It only runs while the app is
   open — there is no background service.
-- CLI equivalent: `dbes audit export --out DIR` and
-  `dbes audit verify` (Professional licence required; without one
-  they refuse and never touch the log).
+- CLI equivalent: `dbes audit export --out DIR` (bundle files:
+  `audit-report.html`, `audit-entries.csv`, `audit-entries.json`,
+  `manifest.json`; filters `--from/--to/--profile/--actor/--kind`,
+  `--redact-literals`, `--json`) and `dbes audit verify [--json]`.
+  Both need a Professional licence entitling `audit-export`
+  (`license.json` next to `app.db`, or `$DBES_LICENSE_FILE`);
+  without one they exit 3 and never touch the log. Verification
+  always covers the whole log; export filters only select which
+  entries are included. Full reference: [CLI.md](CLI.md).
 
 ## 15. Themes and settings
 
 Settings has search and sections: **Appearance**, **Query &
-safety**, **Updates**, **Editor**.
+safety**, **Updates**, **Editor**, **Edition & Licence**.
+
+- **Edition & Licence**: shows the current edition (Community by
+  default), licensee/seats/expiry when licensed, and imports or
+  removes a licence file. Verification is fully offline
+  (Ed25519-signed JSON; nothing is sent anywhere, no account, no
+  hardware fingerprint). A missing, invalid or expired licence
+  simply falls back to Community — existing features and your
+  data are never locked. The licence file is stored as
+  `license.json` next to `app.db`, which is also where the `dbes`
+  CLI looks (or `$DBES_LICENSE_FILE`). A build with no licence
+  signing key configured always runs as Community. See
+  [EDITIONS.md](EDITIONS.md).
 
 - **Themes**: System / Dark / Light / Dracula / Nord / Solarized
   Dark / Solarized Light, plus enabled **theme plugins**. Editor,
@@ -1069,6 +1094,8 @@ Data directory: `--data-dir DIR`, else `$DBQB_DATA_DIR`, else
 | `dbes redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | Export matching keys + values as JSON (hash = object, list/set = array, zset = [{member,score}]) |
 | `dbes mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Find documents (`--limit` default 50, max 200; truncation reported) |
 | `dbes mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Export documents (default limit 1000, max 10000) |
+| `dbes audit verify [--json]` | Professional: verify the audit hash chain (exit 1 if broken or nothing chained yet) |
+| `dbes audit export --out DIR [--from DATE\|RFC3339] [--to DATE\|RFC3339] [--profile NAME] [--actor USER] [--kind KIND] [--redact-literals] [--json]` | Professional: export the compliance bundle (HTML/CSV/JSON + `manifest.json`) |
 | `dbes version` | Print the version (same as the desktop app) |
 | `dbes help [command]` | Help, or per-command help with examples |
 
@@ -1117,8 +1144,11 @@ Safety and limits:
   JSON (`{"$oid": "…"}` works). Export summaries go to stderr when
   writing to stdout, so pipes stay clean.
 
-Exit codes: `0` success · `1` failure · `2` usage error ·
-`3` safety-guard refusal. That makes `dbes` safe to use in scripts:
+Exit codes: `0` success · `1` failure (including a broken audit
+hash chain) · `2` usage error · `3` safety-guard refusal
+(including `dbes audit` without a Professional licence — it
+refuses before touching the log; the licence is read from
+`license.json` next to `app.db` or `$DBES_LICENSE_FILE`). That makes `dbes` safe to use in scripts:
 a guard refusal is distinguishable from a real failure.
 
 Studio commands (Phase 13, uniform `--json`, non-interactive
@@ -1366,4 +1396,7 @@ Parquet/CSV/JSON files work today via file-query mode
 ---
 
 *Database Engineering Studio v1.0.0 · [README](../README.md) ·
-[မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned; MIT licensed.*
+[မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned.
+Community edition is MIT licensed; `pro/` Professional modules
+are source-available under a commercial licence — see
+[EDITIONS.md](EDITIONS.md).*

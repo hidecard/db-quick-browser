@@ -1,5 +1,7 @@
 # Editions & licensing — decision document
 
+**English** | [မြန်မာ](EDITIONS.my.md)
+
 Status: **decided — open-core (Smith, 2026-12-17)**. The Phase 15
 foundation is implemented: edition/feature registry
 (`internal/edition`), offline Ed25519 licence verification

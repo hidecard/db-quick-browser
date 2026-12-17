@@ -2,7 +2,7 @@
 
 *[မြန်မာ](PLUGINS.my.md) · [User guide](USER_GUIDE.md) · [Samples](../examples/plugins/)*
 
-DB Quick-Browser plugins are **declarative JSON only**. A plugin is a
+Database Engineering Studio plugins are **declarative JSON only**. A plugin is a
 single `manifest.json` file; there is no code to run. Three types
 exist:
 
@@ -71,8 +71,9 @@ Settings → Plugins (or Ctrl+K → Plugins):
 3. Enable/disable with the toggle; remove with the Remove button
    (asks first).
 
-Plugins apply in the desktop app. The `dbqb` CLI and scheduled
-exports keep the built-in formats/locales only.
+Plugins apply in the desktop app. The `dbes` CLI (`dbqb` is the
+deprecated alias) and scheduled exports keep the built-in
+formats/locales only.
 
 Samples ship in [`examples/plugins/`](../examples/plugins/):
 `xml-exporter`, `markdown-exporter`, `thai-faker` (th-TH) and

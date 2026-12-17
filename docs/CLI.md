@@ -1,5 +1,7 @@
 # dbes CLI — command reference
 
+**English** | [မြန်မာ](CLI.my.md)
+
 `dbes` is the pure-Go command-line companion to Database Engineering
 Studio. The old name **`dbqb` is kept as a deprecated alias** for one
 release cycle — both binaries run the identical command set and print
@@ -21,9 +23,9 @@ supports `--json` for scripting/CI.
 | Code | Meaning |
 |---|---|
 | 0 | Success (including verify/test/validate passing) |
-| 1 | Failure — runtime/query error, backup-verify failure, test-run failure, migration-validate mismatch, schema diff with `--fail-on-diff` |
+| 1 | Failure — runtime/query error, backup-verify failure, test-run failure, migration-validate mismatch, schema diff with `--fail-on-diff`, broken audit hash chain |
 | 2 | Usage error (unknown command/flag, missing required flag, unset passphrase env var) |
-| 3 | Safety-guard refusal (read-only mutation, destructive statement or file overwrite without `--yes`, SQL command against a Redis/MongoDB profile) |
+| 3 | Safety-guard refusal (read-only mutation, destructive statement or file overwrite without `--yes`, SQL command against a Redis/MongoDB profile, Professional feature without a licence) |
 
 ## Studio commands (Phase 13)
 
@@ -79,6 +81,38 @@ pass/fail/skip/error per test (or the full report with `--json`),
 writes an HTML/JSON report with `--report file.html|file.json`, and
 exits 1 when any test fails or errors.
 
+## Audit Export & Compliance (Professional)
+
+```bash
+dbes audit verify [--json]
+dbes audit export --out DIR [--from DATE|RFC3339] [--to DATE|RFC3339] \
+  [--profile NAME] [--actor USER] [--kind KIND] [--redact-literals] [--json]
+```
+
+Both verbs are the first Professional feature (`audit-export`,
+source-available in `pro/`, not MIT — see [EDITIONS.md](EDITIONS.md)).
+They require a Professional licence entitling `audit-export`, read
+from `license.json` next to `app.db` (the file Settings > Edition &
+Licence imports) or `$DBES_LICENSE_FILE`; verification is offline.
+Without a valid licence both exit `3` (`professional_required` in
+`--json` output) and never touch the log. The audit log itself, its
+hash chain and preview counts stay Community/MIT and readable in
+the desktop app without a licence.
+
+`export` writes the compliance bundle to `--out` (required, created
+if missing; files `0600`): `audit-report.html`, `audit-entries.csv`,
+`audit-entries.json` and `manifest.json` (counts, filter, chain
+result, per-file SHA-256 hashes, manifest hash). The hash chain is
+verified over the whole log; the filter only selects included
+entries. Secret patterns in SQL previews are always redacted;
+`--redact-literals` also replaces SQL string literals. Pre-chain
+entries (from before hash chaining) are reported honestly as
+pre-chain, never backfilled.
+
+`verify` recomputes the hash chain over the whole log and exits `1`
+when it is broken (naming the first broken entry) or nothing is
+chained yet, `0` when valid.
+
 ## CI examples
 
 ```yaml
@@ -104,7 +138,8 @@ exits 1 when any test fails or errors.
 
 `profiles list`, `ping`, `query`, `export`, `schema-doc`, `diff`,
 `search`, `quality`, `redis get|scan|export`, `mongo find|export`,
-`version`, `help [command]`. `profiles list` and `ping` also accept
+`audit export|verify` (Professional, above), `version`,
+`help [command]`. `profiles list` and `ping` also accept
 `--json`. Run `dbes help <command>` for per-command help.
 
 Safety: read-only profiles reject mutations; destructive statements
@@ -154,6 +189,15 @@ suite `--suite tests/suite.json` — schema/constraint/duplicate/null/
 integrity စစ်ဆေးမှု၊ read-only SQL assertion၊ scratch SQLite တွင်
 migration test; `--report report.html` ဖြင့် HTML/JSON report ထုတ်နိုင်;
 မအောင်မြင်ရင် exit 1)။
+
+Professional command — `dbes audit verify [--json]` နှင့်
+`dbes audit export --out DIR [--from/--to/--profile/--actor/--kind]
+[--redact-literals] [--json]` — `audit-export` အခွင့်အရေးပါတဲ့
+Professional licence (`app.db` ဘေးက `license.json` သို့မဟုတ်
+`$DBES_LICENSE_FILE`) လိုပြီး မရှိလျှင် exit 3 ဖြင့် ငြင်းကာ log ကို
+မထိပါ။ Audit log ကိုယ်တိုင်က Community/MIT အဖြစ် licence မလိုဘဲ
+ဖတ်နိုင်ပါတယ်။ အပြည့်အစုံ မြန်မာဘာသာဖြင့် [CLI.my.md](CLI.my.md)
+တွင် ဖတ်ပါ။
 
 Classic command များ (`profiles list`, `ping`, `query`, `export`,
 `schema-doc`, `diff`, `search`, `quality`, `redis`, `mongo`) ကို

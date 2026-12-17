@@ -1,5 +1,7 @@
 # Packaging & distribution — owner steps
 
+**English** | [မြန်မာ](PACKAGING.my.md)
+
 Manifests for package managers live in [`packaging/`](../packaging/).
 They currently carry the latest release's real version + sha256
 values (v1.0.0, filled by commit `de2dfdd` "Packaging manifests for
@@ -20,6 +22,16 @@ hashes in every manifest — whether they still contain `__VERSION__` /
 release. It is idempotent: re-running for the same version changes
 nothing. Offline alternatives: `--sha256sums FILE` (local SHA256SUMS)
 or `--assets-dir DIR` (hash local asset files).
+
+**Package identifiers are unchanged** (`db-quick-browser`,
+`db-quick-browser-bin`, the `dbqb` Homebrew formula,
+`hidecard.DBQuickBrowser`, `io.github.hidecard.DBQuickBrowser`):
+whether to rename them permanently is Smith's decision (defect 3
+below), not something a manifest edit should pre-empt. What did
+change on 2026-12-17: every manifest now downloads the `dbes_*`
+CLI release asset (not the deprecated `dbqb_*` alias asset) and
+installs `dbes` as the primary command, keeping `dbqb` as an
+alias (symlink/shim) during the transition.
 
 **Nothing in `packaging/` has been submitted anywhere.** Creating
 accounts/repos, opening PRs and applying for signing are owner-only
@@ -44,13 +56,13 @@ Verified 2026-12-17 against the v1.0.0 asset names in
 `.github/workflows/build.yml`. All eight manifests carry version
 `1.0.0`, `database-engineering-studio_*` download URLs and
 well-formed 64-hex sha256 values, and hashes agree across manifests
-that share an asset (Linux tarball + `dbqb` Linux identical in AUR
-and Flatpak). Hashes were **not** re-downloaded from the live
-release for this check; `de2dfdd` filled them from the release and
-the format/consistency check above is what was re-verified.
-Defects 1, 2 and 5 below were fixed 2026-12-17 (binary/app names
+that share an asset (Linux tarball + `dbes` Linux identical in AUR
+and Flatpak). All hashes were re-verified 2026-12-17 against the
+live v1.0.0 `SHA256SUMS` release asset.
+Defects 1, 2, 4 and 5 below were fixed 2026-12-17 (binary/app names
 now `database-engineering-studio`, placeholder comments reworded,
-Scoop description/shortcut updated); 3, 4 and 6 remain open
+Scoop description/shortcut updated, CLI asset migrated
+`dbqb_*` → `dbes_*`); 3 and 6 remain open
 decisions/work before any submission:
 
 1. **[FIXED 2026-12-17] AUR + Flatpak install a binary that is not in the tarball.**
@@ -77,12 +89,17 @@ decisions/work before any submission:
    Database Engineering Studio (formerly DB Quick-Browser) before
    first submission — renaming after submission is much harder
    (Winget/AUR/Flathub identifiers are effectively permanent).
-4. **Manifests still ship `dbqb`, not `dbes`.**
-   `scripts/update-packaging.sh` only knows the `dbqb_*` assets.
-   When the alias is dropped (one cycle after v1.0.0), every
-   manifest and the script's asset map must migrate to `dbes_*`
-   or the update script will fail to find hashes. Decide then
-   whether packages install both names during transition.
+4. **[FIXED 2026-12-17] Manifests still ship `dbqb`, not `dbes`.**
+   All manifests (AUR, Flatpak, Homebrew formula, Scoop; cask and
+   Winget never carried a CLI asset) now download the `dbes_*`
+   v1.0.0 assets with hashes from the live `SHA256SUMS`, install
+   `dbes` as the primary command and keep `dbqb` as an alias
+   symlink/shim during the transition.
+   `scripts/update-packaging.sh`'s asset map is `dbes_*` (and it
+   rewrites any remaining `dbqb_*` asset names, filled or
+   templated, to `dbes_*`), so dropping the alias asset in a
+   later release will not break it. Package identifiers were
+   deliberately left unchanged — see the note above.
 5. **[FIXED 2026-12-17] Stale "PLACEHOLDER" comments/notes.** Manifest headers now
    read e.g. "PLACEHOLDERS: 1.0.0 and <real hash> are filled by..."
    and the Scoop notes tell end users hashes are placeholders.
@@ -98,7 +115,9 @@ decisions/work before any submission:
 
 ## 1. Homebrew tap (macOS) — `packaging/homebrew/`
 
-`Casks/db-quick-browser.rb` (desktop app) and `Formula/dbqb.rb` (CLI).
+`Casks/db-quick-browser.rb` (desktop app) and `Formula/dbqb.rb`
+(CLI; formula name unchanged, downloads the `dbes_*` asset and
+installs `dbes` + a `dbqb` alias symlink).
 
 1. **[Smith only]** Create a public GitHub repo named exactly
    `hidecard/homebrew-tap` (the `homebrew-` prefix is what makes
@@ -111,7 +130,7 @@ decisions/work before any submission:
    (and `brew audit --cask` / `brew style` if available).
 4. Commit + push to `homebrew-tap`. Users then run:
    `brew tap hidecard/tap && brew install --cask db-quick-browser`
-   (and/or `brew install dbqb`).
+   (and/or `brew install dbqb`, which installs the `dbes` command).
 5. On every release: re-run the update script, copy the two files
    over, commit. (Optional later: a GitHub Action in the tap repo
    that bumps version/sha256 automatically.)
@@ -131,12 +150,12 @@ decisions/work before any submission:
 3. The manifest has `checkver` (GitHub) + `autoupdate` blocks, so
    `scoop`'s excavator-style autoupdate can bump it; hashes still
    need the update script (or Scoop's `checkver -u`) per release.
-4. Scoop uses the portable `.exe` + `dbqb.exe` (no installer), which
-   matches Scoop's portable-app model. The `#/db-quick-browser.exe`
-   rename fragment in the URLs is intentional and works; remove the
-   stale placeholder note (defect 5) before publishing the bucket.
-   Note Scoop's `checkver`/`autoupdate` will bump the version but
-   cannot fix the `dbqb` → `dbes` asset rename (defect 4).
+4. Scoop uses the portable `.exe` + `dbes.exe` (no installer; a
+   `dbqb` shim alias is declared in `bin`), which matches Scoop's
+   portable-app model. The `#/database-engineering-studio.exe` /
+   `#/dbes.exe` rename fragments in the URLs are intentional and
+   work. `checkver`/`autoupdate` already name the `dbes_*` asset,
+   so autoupdate bumps version + hash without a rename step.
 
 ## 3. Winget (Windows) — `packaging/winget/`
 
@@ -164,7 +183,8 @@ installer / locale.en-US), NSIS installer, silent switch `/S`.
 
 ## 4. AUR (Arch Linux) — `packaging/aur/PKGBUILD`
 
-Binary package `db-quick-browser-bin` (prebuilt tarball + `dbqb`,
+Binary package `db-quick-browser-bin` (prebuilt tarball + `dbes`
+with a `dbqb` alias symlink,
 depends on `gtk3` + `webkit2gtk-4.1`).
 
 1. **[Smith only]** Create an AUR account at
@@ -228,11 +248,15 @@ Options, cheapest first:
   program. Eligibility (their terms,
   <https://signpath.org/terms.html>, re-check at application time):
   OSI-approved licence **without commercial dual-licensing** for
-  all components (MIT ✓ today), **no proprietary/non-OSS
-  component** in the project (✓ today — this is the editions link:
-  see `docs/EDITIONS.md` §5 before adding any paid module),
+  all components and **no proprietary/non-OSS component** in the
+  signed project. That was true at v1.0.0; since then the first
+  Professional module (Audit Export & Compliance) lives in-tree
+  under `pro/` (source-available, commercial licence), so a
+  combined binary would contain proprietary code and SignPath
+  eligibility for a module-free Community build must be confirmed
+  with SignPath before relying on it — see `docs/EDITIONS.md` §5.
   actively maintained, already released in the form to be signed
-  (v1.0.0 ✓), functionality documented on the download page, MFA
+  (v1.0.0 ), functionality documented on the download page, MFA
   for all team members on GitHub + SignPath, named
   author/reviewer/approver roles, and a published code-signing
   policy crediting SignPath on the project home/release page.
@@ -321,7 +345,7 @@ for anyone searching the old one):
 > safe-by-default local database IDE for SQLite, MySQL, PostgreSQL,
 > SQL Server and Oracle, with Redis/MongoDB browsers, schema
 > designer, migration studio, pipelines, testing studio and the
-> `dbes` CLI. Go + Wails, MIT, offline-first.
+> `dbes` CLI. Go + Wails, MIT Community core, offline-first.
 
 Suggested topics (GitHub allows 20; these are 20):
 

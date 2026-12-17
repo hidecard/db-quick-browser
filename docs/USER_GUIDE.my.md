@@ -5,8 +5,15 @@
 ဒီလမ်းညွှန်မှာ **Database Engineering Studio** (အရင်က DB Quick-Browser၊ v1.0.0) ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ studio sidebar (Overview / Connections / SQL Studio / Schema Designer / Data Studio စသည်)၊ `dbes` command-line companion (`dbqb` alias ဆက်ထား)၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
 Design. Query. Compare. Engineer. — v1.0.0 မှာ Studio Phase 1–13
 ပြီးပါပြီ။ Phase 14 (Team Collaboration) ကို လောလောဆယ်
-ကျော်ထားပြီး Phase 15 (Licensing & Distribution) က editions
-ဆုံးဖြတ်ချက် စောင့်နေဆဲပါ — နှစ်ခုလုံး မဆောက်ရသေးပါ။
+ကျော်ထားပြီး Phase 15 (Licensing & Distribution) ကို
+ဆုံးဖြတ်ပြီးပါပြီ — **open-core** ဖြစ်ပါတယ်။ v1.0.0 အထိ
+အရာအားလုံးသည် Community edition (အခမဲ့၊ MIT၊ အမြဲတမ်း၊
+licence မလို) ဖြစ်ပြီး ပထမဆုံး Professional feature ဖြစ်တဲ့
+Audit Export & Compliance (§14b) က `pro/` ထဲမှာ commercial
+licence ဖြင့် source-available (MIT မဟုတ်) ဖြစ်ပါတယ်။
+[EDITIONS.my.md](EDITIONS.my.md) ကို ကြည့်ပါ — price နှင့်
+production signing key မဆုံးဖြတ်ရသေးသောကြောင့် ဘာမှ
+မရောင်းသေးပါ။
 
 ဒီလမ်းညွှန်ထဲက screenshot တွေက interactive UI preview ကနေ ယူထားတာဖြစ်ပြီး **sample data (နမူနာ data)** သာ ပြထားပါတယ် — layout ကို ပြဖို့အတွက်ဖြစ်ပြီး တကယ့် database မဟုတ်ပါဘူး။
 
@@ -27,6 +34,7 @@ Design. Query. Compare. Engineer. — v1.0.0 မှာ Studio Phase 1–13
 - [12. Explore](#12-explore)
 - [13. Redis နှင့် MongoDB](#13-redis-and-mongodb)
 - [14. Data file များ (Parquet / CSV / JSON)](#14-data-files-parquet--csv--json)
+- [14b. Audit Export & Compliance (Professional)](#14b-audit-export--compliance-professional)
 - [15. Theme နှင့် settings](#15-themes-and-settings)
 - [16. Command line (`dbes`)](#16-command-line-dbes)
 - [17. Keyboard shortcut များ](#17-keyboard-shortcuts)
@@ -55,7 +63,7 @@ Design. Query. Compare. Engineer. — v1.0.0 မှာ Studio Phase 1–13
 - **Linux** မှာ GTK 3 နဲ့ WebKitGTK 4.1 လိုပါတယ် (`.deb` file မှာ ကြေညာထားပြီးသားပါ)။
 - **macOS** build က universal ပါ (Apple Silicon + Intel နှစ်မျိုးလုံး ရပါတယ်)။
 
-> ⚠️ **Build တွေက unsigned ပါ။** ပထမဆုံးအကြိမ် run တဲ့အခါ Windows SmartScreen က သတိပေးချက် ပြနိုင်ပါတယ် — **More info → Run anyway** ကို နှိပ်ပါ။ macOS မှာတော့ Gatekeeper ကြောင့် ပထမဆုံးအကြိမ်မှာ **app ကို right-click → Open** လုပ်ရပါမယ်။ Unsigned build တွေမှာ ဒါမျိုး ဖြစ်တတ်ပါတယ်၊ [ပြဿနာဖြေရှင်းခြင်း](#19-troubleshooting-and-faq) ကို ကြည့်ပါ။
+> **Build တွေက unsigned ပါ။** ပထမဆုံးအကြိမ် run တဲ့အခါ Windows SmartScreen က သတိပေးချက် ပြနိုင်ပါတယ် — **More info → Run anyway** ကို နှိပ်ပါ။ macOS မှာတော့ Gatekeeper ကြောင့် ပထမဆုံးအကြိမ်မှာ **app ကို right-click → Open** လုပ်ရပါမယ်။ Unsigned build တွေမှာ ဒါမျိုး ဖြစ်တတ်ပါတယ်၊ [ပြဿနာဖြေရှင်းခြင်း](#19-troubleshooting-and-faq) ကို ကြည့်ပါ။
 
 <a id="2-first-run"></a>
 ## 2. ပထမဆုံးအကြိမ် ဖွင့်ခြင်း
@@ -261,7 +269,7 @@ Keyboard — arrow key တွေနဲ့ cell တွေကြား ရွှ�
 - **JSON column** တွေအတွက် tree editor ပါပါတယ် (key ထည့်/ဖြုတ်၊ leaf တွေ ပြင်)၊ ဒါ့အပြင် error position နဲ့ changed-paths diff ပါတဲ့ raw format/minify/validate လည်း ပါပါတယ်။ Pending → preview → transaction လမ်းကြောင်းအတိုင်းပဲ apply လုပ်ပါတယ်။
 - **Read-only profile** ပေါ်မှာဆိုရင် editing အားလုံး ပိတ်ထားပြီး backend မှာလည်း ထပ်ပြီး ငြင်းပယ်ပါတယ်။
 
-> ⚠️ Production data ကို ပြင်တာက production data ကို ပြင်တာပါပဲ။ Preview က SQL ကို ဖတ်ဖို့ နောက်ဆုံးအခွင့်အရေးပါ — ဖတ်ပါ။
+> Production data ကို ပြင်တာက production data ကို ပြင်တာပါပဲ။ Preview က SQL ကို ဖတ်ဖို့ နောက်ဆုံးအခွင့်အရေးပါ — ဖတ်ပါ။
 
 ![Demo: pending change, SQL preview, confirm](images/demo-sql-preview.gif)
 *UI preview က sample data နဲ့ demo GIF ပါ။*
@@ -288,12 +296,12 @@ Keyboard — arrow key တွေနဲ့ cell တွေကြား ရွှ�
 
 - **Explain** က cost bar၊ row ခန့်မှန်းချက်တွေနဲ့ sequential/full scan တွေပေါ်မှာ အဝါရောင် သတိပေးချက်ပါတဲ့ plan tree ကို ပြပေးပါတယ်။ Raw plan toggle လည်း ပါပါတယ်။ **Analyze** (တကယ့်ကြာချိန်) က SELECT-only ဖြစ်ပြီး မ�run ခင် သတိပေးပါတယ်။
 - Scan တစ်ခုကို ပြင်လို့ရမယ်လို့ ထင်ရင် **index advisor** က filter/join/order column တွေကနေ index တစ်ခု အကြံပြုပေးပြီး အကျိုးကျေးဇူးကို ရိုးရိုးသားသား qualitative အနေနဲ့ ပြောပြပါတယ် (မရှိတဲ့ speedup ကိန်းဂဏန်းတွေ တီထွင်မပြောပါဘူး)။ တစ်ချက်နှိပ်ရုံနဲ့ `CREATE INDEX` ကို apply မလုပ်ခင် preview ပြပေးပါမယ်။
-- Table အလိုက် **⚡ Indexes** က ရှိပြီးသား index တွေ၊ duplicate နဲ့ redundant prefix တွေ၊ index မရှိတဲ့ foreign key တွေနဲ့ server က ပြပေးတဲ့နေရာမှာ usage stat တွေကို စာရင်းပြပေးပါတယ် (PostgreSQL `pg_stat_user_indexes`၊ MySQL performance_schema က best-effort၊ SQLite ကတော့ ရိုးရိုးသားသား n/a ပါ)။
+- Table အလိုက် **Indexes** က ရှိပြီးသား index တွေ၊ duplicate နဲ့ redundant prefix တွေ၊ index မရှိတဲ့ foreign key တွေနဲ့ server က ပြပေးတဲ့နေရာမှာ usage stat တွေကို စာရင်းပြပေးပါတယ် (PostgreSQL `pg_stat_user_indexes`၊ MySQL performance_schema က best-effort၊ SQLite ကတော့ ရိုးရိုးသားသား n/a ပါ)။
 
 <a id="ai-sql-assistant-optional-bring-your-own-key"></a>
 ### AI SQL assistant (ရွေးချယ်ခွင့်ရှိပြီး ကိုယ့် key ကိုယ်ယူလာရပါမယ်)
 
-✨ **Ask AI** က local Ollama/LM Studio အပါအဝင် OpenAI-compatible endpoint တိုင်းနဲ့ အလုပ်လုပ်ပါတယ်။ API key က keyring ထဲမှာပဲ ရှိပါတယ်။ **Schema metadata + သင့်မေးခွန်းကိုပဲ ပို့ပါတယ် — row data ကို ဘယ်တော့မှ မပို့ပါဘူး။** Generate လုပ်ထားတဲ့ SQL ကို preview card အဖြစ် ပြပေးပြီး အလိုအလျောက် ဘယ်တော့မှ မမောင်းပါဘူး။ ကိုယ်တိုင် run တဲ့အခါမှာလည်း destructive guard က အလုပ်လုပ်နေပါသေးတယ်။
+**Ask AI** က local Ollama/LM Studio အပါအဝင် OpenAI-compatible endpoint တိုင်းနဲ့ အလုပ်လုပ်ပါတယ်။ API key က keyring ထဲမှာပဲ ရှိပါတယ်။ **Schema metadata + သင့်မေးခွန်းကိုပဲ ပို့ပါတယ် — row data ကို ဘယ်တော့မှ မပို့ပါဘူး။** Generate လုပ်ထားတဲ့ SQL ကို preview card အဖြစ် ပြပေးပြီး အလိုအလျောက် ဘယ်တော့မှ မမောင်းပါဘူး။ ကိုယ်တိုင် run တဲ့အခါမှာလည်း destructive guard က အလုပ်လုပ်နေပါသေးတယ်။
 
 <a id="code-generation"></a>
 ### Code generation
@@ -358,7 +366,7 @@ Execution တိုင်းကလည်း result တွေအပေါ်မ�
 
 Power tool တွေထဲမှာ schedule တွေ ဖန်တီးပါ — hourly/daily/weekly၊ table ဒါမှမဟုတ် query၊ format (CSV/JSON/XLSX/SQL dump)၊ target folder၊ `{table}_{date}_{time}` လိုမျိုး filename template ပါ။ **Run now**၊ နောက်ဆုံး run အခြေအနေနဲ့ run history လည်း ပါပါတယ်။
 
-> ⚠️ Schedule တွေက **app ပွင့်နေတဲ့အချိန်မှာပဲ** run ပါတယ် — ပိတ်ထားရင် background daemon မရှိပါဘူး။ လွတ်သွားတဲ့ run တစ်ခုက နောက်တစ်ကြိမ် ဖွင့်တဲ့အခါ တစ်ကြိမ် fire လုပ်ပါမယ်။ Password တွေက keyring ထဲမှာပဲ ရှိပါတယ်။
+> Schedule တွေက **app ပွင့်နေတဲ့အချိန်မှာပဲ** run ပါတယ် — ပိတ်ထားရင် background daemon မရှိပါဘူး။ လွတ်သွားတဲ့ run တစ်ခုက နောက်တစ်ကြိမ် ဖွင့်တဲ့အခါ တစ်ကြိမ် fire လုပ်ပါမယ်။ Password တွေက keyring ထဲမှာပဲ ရှိပါတယ်။
 
 <a id="8-backup-and-restore"></a>
 ## 8. Backup နှင့် restore
@@ -376,7 +384,7 @@ Toolbar ရဲ့ **More** menu ကနေ လုပ်ပါ — SQLite က cons
 3. Confirm လုပ်ဖို့ **target profile နာမည်**ကို ရိုက်ထည့်ပါ။ Prod label တပ်ထားတဲ့ target တွေဆိုရင် အပို confirmation တစ်ခု ထပ်လိုပြီး **read-only target တွေကိုတော့ ငြင်းပယ်ပါတယ်**။
 4. Progress ကို ကြည့်ပါ။ Cancel လုပ်ရင် လုံလုံခြုံခြုံ ရပ်သွားပါမယ်။ Error ဖြစ်ရင် restore က ရပ်ပြီး statement ဘယ်နှစ်ခု run ပြီးသွားပြီလဲ အတိအကျ report လုပ်ပါမယ်။ အားလုံးကို audit-log လုပ်ထားပါတယ်။
 
-> ⚠️ MySQL DDL က implicit commit လုပ်တာကြောင့် မအောင်မြင်တဲ့ MySQL restore တစ်ခုက **တစ်စိတ်တစ်ပိုင်း apply ဖြစ်သွားနိုင်ပါတယ်**။ Report က ဘယ်လောက်ထိ ရောက်သွားပြီလဲ ပြောပြပါမယ် — ပြန်မကြိုးစားခင် target ကို စစ်ပါ။ Target ကို အမြဲ အရင် backup ယူထားပါ။
+> MySQL DDL က implicit commit လုပ်တာကြောင့် မအောင်မြင်တဲ့ MySQL restore တစ်ခုက **တစ်စိတ်တစ်ပိုင်း apply ဖြစ်သွားနိုင်ပါတယ်**။ Report က ဘယ်လောက်ထိ ရောက်သွားပြီလဲ ပြောပြပါမယ် — ပြန်မကြိုးစားခင် target ကို စစ်ပါ။ Target ကို အမြဲ အရင် backup ယူထားပါ။
 
 <a id="9-table-designer-and-erd"></a>
 ## 9. Schema Designer, table designer နှင့် ERD
@@ -510,7 +518,7 @@ connection လည်း ဖြစ်နိုင်တယ်၊ သိမ်း�
 
 ![Demo: anonymize copy rule များနဲ့ before/after preview](images/demo-anonymize.gif)
 *UI preview က sample data နဲ့ demo GIF ပါ။*
-- **Fake data generator** — 🎲 seed ပါတဲ့ test row တွေ (1–100,000) — မြန်မာနာမည်/မြို့တွေ၊ `09…` ဖုန်းနံပါတ်တွေ၊ email၊ ငွေ၊ ရက်စွဲ၊ UUID၊ ရှိပြီးသား value တွေက enum တွေပါ။ FK column တွေက တကယ့် parent key တွေကို sample ယူပါတယ်။ အရင် preview ကြည့်ပါ။ Transaction တစ်ခုတည်းပါ။ Progress + cancel ပါပါတယ်။
+- **Fake data generator** — seed ပါတဲ့ test row တွေ (1–100,000) — မြန်မာနာမည်/မြို့တွေ၊ `09…` ဖုန်းနံပါတ်တွေ၊ email၊ ငွေ၊ ရက်စွဲ၊ UUID၊ ရှိပြီးသား value တွေက enum တွေပါ။ FK column တွေက တကယ့် parent key တွေကို sample ယူပါတယ်။ အရင် preview ကြည့်ပါ။ Transaction တစ်ခုတည်းပါ။ Progress + cancel ပါပါတယ်။
 - **History analytics** — အများဆုံး run တဲ့နဲ့ အနှေးဆုံး query တွေ၊ တစ်ရက်ချင်း run အရေအတွက် chart၊ connection အလိုက် stat တွေ၊ history ရှင်းတာပါ။ Local သာဖြစ်ပြီး telemetry မရှိပါဘူး။
 - **Query diff** — SELECT result နှစ်ခုကို key column တွေနဲ့ နှိုင်းယှဉ်ပါ (added/removed/changed, CSV/JSON export)။ Read-only ပါ၊ [§6](#6-sql-runner) ကို ကြည့်ပါ။
 - **Bookmark များ** — bookmark လုပ်ထားတဲ့ row တွေဆီ ခုန်သွားပါ ([§4](#4-browsing-data) ကို ကြည့်ပါ)။
@@ -559,7 +567,7 @@ Redis ဒါမှမဟုတ် MongoDB profile တစ်ခုကို အ�
 - Extended-JSON filter နဲ့ find လုပ်ပါ (result cap 200)။
 - Document တွေ insert / update / delete လုပ်ပါ — confirmation လိုပြီး read-only profile တွေက ငြင်းပယ်ကာ audit-log လုပ်ထားပါတယ်။ Auth source က database ဒါမှမဟုတ် `admin` ပါ။
 
-> ⚠️ Redis/MongoDB မှာ SQL editing လိုမျိုး transaction preview မရှိပါဘူး။ Confirm dialog က အစောင့်အရှောက်ပါ — အထူးသဖြင့် delete တွေကို သေချာဖတ်ပါ။
+> Redis/MongoDB မှာ SQL editing လိုမျိုး transaction preview မရှိပါဘူး။ Confirm dialog က အစောင့်အရှောက်ပါ — အထူးသဖြင့် delete တွေကို သေချာဖတ်ပါ။
 
 <a id="14-data-files-parquet--csv--json"></a>
 ## 14. Data file များ (Parquet / CSV / JSON)
@@ -648,13 +656,23 @@ entry များကို **pre-chain** ဟု ရိုးသားစွာ 
   `audit-exports` folder ထဲ ရေးပြီး အဟောင်း folder များကို
   prune လုပ်ပါတယ်။ App ဖွင့်ထားချိန်မှာသာ run ပါတယ် —
   background service မရှိပါ။
-- CLI ဖြင့် — `dbes audit export --out DIR` နှင့်
-  `dbes audit verify` (Professional licence လိုပါတယ်၊ မရှိလျှင်
-  ငြင်းပြီး log ကို လုံးဝ မထိပါ)။
+- CLI ဖြင့် — `dbes audit export --out DIR` (bundle file များ —
+  `audit-report.html`၊ `audit-entries.csv`၊ `audit-entries.json`၊
+  `manifest.json`၊ filter များ `--from/--to/--profile/--actor/
+  --kind`၊ `--redact-literals`၊ `--json`) နှင့်
+  `dbes audit verify [--json]`။ နှစ်ခုလုံးက `audit-export`
+  အခွင့်အရေးပါတဲ့ Professional licence (`app.db` ဘေးက
+  `license.json` သို့မဟုတ် `$DBES_LICENSE_FILE`) လိုပါတယ်။
+  မရှိလျှင် exit 3 ဖြင့် ငြင်းပြီး log ကို လုံးဝ မထိပါ။
+  Verification က log တစ်ခုလုံးကို အမြဲ စစ်ပြီး export filter က
+  ပါဝင်မည့် entry များကိုသာ ရွေးပါတယ်။ အပြည့်အစုံ —
+  [CLI.my.md](CLI.my.md)။
 
 ## 15. Theme နှင့် settings
 
-Settings မှာ search နဲ့ section တွေ ပါပါတယ် — **Appearance**၊ **Query & safety**၊ **Updates**၊ **Editor** တို့ပါ။
+Settings မှာ search နဲ့ section တွေ ပါပါတယ် — **Appearance**၊ **Query & safety**၊ **Updates**၊ **Editor**၊ **Edition & Licence** တို့ပါ။
+
+- **Edition & Licence** — လက်ရှိ edition (default Community) ကို ပြပြီး licence ရှိလျှင် licensee/seat/expiry ကို ပြကာ licence file ကို import/remove လုပ်နိုင်ပါတယ်။ Verification က လုံးဝ offline ဖြစ်ပါတယ် (Ed25519 လက်မှတ်ပါတဲ့ JSON၊ ဘယ်ကိုမှ မပို့ပါ၊ account မလိုပါ၊ hardware fingerprint မရှိပါ)။ Licence မရှိ၊ မမှန်၊ သက်တမ်းကုန်လျှင် Community သို့ ပြန်ကျသွားရုံသာဖြစ်ပြီး ရှိပြီးသား feature နှင့် သင့် data ကို ဘယ်တော့မှ မပိတ်ပါ။ Licence file ကို `app.db` ဘေးမှာ `license.json` အဖြစ် သိမ်းပြီး `dbes` CLI ကလည်း ထိုနေရာ (သို့မဟုတ် `$DBES_LICENSE_FILE`) မှ ဖတ်ပါတယ်။ Licence signing key မပါတဲ့ build က အမြဲ Community အဖြစ် run ပါတယ်။ [EDITIONS.my.md](EDITIONS.my.md) ကို ကြည့်ပါ။
 
 - **Theme များ** — System / Dark / Light / Dracula / Nord / Solarized Dark / Solarized Light နှင့် enable လုပ်ထားသော **theme plugin** များပါ။ Editor၊ grid နဲ့ ERD က theme အတိုင်း လိုက်ပါတယ်။ Built-in theme တိုင်းက WCAG 4.5:1 body-text contrast ကို ကျော်ပါတယ် (plugin theme များသည် ရေးသူ၏ တာဝန်ဖြစ်သည်)။
 - **Query & safety** — page size၊ query timeout၊ result cap၊ font size၊ destructive-guard အပြုအမူတို့ပါ။
@@ -718,6 +736,8 @@ Data directory — `--data-dir DIR`၊ မဟုတ်ရင် `$DBQB_DATA_DIR`
 | `dbes redis export --profile <id\|name> [--pattern P] [--limit N] [--out file]` | ကိုက်တဲ့ key + value တွေကို JSON export လုပ်ပါ (hash = object၊ list/set = array၊ zset = [{member,score}]) |
 | `dbes mongo find --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format table\|json\|ndjson]` | Document တွေ ရှာပါ (`--limit` default 50၊ အများဆုံး 200၊ truncation report လုပ်ပါတယ်) |
 | `dbes mongo export --profile <id\|name> --collection C [--filter '<extended JSON>'] [--limit N] [--format json\|ndjson] [--out file]` | Document တွေ export လုပ်ပါ (default limit 1000၊ အများဆုံး 10000) |
+| `dbes audit verify [--json]` | Professional — audit hash chain ကို verify လုပ်ပါ (ကျိုးနေလျှင် သို့မဟုတ် chained entry မရှိသေးလျှင် exit 1) |
+| `dbes audit export --out DIR [--from DATE\|RFC3339] [--to DATE\|RFC3339] [--profile NAME] [--actor USER] [--kind KIND] [--redact-literals] [--json]` | Professional — compliance bundle (HTML/CSV/JSON + `manifest.json`) export လုပ်ပါ |
 | `dbes version` | Version ပြပါ (desktop app နဲ့ အတူတူပဲ) |
 | `dbes help [command]` | Help၊ ဒါမှမဟုတ် ဥပမာတွေပါတဲ့ command အလိုက် help ပါ |
 
@@ -752,7 +772,7 @@ dbes help query
 - `search` cap များ — table 200၊ table တစ်ခုကို text column 50၊ hit 500 ပါ။ `--limit` က table တစ်ခုချင်းစီအတွက် hit တွေကို cap လုပ်ပါတယ် (default 20၊ အများဆုံး 100)။
 - Redis/MongoDB profile တွေက SQL command တွေကို ရှင်းလင်းတဲ့ message နဲ့ ငြင်းပယ်ပါတယ်။ အစား read-only `dbes redis get|scan|export` နဲ့ `dbes mongo find|export` verb တွေကို သုံးပါ (`ping` လည်း ရပါတယ်)။ Set/delete/insert/update verb ကို တမင် မထည့်ထားလို့ read-only profile တွေမှာလည်း အလုပ်လုပ်ပြီး ဘာမှ မပြောင်းလဲပါ။ MongoDB `--filter` က extended JSON ပါ (`{"$oid": "…"}` ရပါတယ်)။ Stdout ကို ရေးတဲ့အခါ export summary တွေက stderr ဆီ သွားလို့ pipe တွေ သန့်နေပါမယ်။
 
-Exit code များ — `0` အောင်မြင် · `1` မအောင်မြင် · `2` usage error · `3` safety-guard က ငြင်းပယ်တာပါ။ ဒါကြောင့် `dbes` ကို script တွေထဲမှာ လုံလုံခြုံခြုံ သုံးလို့ရပါတယ် — guard ငြင်းပယ်တာနဲ့ တကယ့် failure ကို ခွဲခြားနိုင်ပါတယ်။
+Exit code များ — `0` အောင်မြင် · `1` မအောင်မြင် (audit hash chain ကျိုးခြင်းအပါအဝင်) · `2` usage error · `3` safety-guard က ငြင်းပယ်တာပါ (Professional licence မရှိဘဲ `dbes audit` သုံးခြင်းအပါအဝင် — log ကို မထိခင် ငြင်းပြီး licence ကို `app.db` ဘေးက `license.json` သို့မဟုတ် `$DBES_LICENSE_FILE` မှ ဖတ်ပါတယ်)။ ဒါကြောင့် `dbes` ကို script တွေထဲမှာ လုံလုံခြုံခြုံ သုံးလို့ရပါတယ် — guard ငြင်းပယ်တာနဲ့ တကယ့် failure ကို ခွဲခြားနိုင်ပါတယ်။
 
 Studio command များ (Phase 13, `--json` အားလုံးပါ, non-interactive
 `--yes` guard များနဲ့) က automation နဲ့ CI အတွက်ပါ:
@@ -765,7 +785,7 @@ dbes backup verify --file backups/shop.db.gz.enc --passphrase-env BACKUP_PASSPHR
 dbes test run --profile shop --suite tests/suite.json --report report.html --json
 ```
 
-အပြည့်အစုံနဲ့ CI ဥပမာများ: [CLI.md](CLI.md) (English + မြန်မာ)။
+အပြည့်အစုံနဲ့ CI ဥပမာများ: [CLI.my.md](CLI.my.md) (မြန်မာ) · [CLI.md](CLI.md) (English)။
 
 <a id="17-keyboard-shortcuts"></a>
 ## 17. Keyboard shortcut များ
@@ -958,4 +978,7 @@ Oracle ကို support လုပ်ပါတယ် (pure-Go `go-ora` driver၊
 ---
 
 *Database Engineering Studio v1.0.0 · [README](../README.md) ·
-[English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ၊ MIT License ပါ။*
+[English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ။
+Community edition က MIT License ဖြစ်ပြီး `pro/` Professional
+module များက commercial licence ဖြင့် source-available
+ဖြစ်ပါတယ် — [EDITIONS.my.md](EDITIONS.my.md) ကို ကြည့်ပါ။*

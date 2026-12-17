@@ -2,7 +2,7 @@
 
 *[English](PLUGINS.md) · [အသုံးပြုသူ လမ်းညွှန်](USER_GUIDE.my.md) · [နမူနာများ](../examples/plugins/)*
 
-DB Quick-Browser plugin များသည် **JSON ကြေညာချက်သက်သက်** ဖြစ်သည်။
+Database Engineering Studio plugin များသည် **JSON ကြေညာချက်သက်သက်** ဖြစ်သည်။
 Plugin တစ်ခုသည် `manifest.json` ဖိုင်တစ်ခုတည်းဖြစ်ပြီး run ရမည့်
 code မရှိပါ။ အမျိုးအစား သုံးမျိုးရှိသည် —
 
@@ -76,8 +76,9 @@ Settings → Plugins (သို့မဟုတ် Ctrl+K → Plugins) —
 3. Toggle ဖြင့် enable/disable လုပ်ပါ။ Remove ခလုတ်ဖြင့်
    ဖယ်ရှားပါ (အရင် မေးသည်)။
 
-Plugin များသည် desktop app တွင်သာ အကျုံးဝင်သည်။ `dbqb` CLI နှင့်
-scheduled export များသည် built-in format/locale များသာ ဆက်သုံးသည်။
+Plugin များသည် desktop app တွင်သာ အကျုံးဝင်သည်။ `dbes` CLI
+(`dbqb` သည် deprecated alias ဖြစ်သည်) နှင့် scheduled export
+များသည် built-in format/locale များသာ ဆက်သုံးသည်။
 
 နမူနာများကို [`examples/plugins/`](../examples/plugins/) တွင်
 ထည့်ထားသည် — `xml-exporter`၊ `markdown-exporter`၊ `thai-faker`
