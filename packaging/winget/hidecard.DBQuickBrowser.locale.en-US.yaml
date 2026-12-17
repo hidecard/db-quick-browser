@@ -17,9 +17,9 @@ Description: |-
   Wails and a React/TypeScript UI. Browse tables, edit safely with a
   generated SQL preview before anything is written, run queries, and
   use Explore/Power tools (global search, data diff, anonymize,
-  visual query builder, Redis/MongoDB browsers) plus the dbqb
-  command-line companion. Read-only profiles are locked at the UI,
-  backend and database-session layers. Builds are unsigned, so
+  visual query builder, Redis/MongoDB browsers) plus the dbes
+  command-line companion (dbqb alias). Read-only profiles are
+  locked at the UI, backend and database-session layers. Builds are unsigned, so
   Windows SmartScreen may warn on first run; the WebView2 runtime is
   required (preinstalled on Windows 11 and most Windows 10 machines).
 Moniker: db-quick-browser
