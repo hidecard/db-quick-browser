@@ -947,8 +947,8 @@ wails build -platform linux/amd64 -tags webkit2_41 -trimpath # Linux binary
 wails build -platform darwin/universal -trimpath             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/database-engineering-studio 1.0.0 dist-artifacts
-./scripts/package-dmg.sh build/bin/database-engineering-studio.app 1.0.0 dist-artifacts
+./scripts/package-deb.sh build/bin/database-engineering-studio 1.1.0 dist-artifacts
+./scripts/package-dmg.sh build/bin/database-engineering-studio.app 1.1.0 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
