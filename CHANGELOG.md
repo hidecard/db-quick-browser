@@ -12,6 +12,16 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Changed
+
+- Simpler UI (fewer buttons): one blue primary action per screen, main
+  actions carry words, secondary/advanced actions grouped under a
+  **More** menu, destructive actions inside More (red, confirm intact).
+  Sidebar is now 3 groups / 10 items (Work, Engineering, More);
+  Connections, Projects, Query Builder, Data Engineering, Testing and
+  Activity live in Tools and Ctrl K. Touch targets are at least 44px.
+  No feature was removed.
+
 ### Fixed
 
 - Dashboard connection cards no longer clip off-screen at 390px

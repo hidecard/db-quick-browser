@@ -1,0 +1,93 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Database Engineering Studio — Simple UI Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b0f14;color:#e6edf3}
+[data-theme=light] body{background:#f4f6f8;color:#17212b}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#111923;border-bottom:1px solid #26313d;position:sticky;top:0;z-index:5}
+[data-theme=light] .bar{background:#fff;border-color:#d8e0e8}
+.bar b{margin-right:auto}.bar button,.seg button{padding:8px 12px;border-radius:9px;border:1px solid #334252;background:transparent;color:inherit;cursor:pointer;font-size:14px;min-height:40px}
+.bar button.on,.seg button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.wrap{margin:14px auto;max-width:1280px;padding:0 10px}.frame{border:1px solid #334252;border-radius:16px;overflow:hidden;background:#0e141c}
+[data-theme=light] .frame{background:#fff;border-color:#d8e0e8}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #26313d}
+[data-theme=light] .top{border-color:#e2e8f0}.logo{font-weight:800}.search{flex:1;max-width:420px;margin:auto;padding:10px 14px;border:1px solid #334252;border-radius:11px;opacity:.85}
+.conn{padding:8px 12px;border-radius:999px;background:#123524;color:#7ee2a8;font-weight:700;font-size:13px}
+.layout{display:grid;grid-template-columns:190px 1fr;min-height:560px}
+.side{border-right:1px solid #26313d;padding:12px;display:flex;flex-direction:column;gap:4px}
+[data-theme=light] .side{border-color:#e2e8f0}
+.side a{padding:11px 12px;border-radius:10px;color:inherit;text-decoration:none;font-size:15px}.side a.on{background:#2563eb;color:#fff;font-weight:700}
+.side small{opacity:.6;margin:10px 6px 2px;text-transform:uppercase;letter-spacing:.06em}
+.main{padding:20px;min-width:0}h1{font-size:24px;margin:0 0 4px}.sub{opacity:.7;margin:0 0 18px}
+.primary{background:#2563eb;color:#fff;border:0;padding:13px 20px;border-radius:11px;font-size:16px;font-weight:700;cursor:pointer;min-height:48px}
+.ghost{background:transparent;color:inherit;border:1px solid #334252;padding:12px 16px;border-radius:11px;font-size:15px;cursor:pointer;min-height:48px}
+.more{background:transparent;color:inherit;border:0;font-size:20px;padding:10px 14px;cursor:pointer;border-radius:11px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:18px}
+.card{border:1px solid #26313d;border-radius:14px;padding:16px}[data-theme=light] .card{border-color:#d8e0e8}
+.card h3{margin:0 0 6px}.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#123524;color:#7ee2a8}
+.pill.ro{background:#3a2a10;color:#f5c66b}.muted{opacity:.68;font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid #26313d;font-size:14px}
+[data-theme=light] th,[data-theme=light] td{border-color:#e2e8f0}
+.pending{margin-top:16px;background:#3a2a10;color:#ffd98a;border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+[data-theme=light] .pending{background:#fff4d6;color:#6b4e00}
+.code{background:#0a0e13;border:1px solid #26313d;border-radius:12px;padding:16px;font-family:ui-monospace,monospace;font-size:14px;line-height:1.7;overflow:auto}
+[data-theme=light] .code{background:#f6f8fa;border-color:#d8e0e8}
+.canvas{position:relative;height:340px;border:1px dashed #334252;border-radius:14px;margin-top:16px;overflow:hidden}
+.tbl{position:absolute;width:170px;border:1px solid #334252;border-radius:12px;padding:12px;background:#121b26}
+[data-theme=light] .tbl{background:#fff}.tbl b{display:block;margin-bottom:6px}.tbl span{display:block;font-size:13px;opacity:.75;padding:2px 0}
+.set{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid #26313d}
+.seg{display:flex;gap:6px}.note{margin:14px 4px;opacity:.75;font-size:14px;line-height:1.6}
+.screen{display:none}.screen.on{display:block}.count{font-weight:800;color:#7ee2a8}
+.before .clutter{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.before .clutter button{padding:6px 9px;font-size:12px;border-radius:7px;border:1px solid #334252;background:transparent;color:inherit}
+@media(max-width:700px){.layout{grid-template-columns:1fr}.side{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid #26313d}.side small{display:none}.side a{white-space:nowrap}.search{display:none}.main{padding:16px}}
+</style></head><body>
+<div class="bar"><b>Simple UI Preview · sample data</b>
+<button onclick="scr('dash',this)" class="on">Dashboard</button><button onclick="scr('grid',this)">Data</button><button onclick="scr('sql',this)">SQL</button><button onclick="scr('erd',this)">Designer</button><button onclick="scr('set',this)">Settings</button>
+<button onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">Dark / Light</button>
+<button onclick="document.querySelector('.wrap').style.maxWidth='390px'">390</button><button onclick="document.querySelector('.wrap').style.maxWidth='768px'">768</button><button onclick="document.querySelector('.wrap').style.maxWidth='1280px'">1280</button></div>
+<div class="wrap"><div class="frame">
+<div class="top"><span class="logo">◆ Studio</span><div class="search">Search tables, queries, commands…&nbsp; Ctrl K</div><span class="conn">● shop_prod · READ-ONLY</span><button class="more" aria-label="More">⋯</button></div>
+<div class="layout">
+<nav class="side"><small>Work</small><a class="on">Home</a><a>Data</a><a>SQL</a><a>Designer</a><small>Engineering</small><a>Compare</a><a>Migrations</a><a>Performance</a><a>Backup</a><small>More</small><a>Tools ⋯</a><a>Settings</a></nav>
+<div class="main">
+<section id="dash" class="screen on"><h1>Home</h1><p class="sub">Pick a database, or start a query. Everything else is one search away.</p>
+<div class="row"><button class="primary">+ New connection</button><button class="ghost">New SQL query</button><span class="sp"></span><span class="muted">Visible actions <span class="count">14 → 5</span></span></div>
+<div class="cards">
+<div class="card"><h3>shop_prod <span class="pill ro">PROD · READ-ONLY</span></h3><p class="muted">PostgreSQL · used 2h ago<br>42 tables · 1.2 GB</p><button class="primary">Open</button></div>
+<div class="card"><h3>shop_dev <span class="pill">LOCAL</span></h3><p class="muted">PostgreSQL · used yesterday<br>42 tables · 300 MB</p><button class="primary">Open</button></div>
+<div class="card"><h3>orders.db <span class="pill">FILE</span></h3><p class="muted">SQLite · used last week<br>9 tables · 18 MB</p><button class="primary">Open</button></div></div>
+<p class="note">Duplicate / Edit / Delete / Test moved into each card's ⋯ menu. Recent activity is a simple list below — no buttons competing with Open.</p></section>
+
+<section id="grid" class="screen"><h1>users</h1><p class="sub">shop_dev · 12,480 rows · editing is pending until you save</p>
+<div class="row"><button class="ghost">Filter</button><button class="ghost">Sort</button><span class="sp"></span><button class="primary">Export</button><button class="more" aria-label="More table tools">⋯</button></div>
+<table><tr><th>id</th><th>name</th><th>email</th><th>created</th></tr>
+<tr><td>1</td><td>Aung Aung</td><td>aung@example.com</td><td>2026-12-01</td></tr>
+<tr><td>2</td><td>Su Su</td><td>su@example.com</td><td>2026-12-02</td></tr>
+<tr><td>3</td><td>Ko Ko</td><td>ko@example.com</td><td>2026-12-03</td></tr></table>
+<div class="pending"><b>2 changes pending</b><span>Nothing is saved yet.</span><span class="sp"></span><button class="ghost">Discard</button><button class="primary">Preview SQL &amp; save</button></div>
+<p class="note">Visible actions <span class="count">18 → 6</span>. Import, codegen, index advisor, backup, quality, anonymize… all inside ⋯ with words, not icons only.</p></section>
+
+<section id="sql" class="screen"><h1>SQL</h1><p class="sub">shop_dev · this tab always runs on this connection</p>
+<div class="row"><button class="primary">▶ Run&nbsp; Ctrl ↵</button><button class="ghost">Explain</button><span class="sp"></span><button class="more" aria-label="More query tools">⋯</button></div>
+<div class="code" style="margin-top:16px">SELECT id, name, email<br>FROM users<br>WHERE created_at &gt; '2026-12-01'<br>ORDER BY id;</div>
+<table><tr><th>id</th><th>name</th><th>email</th></tr><tr><td>1</td><td>Aung Aung</td><td>aung@example.com</td></tr></table>
+<p class="note">Visible actions <span class="count">16 → 4</span>. Format, snippets, templates, parameters, transactions, advisor, diff… inside ⋯ grouped by job.</p></section>
+
+<section id="erd" class="screen"><h1>Designer</h1><p class="sub">Draft only — the database changes after you preview and confirm</p>
+<div class="row"><button class="primary">+ Add table</button><button class="ghost">Auto layout</button><span class="sp"></span><button class="more" aria-label="More designer tools">⋯</button></div>
+<div class="canvas"><div class="tbl" style="left:24px;top:30px"><b>users</b><span>id · PK</span><span>name</span><span>email · unique</span></div>
+<div class="tbl" style="left:300px;top:110px"><b>orders</b><span>id · PK</span><span>user_id · FK → users</span><span>total</span></div></div>
+<div class="pending"><b>Draft: 1 change</b><span class="sp"></span><button class="ghost">Discard</button><button class="primary">Preview SQL &amp; apply</button></div>
+<p class="note">Visible actions <span class="count">20 → 6</span>. Zoom/fit/minimap stay on canvas corner; export/validate/undo inside ⋯.</p></section>
+
+<section id="set" class="screen"><h1>Settings</h1><p class="sub">Search settings, change one thing at a time</p>
+<div class="search" style="margin:0 0 8px;max-width:none">Search settings…</div>
+<div class="set"><div><b>Theme</b><div class="muted">Follows your system by default</div></div><div class="seg"><button class="on">System</button><button>Dark</button><button>Light</button></div></div>
+<div class="set"><div><b>Read-only by default</b><div class="muted">New connections cannot write until you allow it</div></div><div class="seg"><button class="on">On</button><button>Off</button></div></div>
+<div class="set"><div><b>Edition</b><div class="muted">Community · Audit Export is Professional</div></div><button class="ghost">Licence…</button></div>
+<p class="note">Visible actions <span class="count">12 → 5</span> per section. Advanced settings collapsed under “Advanced”.</p></section>
+</div></div></div>
+<p class="note"><b>Rule everywhere:</b> one blue primary button per screen · main actions have words, not icon-only · everything else in ⋯ More with grouped labels · destructive actions only inside More, red, with confirm · touch targets ≥ 44px · all features still reachable (search Ctrl K finds every tool).</p>
+</div>
+<script>if(location.hash=='#light')document.documentElement.dataset.theme='light';function scr(id,btn){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.bar button').forEach(b=>b.classList.remove('on'));btn.classList.add('on');document.querySelectorAll('.side a').forEach(a=>a.classList.remove('on'))}</script>
+</body></html>

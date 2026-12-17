@@ -25,7 +25,7 @@ A professional, safe-by-default **database engineering desktop
 application** for SQLite, MySQL, PostgreSQL, SQL Server and Oracle, with
 standalone Redis and MongoDB browsers and a Parquet/CSV/JSON data-file
 query mode — built with **Go + Wails v2** and a **React + TypeScript**
-IDE-style UI (English interface: menu bar, 13-studio sidebar, workspace
+IDE-style UI (English interface: menu bar, simple 3-group sidebar (Work / Engineering / More), workspace
 tabs, inspector, bottom panel, dashboard), plus a pure-Go `dbes`
 command-line companion (`dbqb` alias kept one cycle). Local-first and
 offline-capable; read-only profiles are locked at the database session
@@ -70,6 +70,15 @@ level.
 > Release history: [CHANGELOG.md](CHANGELOG.md)
 >
 
+> **Simple UI:** the sidebar has 3 groups / 10 items — Work (Home, Data,
+> SQL, Designer), Engineering (Compare, Migrations, Performance, Backup),
+> More (Tools, Settings). Connections, Projects, Query Builder, Data
+> Engineering, Testing and Activity History are in **Tools** (and Ctrl K).
+> Each screen shows one blue primary action; other actions are under the
+> **More** menu, destructive ones in red with their confirm step. Nothing
+> was removed.
+
+
 ![Data grid with sidebar connections and tables](docs/images/grid.png)
 
 *Screenshot from the interactive UI preview with sample data — not a
@@ -106,7 +115,7 @@ deterministic seed so the same source value maps to the same fake.*
 4. **Edit safely** — change a cell, review the generated SQL
    preview, then confirm. Nothing is written before the preview.
 5. **Query** — press `Ctrl+K` to jump anywhere, or open the SQL
-   runner and press `Ctrl+Enter`. The 13-studio sidebar groups
+   runner and press `Ctrl+Enter`. The simple 3-group sidebar (Work / Engineering / More) groups
    everything by job — Overview, Connections, Projects, SQL Studio,
    Schema Designer, Migration, Data, Performance, Backup and more.
 

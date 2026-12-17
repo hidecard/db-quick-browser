@@ -1,294 +1,93 @@
-<!DOCTYPE html>
-<html lang="en" data-theme="dark"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>DB Quick-Browser v0.11.0 — UX Preview (superseded by studio-preview.html)</title>
-<!-- Historical v0.11.0 preview; docs screenshots come from this file.
-     Current shell reference: studio-preview.html (Database Engineering Studio). -->
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Database Engineering Studio — Simple UI Preview</title>
 <style>
-*{box-sizing:border-box;margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-:root{--bg:#0b1220;--surface:#111c30;--surface2:#16233c;--border:#2b3d5c;--text:#e5edf7;--muted:#9fb0c7;--faint:#7d8ea8;--accent:#0d9488;--accent2:#2dd4bf;--ok:#6ee7b7;--okbg:#052e22;--danger:#fca5a5;--dangerbg:#450a0a;--warn:#fcd34d;--warnbg:#451a03;--pk:#fbbf24;--fk:#38bdf8}
-html[data-theme="light"]{--bg:#eef2f7;--surface:#ffffff;--surface2:#f1f5f9;--border:#cbd5e1;--text:#0f172a;--muted:#475569;--faint:#64748b;--accent:#0f766e;--accent2:#0d9488;--ok:#047857;--okbg:#d1fae5;--danger:#b91c1c;--dangerbg:#fee2e2;--warn:#b45309;--warnbg:#fef3c7;--pk:#b45309;--fk:#0369a1}
-body{background:var(--bg);color:var(--text);padding:14px;transition:background .2s}
-.note{max-width:1100px;margin:0 auto 12px;font-size:14px;color:var(--muted);line-height:1.65}
-.note b{color:var(--text)}
-.bar{display:flex;gap:8px;flex-wrap:wrap;max-width:1280px;margin:0 auto 12px;align-items:center}
-.bar .lbl{font-size:13px;color:var(--muted);font-weight:600}
-.chip{background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:99px;padding:7px 14px;font-size:13px;cursor:pointer;min-height:36px}
-.chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
-.frame-wrap{overflow-x:auto;padding-bottom:6px}
-.win{container-type:inline-size;position:relative;width:min(1280px,100%);margin:0 auto;transition:width .25s ease;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.35)}
-/* top bar */
-.topbar{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--surface2);border-bottom:1px solid var(--border)}
-.mark{color:var(--accent2);display:inline-flex}.brand{font-size:15px;font-weight:800;white-space:nowrap}
-.conn-switch{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:7px 12px;font-size:13.5px;font-weight:600;color:var(--text);cursor:pointer;min-height:38px}
-.dot{width:8px;height:8px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.25);flex:none}
-.ro{font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px;background:var(--dangerbg);color:var(--danger)}
-.searchbox{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 12px;color:var(--faint);font-size:13.5px;min-width:250px;cursor:pointer;min-height:38px}
-.searchbox kbd{margin-left:auto;font-size:11px;border:1px solid var(--border);border-bottom-width:2px;border-radius:5px;padding:1px 6px;color:var(--muted);font-family:inherit}
-.iconbtn{background:none;border:1px solid var(--border);border-radius:10px;color:var(--muted);width:38px;height:38px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:none}
-/* layout: left rail + content */
-.shell{display:flex;min-height:560px}
-.rail{width:208px;flex:none;background:var(--surface2);border-right:1px solid var(--border);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
-.rail h5{font-size:10.5px;letter-spacing:.13em;color:var(--faint);margin:16px 10px 6px;font-weight:800}
-.rail h5:first-child{margin-top:2px}
-.nav{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:9px;padding:9px 10px;font-size:14px;color:var(--muted);cursor:pointer;min-height:40px}
-.nav svg{flex:none}.nav:hover{background:var(--surface);color:var(--text)}
-.nav.on{background:var(--accent);color:#fff;font-weight:700}
-.nav .kbd{margin-left:auto;font-size:10.5px;opacity:.75}
-.rail .sp{flex:1}
-.main{flex:1;min-width:0;padding:20px}
-.view{display:none}.view.on{display:block}
-h1{font-size:21px;font-weight:800}h2{font-size:16px;font-weight:700}
-.sub{color:var(--muted);font-size:13.5px;margin-top:4px;line-height:1.6}
-.head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:16px}.head .sp{flex:1}
-.btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:9px;padding:9px 14px;font-size:13.5px;font-weight:600;cursor:pointer;display:inline-flex;gap:7px;align-items:center;min-height:40px}
-.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-.btn.danger{background:var(--dangerbg);border-color:var(--danger);color:var(--danger)}
-.btn:focus-visible,.nav:focus-visible,.chip:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
-/* home cards */
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.card{border:1px solid var(--border);border-radius:14px;padding:16px;background:var(--surface2);cursor:pointer;text-align:left;color:var(--text);width:100%}
-.card:hover{border-color:var(--accent)}
-.card .top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
-.drv{width:38px;height:38px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--border);color:var(--accent2);flex:none}
-.card .name{font-size:15px;font-weight:700}.card .meta{font-size:12.5px;color:var(--muted);line-height:1.65}
-.pill{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:99px;margin-left:auto;white-space:nowrap}
-.local{background:var(--okbg);color:var(--ok)}.prod{background:var(--dangerbg);color:var(--danger)}.staging{background:var(--warnbg);color:var(--warn)}
-.card .acts{display:flex;gap:8px;margin-top:12px}.card .acts .btn{padding:7px 11px;min-height:36px;font-size:12.5px}
-/* grid */
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.toolbar .name{font-size:18px;font-weight:800}
-.badge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:var(--okbg);color:var(--ok)}
-.meta{font-size:12.5px;color:var(--faint)}
-.qsearch{flex:1;min-width:150px;background:var(--surface2);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:9px 12px;font-size:14px;min-height:40px}
-.pending{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:var(--warnbg);border:1px solid var(--warn);color:var(--warn);border-radius:11px;padding:10px 14px;font-size:13.5px;font-weight:600;margin-bottom:12px}
-.pending.show{display:flex}.pending .sp{flex:1}
-.gridwrap{overflow:auto;border:1px solid var(--border);border-radius:12px;max-height:360px}
-table{border-collapse:collapse;width:100%;font-size:13.5px;white-space:nowrap}
-thead th{position:sticky;top:0;background:var(--surface2);color:var(--muted);text-align:left;padding:10px 12px;font-size:12px;font-weight:800;letter-spacing:.04em;box-shadow:inset 0 -1px 0 var(--border);z-index:1}
-td{padding:9px 12px;border-bottom:1px solid var(--border);color:var(--text)}
-tbody tr:nth-child(even) td{background:var(--surface2)}
-td.sticky,th.sticky{position:sticky;left:0;background:var(--surface);z-index:2}
-thead th.sticky{z-index:3;background:var(--surface2)}
-.pk{color:var(--pk);font-weight:800}.fk{color:var(--fk);cursor:pointer;text-decoration:underline dotted}
-.null{color:var(--faint);font-style:italic}.num{text-align:right;font-variant-numeric:tabular-nums}
-.st{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--okbg);color:var(--ok)}
-.st.pend{background:var(--warnbg);color:var(--warn)}
-.foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--muted)}.foot .sp{flex:1}
-/* sql */
-.sqltabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.sqltab{border:1px solid var(--border);background:var(--surface2);color:var(--muted);border-radius:9px;padding:8px 13px;font-size:13px;cursor:pointer;min-height:38px}
-.sqltab.on{background:var(--accent);color:#fff;font-weight:700;border-color:var(--accent)}
-pre.sql{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:16px;font-size:13.5px;line-height:1.7;overflow-x:auto;font-family:ui-monospace,Consolas,monospace}
-.kw{color:#c084fc;font-weight:700}html[data-theme="light"] .kw{color:#7c3aed}
-.str{color:#86efac}html[data-theme="light"] .str{color:#15803d}
-.cm{color:var(--faint)}
-.telemetry{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0;font-size:13px;color:var(--muted)}.telemetry b{color:var(--accent2)}
-/* tools */
-.tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:12px}
-.tool{border:1px solid var(--border);border-radius:13px;padding:15px;background:var(--surface2);text-align:left;color:var(--text);cursor:pointer;width:100%}
-.tool:hover{border-color:var(--accent)}
-.tool .ic{color:var(--accent2);margin-bottom:8px;display:block}
-.tool b{font-size:14.5px;display:block;margin-bottom:4px}
-.tool p{font-size:12.5px;color:var(--muted);line-height:1.6}
-/* settings */
-.setrow{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid var(--border);border-radius:12px;padding:14px 16px;margin-bottom:10px;background:var(--surface2)}
-.setrow .grow{flex:1;min-width:200px}.setrow b{font-size:14px}.setrow p{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.55}
-.seg{display:flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
-.seg button{background:var(--surface);border:0;color:var(--muted);padding:9px 13px;font-size:13px;cursor:pointer;min-height:40px}
-.seg button.on{background:var(--accent);color:#fff;font-weight:700}
-select,input[type=text]{background:var(--surface);border:1px solid var(--border);border-radius:9px;color:var(--text);padding:9px 12px;font-size:14px;min-height:40px}
-/* status + toast */
-.statusbar{display:flex;align-items:center;gap:12px;padding:7px 14px;background:var(--surface2);border-top:1px solid var(--border);font-size:12.5px;color:var(--muted);min-height:34px;overflow:hidden}
-.statusbar>*{white-space:nowrap}.statusbar .sp{flex:1}
-.toast{position:absolute;right:16px;bottom:48px;background:var(--surface2);border:1px solid var(--accent);color:var(--text);border-radius:11px;padding:12px 16px;font-size:13.5px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,.35);display:none;align-items:center;gap:9px;z-index:5}
-.toast.show{display:flex}.toast svg{color:var(--accent2)}
-.empty{max-width:500px;margin:30px auto;text-align:center;padding:34px 26px;border:1px dashed var(--border);border-radius:16px;background:var(--surface2)}
-.empty .ic{color:var(--accent2)}.empty h2{margin:12px 0 8px}.empty p{color:var(--muted);line-height:1.65;font-size:14px;margin-bottom:16px}
-.burger{display:none}
-@container (max-width:900px){.rail{width:64px;padding:14px 8px}.rail h5,.nav span,.nav .kbd{display:none}.nav{justify-content:center}.searchbox{min-width:0}.searchbox .hint{display:none}}
-@container (max-width:640px){
- .shell{flex-direction:column}.rail{flex-direction:row;width:100%;overflow-x:auto;border-right:0;border-bottom:1px solid var(--border);padding:8px}
- .rail .sp{display:none}.main{padding:14px}.brand{display:none}.conn-switch .cname{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- .cards,.tools{grid-template-columns:1fr}.statusbar .hide-s{display:none}
- .searchbox{min-width:0;padding:8px 10px}.searchbox kbd{display:none}
-}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b0f14;color:#e6edf3}
+[data-theme=light] body{background:#f4f6f8;color:#17212b}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:10px 14px;background:#111923;border-bottom:1px solid #26313d;position:sticky;top:0;z-index:5}
+[data-theme=light] .bar{background:#fff;border-color:#d8e0e8}
+.bar b{margin-right:auto}.bar button,.seg button{padding:8px 12px;border-radius:9px;border:1px solid #334252;background:transparent;color:inherit;cursor:pointer;font-size:14px;min-height:40px}
+.bar button.on,.seg button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+.wrap{margin:14px auto;max-width:1280px;padding:0 10px}.frame{border:1px solid #334252;border-radius:16px;overflow:hidden;background:#0e141c}
+[data-theme=light] .frame{background:#fff;border-color:#d8e0e8}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #26313d}
+[data-theme=light] .top{border-color:#e2e8f0}.logo{font-weight:800}.search{flex:1;max-width:420px;margin:auto;padding:10px 14px;border:1px solid #334252;border-radius:11px;opacity:.85}
+.conn{padding:8px 12px;border-radius:999px;background:#123524;color:#7ee2a8;font-weight:700;font-size:13px}
+.layout{display:grid;grid-template-columns:190px 1fr;min-height:560px}
+.side{border-right:1px solid #26313d;padding:12px;display:flex;flex-direction:column;gap:4px}
+[data-theme=light] .side{border-color:#e2e8f0}
+.side a{padding:11px 12px;border-radius:10px;color:inherit;text-decoration:none;font-size:15px}.side a.on{background:#2563eb;color:#fff;font-weight:700}
+.side small{opacity:.6;margin:10px 6px 2px;text-transform:uppercase;letter-spacing:.06em}
+.main{padding:20px;min-width:0}h1{font-size:24px;margin:0 0 4px}.sub{opacity:.7;margin:0 0 18px}
+.primary{background:#2563eb;color:#fff;border:0;padding:13px 20px;border-radius:11px;font-size:16px;font-weight:700;cursor:pointer;min-height:48px}
+.ghost{background:transparent;color:inherit;border:1px solid #334252;padding:12px 16px;border-radius:11px;font-size:15px;cursor:pointer;min-height:48px}
+.more{background:transparent;color:inherit;border:0;font-size:20px;padding:10px 14px;cursor:pointer;border-radius:11px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.sp{flex:1}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:18px}
+.card{border:1px solid #26313d;border-radius:14px;padding:16px}[data-theme=light] .card{border-color:#d8e0e8}
+.card h3{margin:0 0 6px}.pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;background:#123524;color:#7ee2a8}
+.pill.ro{background:#3a2a10;color:#f5c66b}.muted{opacity:.68;font-size:14px}
+table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid #26313d;font-size:14px}
+[data-theme=light] th,[data-theme=light] td{border-color:#e2e8f0}
+.pending{margin-top:16px;background:#3a2a10;color:#ffd98a;border-radius:12px;padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+[data-theme=light] .pending{background:#fff4d6;color:#6b4e00}
+.code{background:#0a0e13;border:1px solid #26313d;border-radius:12px;padding:16px;font-family:ui-monospace,monospace;font-size:14px;line-height:1.7;overflow:auto}
+[data-theme=light] .code{background:#f6f8fa;border-color:#d8e0e8}
+.canvas{position:relative;height:340px;border:1px dashed #334252;border-radius:14px;margin-top:16px;overflow:hidden}
+.tbl{position:absolute;width:170px;border:1px solid #334252;border-radius:12px;padding:12px;background:#121b26}
+[data-theme=light] .tbl{background:#fff}.tbl b{display:block;margin-bottom:6px}.tbl span{display:block;font-size:13px;opacity:.75;padding:2px 0}
+.set{display:flex;justify-content:space-between;gap:16px;align-items:center;padding:16px 0;border-bottom:1px solid #26313d}
+.seg{display:flex;gap:6px}.note{margin:14px 4px;opacity:.75;font-size:14px;line-height:1.6}
+.screen{display:none}.screen.on{display:block}.count{font-weight:800;color:#7ee2a8}
+.before .clutter{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0}.before .clutter button{padding:6px 9px;font-size:12px;border-radius:7px;border:1px solid #334252;background:transparent;color:inherit}
+@media(max-width:700px){.layout{grid-template-columns:1fr}.side{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid #26313d}.side small{display:none}.side a{white-space:nowrap}.search{display:none}.main{padding:16px}}
 </style></head><body>
-<svg width="0" height="0" style="position:absolute"><defs>
-<symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v13c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-13"/><path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></symbol>
-<symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></symbol>
-<symbol id="i-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 10v10M15 10v10"/></symbol>
-<symbol id="i-code" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></symbol>
-<symbol id="i-blocks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M11 7h6a2 2 0 012 2v4M13 17H7a2 2 0 01-2-2v-4"/></symbol>
-<symbol id="i-erd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><path d="M10 6.5h5.5a2 2 0 012 2V14M14 17.5H8.5a2 2 0 01-2-2V10"/></symbol>
-<symbol id="i-tools" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14.7 6.3a4.5 4.5 0 00-6 6L3 18v3h3l5.7-5.7a4.5 4.5 0 006-6L14 13l-3-3 3.7-3.7z"/></symbol>
-<symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
-<symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></symbol>
-<symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 12.5l5 5L20 6.5"/></symbol>
-<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></symbol>
-<symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></symbol>
-<symbol id="i-diff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="8" r="2.5"/><path d="M6 8.5v7M18 10.5c0 5-7 4-9.5 6"/></symbol>
-<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
-<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></symbol>
-</defs></svg>
-
-<div class="bar"><span class="lbl">Width:</span>
-<button class="chip on" data-w="1280">1280 Desktop</button>
-<button class="chip" data-w="768">768 Tablet</button>
-<button class="chip" data-w="390">390 Phone</button>
-<span class="lbl" style="margin-left:10px">Theme:</span>
-<button class="chip on" id="th-dark">Dark</button>
-<button class="chip" id="th-light">Light</button>
-</div>
-<p class="note"><b>UX update preview (sample data)</b> — proposal only, nothing pushed. Main change: 8+ top tabs become a <b>grouped left rail</b> (Browse / Query / Design / Tools), connection switcher + search move to the top bar, Home shows connection cards. Tap the rail items. All numbers are sample data.</p>
-
-<div class="frame-wrap"><div class="win" id="win">
-<div class="topbar">
-<span class="mark"><svg width="20" height="20"><use href="#i-db"/></svg></span>
-<span class="brand">DB Quick-Browser</span>
-<button class="conn-switch" onclick="show('home')"><span class="dot"></span><span class="cname">atuthin-local</span><span class="meta">SQLite</span></button>
-<button class="searchbox" onclick="toast('Command palette (sample)')"><svg width="16" height="16"><use href="#i-search"/></svg><span class="hint">Search tables, actions…</span><kbd>Ctrl K</kbd></button>
-<button class="iconbtn" aria-label="Settings" onclick="show('settings')"><svg width="18" height="18"><use href="#i-gear"/></svg></button>
-</div>
-<div class="shell">
-<nav class="rail" aria-label="Main">
-<h5>START</h5>
-<button class="nav on" data-v="home"><svg width="18" height="18"><use href="#i-home"/></svg><span>Home</span></button>
-<h5>BROWSE</h5>
-<button class="nav" data-v="grid"><svg width="18" height="18"><use href="#i-grid"/></svg><span>Data Grid</span></button>
-<h5>QUERY</h5>
-<button class="nav" data-v="sql"><svg width="18" height="18"><use href="#i-code"/></svg><span>SQL Runner</span><span class="kbd">Ctrl↵</span></button>
-<button class="nav" data-v="builder"><svg width="18" height="18"><use href="#i-blocks"/></svg><span>Query Builder</span></button>
-<h5>DESIGN</h5>
-<button class="nav" data-v="tools"><svg width="18" height="18"><use href="#i-erd"/></svg><span>ERD &amp; Compare</span></button>
-<h5>TOOLS</h5>
-<button class="nav" data-v="tools"><svg width="18" height="18"><use href="#i-tools"/></svg><span>Power &amp; Explore</span></button>
-<div class="sp"></div>
-<button class="nav" data-v="settings"><svg width="18" height="18"><use href="#i-gear"/></svg><span>Settings</span></button>
-</nav>
-<main class="main">
-<!-- HOME -->
-<section class="view on" id="v-home">
-<div class="head"><div><h1>Connections</h1><p class="sub">Pick a database to start. Read-only connections are always marked.</p></div><div class="sp"></div>
-<button class="btn" onclick="toast('Paste connection URL (sample)')">Paste URL</button>
-<button class="btn primary" onclick="toast('New connection form (sample)')"><svg width="15" height="15"><use href="#i-plus"/></svg>New connection</button></div>
+<div class="bar"><b>Simple UI Preview · sample data</b>
+<button onclick="scr('dash',this)" class="on">Dashboard</button><button onclick="scr('grid',this)">Data</button><button onclick="scr('sql',this)">SQL</button><button onclick="scr('erd',this)">Designer</button><button onclick="scr('set',this)">Settings</button>
+<button onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">Dark / Light</button>
+<button onclick="document.querySelector('.wrap').style.maxWidth='390px'">390</button><button onclick="document.querySelector('.wrap').style.maxWidth='768px'">768</button><button onclick="document.querySelector('.wrap').style.maxWidth='1280px'">1280</button></div>
+<div class="wrap"><div class="frame">
+<div class="top"><span class="logo">◆ Studio</span><div class="search">Search tables, queries, commands…&nbsp; Ctrl K</div><span class="conn">● shop_prod · READ-ONLY</span><button class="more" aria-label="More">⋯</button></div>
+<div class="layout">
+<nav class="side"><small>Work</small><a class="on">Home</a><a>Data</a><a>SQL</a><a>Designer</a><small>Engineering</small><a>Compare</a><a>Migrations</a><a>Performance</a><a>Backup</a><small>More</small><a>Tools ⋯</a><a>Settings</a></nav>
+<div class="main">
+<section id="dash" class="screen on"><h1>Home</h1><p class="sub">Pick a database, or start a query. Everything else is one search away.</p>
+<div class="row"><button class="primary">+ New connection</button><button class="ghost">New SQL query</button><span class="sp"></span><span class="muted">Visible actions <span class="count">14 → 5</span></span></div>
 <div class="cards">
-<button class="card" onclick="show('grid')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-db"/></svg></span><span class="name">atuthin-local</span><span class="pill local">LOCAL</span></span>
-<span class="meta">SQLite · ~/data/atuthin.db<br>Last used 10 min ago · 4 tables</span>
-<span class="acts"><span class="btn primary">Open</span><span class="btn">SQL</span></span></button>
-<button class="card" onclick="show('grid')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-db"/></svg></span><span class="name">easyzay-dev</span><span class="pill staging">STAGING</span></span>
-<span class="meta">PostgreSQL · dev.example.com<br>Last used yesterday · 38 tables</span>
-<span class="acts"><span class="btn primary">Open</span><span class="btn">SQL</span></span></button>
-<button class="card" onclick="show('grid')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-lock"/></svg></span><span class="name">easyzay-prod</span><span class="pill prod">PROD · READ-ONLY</span></span>
-<span class="meta">MySQL · prod.example.com<br>Writes blocked at 3 layers</span>
-<span class="acts"><span class="btn primary">Open read-only</span><span class="btn">SQL</span></span></button>
-<button class="card" onclick="toast('Open a data file (sample)')"><span class="top"><span class="drv"><svg width="20" height="20"><use href="#i-plus"/></svg></span><span class="name">Open data file</span></span>
-<span class="meta">SQLite, Parquet, CSV or JSON file —<br>query it like a table, read-only.</span>
-<span class="acts"><span class="btn">Choose file…</span></span></button>
+<div class="card"><h3>shop_prod <span class="pill ro">PROD · READ-ONLY</span></h3><p class="muted">PostgreSQL · used 2h ago<br>42 tables · 1.2 GB</p><button class="primary">Open</button></div>
+<div class="card"><h3>shop_dev <span class="pill">LOCAL</span></h3><p class="muted">PostgreSQL · used yesterday<br>42 tables · 300 MB</p><button class="primary">Open</button></div>
+<div class="card"><h3>orders.db <span class="pill">FILE</span></h3><p class="muted">SQLite · used last week<br>9 tables · 18 MB</p><button class="primary">Open</button></div></div>
+<p class="note">Duplicate / Edit / Delete / Test moved into each card's ⋯ menu. Recent activity is a simple list below — no buttons competing with Open.</p></section>
+
+<section id="grid" class="screen"><h1>users</h1><p class="sub">shop_dev · 12,480 rows · editing is pending until you save</p>
+<div class="row"><button class="ghost">Filter</button><button class="ghost">Sort</button><span class="sp"></span><button class="primary">Export</button><button class="more" aria-label="More table tools">⋯</button></div>
+<table><tr><th>id</th><th>name</th><th>email</th><th>created</th></tr>
+<tr><td>1</td><td>Aung Aung</td><td>aung@example.com</td><td>2026-12-01</td></tr>
+<tr><td>2</td><td>Su Su</td><td>su@example.com</td><td>2026-12-02</td></tr>
+<tr><td>3</td><td>Ko Ko</td><td>ko@example.com</td><td>2026-12-03</td></tr></table>
+<div class="pending"><b>2 changes pending</b><span>Nothing is saved yet.</span><span class="sp"></span><button class="ghost">Discard</button><button class="primary">Preview SQL &amp; save</button></div>
+<p class="note">Visible actions <span class="count">18 → 6</span>. Import, codegen, index advisor, backup, quality, anonymize… all inside ⋯ with words, not icons only.</p></section>
+
+<section id="sql" class="screen"><h1>SQL</h1><p class="sub">shop_dev · this tab always runs on this connection</p>
+<div class="row"><button class="primary">▶ Run&nbsp; Ctrl ↵</button><button class="ghost">Explain</button><span class="sp"></span><button class="more" aria-label="More query tools">⋯</button></div>
+<div class="code" style="margin-top:16px">SELECT id, name, email<br>FROM users<br>WHERE created_at &gt; '2026-12-01'<br>ORDER BY id;</div>
+<table><tr><th>id</th><th>name</th><th>email</th></tr><tr><td>1</td><td>Aung Aung</td><td>aung@example.com</td></tr></table>
+<p class="note">Visible actions <span class="count">16 → 4</span>. Format, snippets, templates, parameters, transactions, advisor, diff… inside ⋯ grouped by job.</p></section>
+
+<section id="erd" class="screen"><h1>Designer</h1><p class="sub">Draft only — the database changes after you preview and confirm</p>
+<div class="row"><button class="primary">+ Add table</button><button class="ghost">Auto layout</button><span class="sp"></span><button class="more" aria-label="More designer tools">⋯</button></div>
+<div class="canvas"><div class="tbl" style="left:24px;top:30px"><b>users</b><span>id · PK</span><span>name</span><span>email · unique</span></div>
+<div class="tbl" style="left:300px;top:110px"><b>orders</b><span>id · PK</span><span>user_id · FK → users</span><span>total</span></div></div>
+<div class="pending"><b>Draft: 1 change</b><span class="sp"></span><button class="ghost">Discard</button><button class="primary">Preview SQL &amp; apply</button></div>
+<p class="note">Visible actions <span class="count">20 → 6</span>. Zoom/fit/minimap stay on canvas corner; export/validate/undo inside ⋯.</p></section>
+
+<section id="set" class="screen"><h1>Settings</h1><p class="sub">Search settings, change one thing at a time</p>
+<div class="search" style="margin:0 0 8px;max-width:none">Search settings…</div>
+<div class="set"><div><b>Theme</b><div class="muted">Follows your system by default</div></div><div class="seg"><button class="on">System</button><button>Dark</button><button>Light</button></div></div>
+<div class="set"><div><b>Read-only by default</b><div class="muted">New connections cannot write until you allow it</div></div><div class="seg"><button class="on">On</button><button>Off</button></div></div>
+<div class="set"><div><b>Edition</b><div class="muted">Community · Audit Export is Professional</div></div><button class="ghost">Licence…</button></div>
+<p class="note">Visible actions <span class="count">12 → 5</span> per section. Advanced settings collapsed under “Advanced”.</p></section>
+</div></div></div>
+<p class="note"><b>Rule everywhere:</b> one blue primary button per screen · main actions have words, not icon-only · everything else in ⋯ More with grouped labels · destructive actions only inside More, red, with confirm · touch targets ≥ 44px · all features still reachable (search Ctrl K finds every tool).</p>
 </div>
-</section>
-<!-- GRID -->
-<section class="view" id="v-grid">
-<div class="toolbar"><span class="name">users</span><span class="badge">editable · key: id</span><span class="meta">12,408 rows · page 1</span>
-<input class="qsearch" placeholder="Quick search this table…">
-<button class="btn">Filters</button><button class="btn" onclick="pend(true)">+ Row</button>
-<button class="btn primary" onclick="toast('Export menu (sample)')">Export</button><button class="btn">More ▾</button></div>
-<div class="pending" id="pending"><span>2 pending changes — nothing is written yet.</span><span class="sp"></span>
-<button class="btn" onclick="pend(false)">Discard</button>
-<button class="btn primary" onclick="pend(false);toast('SQL preview → confirm → saved (sample)')">Preview SQL &amp; save</button></div>
-<div class="gridwrap"><table><thead><tr><th class="sticky">id</th><th>name</th><th>phone</th><th>city</th><th>status</th><th class="num">orders</th><th>created_at</th></tr></thead>
-<tbody>
-<tr><td class="sticky pk">1</td><td>Arkar Yan</td><td>09-777-123456</td><td>Yangon</td><td><span class="st">active</span></td><td class="num">14</td><td>2026-11-02</td></tr>
-<tr><td class="sticky pk">2</td><td>Thiri Nanda</td><td>09-420-987654</td><td>Mandalay</td><td><span class="st">active</span></td><td class="num">3</td><td>2026-11-05</td></tr>
-<tr><td class="sticky pk">3</td><td>Ko Zaw</td><td>09-250-111222</td><td>Naypyidaw</td><td><span class="st pend">pending</span></td><td class="num">0</td><td>2026-12-01</td></tr>
-<tr><td class="sticky pk">4</td><td>May Thu</td><td class="null">NULL</td><td>Yangon</td><td><span class="st">active</span></td><td class="num">27</td><td>2026-12-08</td></tr>
-<tr><td class="sticky pk">5</td><td>Su Su</td><td>09-965-333444</td><td>Bago</td><td><span class="st">active</span></td><td class="num">8</td><td>2026-12-10</td></tr>
-</tbody></table></div>
-<div class="foot"><button class="btn">‹ Prev</button><span>Page 1</span><button class="btn">Next ›</button><span class="sp"></span><span>12 ms · more available</span><button class="btn">Exact count</button></div>
-</section>
-<!-- SQL -->
-<section class="view" id="v-sql">
-<div class="head"><div><h1>SQL Runner</h1><p class="sub">atuthin-local · SQLite. Destructive statements always ask first.</p></div><div class="sp"></div>
-<button class="btn" onclick="toast('Explain plan (sample)')">Explain</button>
-<button class="btn" onclick="toast('Index advisor (sample)')">Advisor</button>
-<button class="btn primary" onclick="toast('Query ran · 4 rows · 12 ms (sample)')"><svg width="14" height="14"><use href="#i-play"/></svg>Run&nbsp;<span style="opacity:.8;font-size:11px">Ctrl ↵</span></button></div>
-<div class="sqltabs"><button class="sqltab on">Untitled 1</button><button class="sqltab">top customers</button><button class="sqltab">+ New</button></div>
-<pre class="sql"><span class="cm">-- sample query</span>
-<span class="kw">SELECT</span> u.name, <span class="kw">COUNT</span>(o.id) <span class="kw">AS</span> orders
-<span class="kw">FROM</span> users u <span class="kw">LEFT JOIN</span> orders o <span class="kw">ON</span> o.user_id = u.id
-<span class="kw">WHERE</span> u.status = <span class="str">'active'</span>
-<span class="kw">GROUP BY</span> u.name <span class="kw">ORDER BY</span> orders <span class="kw">DESC LIMIT</span> 20;</pre>
-<div class="telemetry"><span>Rows <b>4</b></span><span>Time <b>12 ms</b></span><span>Plan <b>index scan</b></span><span>Result tabs keep past runs</span></div>
-<div class="gridwrap"><table><thead><tr><th>name</th><th class="num">orders</th></tr></thead><tbody>
-<tr><td>May Thu</td><td class="num">27</td></tr><tr><td>Arkar Yan</td><td class="num">14</td></tr>
-<tr><td>Su Su</td><td class="num">8</td></tr><tr><td>Thiri Nanda</td><td class="num">3</td></tr></tbody></table></div>
-</section>
-<!-- BUILDER -->
-<section class="view" id="v-builder">
-<div class="head"><div><h1>Query Builder</h1><p class="sub">Add tables, joins are suggested from foreign keys. SQL is previewed before anything runs.</p></div><div class="sp"></div>
-<button class="btn" onclick="show('sql')">Open in SQL Runner</button>
-<button class="btn primary" onclick="toast('Builder query ran (sample)')"><svg width="14" height="14"><use href="#i-play"/></svg>Run</button></div>
-<div class="tools" style="margin-bottom:14px">
-<div class="tool"><span class="ic"><svg width="22" height="22"><use href="#i-grid"/></svg></span><b>users</b><p>id, name, phone, city, status<br><span class="badge">4 columns selected</span></p></div>
-<div class="tool"><span class="ic"><svg width="22" height="22"><use href="#i-grid"/></svg></span><b>orders</b><p>id, user_id → users.id, total<br><span class="badge">LEFT JOIN suggested</span></p></div>
-<button class="tool" onclick="toast('Table picker (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-plus"/></svg></span><b>Add table</b><p>Click or drag. Keyboard: Tab to here, Enter to add.</p></button>
-</div>
-<pre class="sql"><span class="kw">SELECT</span> users.name, orders.total
-<span class="kw">FROM</span> users <span class="kw">LEFT JOIN</span> orders <span class="kw">ON</span> orders.user_id = users.id
-<span class="kw">LIMIT</span> 100;</pre>
-</section>
-<!-- TOOLS -->
-<section class="view" id="v-tools">
-<div class="head"><div><h1>Design, Power &amp; Explore</h1><p class="sub">Everything else, grouped by job — not by release phase.</p></div></div>
-<div class="tools">
-<button class="tool" onclick="toast('ERD (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-erd"/></svg></span><b>ER Diagram</b><p>Tables and relations, export PNG/SVG.</p></button>
-<button class="tool" onclick="toast('Compare (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-diff"/></svg></span><b>Schema Compare</b><p>Diff two databases, generate migrations.</p></button>
-<button class="tool" onclick="toast('Data diff (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-diff"/></svg></span><b>Data Diff &amp; Sync</b><p>Row-level diff with previewed sync SQL.</p></button>
-<button class="tool" onclick="toast('Global search (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-search"/></svg></span><b>Global Search</b><p>Find a value in every table. Ctrl+Shift+F.</p></button>
-<button class="tool" onclick="toast('Health (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-shield"/></svg></span><b>Health &amp; Monitoring</b><p>Slow queries, size growth, index usage.</p></button>
-<button class="tool" onclick="toast('Analytics (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-chart"/></svg></span><b>Query Analytics</b><p>Most-run and slowest queries, local only.</p></button>
-<button class="tool" onclick="toast('Backup (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-db"/></svg></span><b>Backup &amp; Restore</b><p>Dump, restore with preview and confirm.</p></button>
-<button class="tool" onclick="toast('Plugins (sample)')"><span class="ic"><svg width="22" height="22"><use href="#i-blocks"/></svg></span><b>Plugins</b><p>Declarative exporters, fakers, themes.</p></button>
-</div>
-<div class="empty"><span class="ic"><svg width="34" height="34"><use href="#i-search"/></svg></span>
-<h2>No results for “xyz”</h2><p>Nothing matched in 4 tables. Try a shorter search, or search all connections.</p>
-<button class="btn primary" onclick="toast('Search all connections (sample)')">Search all connections</button></div>
-</section>
-<!-- SETTINGS -->
-<section class="view" id="v-settings">
-<div class="head"><div><h1>Settings</h1><p class="sub">Search settings, or browse by section.</p></div><div class="sp"></div>
-<input type="text" placeholder="Search settings…" style="min-width:210px"></div>
-<div class="setrow"><div class="grow"><b>Appearance</b><p>Theme follows your system, or pick one of 7 themes.</p></div>
-<div class="seg"><button>System</button><button class="on">Dark</button><button>Light</button><button>Dracula</button><button>Nord</button></div></div>
-<div class="setrow"><div class="grow"><b>Grid density</b><p>Row height in the data grid.</p></div>
-<div class="seg"><button>Compact</button><button class="on">Comfortable</button></div></div>
-<div class="setrow"><div class="grow"><b>Page size</b><p>Rows loaded per page. Exact count stays on demand.</p></div>
-<select><option>50</option><option selected>100</option><option>500</option></select></div>
-<div class="setrow"><div class="grow"><b>Check for updates</b><p>Once a day. Never downloads or installs by itself.</p></div>
-<div class="seg"><button class="on">On</button><button>Off</button></div></div>
-<div class="setrow"><div class="grow"><b>Vim keybindings</b><p>For the SQL editor. Ctrl+Enter still runs.</p></div>
-<div class="seg"><button>On</button><button class="on">Off</button></div></div>
-</section>
-</main></div>
-<div class="toast" id="toast"><svg width="16" height="16"><use href="#i-check"/></svg><span id="toast-msg"></span></div>
-<div class="statusbar"><span class="dot"></span><span><b>atuthin-local</b></span><span class="hide-s">SQLite 3.4x</span>
-<span class="hide-s">users · page 1 · 12 ms</span><span class="sp"></span><span class="hide-s">Ctrl K palette</span><span>3 profiles</span></div>
-</div></div>
-<script>
-function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggle('on',e.id==='v-'+v));
-document.querySelectorAll('.nav').forEach(e=>e.classList.toggle('on',e.dataset.v===v));}
-document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>show(b.dataset.v));
-document.querySelectorAll('[data-w]').forEach(b=>b.onclick=()=>{
-document.querySelectorAll('[data-w]').forEach(x=>x.classList.toggle('on',x===b));
-document.getElementById('win').style.width=b.dataset.w+'px';});
-const thD=document.getElementById('th-dark'),thL=document.getElementById('th-light');
-function theme(t){document.documentElement.dataset.theme=t;thD.classList.toggle('on',t==='dark');thL.classList.toggle('on',t==='light');}
-thD.onclick=()=>theme('dark');thL.onclick=()=>theme('light');
-let toastTimer;function toast(m){const t=document.getElementById('toast');
-document.getElementById('toast-msg').textContent=m;t.classList.add('show');
-clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2600);}
-function pend(on){document.getElementById('pending').classList.toggle('show',on);}
-if(location.hash){const v=location.hash.slice(1);if(document.getElementById('v-'+v))show(v);}
-if(new URLSearchParams(location.search).get('theme')==='light')theme('light');
-</script></body></html>
+<script>if(location.hash=='#light')document.documentElement.dataset.theme='light';function scr(id,btn){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));document.getElementById(id).classList.add('on');document.querySelectorAll('.bar button').forEach(b=>b.classList.remove('on'));btn.classList.add('on');document.querySelectorAll('.side a').forEach(a=>a.classList.remove('on'))}</script>
+</body></html>

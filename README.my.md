@@ -74,6 +74,16 @@ profile တွေကို database session level မှာ lock ထားပါ
 > Release history: [CHANGELOG.md](CHANGELOG.md)
 >
 
+> **ရိုးရှင်းသော UI:** sidebar တွင် အုပ်စု ၃ ခု / item ၁၀ ခုသာ ရှိသည် —
+> Work (Home, Data, SQL, Designer), Engineering (Compare, Migrations,
+> Performance, Backup), More (Tools, Settings)။ Connections, Projects,
+> Query Builder, Data Engineering, Testing, Activity History တို့သည်
+> **Tools** (နှင့် Ctrl K) ထဲတွင် ရှိသည်။ Screen တိုင်းတွင် အပြာ primary
+> action တစ်ခုသာ ထင်ရှားပြီး ကျန်သည်များသည် **More** menu ထဲတွင်၊
+> destructive action များသည် အနီရောင်ဖြင့် confirm အဆင့်နှင့်အတူ ရှိသည်။
+> Feature ဘာမှ မဖြုတ်ထားပါ။
+
+
 <img src="build/appicon.png" alt="Database Engineering Studio icon" width="128">
 
 ![Database Engineering Studio data grid](docs/images/grid.png)
@@ -116,7 +126,7 @@ copy: column အလိုက် rule များ၊ before/after preview၊ sou
    ကို ပြန်ကြည့်ပါ, ပြီးရင် confirm လုပ်ပါ။ Preview မတိုင်ခင် ဘာမှ
    မရေးပါ။
 5. **Query လုပ်ပါ** — နေရာတိုင်းကို ခုန်ဖို့ `Ctrl+K` နှိပ်ပါ, သို့မဟုတ်
-   SQL runner ကို ဖွင့်ပြီး `Ctrl+Enter` နှိပ်ပါ။ 13-studio sidebar က Overview / Connections / Projects /
+   SQL runner ကို ဖွင့်ပြီး `Ctrl+Enter` နှိပ်ပါ။ simple 3-group sidebar က Overview / Connections / Projects /
    SQL Studio / Schema Designer / Migration / Data / Performance /
    Backup စသည်ဖြင့် အလုပ်အလိုက် အုပ်စုခွဲထားပါတယ်။
 
