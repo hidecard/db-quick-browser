@@ -1,8 +1,8 @@
 # Flatpak manifest DRAFT for DB Quick-Browser.
 #
 # Status: draft only — NOT submitted to Flathub and not yet verified
-# with flatpak-builder. Filled values: 1.1.0 and
-# 2185e8554de3f7d5f80b2afd1c210ee0410b46e9507a115911c648b71ebaf311 / 700ec7371c24652960f7792a4b7db16c0df168067cdb7dee29b0519bf52f566b are filled by
+# with flatpak-builder. Filled values: 1.1.1 and
+# 02c859dccdf729ecdf348a996e5c8f056d3537a40759526cff0e957cfe9f1976 / a395d80b56c893a3af8da1cdcd5ad7b36a95693edb96306702483a7f5ab0fb82 are filled by
 # scripts/update-packaging.sh from the GitHub release assets.
 #
 # This draft repacks the prebuilt Linux release tarball. Flathub
@@ -32,18 +32,18 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 database-engineering-studio /app/bin/database-engineering-studio
-      - install -Dm755 dbes_1.1.0_linux_amd64 /app/bin/dbes
+      - install -Dm755 dbes_1.1.1_linux_amd64 /app/bin/dbes
       - ln -s dbes /app/bin/dbqb
       - install -Dm644 db-quick-browser.desktop /app/share/applications/io.github.hidecard.DBQuickBrowser.desktop
       - install -Dm644 db-quick-browser.png /app/share/icons/hicolor/512x512/apps/io.github.hidecard.DBQuickBrowser.png
     sources:
       - type: archive
-        url: https://github.com/hidecard/db-quick-browser/releases/download/v1.1.0/database-engineering-studio_1.1.0_linux_amd64.tar.gz
-        sha256: 2185e8554de3f7d5f80b2afd1c210ee0410b46e9507a115911c648b71ebaf311
+        url: https://github.com/hidecard/db-quick-browser/releases/download/v1.1.1/database-engineering-studio_1.1.1_linux_amd64.tar.gz
+        sha256: 02c859dccdf729ecdf348a996e5c8f056d3537a40759526cff0e957cfe9f1976
       - type: file
-        url: https://github.com/hidecard/db-quick-browser/releases/download/v1.1.0/dbes_1.1.0_linux_amd64
-        sha256: 700ec7371c24652960f7792a4b7db16c0df168067cdb7dee29b0519bf52f566b
-        dest-filename: dbes_1.1.0_linux_amd64
+        url: https://github.com/hidecard/db-quick-browser/releases/download/v1.1.1/dbes_1.1.1_linux_amd64
+        sha256: a395d80b56c893a3af8da1cdcd5ad7b36a95693edb96306702483a7f5ab0fb82
+        dest-filename: dbes_1.1.1_linux_amd64
       # TODO(owner): desktop file + icon + AppStream metainfo must be
       # added (from build/linux/ and build/appicon.png in the repo,
       # renamed to the app-id) before this can build or be submitted.
