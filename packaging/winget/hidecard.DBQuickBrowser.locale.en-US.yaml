@@ -1,7 +1,7 @@
 # Winget default-locale manifest (en-US).
-# Filled value: 1.1.1 is filled by scripts/update-packaging.sh.
+# Filled value: 1.1.2 is filled by scripts/update-packaging.sh.
 PackageIdentifier: hidecard.DBQuickBrowser
-PackageVersion: 1.1.1
+PackageVersion: 1.1.2
 PackageLocale: en-US
 Publisher: hidecard
 PublisherUrl: https://github.com/hidecard
