@@ -31,7 +31,7 @@ command-line companion (`dbqb` alias kept one cycle). Local-first and
 offline-capable; read-only profiles are locked at the database session
 level.
 
-> **Status: v1.1.1 released.** Studio Phases 1–13 are done;
+> **Status: v1.1.2 released.** Studio Phases 1–13 are done;
 > Phase 14 (Team Collaboration) is skipped for now (later phase,
 > separate spec). Phase 15 (Licensing & Distribution) is decided:
 > **open-core** — everything through v1.0.0 stays free MIT
@@ -824,7 +824,7 @@ Pages enable** (owner step in
 source in [website/](website/), deployed by
 `.github/workflows/pages.yml`).
 
-- **Releases** (tagged versions, latest **v1.1.1**):
+- **Releases** (tagged versions, latest **v1.1.2**):
   https://github.com/hidecard/db-quick-browser/releases
 - **Latest build artifacts** (any push):
   open the
@@ -892,8 +892,8 @@ wails build -platform linux/amd64 -tags webkit2_41 -trimpath # Linux binary
 wails build -platform darwin/universal -trimpath             # macOS .app (universal)
 
 # Packaging helpers (same scripts CI uses)
-./scripts/package-deb.sh build/bin/database-engineering-studio 1.1.1 dist-artifacts
-./scripts/package-dmg.sh build/bin/database-engineering-studio.app 1.1.1 dist-artifacts
+./scripts/package-deb.sh build/bin/database-engineering-studio 1.1.2 dist-artifacts
+./scripts/package-dmg.sh build/bin/database-engineering-studio.app 1.1.2 dist-artifacts
 
 # Frontend only, in a browser with mock data
 cd frontend && npm ci && npm run dev
@@ -960,7 +960,7 @@ internal/app        Wails bound methods, session registry, error mapping,
    ├── internal/storage   app.db: profiles, history, audit, settings,
    │                      schedules, bookmarks (schema v6)
    ├── internal/jsonutil  Shared JSON helpers
-   ├── internal/version   Single version constant (1.1.1)
+   ├── internal/version   Single version constant (1.1.2)
    └── internal/model     DTOs + AppError (the binding contract)
 ```
 
@@ -1041,8 +1041,8 @@ Verified in the build environment (Go 1.27.5, Node 24):
   drive-through (skip link, sidebar Enter, tab arrows, grid arrows,
   More menu, palette, dialog trap/focus-return) passes; no
   horizontal overflow at 390px or 1280px.
-- `dbes` smoke: `dbes version` → `dbes 1.1.1`; `dbqb` alias
-  `dbqb version` → `dbes 1.1.1`; `dbes help` verified
+- `dbes` smoke: `dbes version` → `dbes 1.1.2`; `dbqb` alias
+  `dbqb version` → `dbes 1.1.2`; `dbes help` verified
   against this README's CLI section.
 
 **Not verified yet:** launching the actual Wails desktop window (no
