@@ -1,4 +1,5 @@
 // Phase 3 safe-editing UI pieces: inline cell editor, long-text / insert /
+import { EmptyState, LoadingState } from './State';
 // row-detail drawers, SQL preview + destructive-confirm modals, filter
 // builder, referenced-by modal, change bar and audit list. App.tsx owns
 // the state and the API calls; these components are presentational.
@@ -285,7 +286,7 @@ export function LongTextDrawer({
         </>
       )}
     >
-      {err && <div className="error-box">{err}</div>}
+      {err && <div className="error-box" role="alert">{err}</div>}
       <label className="switch">
         <input
           type="checkbox" checked={isNull} disabled={column.notNull}
@@ -365,7 +366,7 @@ export function PreviewModal({
       {preview.warnings.map((w, i) => (
         <div key={i} className="warn-banner">{w}</div>
       ))}
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {preview.statements.length === 0 && <p className="hint">No statements.</p>}
       {preview.statements.map((st, i) => (
         <div key={i} className="stmt">
@@ -464,7 +465,7 @@ export function InsertDrawer({
         </>
       )}
     >
-      {err && <div className="error-box">{err}</div>}
+      {err && <div className="error-box" role="alert">{err}</div>}
       {detail.columns.map((col) => {
         const f = fields[col.name];
         const kind = editorKind(col, { kind: 'text', value: f.value });
@@ -603,7 +604,7 @@ export function RowDetailDrawer({
         </>
       )}
     >
-      {loading && <p className="hint">Loading full row…</p>}
+      {loading && <LoadingState label="Loading full row…" />}
       {error && <div className="warn-banner">{error}</div>}
       {hasBytes && (
         <div className="warn-banner">
@@ -676,8 +677,8 @@ export function ReferencedByModal({
 }) {
   return (
     <Modal title={`Referenced by — ${table}`} onClose={onClose}>
-      {loading && <p className="hint">Looking for referencing rows…</p>}
-      {error && <div className="error-box">{error}</div>}
+      {loading && <LoadingState label="Looking for referencing rows…" />}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {!loading && !error && items.length === 0 && (
         <p className="hint">No other table references this row.</p>
       )}
@@ -877,7 +878,7 @@ export function AuditList({
         </button>
       </div>
       <p className="hint">Every Apply through the grid is recorded locally (profile, table, kind, affected rows).</p>
-      {entries.length === 0 && !loading && <p className="hint">No applied changes yet.</p>}
+      {entries.length === 0 && !loading && <EmptyState compact icon="history" title="No applied changes yet" hint="Edits you preview and save will be recorded here." />}
       {entries.map((e) => (
         <details key={e.id} className="audit-row">
           <summary>

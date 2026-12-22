@@ -413,7 +413,7 @@ export function JsonEditor({
           {validation && (validation.valid ? (
             <p className="hint"><Icon name="check" size={14} className="ok" /> Valid JSON · {validation.size.toLocaleString()} bytes</p>
           ) : (
-            <div className="error-box">
+            <div className="error-box" role="alert">
               <Icon name="x" size={14} className="danger" /> {validation.error}
               {validation.position > 0 ? ` (position ${validation.position})` : ''}
             </div>
@@ -600,7 +600,7 @@ export function FakeDataModal({
           <Icon name="lock" size={14} /> This connection is read-only — you can preview generated rows, but inserting is disabled.
         </div>
       )}
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {result && (
         <div className="notice-box">
           <Icon name="check" size={14} className="ok" /> Inserted {result.inserted.toLocaleString()} fake rows into {table} in {result.durationMs.toLocaleString()} ms.
@@ -748,7 +748,7 @@ export function AISettingsSection({ onSaved }: { onSaved?(s: AISettings): void }
   return (
     <div className="ai-settings">
       <h4 className="section-h">AI ASSISTANT (OPENAI-COMPATIBLE)</h4>
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {savedNote && <div className="notice-box">{savedNote}</div>}
       <div className="field">
         <label htmlFor="fld-phase6-3">Base URL</label>
@@ -859,7 +859,7 @@ export function AIPanel({
             : 'Loading AI settings…'}
         </div>
       </div>
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       <div className="field">
         <label htmlFor="fld-phase6-6">Question</label>
         <textarea id="fld-phase6-6"

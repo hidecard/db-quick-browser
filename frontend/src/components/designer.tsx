@@ -1,4 +1,5 @@
 // Studio Phase 4 — Schema Designer.
+import { EmptyState, LoadingState } from './State';
 //
 // Canvas: @xyflow/react (React Flow), lazy-loaded with this module so
 // the main bundle does not grow; spike evidence in docs/STUDIO_SPEC.md
@@ -970,7 +971,7 @@ function DesignerInspector({ diagram, table, types, driver, issues, onSelect, on
   onMove: (dx: number, dy: number) => void;
   onOpenTable: (table: string) => void;
 }) {
-  if (!diagram) return <aside className="designer-inspector" aria-label="Designer inspector"><p className="hint">Loading…</p></aside>;
+  if (!diagram) return <aside className="designer-inspector" aria-label="Designer inspector"><LoadingState label="Loading designer…" /></aside>;
   const visible = diagram.tables.filter((t) => !t.deleted);
   const deleted = diagram.tables.filter((t) => t.deleted && t.originalName);
   const tableIssues = table ? issues.filter((i) => i.table?.toLowerCase() === table.name.toLowerCase()) : [];
@@ -1328,7 +1329,7 @@ function SnapshotHistoryModal({ session, onClose, onError, onNotice }: {
         automatically before a designer apply when that option is on). Diff two
         snapshots or generate a migration from the Compare tab.
       </p>
-      {snapshots.length === 0 && <p className="hint">No snapshots yet for this connection.</p>}
+      {snapshots.length === 0 && <EmptyState compact icon="camera" title="No snapshots yet" hint="Capture a schema snapshot before a migration so you can compare or roll back." />}
       {snapshots.map((s) => (
         <div key={s.id} className="profile-row">
           <div className="profile-main">

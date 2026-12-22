@@ -64,7 +64,7 @@ export function LicenseSettingsSection() {
         </p>
       )}
       {status?.message && <p className="hint">{status.message}</p>}
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       <div className="toolbar">
         <input
           ref={fileRef}

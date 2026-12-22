@@ -456,7 +456,7 @@ export function RestoreModal({
       <div className="warn-banner">
         <Icon name="warn" size={15} className="warn" /> Restore <b>overwrites</b> data in <b>{profileName}</b>. Preview first — nothing runs until you type the profile name and confirm.
       </div>
-      {readOnly && <div className="error-box"><Icon name="lock" size={14} /> This connection is read-only — restore is disabled. Turn off read-only in the profile first if you really mean to overwrite it.</div>}
+      {readOnly && <div className="error-box" role="alert"><Icon name="lock" size={14} /> This connection is read-only — restore is disabled. Turn off read-only in the profile first if you really mean to overwrite it.</div>}
       {isProd && !readOnly && <div className="warn-banner"><Icon name="warn" size={15} className="warn" /> Production-labelled target — extra confirmation is required below.</div>}
       {error && <div className="error-box" role="alert">{error}</div>}
       <div className="toolbar" style={{ marginBottom: 8 }}>
@@ -554,7 +554,7 @@ export function SuggestionCard({
       <p>{suggestion.reason}</p>
       <p className="meta">{suggestion.benefit}</p>
       <pre className="stmt-sql block">{suggestion.sql}</pre>
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {done && <div className="notice-box"><Icon name="check" size={14} className="ok" /> Index created — re-run EXPLAIN to verify the plan changed.</div>}
       {preview && !done && (
         <div className="warn-banner">Preview confirmed by backend: <code>{preview.statements.join(' ')}</code></div>
@@ -699,7 +699,7 @@ export function UpdateSettingsSection() {
           </a>
         )}
       </div>
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {info && <p className="hint">{info.message}</p>}
       <p className="hint">
         Update checks ask GitHub for the latest release at most once a day.

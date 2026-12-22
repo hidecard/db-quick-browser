@@ -145,7 +145,7 @@ export function ExportModal({
         </>
       )}
     >
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {result && (
         <div className="notice-box">
           <Icon name="check" size={14} className="ok" /> Exported {result.rows.toLocaleString()} rows ({fmtBytes(result.bytes)}, {result.format}) to <code>{result.filePath}</code>
@@ -244,7 +244,7 @@ export function BackupModal({
         </>
       )}
     >
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {result && phase === 'done' && (
         <div className="notice-box">
           <Icon name="check" size={14} className="ok" /> Backup complete: {result.tables} tables · {result.rows.toLocaleString()} rows · {fmtBytes(result.bytes)}<br />
@@ -325,7 +325,7 @@ export function CodegenModal({
           </button>
         ))}
       </div>
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {loading ? <p className="hint">Generating…</p> : <pre className="stmt-sql block codegen">{code}</pre>}
     </ModalShell>
   );
@@ -355,7 +355,7 @@ export function ColumnStatsPopover({
   return (
     <ModalShell title={`Column stats — ${table}.${column}`} onClose={onClose}
       footer={<><span className="sp" /><button className="btn primary" onClick={onClose}>Close</button></>}>
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
       {!stats && !error && <p className="hint">Computing stats (on-demand query)…</p>}
       {stats && (
         <>

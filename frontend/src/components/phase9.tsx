@@ -1,4 +1,5 @@
 // Phase 9 Explore tab: global search, data quality, schema docs,
+import { LoadingState } from './State';
 // notebook, SQL format/lint, geo map, vector similarity, saved-query
 // Git sync, Redis + MongoDB browsers, data-file query, performance
 // dashboard and users/grants. SQL sections need a live session;
@@ -67,7 +68,7 @@ function ErrBox({ error }: { error: string }) {
 
 function BusyNote({ busy, label }: { busy: boolean; label: string }) {
   if (!busy) return null;
-  return <p className="hint" role="status"><span className="spinner" aria-hidden="true" /> {label}</p>;
+  return <LoadingState label={label} />;
 }
 
 function ConnectFirst({ what, onGoConnections }: { what: string; onGoConnections(): void }) {

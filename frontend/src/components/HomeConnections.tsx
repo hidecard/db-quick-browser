@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
+import { EmptyState } from './State';
 import { driverLabel, emptyProfile, isNoSQL, normalizeProfile, profileSummary, type Tab } from '../lib/profile';
 import { isWails, type AuditEntry, type PoolStatus, type Profile, type SecretStoreInfo, type SessionInfo, type TableInfo } from '../lib/api';
 import { DriverIcon, Icon } from './Icon';
@@ -115,7 +116,7 @@ export function HomeConnections(props: HomeConnectionsProps) {
                         && (!q || [prof.name, prof.host, prof.database, prof.group, prof.driver, prof.username]
                           .join(' ').toLowerCase().includes(q)));
                     if (shown.length === 0) {
-                      return <p className="hint">No connection matches the current filter.</p>;
+                      return <EmptyState compact icon="search" title="No connection matches" hint="Try a different search, or clear the filters to see every connection." action={<button type="button" className="btn primary" onClick={() => { setConnSearch(''); setGroupFilter(''); setConnFavOnly(false); }}>Clear filters</button>} />;
                     }
                     return (
                       <div className="conn-cards">
@@ -160,7 +161,7 @@ export function HomeConnections(props: HomeConnectionsProps) {
                                 </p>
                               )}
                               <div className="conn-card-actions">
-                                <button className="btn primary" disabled={busy} onClick={() => void connect(prof)}>
+                                <button className="btn primary" disabled={busy} aria-busy={busy} onClick={() => void connect(prof)}>
                                   <Icon name="zap" size={14} /> Open
                                 </button>
                                 {!isNoSQL(prof.driver) && (
@@ -175,7 +176,7 @@ export function HomeConnections(props: HomeConnectionsProps) {
                                   title="Duplicate this connection (password copied in the keyring, never shown)">
                                   <Icon name="copy" size={14} /> Duplicate
                                 </button>
-                                <button className="btn" disabled={busy} onClick={() => void testConnectionCard(prof)}>
+                                <button className="btn" disabled={busy} aria-busy={busy} onClick={() => void testConnectionCard(prof)}>
                                   <Icon name="check" size={14} /> Test
                                 </button>
                                 {active && (

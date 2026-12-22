@@ -1,4 +1,5 @@
 // Studio Phases 5/6: Schema Comparison Studio + Migration Studio
+import { EmptyState } from './State';
 // (docs/STUDIO_SPEC.md §4.7-§4.8). Workflow: compare -> review diff
 // (ignore changes) -> generate -> preview up/down -> validate ->
 // checkpoint -> typed confirm -> execute -> verify -> history.
@@ -529,7 +530,7 @@ export function MigrationStudioView({ profiles, session, onError }: {
       </table>
 
       <h2 className="section-h">10 · HISTORY</h2>
-      {migrations.length === 0 && <p className="hint">No saved migrations yet.</p>}
+      {migrations.length === 0 && <EmptyState compact icon="branch" title="No saved migrations yet" hint="Compare two schemas and generate a migration — it will be saved here with its checksum." />}
       {migrations.map((m) => (
         <div key={m.id} className="diff-table mig-history-row">
           <span>

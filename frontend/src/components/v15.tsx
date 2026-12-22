@@ -1,4 +1,5 @@
 // v1.5 + Phase 7: CSV/XLSX/JSON import wizard, ERD graph, schema compare.
+import { EmptyState, LoadingState } from './State';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon, type IconName } from './Icon';
 import {
@@ -696,8 +697,8 @@ export function ErdView({
           </svg>
         </div>
       )}
-      {loading && !erd && <p className="hint">Loading schema…</p>}
-      {erd && erd.tables.length === 0 && <p className="hint">No tables in this database yet.</p>}
+      {loading && !erd && <LoadingState skeleton label="Loading schema…" />}
+      {erd && erd.tables.length === 0 && <EmptyState compact icon="table" title="No tables yet" hint="Create your first table in the Schema Designer, or import a data file." />}
     </section>
   );
 }

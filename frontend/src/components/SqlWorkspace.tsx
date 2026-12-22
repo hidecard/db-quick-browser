@@ -1,4 +1,5 @@
 // Multi-tab SQL scratchpad: CodeMirror editor per active tab, run
+import { EmptyState, LoadingState } from './State';
 // all/selected/statement-under-cursor, per-statement results with
 // grid/chart toggle, cancel, saved queries panel, history search.
 //
@@ -136,7 +137,7 @@ function StatementView({
           <Icon name="search" size={15} /> Explain
         </button>
       </div>
-      {stmt.error && <div className="error-box"><Icon name="x" size={14} className="danger" /> Statement {stmt.index + 1} failed: {stmt.error}</div>}
+      {stmt.error && <div className="error-box" role="alert"><Icon name="x" size={14} className="danger" /> Statement {stmt.index + 1} failed: {stmt.error}</div>}
       {r && r.columns.length > 0 && view === 'grid' && (
         <div className="toolbar result-tools" style={{ marginBottom: 6 }}>
           <input className="search" placeholder="Filter result rows…"
@@ -732,7 +733,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
     }
   }, [tabs, activeId, ensureSessionForTab, refreshTx]);
 
-  if (!active) return <p className="hint">Loading query tabs…</p>;
+  if (!active) return <LoadingState skeleton label="Loading query tabs…" />;
 
   const tabRuns = runs[active.id] ?? [];
   const activeRunId = activeRun[active.id] ?? tabRuns[tabRuns.length - 1]?.id ?? '';
@@ -1003,7 +1004,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       {explainState && explainState.tabId === active.id && (
         <div style={{ marginTop: 12 }}>
           {explainState.error && (
-            <div className="error-box">
+            <div className="error-box" role="alert">
               <Icon name="x" size={14} className="danger" /> Explain failed: {explainState.error}
               <button className="btn small" style={{ marginLeft: 10 }} onClick={() => setExplainState(null)}><Icon name="x" size={14} /></button>
             </div>
@@ -1031,7 +1032,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         </div>
       )}
 
-      <Suspense fallback={<p className="hint" role="status">Loading query workspace…</p>}>
+      <Suspense fallback={<LoadingState skeleton label="Loading query workspace…" />}>
         <WorkspacePanel
           profileId={active.profileId || session?.profileId || 0}
           currentSql={active.sql}
@@ -1059,7 +1060,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           <input className="search" style={{ width: '100%', marginBottom: 8 }}
             placeholder="Search saved…" aria-label="Search saved queries" value={savedSearch}
             onChange={(e) => setSavedSearch(e.target.value)} />
-          {filteredSaved.length === 0 && <p className="hint">No saved queries.</p>}
+          {filteredSaved.length === 0 && <EmptyState compact icon="save" title="No saved queries" hint="Save the current query and it will appear here for one-click reuse." />}
           {filteredSaved.map((q) => (
             <div key={q.id} className="history-row" title={q.sql}>
               <button
@@ -1087,7 +1088,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
           <input className="search" style={{ width: '100%', marginBottom: 8 }}
             placeholder="Search history…" aria-label="Search history" value={historyQuery}
             onChange={(e) => setHistoryQuery(e.target.value)} />
-          {history.length === 0 && <p className="hint">No history matches.</p>}
+          {history.length === 0 && <EmptyState compact icon="history" title="No history matches" hint="Queries you run on this connection will appear here." />}
           {history.map((h) => (
             <button type="button" key={h.id} className="history-row" onClick={() => insertSql(h.sql)}
               title={h.error || `Insert into editor · ${h.createdAt}`}>

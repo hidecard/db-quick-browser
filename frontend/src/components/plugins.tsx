@@ -1,4 +1,5 @@
 // Plugin manager (Settings section): list installed declarative
+import { LoadingState } from './State';
 // plugins, enable/disable, install from folder/.zip, remove, open
 // the plugins folder. Plugins are JSON manifests only — no code
 // runs — and the copy here says so, because that is the trust
@@ -128,7 +129,7 @@ export function PluginManagerSection({
         {dir && <p className="meta plugin-dir" title={dir}>{dir}</p>}
       </div>
 
-      {loading && <p className="hint">Loading plugins…</p>}
+      {loading && <LoadingState label="Loading plugins…" />}
       {!loading && plugins.length === 0 && (
         <p className="hint">
           No plugins installed yet. Install a sample from <code>examples/plugins/</code> —

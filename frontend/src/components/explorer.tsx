@@ -1,4 +1,5 @@
 // Database Explorer tree (Studio Phase 2, spec §4.3):
+import { EmptyState, LoadingState } from './State';
 // connection -> database/schema -> Tables / Views / Functions /
 // Procedures / Triggers (honest per-driver subset from the backend
 // note) -> columns. Routines and columns lazy-load on expand; large
@@ -314,7 +315,7 @@ export function ExplorerTree(p: ExplorerProps) {
         </button>
         {routinesOpen && (
           <div className="tree-group-body">
-            {routinesBusy && <p className="hint">Loading routines…</p>}
+            {routinesBusy && <LoadingState label="Loading routines…" />}
             {!routines && !routinesBusy && (
               <button type="button" className="btn small" onClick={() => void loadRoutines()}>
                 Load routines
@@ -339,7 +340,7 @@ export function ExplorerTree(p: ExplorerProps) {
               );
             })}
             {routines && routines.supported && routines.routines.length === 0 && (
-              <p className="hint">No routines in this database/schema.</p>
+              <EmptyState compact icon="code" title="No routines" hint="No functions or procedures in this database/schema." />
             )}
           </div>
         )}

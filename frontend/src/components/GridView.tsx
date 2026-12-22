@@ -88,13 +88,13 @@ export function GridView(props: GridViewProps) {
             <section>
               {!detail || !page ? (
                 busy ? (
-                  <div className="skeleton-wrap" role="status" aria-label="Loading">
+                  <div className="skeleton-wrap" role="status" aria-busy="true" aria-label="Loading table data">
+                    <p className="state-loading-label"><span className="spinner" aria-hidden="true" /> Loading table data…</p>
                     <div className="skeleton skeleton-title" />
                     <div className="skeleton skeleton-toolbar" />
                     {Array.from({ length: 8 }).map((_, i) => (
                       <div key={i} className="skeleton skeleton-row" style={{ width: `${92 - (i % 4) * 9}%` }} />
                     ))}
-                    <p className="hint">Loading…</p>
                   </div>
                 ) : (
                   <div className="empty-state">
