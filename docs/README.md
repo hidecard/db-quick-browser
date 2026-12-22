@@ -21,7 +21,7 @@
 | [STUDIO_SPEC](STUDIO_SPEC.md) | English (Database Engineering Studio spec, approved 2026-12-16) |
 | [TODO](../TODO.md) | English (roadmap/checklist) |
 
-Current release: **v1.1.1** — Studio Phases 1–13 done; Phase 14
+Current release: **v1.1.2** — Studio Phases 1–13 done; Phase 14
 (Team Collaboration) skipped for now. Phase 15 (Licensing &
 Distribution) is decided — **open-core**: everything through
 v1.0.0 stays free MIT (Community), and the first Professional
@@ -31,5 +31,5 @@ feature, Audit Export & Compliance, ships source-available in
 and production signing key undecided).
 
 Screenshots and demo GIFs in [images/](images/) come from the
-interactive UI preview (`ui-preview.html`, v1.1.1) with sample data.
+interactive UI preview (`ui-preview.html`, v1.1.2) with sample data.
 The current studio shell reference is `studio-preview.html` at the repo root.
