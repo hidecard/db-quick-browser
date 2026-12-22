@@ -10,6 +10,14 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
+## [Unreleased]
+
+### Changed
+
+- UI clarity pass: shared loading (spinner/skeleton), empty (icon + next-step
+  CTA) and error (alert + retry) states across screens; busy buttons show a
+  spinner and block double-clicks; reduced-motion respected.
+
 ## [1.1.1] - 2026-12-17
 
 ### Changed
