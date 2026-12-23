@@ -4,6 +4,7 @@ import { driverLabel, emptyProfile, isNoSQL, normalizeProfile, profileSummary, t
 import { isWails, type AuditEntry, type PoolStatus, type Profile, type SecretStoreInfo, type SessionInfo, type TableInfo } from '../lib/api';
 import { DriverIcon, Icon } from './Icon';
 import { ColorPill } from './profilePills';
+import { MoreMenu } from './MoreMenu';
 import { Dashboard } from './studio';
 
 export interface HomeConnectionsProps {
@@ -72,7 +73,7 @@ export function HomeConnections(props: HomeConnectionsProps) {
               <div className="home-head">
                 <div>
                   <h2>Connections</h2>
-                  <p className="hint">Connection manager — favourites, duplicate, test with last-result tracking, pool status and reconnect. Passwords stay in the OS keyring; read-only profiles are locked at the database session level.</p>
+                  <p className="hint">Open a connection to browse its schemas in Navigator and query in SQL Studio. Passwords stay in the OS keyring; read-only stays locked.</p>
                 </div>
                 <button className="btn primary" onClick={() => { setForm(emptyProfile()); changeTab('conn'); }}>
                   <Icon name="plus" size={15} /> New connection
@@ -172,24 +173,16 @@ export function HomeConnections(props: HomeConnectionsProps) {
                                 <button className="btn" onClick={() => { setForm(normalizeProfile(prof)); changeTab('conn'); }}>
                                   <Icon name="edit" size={14} /> Edit
                                 </button>
-                                <button className="btn" onClick={() => void duplicateConnection(prof)}
-                                  title="Duplicate this connection (password copied in the keyring, never shown)">
-                                  <Icon name="copy" size={14} /> Duplicate
-                                </button>
-                                <button className="btn" disabled={busy} aria-busy={busy} onClick={() => void testConnectionCard(prof)}>
-                                  <Icon name="check" size={14} /> Test
-                                </button>
-                                {active && (
-                                  <>
-                                    <button className="btn" onClick={manualReconnect}
-                                      title="Reconnect this session (open transactions roll back)">
-                                      <Icon name="refresh" size={14} /> Reconnect
-                                    </button>
-                                    <button className="btn" onClick={() => void refreshPool()}>
-                                      <Icon name="gauge" size={14} /> Pool
-                                    </button>
-                                  </>
-                                )}
+                                <MoreMenu groups={[
+                                  { label: 'Connection', items: [
+                                    { label: 'Test connection', icon: 'check', disabled: busy, action: () => void testConnectionCard(prof) },
+                                    { label: 'Duplicate connection', icon: 'copy', hint: 'password stays in keyring', action: () => void duplicateConnection(prof) },
+                                  ] },
+                                  ...(active ? [{ label: 'Live session', items: [
+                                    { label: 'Reconnect', icon: 'refresh' as const, hint: 'open transactions roll back', action: manualReconnect },
+                                    { label: 'Refresh pool status', icon: 'gauge' as const, action: () => void refreshPool() },
+                                  ] }] : []),
+                                ]} />
                               </div>
                             </article>
                           );

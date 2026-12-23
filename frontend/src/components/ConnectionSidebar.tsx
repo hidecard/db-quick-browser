@@ -38,7 +38,8 @@ export function ConnectionSidebar(props: ConnectionSidebarProps) {
   return (
     <>
         <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
-          <h2>CONNECTIONS</h2>
+          <h2 className="side-section">Connections</h2>
+          <p className="side-section-hint">Click a connection to open it. Its schemas appear in Navigator below.</p>
           {[...new Set(profiles.map((p) => p.group).filter(Boolean))].length > 0 && (
             <select className="search side-search" aria-label="Filter by group" value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}>

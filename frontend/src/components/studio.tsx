@@ -661,7 +661,8 @@ export function Dashboard(p: DashboardProps) {
           </article>
 
           <article className="dash-card dash-wide" aria-label="Favourite and recent connections">
-            <h3><Icon name="star" size={16} /> Favourite &amp; recent connections</h3>
+            <h3><Icon name="star" size={16} /> Connections</h3>
+            <p className="hint">Favourite and recent — click Open, then use Navigator on the left.</p>
             <div className="conn-cards dash-conns">
               {recent.map((prof) => (
                 <article key={prof.id} className={p.session?.profileId === prof.id ? 'conn-card on' : 'conn-card'}>

@@ -104,7 +104,7 @@ function StatementView({
   return (
     <div className={stmt.error ? 'stmt-result error' : 'stmt-result'}>
       <div className="toolbar" style={{ marginBottom: 6 }}>
-        <span className="badge">#{stmt.index + 1}</span>
+        <span className="badge result-grid-badge">Result Grid #{stmt.index + 1}</span>
         <code className="stmt-sql stmt-preview">{stmt.sql.replace(/\s+/g, ' ').trim().slice(0, 100)}</code>
         <span className="sp" />
         {r && (
@@ -126,8 +126,8 @@ function StatementView({
         )}
         {canChart && (
           <>
-            <button className={view === 'grid' ? 'btn small primary' : 'btn small'} onClick={() => setView('grid')}>Grid</button>
-            <button className={view === 'chart' ? 'btn small primary' : 'btn small'} onClick={() => setView('chart')}>Chart</button>
+            <button aria-pressed={view === 'grid'} className={view === 'grid' ? 'btn small primary' : 'btn small'} onClick={() => setView('grid')}>Grid</button>
+            <button aria-pressed={view === 'chart'} className={view === 'chart' ? 'btn small primary' : 'btn small'} onClick={() => setView('chart')}>Chart</button>
           </>
         )}
         {r && r.columns.length > 0 && (
@@ -802,8 +802,9 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
         <button className="btn small" onClick={() => addTab()} title="New query tab (Ctrl+T)"><Icon name="plus" size={14} /> Tab</button>
       </div>
 
-      <div className="toolbar">
-        <label className="meta">Bound connection
+      <div className="toolbar sql-toolbar" role="toolbar" aria-label="SQL editor toolbar">
+        <span className="toolbar-group-label">Connection</span>
+        <label className="meta">
           <select
             className="pagesize" value={active.profileId}
             onChange={(e) => {
@@ -844,6 +845,7 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
             })} />
         </label>
         <span className="sp" />
+        <span className="toolbar-group-label">Execute</span>
         <button className="btn" disabled={explainState?.busy} onClick={() => void explainCurrent(false)}
           title="Explain plan for the selected / current statement (does not execute it)">
           <Icon name="search" size={15} /> Explain

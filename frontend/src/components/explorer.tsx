@@ -126,8 +126,8 @@ export function ExplorerTree(p: ExplorerProps) {
   if (!p.session) {
     return (
       <>
-        <h2>EXPLORER</h2>
-        <p className="hint">Select a connection above to explore its database — tables, views, functions, procedures and triggers appear here.</p>
+        <h2 className="side-section">Navigator</h2>
+        <p className="hint">Select a connection above. Schemas, tables, views and routines will appear here as a tree.</p>
       </>
     );
   }
@@ -259,17 +259,17 @@ export function ExplorerTree(p: ExplorerProps) {
       <div className="side-actions">
         <button type="button" className="btn small" onClick={p.onRefresh}
           title="Refresh schema (F5)" aria-label="Refresh schema">
-          <Icon name="refresh" size={14} /> Schema
+          <Icon name="refresh" size={14} /> Refresh
         </button>
         <button type="button" className="btn small" onClick={p.onSearchAll}
           title="Search every table (Ctrl+Shift+F)" aria-label="Search all tables (global search)">
-          <Icon name="search" size={15} /> Search all
+          <Icon name="search" size={15} /> Search
         </button>
       </div>
 
-      <h2>EXPLORER</h2>
+      <h2 className="side-section">Navigator <span className="side-section-sub">Schemas</span></h2>
       <input
-        className="search side-search" placeholder="Filter objects…"
+        className="search side-search" placeholder="Filter schemas, tables, views…"
         aria-label="Filter explorer objects" value={filter}
         onChange={(e) => setFilter(e.target.value)}
       />
@@ -281,7 +281,7 @@ export function ExplorerTree(p: ExplorerProps) {
         )}
       </div>
       <div className="tree-db" title={dbLabel}>
-        <Icon name="database" size={13} /> <span>{dbLabel || p.session.driver}</span>
+        <Icon name="database" size={13} /> <span className="tree-db-label">Schema</span> <span>{dbLabel || p.session.driver}</span>
       </div>
 
       {p.pinnedNames.length > 0 && !q && (
