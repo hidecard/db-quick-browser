@@ -168,7 +168,7 @@ export default function App() {
   const [bottomTab, setBottomTab] = useState<'results' | 'messages' | 'logs' | 'history'>('messages');
   const [messages, setMessages] = useState<StudioMessage[]>([]);
   const [projectInitialPath, setProjectInitialPath] = useState('');
-  const [appVersion, setAppVersion] = useState('1.1.2');
+  const [appVersion, setAppVersion] = useState('1.1.3');
   const [history, setHistory] = useState<import('./lib/api').HistoryEntry[]>([]);
   // Dropped-connection recovery: banner + auto-reconnect with backoff.
   // Only the SESSION is re-established automatically; statements are
