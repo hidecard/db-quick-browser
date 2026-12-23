@@ -1,0 +1,78 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Database Engineering Studio — Workbench-style UI Preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0f1420;color:#e8edf7}
+html[data-theme=light] body{background:#f4f6fb;color:#172033}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:1px solid #8884}
+.bar b{margin-right:auto}.bar button{min-height:44px;padding:8px 14px;border-radius:9px;border:1px solid #8886;background:transparent;color:inherit;cursor:pointer}
+.bar button.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.wrap{max-width:1280px;margin:auto;padding:16px}.note{opacity:.75;font-size:14px}
+.screen{display:none}.screen.on{display:block}
+.app{display:grid;grid-template-columns:250px 1fr;border:1px solid #8885;border-radius:14px;overflow:hidden;background:#151c2c}
+html[data-theme=light] .app{background:#fff}
+.side{border-right:1px solid #8884;padding:14px}.side h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;margin:16px 0 8px}
+.side h3:first-child{margin-top:0}.hint{font-size:12px;opacity:.7;line-height:1.5}
+.conn,.tree div{padding:8px 9px;border-radius:8px;font-size:14px}.conn.on,.tree .on{background:#2563eb33;outline:1px solid #2563eb}
+.tree{margin-left:12px;border-left:1px dashed #8886;padding-left:8px}.tree .grp{font-weight:700}
+.count{float:right;opacity:.65;font-size:12px}.main{padding:16px;min-width:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:12px}
+.card{border:1px solid #8885;border-radius:12px;padding:14px}.card h4{margin:0 0 4px;font-size:17px}
+.btn{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid #8886;background:transparent;color:inherit;font-weight:600}
+.primary{background:#2563eb;color:#fff;border-color:#2563eb}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px solid #8885;border-radius:12px;padding:9px;margin-bottom:12px}
+.lbl{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;opacity:.65}
+.sp{flex:1}select,input{min-height:44px;border-radius:8px;padding:8px;background:transparent;color:inherit;border:1px solid #8886}
+code{display:block;background:#0006;border-radius:10px;padding:14px;overflow:auto;line-height:1.6}
+html[data-theme=light] code{background:#eef2ff}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:9px;border-bottom:1px solid #8884}
+.gridwrap{overflow:auto;border:1px solid #8885;border-radius:10px}
+.status{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;opacity:.85;padding:10px 2px}
+@media(max-width:700px){.app{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid #8884}}
+</style></head><body>
+<div class="bar"><b>Workbench-style UI Preview</b>
+<button class="tab on" data-s="home">Home</button><button class="tab" data-s="sql">SQL Editor</button>
+<button id="theme">Light / Dark</button></div>
+<div class="wrap"><p class="note">Preview only — sample data. Left Navigator tree, grouped toolbar, Result Grid below editor. One primary action per screen, rest in More.</p>
+
+<section class="screen on" id="home"><div class="app">
+<aside class="side"><h3>Connections</h3><p class="hint">Click a connection to open it. Its schemas appear in Navigator below.</p>
+<div class="conn on">Shop MySQL<br><span class="hint">MySQL · localhost</span></div>
+<div class="conn">Analytics PG<br><span class="hint">PostgreSQL · staging</span></div>
+<h3>Navigator · Schemas</h3><input placeholder="Filter schemas, tables, views…" style="width:100%">
+<div class="conn on">Shop MySQL</div><div class="hint" style="padding:6px 9px">SCHEMA&nbsp; <b>shop</b></div>
+<div class="tree"><div class="grp">Tables <span class="count">4</span></div>
+<div class="on">orders <span class="count">12,480</span></div><div>customers</div><div>products</div>
+<div class="grp">Views <span class="count">1</span></div><div>daily_sales</div>
+<div class="grp">Functions / Procedures</div></div></aside>
+<main class="main"><h2>Connections</h2><p class="hint">Open a connection to browse schemas in Navigator and query in SQL Studio.</p>
+<div class="cards">
+<article class="card"><h4>Shop MySQL</h4><p class="hint">MySQL · root@localhost:3306/shop<br>Connected now</p>
+<button class="btn primary">Open</button> <button class="btn">SQL</button> <button class="btn">Edit</button> <button class="btn">⋯ More</button></article>
+<article class="card"><h4>Analytics PG</h4><p class="hint">PostgreSQL · staging · read-only<br>Last used today</p>
+<button class="btn primary">Open</button> <button class="btn">SQL</button> <button class="btn">Edit</button> <button class="btn">⋯ More</button></article>
+</div><div class="status"><span>Connected: Shop MySQL</span><span>MySQL 8.0</span><span>READ-ONLY off</span></div></main>
+</div></section>
+
+<section class="screen" id="sql"><div class="app">
+<aside class="side"><h3>Navigator · Schemas</h3><input placeholder="Filter schemas, tables, views…" style="width:100%">
+<div class="conn on">Shop MySQL</div><div class="hint" style="padding:6px 9px">SCHEMA&nbsp; <b>shop</b></div>
+<div class="tree"><div class="grp">Tables <span class="count">4</span></div>
+<div class="on">orders</div><div>customers</div><div class="grp">Views</div><div>daily_sales</div></div></aside>
+<main class="main">
+<div class="toolbar"><span class="lbl">Connection</span><select><option>Shop MySQL · LOCAL</option></select>
+<span class="hint">live: Shop MySQL</span><span class="sp"></span><span class="lbl">Execute</span>
+<button class="btn">Explain</button><button class="btn">⋯ More</button>
+<button class="btn primary">Run all&nbsp; Ctrl Enter</button></div>
+<code>SELECT id, customer, total, status<br>FROM orders<br>ORDER BY id DESC<br>LIMIT 50;</code>
+<p><b>Result Grid #1</b> <span class="hint">SELECT · 18 ms · 50 rows</span>
+&nbsp;<button class="btn primary">Grid</button> <button class="btn">Chart</button> <button class="btn">Export</button></p>
+<div class="gridwrap"><table><tr><th>id</th><th>customer</th><th>total</th><th>status</th></tr>
+<tr><td>1042</td><td>Sample Customer</td><td>48,000</td><td>paid</td></tr>
+<tr><td>1041</td><td>Sample Buyer</td><td>12,500</td><td>pending</td></tr></table></div>
+<div class="status"><span>50 row(s) · Page 1 / 1</span><span>Shop MySQL</span><span>18 ms</span></div>
+</main></div></section></div>
+<script>
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab,.screen').forEach(x=>x.classList.remove('on'));b.classList.add('on');document.getElementById(b.dataset.s).classList.add('on')});
+document.getElementById('theme').onclick=()=>{const h=document.documentElement;h.dataset.theme=h.dataset.theme==='dark'?'light':'dark'};
+</script></body></html>

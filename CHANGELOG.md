@@ -10,6 +10,14 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
+## [Unreleased]
+
+### Changed
+
+- Workbench-style clarity: Navigator schema tree on the left, grouped SQL
+  editor toolbar (Connection / Execute), labelled Result Grid, and
+  connection cards with one primary Open action plus a More menu.
+
 ## [1.1.2] - 2026-12-22
 
 ### Changed
