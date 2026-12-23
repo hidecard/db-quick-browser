@@ -1598,3 +1598,29 @@ input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="
 @media (prefers-reduced-motion: reduce) {
   .spinner, .skeleton, .btn[aria-busy="true"]::before { animation: none !important; }
 }
+
+/* --- Workbench-style clarity (2026-12-23): Navigator + grouped toolbar --- */
+.side-section { font-size: 12px !important; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--text) !important; border-top: 1px solid var(--border); padding-top: 12px; }
+.side-section:first-child { border-top: none; padding-top: 0; }
+.side-section-sub { color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.side-section-hint { font-size: 12px; color: var(--muted); margin: -2px 4px 8px; line-height: 1.45; }
+.tree-root { background: var(--accent-soft-bg); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 7px 9px; margin-top: 6px; }
+.tree-db { font-weight: 600; color: var(--text); padding: 6px 9px 2px 18px; }
+.tree-db-label { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.tree-group { margin-left: 14px; }
+.tree-group-head { font-weight: 600; min-height: 36px; }
+.tree-group-head .hint { background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0 7px; font-size: 11px; }
+.tree-group-body { margin-left: 10px; border-left: 1px dashed var(--border); padding-left: 4px; }
+.sql-toolbar { background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 8px 10px; }
+.toolbar-group-label { font-size: 10.5px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--muted); }
+.result-grid-badge { font-weight: 700; }
+.conn-card-actions { align-items: center; }
+@media (max-width: 640px) {
+  .sql-toolbar .toolbar-group-label { display: none; }
+  .tree-group { margin-left: 6px; }
+}
