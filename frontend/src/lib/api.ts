@@ -3289,14 +3289,14 @@ const mockApi: Api = {
   },
   async CheckForUpdates(_manual) {
     return {
-      currentVersion: '1.1.2', latestVersion: '1.2.0', updateAvailable: true,
+      currentVersion: '1.1.3', latestVersion: '1.2.0', updateAvailable: true,
       releaseUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.6.0',
       downloadUrl: 'https://github.com/hidecard/db-quick-browser/releases/tag/v0.6.0',
       releaseName: 'DB Quick-Browser v0.6.0 (mock)', publishedAt: '2026-12-20T00:00:00Z',
-      checked: true, message: 'Version 1.2.0 is available (you have 1.1.2). (mock)',
+      checked: true, message: 'Version 1.2.0 is available (you have 1.1.3). (mock)',
     };
   },
-  async GetAppVersion() { return '1.1.2'; },
+  async GetAppVersion() { return '1.1.3'; },
   async GetEditionStatus() {
     // ?pro=1 browser-preview simulation (sample data, see below).
     if (mockProEntitled()) return { edition: 'professional', licensed: true,
