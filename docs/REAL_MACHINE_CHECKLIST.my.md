@@ -4,7 +4,7 @@
 
 Design. Query. Compare. Engineer. (အရင်က DB Quick-Browser၊ data
 directory နှင့် repository က နာမည်ဟောင်းကို ဆက်သုံးသည်။)
-လက်ရှိ release — **v1.1.2** — Studio Phase 1–13 ပြီးပါပြီ။
+လက်ရှိ release — **v1.1.3** — Studio Phase 1–13 ပြီးပါပြီ။
 Phase 14 (Team Collaboration) ကို လောလောဆယ် ကျော်ထားသည်။
 Phase 15 (Licensing & Distribution) ကို ဆုံးဖြတ်ပြီးပါပြီ
 (open-core) — Community edition က အခမဲ့ MIT ဖြစ်ပြီး ပထမဆုံး

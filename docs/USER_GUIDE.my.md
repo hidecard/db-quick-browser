@@ -2,8 +2,8 @@
 
 [English](USER_GUIDE.md) | **မြန်မာ** · [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
-ဒီလမ်းညွှန်မှာ **Database Engineering Studio** (အရင်က DB Quick-Browser၊ v1.1.2) ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ studio sidebar (Overview / Connections / SQL Studio / Schema Designer / Data Studio စသည်)၊ `dbes` command-line companion (`dbqb` alias ဆက်ထား)၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
-Design. Query. Compare. Engineer. — v1.1.2 မှာ Studio Phase 1–13
+ဒီလမ်းညွှန်မှာ **Database Engineering Studio** (အရင်က DB Quick-Browser၊ v1.1.3) ကို နေ့စဉ်အသုံးပြုပုံကို ရှင်းပြထားပါတယ် — database တွေနဲ့ ချိတ်ဆက်တာ၊ data ကို လုံလုံခြုံခြုံ ကြည့်ရှုပြင်ဆင်တာ၊ SQL run တာ၊ import/export လုပ်တာ၊ backup ယူတာ၊ design tool တွေ၊ studio sidebar (Overview / Connections / SQL Studio / Schema Designer / Data Studio စသည်)၊ `dbes` command-line companion (`dbqb` alias ဆက်ထား)၊ keyboard shortcut တွေနဲ့ ပြဿနာဖြေရှင်းနည်းတွေ ပါဝင်ပါတယ်။
+Design. Query. Compare. Engineer. — v1.1.3 မှာ Studio Phase 1–13
 ပြီးပါပြီ။ Phase 14 (Team Collaboration) ကို လောလောဆယ်
 ကျော်ထားပြီး Phase 15 (Licensing & Distribution) ကို
 ဆုံးဖြတ်ပြီးပါပြီ — **open-core** ဖြစ်ပါတယ်။ v1.0.0 အထိ
@@ -55,7 +55,7 @@ production signing key မဆုံးဖြတ်ရသေးသောကြေ
 <a id="1-install"></a>
 ## 1. Install လုပ်ခြင်း
 
-သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v1.1.2**)။
+သင့်ရဲ့ operating system အတွက် file ကို [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases) ကနေ download လုပ်ပါ (နောက်ဆုံးဗားရှင်း — **v1.1.3**)။
 
 | Platform | File | Install လုပ်ပုံ |
 |---|---|---|
@@ -987,7 +987,7 @@ Oracle ကို support လုပ်ပါတယ် (pure-Go `go-ora` driver၊
 
 ---
 
-*Database Engineering Studio v1.1.2 · [README](../README.md) ·
+*Database Engineering Studio v1.1.3 · [README](../README.md) ·
 [English guide](USER_GUIDE.md) · Build တွေက unsigned ပါ။
 Community edition က MIT License ဖြစ်ပြီး `pro/` Professional
 module များက commercial licence ဖြင့် source-available

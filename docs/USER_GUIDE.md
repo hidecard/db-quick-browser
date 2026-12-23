@@ -4,7 +4,7 @@
 [README](../README.md) · [README (မြန်မာ)](../README.my.md)
 
 This guide explains how to use **Database Engineering Studio**
-(formerly DB Quick-Browser; v1.1.2) day to
+(formerly DB Quick-Browser; v1.1.3) day to
 day: connecting to databases, browsing and editing data safely,
 running SQL, importing/exporting, backups, design tools, the simple-sidebar
 sidebar (Overview / Connections / Projects / SQL Studio / Schema
@@ -62,7 +62,7 @@ Screenshots in this guide come from the interactive UI preview with
 
 Download the file for your operating system from
 [GitHub Releases](https://github.com/hidecard/db-quick-browser/releases)
-(latest: **v1.1.2**).
+(latest: **v1.1.3**).
 
 | Platform | File | How to install |
 |---|---|---|
@@ -1404,7 +1404,7 @@ Parquet/CSV/JSON files work today via file-query mode
 
 ---
 
-*Database Engineering Studio v1.1.2 · [README](../README.md) ·
+*Database Engineering Studio v1.1.3 · [README](../README.md) ·
 [မြန်မာ လမ်းညွှန်](USER_GUIDE.my.md) · Builds are unsigned.
 Community edition is MIT licensed; `pro/` Professional modules
 are source-available under a commercial licence — see
