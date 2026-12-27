@@ -1,0 +1,47 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clear UI Preview — Database Engineering Studio (sample data)</title>
+<style>
+*{box-sizing:border-box;min-width:0}html,body{width:100%;overflow-x:hidden}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:#0f141b;color:#e8eef5}
+[data-theme=light] body{background:#f4f6f9;color:#16202b}
+.wrap{width:100%;max-width:1120px;margin:auto;padding:16px}header{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+h1{font-size:20px;margin:0}.sp{flex:1}.btn{min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid #3a4756;background:transparent;color:inherit;cursor:pointer}
+.primary{background:#2563eb;border-color:#2563eb;color:#fff}.card{border:1px solid #2b3644;border-radius:12px;padding:16px;margin:14px 0;background:rgba(127,150,175,.06)}
+[data-theme=light] .card{border-color:#d4dce5;background:#fff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
+.mut{opacity:.72;font-size:13px}.pill{display:inline-block;border:1px solid #b45309;color:#f59e0b;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:700}
+nav{display:flex;gap:6px;flex-wrap:wrap}.nav{padding:8px 12px;border-radius:8px}.on{background:rgba(37,99,235,.25)}
+table{width:100%;border-collapse:collapse}th,td{padding:8px;word-break:break-word;text-align:left;border-bottom:1px solid rgba(127,150,175,.25)}
+code{font-family:ui-monospace,monospace}.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+@media(max-width:640px){.grid{grid-template-columns:1fr}.nav{flex:1 1 28%;text-align:center}header strong{flex:1 1 60%}.wrap{padding:10px}h1{font-size:17px}.btn{flex:1 1 40%}.bar>*,header>*{min-width:0}table{display:block;overflow-x:auto}code{word-break:break-all}}
+</style></head><body><div class="wrap">
+<header><strong>Database Engineering Studio</strong><span class="pill">READ-ONLY</span><span class="mut">sample data</span><span class="sp"></span>
+<button class="btn" onclick="document.documentElement.dataset.theme=document.documentElement.dataset.theme=='dark'?'light':'dark'">Dark / Light</button></header>
+<p class="mut">Clear UI preview — no 9-item menu bar, 6-item sidebar, one primary action per screen, everything else in More / Tools / Ctrl K.</p>
+<nav aria-label="Sidebar"><span class="nav on">Home</span><span class="nav">Data</span><span class="nav">SQL</span><span class="nav">Designer</span><span class="nav">Tools</span><span class="nav">Settings</span></nav>
+
+<section class="card"><div class="bar"><h1>Connections</h1><span class="sp"></span><button class="btn primary">+ New connection</button><button class="btn">More</button></div>
+<div class="grid">
+<article class="card"><h3>shop-prod</h3><p class="mut">MySQL · Connected now · read-only</p><div class="bar"><button class="btn primary">Open</button><button class="btn">More</button></div></article>
+<article class="card"><h3>local-sqlite</h3><p class="mut">SQLite · Last used today</p><div class="bar"><button class="btn primary">Open</button><button class="btn">More</button></div></article>
+<article class="card"><h3>Data file</h3><p class="mut">Parquet · CSV · JSON</p><button class="btn">Open data file</button></article>
+</div><p class="mut">Removed from Home: System card, stats cards, quick-action row. Version/secrets stay in Settings.</p></section>
+
+<section class="card"><div class="bar"><strong>Navigator · Schemas</strong><span class="mut">shop</span></div>
+<p>Tables (12) · Views (2) · Routines (3)</p>
+<div class="bar"><strong>orders</strong><span class="mut">50 rows · page 1</span><span class="sp"></span>
+<button class="btn">Filters</button><button class="btn">Add row</button><button class="btn primary">Export</button><button class="btn">More</button></div>
+<table><tr><th>id</th><th>customer</th><th>total</th></tr><tr><td>1</td><td>Aye Chan</td><td>25,000</td></tr><tr><td>2</td><td>Min Thu</td><td>18,500</td></tr></table></section>
+
+<section class="card"><div class="bar"><strong>SQL</strong><span class="mut">shop-prod</span><span class="pill">READ-ONLY</span><span class="sp"></span>
+<button class="btn">Explain</button><button class="btn">More</button><button class="btn primary">Run all</button></div>
+<p><code>SELECT * FROM orders ORDER BY id DESC;</code></p>
+<p class="mut"><strong>Result Grid</strong> · 50 rows · 12 ms</p></section>
+
+<section class="card"><h2>Before → After (visible)</h2>
+<table><tr><th>Screen</th><th>Before</th><th>After</th></tr>
+<tr><td>Top bar</td><td>title + 9 menus + session + search + More</td><td>session + search + More</td></tr>
+<tr><td>Sidebar</td><td>10 items + Settings</td><td>6 items</td></tr>
+<tr><td>Home</td><td>3 stat/system cards + quick row + cards</td><td>connections + activity</td></tr>
+<tr><td>Bottom panel</td><td>4 tabs always</td><td>hidden until opened</td></tr>
+<tr><td>Tools</td><td>22 cards, duplicates</td><td>21 cards, no duplicates</td></tr></table>
+<p class="mut">Nothing lost: Compare / Migrations / Performance / Backup are in Tools; menu actions are in Ctrl K, Tools and More.</p></section>
+</div></body></html>

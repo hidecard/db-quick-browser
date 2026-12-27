@@ -10,6 +10,17 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
+## [Unreleased]
+
+### Changed
+
+- Clear UI declutter: removed the 9-item top menu bar and long title
+  (actions stay in Ctrl K, Tools and More), sidebar 10 items to 6
+  (Compare / Migrations / Performance / Backup moved to Tools),
+  removed Dashboard system/stats cards and quick-action row, bottom
+  panel hidden until opened, trimmed connection-card and grid/SQL
+  toolbar clutter, de-duplicated Tools cards. No feature removed.
+
 ## [1.1.3] - 2026-12-23
 
 ### Changed
