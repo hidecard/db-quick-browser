@@ -6,7 +6,6 @@ import { MAX_AUTO_RECONNECTS, api, defaultSettings, errorMessage, isConnectionLo
 import { driverLabel, emptyProfile, fileBaseName, isNoSQL, isRemote, normalizeProfile, type NavEntry, type PreviewSource, type Tab } from './lib/profile';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useConnectionForm } from './hooks/useConnectionForm';
-import { buildStudioMenus } from './lib/studioMenus';
 import { AppHeader } from './components/AppHeader';
 import { ConnectionSidebar } from './components/ConnectionSidebar';
 import { MainBanners } from './components/MainBanners';
@@ -1200,7 +1199,6 @@ export default function App() {
     </div>
   );
 
-  const { studioMenus } = buildStudioMenus({ session, detail, setForm, changeTab, openExplore, tab, setShowImport, gridExportCtx, setExportCtx, setShowBackup, setShowRestore, closeWorkspaceTab, pendingCount, undoPending, canEdit, editBlockReason, setInsertState, selectedCount, requestDelete, setShowFake, setShowSettings, setShowPalette, navCollapsed, setNavCollapsed, sideCollapsed, setSideCollapsed, persistUI, inspectorOpen, setInspectorOpen, bottomOpen, setBottomOpen, refreshSchema, paletteAction, setShowDesigner, setCompareOpened, navigateStudio, setShowAdvisor, setCodegenTable, openTabs, setShowShortcuts, setShowOnboarding });
 
   return (
     <div className="win">
@@ -1208,7 +1206,7 @@ export default function App() {
         onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>
         Skip to content
       </a>
-      <AppHeader sideCollapsed={sideCollapsed} setSideCollapsed={setSideCollapsed} persistUI={persistUI} studioMenus={studioMenus} session={session} changeTab={changeTab} profiles={profiles} form={form} readOnly={readOnly} setShowPalette={setShowPalette} openExplore={openExplore} dark={dark} settingsRef={settingsRef} saveSettings={saveSettings} inspectorOpen={inspectorOpen} setInspectorOpen={setInspectorOpen} messages={messages} setBottomTab={setBottomTab} setBottomOpen={setBottomOpen} setShowSettings={setShowSettings} setShowShortcuts={setShowShortcuts} />
+      <AppHeader sideCollapsed={sideCollapsed} setSideCollapsed={setSideCollapsed} persistUI={persistUI} setShowOnboarding={setShowOnboarding} session={session} changeTab={changeTab} profiles={profiles} form={form} readOnly={readOnly} setShowPalette={setShowPalette} openExplore={openExplore} dark={dark} settingsRef={settingsRef} saveSettings={saveSettings} inspectorOpen={inspectorOpen} setInspectorOpen={setInspectorOpen} messages={messages} setBottomTab={setBottomTab} setBottomOpen={setBottomOpen} setShowSettings={setShowSettings} setShowShortcuts={setShowShortcuts} />
       <div className="shell">
       <StudioSidebar tab={tab} exploreSection={exploreSection} collapsed={navCollapsed}
         onNavigate={navigateStudio} onSettings={() => setShowSettings(true)} />
