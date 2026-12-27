@@ -12,6 +12,16 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+### Changed
+
+- Dependency updates: Go pgx 5.14.1, parquet-go 0.34.1, Wails 2.17.4,
+  go-keyring 0.2.9, x/crypto 0.62.0; frontend in-range updates
+  (CodeMirror view, Vite, TypeScript, React types, plugin-react).
+- Accessibility: filter builder and cell editor controls now carry
+  aria-labels for screen readers.
+- Tests: added unit tests for schema cache/whitelist, SSH validation
+  rules and version format (previously untested packages).
+
 ## [1.1.4] - 2026-12-27
 
 ### Changed
