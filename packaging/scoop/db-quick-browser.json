@@ -2,12 +2,12 @@
   "architecture": {
     "64bit": {
       "hash": [
-        "19edc48a26b5866d13ba60548c3d7d0102e541f4e534bf0ff1bab05546641fcd",
-        "fd54f05a4088a960362a07cc62332097d2ef942543deb8865998f99a6d7c42b7"
+        "346246e153266167cea06877ee9f92e0129f94059a624782276a680038778ca7",
+        "221cb336709c6901fda7a84cf80404c5bb420e72c724963f06f791ee8d75b43d"
       ],
       "url": [
-        "https://github.com/hidecard/db-quick-browser/releases/download/v1.1.3/database-engineering-studio_1.1.3_windows_amd64.exe#/database-engineering-studio.exe",
-        "https://github.com/hidecard/db-quick-browser/releases/download/v1.1.3/dbes_1.1.3_windows_amd64.exe#/dbes.exe"
+        "https://github.com/hidecard/db-quick-browser/releases/download/v1.1.4/database-engineering-studio_1.1.4_windows_amd64.exe#/database-engineering-studio.exe",
+        "https://github.com/hidecard/db-quick-browser/releases/download/v1.1.4/dbes_1.1.4_windows_amd64.exe#/dbes.exe"
       ]
     }
   },
@@ -48,5 +48,5 @@
       "Database Engineering Studio"
     ]
   ],
-  "version": "1.1.3"
+  "version": "1.1.4"
 }
