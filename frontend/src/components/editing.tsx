@@ -295,7 +295,7 @@ export function LongTextDrawer({
         Set NULL{column.notNull ? ' (column is NOT NULL)' : ''}
       </label>
       <textarea
-        className="long-editor" rows={16} value={value} disabled={isNull}
+        className="long-editor" aria-label="Cell value editor" rows={16} value={value} disabled={isNull}
         spellCheck={false} autoFocus
         onChange={(e) => setValue(e.target.value)}
       />
@@ -802,12 +802,12 @@ export function FilterBuilder({
     <div className="filter-panel">
       {rows.map((row, i) => (
         <div className="filter-row" key={i}>
-          <select value={row.column} onChange={(e) => set(i, { column: e.target.value })}>
+          <select aria-label="Filter column" value={row.column} onChange={(e) => set(i, { column: e.target.value })}>
             {columns.map((c) => (
               <option key={c.name} value={c.name}>{c.name}</option>
             ))}
           </select>
-          <select value={row.operator} onChange={(e) => set(i, { operator: e.target.value })}>
+          <select aria-label="Filter operator" value={row.operator} onChange={(e) => set(i, { operator: e.target.value })}>
             {OPERATORS.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
@@ -815,7 +815,7 @@ export function FilterBuilder({
           {row.operator !== 'isnull' && row.operator !== 'notnull' && (
             <input
               value={row.value}
-              placeholder={row.operator === 'in' ? '1, 2, 3' : row.operator === 'like' ? '%text%' : 'value'}
+              aria-label="Filter value" placeholder={row.operator === 'in' ? '1, 2, 3' : row.operator === 'like' ? '%text%' : 'value'}
               onChange={(e) => set(i, { value: e.target.value })}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') apply();
@@ -826,7 +826,7 @@ export function FilterBuilder({
             <>
               <span className="meta">AND</span>
               <input
-                value={row.value2} placeholder="upper bound"
+                value={row.value2} aria-label="Filter upper bound" placeholder="upper bound"
                 onChange={(e) => set(i, { value2: e.target.value })}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') apply();
