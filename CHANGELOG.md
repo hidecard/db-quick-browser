@@ -12,6 +12,8 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-27
+
 ### Changed
 
 - Clear UI declutter: removed the 9-item top menu bar and long title
