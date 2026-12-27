@@ -3,13 +3,13 @@ import { driverLabel, profileSummary, type Tab } from '../lib/profile';
 import { isWails, type Profile, type SessionInfo, type Settings, type UIState } from '../lib/api';
 import { Icon } from './Icon';
 import { MoreMenu } from './MoreMenu';
-import { MenuBar, type MenuDef, type StudioMessage } from './studio';
+import type { StudioMessage } from './studio';
 
 export interface AppHeaderProps {
   sideCollapsed: boolean;
   setSideCollapsed: Dispatch<SetStateAction<boolean>>;
   persistUI: (partial: Partial<UIState>) => void;
-  studioMenus: MenuDef[];
+  setShowOnboarding: Dispatch<SetStateAction<boolean>>;
   session: SessionInfo | null;
   changeTab: (next: Tab) => void;
   profiles: Profile[];
@@ -31,7 +31,7 @@ export interface AppHeaderProps {
 
 // Moved verbatim from App.tsx (monolith split); UI/behaviour unchanged.
 export function AppHeader(props: AppHeaderProps) {
-  const { settingsRef, sideCollapsed, setSideCollapsed, persistUI, studioMenus, session, changeTab, profiles, form, readOnly, setShowPalette, openExplore, dark, saveSettings, inspectorOpen, setInspectorOpen, messages, setBottomTab, setBottomOpen, setShowSettings, setShowShortcuts } = props;
+  const { settingsRef, sideCollapsed, setSideCollapsed, persistUI, setShowOnboarding, session, changeTab, profiles, form, readOnly, setShowPalette, openExplore, dark, saveSettings, inspectorOpen, setInspectorOpen, messages, setBottomTab, setBottomOpen, setShowSettings, setShowShortcuts } = props;
   return (
     <>
       <header>
@@ -54,8 +54,7 @@ export function AppHeader(props: AppHeaderProps) {
             <path d="M4.5 12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3" stroke="currentColor" strokeWidth="1.8" />
           </svg>
         </span>
-        <h1 className="t">Database Engineering Studio</h1>
-        <MenuBar menus={studioMenus} />
+        <h1 className="t sr-only">Database Engineering Studio</h1>
         {session && (
           <button type="button" className="title-session conn-switcher" onClick={() => changeTab('connections')}
             title={`${profileSummary(profiles.find((x) => x.id === session.profileId) ?? form)} — switch connection`}>
@@ -93,6 +92,8 @@ export function AppHeader(props: AppHeaderProps) {
               action: () => { setBottomTab('messages'); setBottomOpen(true); } },
           ] },
           { items: [
+            { label: 'All tools', icon: 'tools', action: () => changeTab('tools') },
+            { label: 'Getting-started guide', icon: 'compass', action: () => setShowOnboarding(true) },
             { label: 'Settings', icon: 'gear', action: () => setShowSettings(true) },
             { label: 'Keyboard shortcuts', icon: 'keyboard', hint: '?', action: () => setShowShortcuts(true) },
           ] },

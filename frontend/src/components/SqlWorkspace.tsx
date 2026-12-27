@@ -803,7 +803,6 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
       </div>
 
       <div className="toolbar sql-toolbar" role="toolbar" aria-label="SQL editor toolbar">
-        <span className="toolbar-group-label">Connection</span>
         <label className="meta">
           <select
             className="pagesize" value={active.profileId}
@@ -829,11 +828,6 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
             <Icon name="lock" size={11} /> READ-ONLY
           </span>
         )}
-        <span className="meta">
-          {session
-            ? `live: ${session.profileName}${active.profileId && active.profileId !== session.profileId ? ' — running this tab reconnects to its bound connection' : ''}`
-            : 'not connected'}
-        </span>
         <label className="meta" title="Per-tab statement timeout in seconds (0 = profile/settings default; capped by the profile timeout)">
           Timeout (s)
           <input type="number" min={0} max={3600} className="timeout-input"
@@ -845,7 +839,6 @@ export default function SqlWorkspace(props: SqlWorkspaceProps) {
             })} />
         </label>
         <span className="sp" />
-        <span className="toolbar-group-label">Execute</span>
         <button className="btn" disabled={explainState?.busy} onClick={() => void explainCurrent(false)}
           title="Explain plan for the selected / current statement (does not execute it)">
           <Icon name="search" size={15} /> Explain

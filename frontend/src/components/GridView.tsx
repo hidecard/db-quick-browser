@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
-import { driverLabel, type NavEntry, type PreviewSource, type Tab } from '../lib/profile';
+import { type NavEntry, type PreviewSource, type Tab } from '../lib/profile';
 import { api, errorMessage, type Cell, type CellValue, type ChangeSet, type ColumnInfo, type Filter, type KeyValue, type Page, type SessionInfo, type Settings, type SortSpec, type TableDetail } from '../lib/api';
 import { Icon } from './Icon';
 import { ChangeBar, FilterBuilder, InlineCellEditor, cellValueOf, editorKind, filterLabel, keyOf, keySig, pendingId, type PendingEntry } from './editing';
@@ -81,7 +81,7 @@ export interface GridViewProps {
 
 // Moved verbatim from App.tsx (monolith split); UI/behaviour unchanged.
 export function GridView(props: GridViewProps) {
-  const { tab, detail, page, busy, session, search, readOnly, setShowDesigner, setShowImport, setShowRestore, changeTab, openExplore, setShowPalette, navStack, goBack, pending, sorts, onSearch, showFilters, setShowFilters, filters, canEdit, editBlockReason, setInsertState, gridExportCtx, setExportCtx, selectedCount, applyBusy, selected, setShowBulkEdit, requestDelete, setCodegenTable, setShowAdvisor, setShowFake, setShowBackup, applyFilters, setSelected, orderedColumns, dragColumnRef, reorderColumn, columnWidths, settings, onSort, fkColumns, setStatsColumn, saveSettings, startColumnResize, editingId, setFocusCell, startEdit, openRowDetail, openDuplicate, openReferencedBy, setNotice, setError, focusCell, commitPending, setEditingId, navigateTo, pendingCount, setPending, undoRef, openPreview, pageNum, loadPage, pageSize, sortColumn, sortDesc, setPageSize } = props;
+  const { tab, detail, page, busy, session, search, readOnly, setShowDesigner, setShowImport, setShowRestore, changeTab, openExplore, navStack, goBack, pending, sorts, onSearch, showFilters, setShowFilters, filters, canEdit, editBlockReason, setInsertState, gridExportCtx, setExportCtx, selectedCount, applyBusy, selected, setShowBulkEdit, requestDelete, setCodegenTable, setShowAdvisor, setShowFake, setShowBackup, applyFilters, setSelected, orderedColumns, dragColumnRef, reorderColumn, columnWidths, settings, onSort, fkColumns, setStatsColumn, saveSettings, startColumnResize, editingId, setFocusCell, startEdit, openRowDetail, openDuplicate, openReferencedBy, setNotice, setError, focusCell, commitPending, setEditingId, navigateTo, pendingCount, setPending, undoRef, openPreview, pageNum, loadPage, pageSize, sortColumn, sortDesc, setPageSize } = props;
   return (
     <>
           {tab === 'grid' && (
@@ -124,8 +124,6 @@ export function GridView(props: GridViewProps) {
                       <div className="empty-actions">
                         <button className="btn primary" onClick={() => changeTab('conn')}>New connection</button>
                         <button className="btn" onClick={() => openExplore('files')}>Open data file</button>
-                        <button className="btn" onClick={() => openExplore('redis')}>Redis / MongoDB</button>
-                        <button className="btn" onClick={() => setShowPalette(true)}>Search (Ctrl+K)</button>
                       </div>
                     )}
                   </div>
@@ -149,10 +147,7 @@ export function GridView(props: GridViewProps) {
                       </span>
                     ) : null}
                     <span className="meta">
-                      {session ? `${driverLabel(session.driver)} ${session.serverVersion} · ` : ''}
-                      page {page.page} · {page.rows.length} rows
-                      {sorts.length > 0 && <> · sort: {sorts.map((s) => `${s.column} ${s.desc ? 'desc' : 'asc'}`).join(', ')}</>}
-                      {detail.indexes.length > 0 && ` · ${detail.indexes.length} indexes`}
+                      {page.rows.length} rows · page {page.page}
                       {page.routedTo && page.routedTo !== 'primary' && (
                         <span className="pill replica" title={page.routingNote ?? 'This page was read from the replica'}>
                           {page.routedTo.replace('replica:', 'replica · ')}

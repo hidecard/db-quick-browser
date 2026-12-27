@@ -40,7 +40,7 @@ export interface HomeConnectionsProps {
 
 // Moved verbatim from App.tsx (monolith split); UI/behaviour unchanged.
 export function HomeConnections(props: HomeConnectionsProps) {
-  const { tab, profiles, session, tables, audit, history, appVersion, secretInfo, busy, setForm, changeTab, setProjectInitialPath, setShowImport, setCompareOpened, connect, toggleFavourite, openExplore, connSearch, setConnSearch, groupFilter, setGroupFilter, connFavOnly, setConnFavOnly, poolStatus, duplicateConnection, testConnectionCard, manualReconnect, refreshPool } = props;
+  const { tab, profiles, session, tables, audit, history, appVersion, secretInfo, busy, setForm, changeTab, setProjectInitialPath, setShowImport, setCompareOpened, connect, toggleFavourite, openExplore, connSearch, setConnSearch, groupFilter, setGroupFilter, connFavOnly, setConnFavOnly, duplicateConnection, testConnectionCard, manualReconnect, refreshPool } = props;
   return (
     <>
           {tab === 'home' && (
@@ -145,20 +145,12 @@ export function HomeConnections(props: HomeConnectionsProps) {
                               <p className="hint">
                                 {active ? 'Connected now' : prof.lastUsedAt ? `Last used ${new Date(prof.lastUsedAt).toLocaleString()}` : 'Not used yet'}
                                 {prof.readOnly ? ' · read-only' : ''}
-                                {` · timeouts connect ${prof.connectTimeoutSec}s / query ${prof.queryTimeoutSec}s`}
                               </p>
                               {prof.lastTestAt && (
                                 <p className={prof.lastTestOk ? 'hint' : 'hint conn-test-failed'}>
                                   {prof.lastTestOk
                                     ? `Last test OK · ${new Date(prof.lastTestAt).toLocaleString()}`
                                     : `Last test failed · ${new Date(prof.lastTestAt).toLocaleString()}${prof.lastTestError ? ` · ${prof.lastTestError}` : ''}`}
-                                </p>
-                              )}
-                              {active && poolStatus && (
-                                <p className="hint" title={poolStatus.note}>
-                                  Pool: {poolStatus.supported
-                                    ? `${poolStatus.open} open · ${poolStatus.inUse} in use · ${poolStatus.idle} idle${poolStatus.waitCount > 0 ? ` · waited ${poolStatus.waitCount}× (${poolStatus.waitDurationMs} ms)` : ' · no waits'}`
-                                    : 'n/a'}
                                 </p>
                               )}
                               <div className="conn-card-actions">

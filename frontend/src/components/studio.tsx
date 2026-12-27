@@ -2,7 +2,7 @@
 // §2-§4.1): 13-item studio sidebar, menu bar, workspace tabs, inspector,
 // bottom panel and dashboard. These frame
 // the existing views — no engine feature is reimplemented here.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon, DriverIcon, type IconName } from './Icon';
 import { MoreMenu } from './MoreMenu';
 import {
@@ -35,9 +35,10 @@ export const TAB_ICONS: Record<StudioTab, IconName> = {
   power: 'tools', tools: 'tools',
 };
 
-/** Simple sidebar (Smith, 2026-12-17): 3 groups, 10 items. Everything
- *  else (Connections, Projects, Query Builder, Data Engineering, Testing,
- *  Activity) stays reachable from Tools, the dashboard and Ctrl K.
+/** Clear sidebar (Smith, 2026-12-27): 2 groups, 6 items. Everything
+ *  else (Compare, Migrations, Performance, Backup, Connections, Projects,
+ *  Query Builder, Data Engineering, Testing, Activity) stays reachable
+ *  from Tools, the dashboard and Ctrl K.
  *  `primary` items stay in the 390px bottom bar; the rest behind More. */
 export const STUDIO_NAV_GROUPS: { label: string; items: { id: StudioTab; label: string; icon: IconName; primary?: boolean }[] }[] = [
   { label: 'Work', items: [
@@ -45,12 +46,6 @@ export const STUDIO_NAV_GROUPS: { label: string; items: { id: StudioTab; label: 
     { id: 'grid', label: 'Data', icon: 'grid', primary: true },
     { id: 'sql', label: 'SQL', icon: 'code', primary: true },
     { id: 'erd', label: 'Designer', icon: 'hexagon' },
-  ] },
-  { label: 'Engineering', items: [
-    { id: 'compare', label: 'Compare', icon: 'compare' },
-    { id: 'migration', label: 'Migrations', icon: 'branch' },
-    { id: 'explore', label: 'Performance', icon: 'gauge' },
-    { id: 'backup', label: 'Backup', icon: 'archive' },
   ] },
   { label: 'More', items: [
     { id: 'tools', label: 'Tools', icon: 'tools', primary: true },
@@ -62,10 +57,10 @@ export const STUDIO_NAV = STUDIO_NAV_GROUPS.flatMap((g) => g.items);
 /** Which sidebar item lights up for each workspace tab. Performance routes
  *  to Explore (perf section by default from the sidebar); other Explore
  *  sections keep Performance lit only while perf is the section. */
-export function navActiveFor(tab: StudioTab, exploreSection: string): StudioTab | '' {
+export function navActiveFor(tab: StudioTab, _exploreSection?: string): StudioTab | '' {
   if (tab === 'conn' || tab === 'connections') return 'home';
-  if (['projects', 'builder', 'dataeng', 'testing', 'activity', 'power', 'tools'].includes(tab)) return 'tools';
-  if (tab === 'explore') return exploreSection === 'perf' ? 'explore' : 'tools';
+  if (['projects', 'builder', 'dataeng', 'testing', 'activity', 'power', 'tools', 'compare', 'migration', 'backup'].includes(tab)) return 'tools';
+  if (tab === 'explore') return 'tools';
   return tab;
 }
 
@@ -131,87 +126,6 @@ export function StudioSidebar({ tab, exploreSection, collapsed, onNavigate, onSe
         </div>
       )}
     </nav>
-  );
-}
-
-// --- Menu bar ---------------------------------------------------------------
-
-export interface MenuItem {
-  label: string;
-  hint?: string;
-  disabled?: boolean;
-  /** Why the item is disabled — shown as tooltip + suffix, never a dead item. */
-  reason?: string;
-  action?: () => void;
-}
-export interface MenuDef { label: string; items: MenuItem[] }
-
-export function MenuBar({ menus }: { menus: MenuDef[] }) {
-  const [open, setOpen] = useState<string>('');
-  const [compactOpen, setCompactOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open && !compactOpen) return undefined;
-    const onDoc = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) { setOpen(''); setCompactOpen(false); }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setOpen(''); setCompactOpen(false); }
-    };
-    document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, compactOpen]);
-
-  const item = (it: MenuItem, key: string) => (
-    <button key={key} type="button" role="menuitem" className="menu-item"
-      disabled={it.disabled}
-      title={it.disabled && it.reason ? it.reason : undefined}
-      onClick={() => { setOpen(''); setCompactOpen(false); it.action?.(); }}>
-      <span className="menu-item-label">{it.label}
-        {it.disabled && it.reason && <span className="menu-item-reason"> — {it.reason}</span>}
-      </span>
-      {it.hint && <span className="menu-item-hint">{it.hint}</span>}
-    </button>
-  );
-
-  return (
-    <div className="menubar-wrap" ref={ref}>
-      <div className="menubar" role="menubar" aria-label="Application menu">
-        {menus.map((m) => (
-          <div key={m.label} className="menu-root">
-            <button type="button" role="menuitem" className={open === m.label ? 'menu-top on' : 'menu-top'}
-              aria-haspopup="menu" aria-expanded={open === m.label}
-              onClick={() => setOpen(open === m.label ? '' : m.label)}
-              onMouseEnter={() => { if (open) setOpen(m.label); }}>
-              {m.label}
-            </button>
-            {open === m.label && (
-              <div className="menu-drop" role="menu" aria-label={m.label}>
-                {m.items.map((it, i) => item(it, `${m.label}-${i}`))}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-      <button type="button" className="btn small menu-compact" aria-haspopup="menu"
-        aria-expanded={compactOpen} onClick={() => setCompactOpen((v) => !v)}>
-        <Icon name="menu" size={15} /> Menu
-      </button>
-      {compactOpen && (
-        <div className="menu-drop menu-drop-compact" role="menu" aria-label="Application menu">
-          {menus.map((m) => (
-            <div key={m.label}>
-              <p className="menu-group">{m.label}</p>
-              {m.items.map((it, i) => item(it, `c-${m.label}-${i}`))}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -420,8 +334,9 @@ export function BottomPanel({ open, tab, onTab, onToggle, messages, audit, histo
   const tabs = [
     ['results', 'Results'], ['messages', 'Messages'], ['logs', 'Logs'], ['history', 'History'],
   ] as const;
+  if (!open) return null;
   return (
-    <section className={open ? 'bottom-panel open' : 'bottom-panel'} aria-label="Bottom panel">
+    <section className="bottom-panel open" aria-label="Bottom panel">
       <div className="bottom-head">
         <div className="bottom-tabs" role="tablist" aria-label="Bottom panel tabs">
           {tabs.map(([id, label]) => (
@@ -519,15 +434,10 @@ export function Dashboard(p: DashboardProps) {
       .catch(() => { /* dashboard stays honest without recents */ });
     return () => { live = false; };
   }, []);
-  const favourites = p.profiles.filter((prof) => prof.favourite);
-  const failed = p.profiles.filter((prof) => prof.lastTestAt && !prof.lastTestOk);
   const recent = [...p.profiles]
     .sort((a, b) => Number(b.favourite) - Number(a.favourite)
       || (b.lastUsedAt || '').localeCompare(a.lastUsedAt || ''))
     .slice(0, 4);
-  const tableCount = p.tables.filter((t) => t.type !== 'view').length;
-  const viewCount = p.tables.filter((t) => t.type === 'view').length;
-  const rowTotal = p.tables.reduce((s, t) => s + (t.rowEstimate > 0 ? t.rowEstimate : 0), 0);
   const activity = [
     ...p.history.map((h) => ({
       at: h.createdAt, kind: 'Query', ok: h.success,
@@ -550,14 +460,9 @@ export function Dashboard(p: DashboardProps) {
         <button type="button" className="btn primary" onClick={p.onNewConnection}>
           <Icon name="plus" size={15} /> New connection
         </button>
-      </div>
-
-      <div className="quick-actions" aria-label="Quick actions">
-        <button type="button" className="btn" onClick={p.onNewSql}>
-          <Icon name="code" size={15} /> New SQL query
-        </button>
         <MoreMenu groups={[
           { label: 'Start', items: [
+            { label: 'New SQL query', icon: 'code', action: p.onNewSql },
             { label: 'Open project', icon: 'folder', hint: 'Git-friendly folder', action: p.onOpenProject },
             { label: 'Open data file', icon: 'package', action: p.onOpenDataFile },
           ] },
@@ -568,6 +473,7 @@ export function Dashboard(p: DashboardProps) {
           ] },
         ]} />
       </div>
+
 
       {recentProjects.length > 0 && (
         <article className="dash-card" aria-label="Recent projects" style={{ marginBottom: 14 }}>
@@ -613,53 +519,6 @@ export function Dashboard(p: DashboardProps) {
         </div>
       ) : (
         <div className="dash-grid">
-          <article className="dash-card" aria-label="Connection overview">
-            <h3><Icon name="database" size={16} /> Connections</h3>
-            <div className="dash-stats">
-              <div><b>{p.profiles.length}</b><span>Total</span></div>
-              <div><b>{p.session ? 1 : 0}</b><span>Active</span></div>
-              <div><b>{failed.length}</b><span>Failed (last test)</span></div>
-              <div><b>{favourites.length}</b><span>Favourites</span></div>
-            </div>
-            <p className="hint">
-              {failed.length > 0
-                ? `Last test failed: ${failed.map((prof) => prof.name).join(', ')}. `
-                : 'No failed connection tests recorded. '}
-              Star a connection to pin it here and in Connections.
-            </p>
-            <button type="button" className="btn small" onClick={p.onOpenConnections}>Manage connections</button>
-          </article>
-
-          <article className="dash-card" aria-label="Database overview">
-            <h3><Icon name="layers" size={16} /> Database overview</h3>
-            {p.session ? (
-              <>
-                <div className="dash-stats">
-                  <div><b>{tableCount}</b><span>Tables</span></div>
-                  <div><b>{viewCount}</b><span>Views</span></div>
-                  <div><b>{rowTotal > 0 ? rowTotal.toLocaleString() : 'n/a'}</b><span>Rows (est.)</span></div>
-                  <div><b>n/a</b><span>Total size</span></div>
-                </div>
-                <p className="hint">{p.session.profileName} · {p.driverLabel(p.session.driver)} {p.session.serverVersion}
-                  {p.session.readOnly ? ' · READ-ONLY' : ''}. Size and routines live in Performance where the driver exposes them.</p>
-                <button type="button" className="btn small" onClick={p.onOpenPerformance}>Open Performance</button>
-              </>
-            ) : (
-              <p className="hint">Connect to a database to see its tables, views and row estimates here. Nothing is estimated for disconnected profiles.</p>
-            )}
-          </article>
-
-          <article className="dash-card" aria-label="System information">
-            <h3><Icon name="info" size={16} /> System</h3>
-            <dl className="inspector-dl">
-              <div><dt>Version</dt><dd>v{p.appVersion}</dd></div>
-              <div><dt>Backend</dt><dd>{p.isMock ? 'Browser mock (sample data)' : 'Go + Wails v2 (local)'}</dd></div>
-              <div><dt>Drivers</dt><dd>SQLite · MySQL · MariaDB · PostgreSQL · SQL Server · Oracle · Redis · MongoDB</dd></div>
-              <div><dt>Secrets</dt><dd>{p.secretBackend || 'OS keyring'}</dd></div>
-              <div><dt>App storage</dt><dd>SQLite app.db in the OS config folder (size in Settings → Storage)</dd></div>
-            </dl>
-          </article>
-
           <article className="dash-card dash-wide" aria-label="Favourite and recent connections">
             <h3><Icon name="star" size={16} /> Connections</h3>
             <p className="hint">Favourite and recent — click Open, then use Navigator on the left.</p>

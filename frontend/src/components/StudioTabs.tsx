@@ -115,6 +115,8 @@ export function StudioTabs(props: StudioTabsProps) {
                   ['dataeng', 'shuffle', 'Data Engineering', 'Pipelines: map, transform, validate, batch-load.'],
                   ['testing', 'flask', 'Testing', 'Schema, integrity and SQL assertion suites.'],
                   ['activity', 'activity', 'Activity History', 'Query history, audit log and compliance export.'],
+                  ['migration', 'branch', 'Migrations', 'Compare, generate, preview, apply with checksum and history.'],
+                  ['backup', 'archive', 'Backup & Restore', 'Encrypted backups, verify and restore-test before restore.'],
                 ] as [Tab, IconName, string, string][]).map(([id, icon, label, desc]) => (
                   <button key={id} type="button" className="tool-card" onClick={() => changeTab(id)}>
                     <Icon name={icon} size={20} /><span className="tool-card-name">{label}</span><span className="hint">{desc}</span>
@@ -137,13 +139,7 @@ export function StudioTabs(props: StudioTabsProps) {
               <h3 className="tools-group">Move &amp; compare data</h3>
               <div className="conn-cards">
                 <button type="button" className="tool-card" onClick={() => changeTab('power')}>
-                  <Icon name="compare" size={20} /><span className="tool-card-name">Data diff &amp; sync</span><span className="hint">Compare tables or query results, sync with preview.</span>
-                </button>
-                <button type="button" className="tool-card" onClick={() => changeTab('power')}>
-                  <Icon name="mask" size={20} /><span className="tool-card-name">Anonymize copy</span><span className="hint">Mask names, emails and phones into a safe copy.</span>
-                </button>
-                <button type="button" className="tool-card" onClick={() => changeTab('power')}>
-                  <Icon name="calendar-clock" size={20} /><span className="tool-card-name">Scheduled export</span><span className="hint">Hourly, daily or weekly exports while the app is open.</span>
+                  <Icon name="compare" size={20} /><span className="tool-card-name">Data tools</span><span className="hint">Diff &amp; sync, anonymize copy and scheduled export, all with preview.</span>
                 </button>
                 <button type="button" className="tool-card" onClick={() => openExplore('crossdb')}>
                   <Icon name="layers" size={20} /><span className="tool-card-name">Cross-database</span><span className="hint">Join data across two connections or files.</span>
@@ -151,9 +147,6 @@ export function StudioTabs(props: StudioTabsProps) {
               </div>
               <h3 className="tools-group">Design &amp; document</h3>
               <div className="conn-cards">
-                <button type="button" className="tool-card" onClick={() => changeTab('erd')}>
-                  <Icon name="hexagon" size={20} /><span className="tool-card-name">Schema Designer</span><span className="hint">Draft tables and relationships on a canvas, preview SQL, then apply.</span>
-                </button>
                 <button type="button" className="tool-card" onClick={() => { setCompareOpened(true); changeTab('compare'); }}>
                   <Icon name="compare" size={20} /><span className="tool-card-name">Compare &amp; snapshots</span><span className="hint">Schema diff, snapshots and migration preview.</span>
                 </button>

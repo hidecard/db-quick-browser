@@ -3,7 +3,6 @@ import { driverLabel, isNoSQL, profileSummary, type Tab } from '../lib/profile';
 import { type Profile, type SessionInfo, type Settings, type TableDetail, type TableInfo } from '../lib/api';
 import { DriverIcon, Icon } from './Icon';
 import { ExplorerTree } from './explorer';
-import { ColorPill, DriverPill, SshPill } from './profilePills';
 
 export interface ConnectionSidebarProps {
   sideCollapsed: boolean;
@@ -39,7 +38,6 @@ export function ConnectionSidebar(props: ConnectionSidebarProps) {
     <>
         <aside className={sideCollapsed ? 'side collapsed' : 'side'} aria-hidden={sideCollapsed}>
           <h2 className="side-section">Connections</h2>
-          <p className="side-section-hint">Click a connection to open it. Its schemas appear in Navigator below.</p>
           {[...new Set(profiles.map((p) => p.group).filter(Boolean))].length > 0 && (
             <select className="search side-search" aria-label="Filter by group" value={groupFilter}
               onChange={(e) => setGroupFilter(e.target.value)}>
@@ -77,11 +75,6 @@ export function ConnectionSidebar(props: ConnectionSidebarProps) {
                 {p.favourite && <Icon name="star" size={12} className="fav-star" />}
                 {p.name}
                 {p.group && <span className="conn-group" style={settings.groupColors?.[p.group] ? { borderColor: settings.groupColors[p.group], color: settings.groupColors[p.group] } : undefined}>{p.group}</span>}
-              </span>
-              <span className="conn-pills">
-                <DriverPill driver={p.driver} />
-                <SshPill profile={p} />
-                <ColorPill profile={p} />
               </span>
             </button>
           ))}
