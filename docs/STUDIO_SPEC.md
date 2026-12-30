@@ -787,7 +787,7 @@ Evidence points at packages/components/TODO records, not marketing copy.
 | 69 | Read-replica routing | Exists | `internal/routing`, badges, fallback notice |
 | 70 | Licensing / editions | Missing | MIT open source today; no licence mechanism (§10) |
 | 71 | Real-machine verification | Partial | CI matrix 13/13; real Wails window/installers still unverified |
-| 72 | Distribution (stores/tap/bucket) | Partial | Manifests ready + script; nothing submitted; unsigned builds |
+| 72 | Distribution (stores/tap/bucket) | Partial | Manifests at v1.1.5 + script; Scoop live, Winget PR #517777 open (CLA/moderator owed); unsigned builds |
 
 **Summary (v0.11.0 baseline): 72 capabilities — 32 Exists, 17
 Partial, 23 Missing.** Rows are updated inline as phases land

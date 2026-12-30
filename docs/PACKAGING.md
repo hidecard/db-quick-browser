@@ -4,10 +4,10 @@
 
 Manifests for package managers live in [`packaging/`](../packaging/).
 They currently carry the latest release's real version + sha256
-values (v1.1.0, updated after the v1.1.0 release;
-every manifest was re-checked for internal consistency on
-2026-12-17 — see "Known manifest defects" below) and are updated in
-place after every release:
+values (v1.1.5, updated after the v1.1.5 release on 2026-12-28;
+version strings re-checked across all manifests on 2026-12-30 — see
+"Known manifest defects" below for the earlier v1.1.0 audit) and are
+updated in place after every release:
 
 ```bash
 # After tagging/releasing vX.Y.Z (CI attaches the assets):
@@ -33,11 +33,14 @@ CLI release asset (not the deprecated `dbqb_*` alias asset) and
 installs `dbes` as the primary command, keeping `dbqb` as an
 alias (symlink/shim) during the transition.
 
-**Nothing in `packaging/` has been submitted anywhere.** Creating
-accounts/repos, opening PRs and applying for signing are owner-only
-actions — they are listed below and marked **[Smith only]**. No agent
-should do them without Smith's explicit go-ahead for that specific
-submission.
+**Submission state (2026-12-30): Scoop is live; the Winget PR
+(microsoft/winget-pkgs #517777) is open — validation passed, waiting
+on Smith's CLA agreement and a moderator.** Everything else in
+`packaging/` (Homebrew tap, AUR, Flatpak) has not been submitted.
+Creating accounts/repos, opening further PRs and applying for signing
+are owner-only actions — they are listed below and marked
+**[Smith only]**. No agent should do them without Smith's explicit
+go-ahead for that specific submission.
 
 Current state of the artifacts (asset names are
 `database-engineering-studio_<version>_*` for the app, per
@@ -46,11 +49,16 @@ Current state of the artifacts (asset names are
 `.zip`, the `dbes` CLI binary per OS plus the deprecated `dbqb`
 alias binary (kept one release cycle), an SPDX SBOM and
 `SHA256SUMS` — all **unsigned** (SmartScreen / Gatekeeper warn on
-first run). Note the SBOM asset embeds the tag (`..._v1.1.0_sbom...`)
-while every other asset uses the bare version (`..._1.1.0_...`);
+first run). Note the SBOM asset embeds the tag (`..._v1.1.5_sbom...`)
+while every other asset uses the bare version (`..._1.1.5_...`);
 harmless, but worth normalising in the workflow someday.
 
 ## Known manifest defects — fix BEFORE submitting anywhere
+
+Current manifests carry v1.1.5 (2026-12-28 packaging update); Scoop
+is live and the Winget PR is open (see submission state above). The
+audit below is the historical 2026-12-17 check that cleared defects
+1, 2, 4 and 5 before those submissions.
 
 Verified 2026-12-17 against the v1.1.0 asset names in
 `.github/workflows/build.yml`. All eight manifests carry version
