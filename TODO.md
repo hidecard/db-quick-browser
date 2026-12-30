@@ -181,7 +181,7 @@
 - [x] Packaging drafts (`packaging/`: Homebrew cask + dbqb formula, Scoop, Winget set, AUR PKGBUILD, Flatpak draft) + `scripts/update-packaging.sh` (version/sha256 placeholders, --dry-run) + docs/PACKAGING.md owner steps
 - [x] Docs EN/MY updated for v0.8.0 (passphrase SSH, FK preview, builder, query diff, Redis/Mongo CLI; stale "passphrase unsupported" claims removed); internal link check run
 - [x] Release v0.8.0 (version bump + `v0.8.0` tag + release assets, released 2026-12-12)
-- [ ] Owner-only distribution steps (homebrew-tap repo, Scoop bucket, winget PR, AUR account, Flathub, SignPath application, Apple Developer ID + notarization) — see docs/PACKAGING.md; nothing submitted
+- [ ] Owner-only distribution steps (homebrew-tap repo, AUR account, Flathub, SignPath application, Apple Developer ID + notarization) — see docs/PACKAGING.md; Scoop live, Winget PR #517777 open (CLA + moderator owed by Smith) as of 2026-12-30
 - [ ] Phase 10 UX in the real Wails window; passphrase key against a real SSH host; builder/diff/FK preview on live PG/MySQL
 
 ## Phase 11 — v0.9.0 hardening (released 2026-12-13)
