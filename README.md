@@ -11,7 +11,7 @@
 [Editions & licensing](docs/EDITIONS.md) ·
 [Website](https://hidecard.github.io/db-quick-browser/) ·
 [Web demo](https://hidecard.github.io/db-quick-browser/demo/)
-*(website/demo pending GitHub Pages enable — see
+**English** | မြန်မာ · User Guide (English) · အသုံးပြုသူ လမ်းညွှန် (မြန်မာ) · Changelog · Editions & licensing · Website · Web demo *(live on GitHub Pages; source in website/)*
 [docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages);
 source in [website/](website/))*
 
@@ -42,7 +42,7 @@ level.
 > Group C adds the **declarative plugin system** (exporter templates,
 > faker locales, theme colours — JSON manifests only, no code runs).
 > Group B adds the product website + WASM web demo in
-> [website/](website/) (GitHub Pages deploy pending owner enable).
+is also a static product website with a WASM SQLite web demo (demo subset over sample data, runs entirely in the browser), live at https://hidecard.github.io/db-quick-browser/ (source in [website/](website/), deployed by .github/workflows/pages.yml).
 > Group A adds the **Oracle** dialect (pure-Go `go-ora`), **read-replica
 > routing** (reads to a linked replica, writes to the primary, badge +
 > fallback notice) and **cross-database** reads (SQLite ATTACH +
@@ -856,9 +856,8 @@ Install per OS:
 > run ("More info" → "Run anyway"), and macOS Gatekeeper requires
 > **right-click → Open** the first time.
 
-Package-manager manifests (Homebrew tap, Scoop, Winget, AUR,
-Flatpak) are drafted under [`packaging/`](packaging/) but **not yet
-submitted anywhere** — owner steps and signing options (SignPath
+Package-manager manifests live under [`packaging/`](packaging/): **Scoop is live**; the **Winget** submission (PR #517777) passed validation and awaits CLA + moderator review. Homebrew tap, AUR and Flatpak are drafted, not yet submitted. Signing options (SignPath free OSS signing, Apple Developer ID + notarization) are in docs/PACKAGING.md; builds remain unsigned for now.
+**Scoop is live** and the Winget submission passed validation (CLA + moderator review pending); Homebrew tap, AUR and Flatpak manifests are drafted in the repo, not yet submitted.
 free OSS signing, Apple Developer ID + notarization) are in
 [docs/PACKAGING.md](docs/PACKAGING.md). Release history:
 [CHANGELOG.md](CHANGELOG.md).
@@ -1063,7 +1062,8 @@ please report anything that breaks with a screenshot.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Arkar Yan (hidecard).
+The Community edition is free and MIT licensed (everything through v1.0.0 stays MIT), Copyright 2026 Arkar Yan. The first Professional feature (Audit Export & Compliance) is source-available in `pro/`, not MIT, and nothing is on sale yet — see Editions & licensing. Source, issues and releases are on GitHub.
 Exception: [`pro/`](pro/README.md) (Professional modules) is
 source-available under its own commercial licence
 ([pro/LICENSE](pro/LICENSE)), not MIT.
+Latest release: **v1.1.5** (Windows, Linux and macOS installers + `dbes` CLI, unsigned, with SPDX SBOM and `SHA256SUMS`).
