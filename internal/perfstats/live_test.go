@@ -48,10 +48,9 @@ func exerciseLivePerf(t *testing.T, d drivers.Dialect, p model.Profile, ddl []st
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
+	// No default password: DBQB_LIVE_PASS comes from the
+	// environment (CI secret DBQB_TEST_USER_PASSWORD).
 	password := os.Getenv("DBQB_LIVE_PASS")
-	if password == "" {
-		password = "dbqb-pass"
-	}
 	db, err := d.Open(p, password)
 	if err != nil {
 		t.Fatalf("open: %v", err)
@@ -190,7 +189,7 @@ func TestLivePerfOracle(t *testing.T) {
 		TLSMode:           "disable",
 		ConnectTimeoutSec: 10, QueryTimeoutSec: 30,
 	}
-	t.Setenv("DBQB_LIVE_PASS", envOr("DBQB_TEST_ORACLE_PASS", "dbqb-pass"))
+	t.Setenv("DBQB_LIVE_PASS", os.Getenv("DBQB_TEST_ORACLE_PASS"))
 	exerciseLivePerf(t, drivers.Oracle{Username: profile.Username}, profile, []string{
 		"DROP TABLE IF EXISTS dbqb_perf_orders CASCADE CONSTRAINTS",
 		"DROP TABLE IF EXISTS dbqb_perf_users CASCADE CONSTRAINTS",
