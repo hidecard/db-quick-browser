@@ -30,7 +30,7 @@ placeholder များ ဆက်ပါသည်ဖြစ်စေ၊ ယခင
 **Package identifier များ မပြောင်းလဲပါ** (`db-quick-browser`၊
 `db-quick-browser-bin`၊ `dbqb` Homebrew formula၊
 `hidecard.DBQuickBrowser`၊ `io.github.hidecard.DBQuickBrowser`) —
-၎င်းတို့ကို အမြဲတမ်း အမည်ပြောင်းမည်လားဆိုသည်မှာ Smith ၏
+၎င်းတို့ကို အမြဲတမ်း အမည်ပြောင်းမည်လားဆိုသည်မှာ Arkar Yan ၏
 ဆုံးဖြတ်ချက်ဖြစ်ပြီး (အောက်က ချို့ယွင်းချက် 3) manifest ပြင်ဆင်မှု
 တစ်ခုက ကြိုတင် ဆုံးဖြတ်သင့်သောအရာ မဟုတ်ပါ။ 2026-12-17 တွင်
 ပြောင်းလဲခဲ့သောအရာ — manifest တိုင်းသည် ယခု `dbes_*` CLI release
@@ -40,13 +40,13 @@ asset ကို download လုပ်ပြီး (deprecated `dbqb_*` alias ass
 
 **တင်သွင်းမှု အခြေအနေ (2026-12-30) — Scoop live ဖြစ်နေပြီး Winget PR
 (microsoft/winget-pkgs #517777) ဖွင့်ထားသည် — validation အောင်ပြီး
-Smith ၏ CLA သဘောတူညီချက်နှင့် moderator ကို စောင့်နေသည်။**
+Arkar Yan ၏ CLA သဘောတူညီချက်နှင့် moderator ကို စောင့်နေသည်။**
 `packaging/` ထဲက ကျန်တာများ (Homebrew tap၊ AUR၊ Flatpak) ကို
 တင်သွင်းမထားသေးပါ။ Account/repo များ ဖန်တီးခြင်း၊ PR အသစ်များ
 ဖွင့်ခြင်းနှင့် signing အတွက် လျှောက်ထားခြင်းတို့သည်
 ပိုင်ရှင်သာလုပ်နိုင်သော လုပ်ဆောင်ချက်များဖြစ်သည် — ၎င်းတို့ကို
-အောက်တွင် စာရင်းပြုပြီး **[Smith သာ]** ဟု အမှတ်အသားပြုထားသည်။
-မည်သည့် agent ကမျှ ထို တင်သွင်းမှုအတွက် Smith ၏ ရှင်းလင်းသော
+အောက်တွင် စာရင်းပြုပြီး **[Arkar Yan သာ]** ဟု အမှတ်အသားပြုထားသည်။
+မည်သည့် agent ကမျှ ထို တင်သွင်းမှုအတွက် Arkar Yan ၏ ရှင်းလင်းသော
 ခွင့်ပြုချက်မရှိဘဲ မလုပ်သင့်ပါ။
 
 Artefact များ၏ လက်ရှိအခြေအနေ (asset အမည်များသည် app အတွက်
@@ -141,7 +141,7 @@ Scoop description/shortcut update၊ CLI asset `dbqb_*` → `dbes_*`
 (CLI၊ formula အမည် မပြောင်းလဲ၊ `dbes_*` asset ကို download လုပ်ပြီး
 `dbes` + `dbqb` alias symlink install လုပ်သည်)။
 
-1. **[Smith သာ]** `hidecard/homebrew-tap` ဟု အတိအကျ အမည်ပေးထားသော
+1. **[Arkar Yan သာ]** `hidecard/homebrew-tap` ဟု အတိအကျ အမည်ပေးထားသော
    public GitHub repo တစ်ခု ဖန်တီးပါ (`homebrew-` prefix က
    `brew tap hidecard/tap` ကို အလုပ်လုပ်စေသည်)။
 2. ထုတ်ပြီးသော version အတွက် `scripts/update-packaging.sh` ကို
@@ -169,7 +169,7 @@ Scoop description/shortcut update၊ CLI asset `dbqb_*` → `dbes_*`
 
 ## 2. Scoop bucket (Windows) — `packaging/scoop/db-quick-browser.json`
 
-1. **[Smith သာ]** Bucket အတွက် public GitHub repo တစ်ခု ဖန်တီးပါ၊
+1. **[Arkar Yan သာ]** Bucket အတွက် public GitHub repo တစ်ခု ဖန်တီးပါ၊
    ဥပမာ `hidecard/scoop-bucket`၊ `bucket/` folder ပါဝင်သည်။
 2. ဖြည့်ပြီးသော manifest ကို ထို repo ထဲက
    `bucket/db-quick-browser.json` သို့ ကူးပါ။ အသုံးပြုသူများက
@@ -194,13 +194,13 @@ Scoop description/shortcut update၊ CLI asset `dbqb_*` → `dbes_*`
 File သုံးခုပါ manifest အစုံ (`hidecard.DBQuickBrowser` version /
 installer / locale.en-US)၊ NSIS installer၊ silent switch `/S`။
 
-1. **[Smith သာ]** GitHub တွင် `microsoft/winget-pkgs` ကို fork
+1. **[Arkar Yan သာ]** GitHub တွင် `microsoft/winget-pkgs` ကို fork
    လုပ်ပါ။
 2. Placeholder များ ဖြည့်ပြီးနောက် file သုံးခုကို fork ထဲက
    `manifests/h/hidecard/DBQuickBrowser/<version>/` သို့ ကူးပါ။
 3. ဖြစ်နိုင်လျှင် local တွင် validate လုပ်ပါ (Windows တွင်
    `winget validate --manifest <dir>`၊ သို့မဟုတ် `wingetcreate`)၊
-   ထို့နောက် **[Smith သာ]** `microsoft/winget-pkgs` သို့ PR ဖွင့်ပါ။
+   ထို့နောက် **[Arkar Yan သာ]** `microsoft/winget-pkgs` သို့ PR ဖွင့်ပါ။
    ၎င်းတို့၏ CI က package ကို sandbox ထဲတွင် install လုပ်ပြီး
    hash ကို စစ်သည် — installer URL သည် တည်ငြိမ်သော GitHub
    release asset ဖြစ်ရမည် (ဖြစ်သည်)။
@@ -225,7 +225,7 @@ Binary package `db-quick-browser-bin` (prebuilt tarball + `dbqb`
 alias symlink ပါသော `dbes`၊ `gtk3` + `webkit2gtk-4.1` အပေါ်
 မှီခိုသည်)။
 
-1. **[Smith သာ]** <https://aur.archlinux.org> တွင် AUR account
+1. **[Arkar Yan သာ]** <https://aur.archlinux.org> တွင် AUR account
    တစ်ခု ဖန်တီးပြီး SSH public key ကို ထည့်ပါ။
 2. မတင်သွင်းခင် — ချို့ယွင်းချက် 1 ကို ပြင်ပါ (tarball binary က
    `database-engineering-studio` ဖြစ်ပြီး `db-quick-browser`
@@ -237,7 +237,7 @@ alias symlink ပါသော `dbes`၊ `gtk3` + `webkit2gtk-4.1` အပေါ�
    အမည်ပြောင်း — AUR အမည်များသည် တင်သွင်းပြီးလျှင် အမြဲတမ်း
    ဖြစ်သည်)၊ Arch ပေါ်တွင် စမ်းပါ — `makepkg -si` နှင့်
    `namcap PKGBUILD`။
-3. **[Smith သာ]**
+3. **[Arkar Yan သာ]**
    `ssh://aur@aur.archlinux.org/db-quick-browser-bin.git` ကို clone
    လုပ်ပါ၊ `PKGBUILD` ကို ကူးပါ၊ `.SRCINFO` ထုတ်လုပ်ပါ
    (`makepkg --printsrcinfo > .SRCINFO`)၊ commit + push လုပ်ပါ။
@@ -264,7 +264,7 @@ runtime၊ Linux tarball ကို ပြန် pack လုပ်သည်)။
    Database tool တစ်ခုအတွက် ကျယ်ပြန့်သော filesystem access က
    reviewer မေးခွန်းများ ဆွဲဆောင်မည်၊ ထို့ကြောင့် ၎င်းကို
    အကြောင်းပြရန် သို့မဟုတ် ကျဉ်းမြောင်းရန် ပြင်ဆင်ထားပါ။
-2. **[Smith သာ]** Flathub တင်သွင်းမှု — `flathub/flathub` ကို fork
+2. **[Arkar Yan သာ]** Flathub တင်သွင်းမှု — `flathub/flathub` ကို fork
    လုပ်ပါ၊ **`new-pr`** မှ branch ခွဲပါ (master မဟုတ်)၊ manifest
    ကို ထည့်ပါ၊ "Add io.github.hidecard.DBQuickBrowser" ဟု
    ခေါင်းစဉ်တပ်ထားသော PR ဖွင့်ပြီး review ဖြတ်သန်းပါ (GitHub
@@ -291,7 +291,7 @@ runtime၊ Linux tarball ကို ပြန် pack လုပ်သည်)။
 
 - **SignPath (open source အတွက် အခမဲ့)** — SignPath Foundation က
   အရည်အချင်းပြည့်မီသော OSS project များအတွက် အခမဲ့ code signing
-  ပေးသည်။ **[Smith သာ]** <https://signpath.org> / SignPath
+  ပေးသည်။ **[Arkar Yan သာ]** <https://signpath.org> / SignPath
   Foundation OSS program တွင် လျှောက်ထားပါ။ အရည်အချင်း
   (၎င်းတို့၏ စည်းမျဉ်းများ၊ <https://signpath.org/terms.html>၊
   လျှောက်ထားချိန်တွင် ပြန်စစ်ပါ) — အစိတ်အပိုင်းအားလုံးအတွက်
@@ -324,7 +324,7 @@ runtime၊ Linux tarball ကို ပြန် pack လုပ်သည်)။
   flow ထဲတွင် လူ approver တစ်ဦး လိုအပ်သည်။
 - **Azure Trusted Signing** (~US$10/လ) — Microsoft ၏ cloud
   signing၊ Azure account + identity validation လိုအပ်သည်
-  (**[Smith သာ]**၊ အခကြေးငွေ)။
+  (**[Arkar Yan သာ]**၊ အခကြေးငွေ)။
 - **CA မှ OV/EV certificate** (တစ်နှစ်လျှင် US$ ရာချီ၊ hardware
   token သို့မဟုတ် cloud HSM) — အစျေးအကြီးဆုံး၊ EV က SmartScreen
   ဂုဏ်သတင်း ချက်ချင်း ပေးသည်။ ဤ project အတွက် အလွန်အကျွံ
@@ -337,8 +337,8 @@ Run anyway" ညွှန်ကြားချက်များဖြင့် u
 
 ## 7. macOS signing + notarization
 
-- **[Smith သာ]** Apple Developer Program သို့ ဝင်ပါ
-  (**US$99/နှစ်**)၊ Smith ၏ ကိုယ်ပိုင် Apple ID ဖြင့် — ၎င်းကို
+- **[Arkar Yan သာ]** Apple Developer Program သို့ ဝင်ပါ
+  (**US$99/နှစ်**)၊ Arkar Yan ၏ ကိုယ်ပိုင် Apple ID ဖြင့် — ၎င်းကို
   အခြားမည်သူမျှ မလုပ်နိုင်ဘဲ identity/payment အသေးစိတ်များ
   လိုအပ်သည်။
 - ထို့နောက် — hardened runtime ဖြင့် "Developer ID Application"
@@ -346,7 +346,7 @@ Run anyway" ညွှန်ကြားချက်များဖြင့် u
   `notarytool` ဖြင့် notarize လုပ်ပါ (app-specific password
   သို့မဟုတ် API key ကို CI secret များအဖြစ် သိမ်းသည်)၊ ticket ကို
   staple လုပ်ပါ။ Wails က flow ကို မှတ်တမ်းတင်ထားသည်။ CI
-  (`.github/workflows/build.yml`) က Smith သာ ဖန်တီးနိုင်သော
+  (`.github/workflows/build.yml`) က Arkar Yan သာ ဖန်တီးနိုင်သော
   secret များကို သုံး၍ macOS job ပေါ်တွင် sign + notarize အဆင့်များ
   ရရှိမည်။
 - ထိုအချိန်အထိ — unsigned universal build၊ ပထမဆုံး launch တွင်
@@ -363,7 +363,7 @@ Run anyway" ညွှန်ကြားချက်များဖြင့် u
 3. `scripts/update-packaging.sh --version X.Y.Z`
 4. ဖြည့်ပြီးသော manifest များကို tap/bucket repo များသို့ ကူးပါ၊
    winget PR လုပ်ပါ၊ AUR push လုပ်ပါ၊ (Flatpak — manifest update
-   + Flathub PR) — Smith က channel ကို setup လုပ်ထားသော
+   + Flathub PR) — Arkar Yan က channel ကို setup လုပ်ထားသော
    နေရာတိုင်းတွင်သာ။
 5. ရှိသော channel တစ်ခုစီမှ install တစ်ခုကို အတည်ပြုပါ။
 6. Release note များ — ယနေ့ CI က `generate_release_notes: true`
@@ -387,14 +387,11 @@ Static product site နှင့် WASM SQLite demo သည်
 `.github/workflows/pages.yml` မှတစ်ဆင့် deploy လုပ်ကာ manual
 `workflow_dispatch` လည်း ရှိသည်။
 
-- **[Smith သာ၊ တစ်ကြိမ်]** Repo **Settings → Pages → Build and
-  deployment → Source = "GitHub Actions"**။ ၎င်းကို မသတ်မှတ်ရသေး
-  ချိန်အထိ workflow သည် `deploy-pages` အဆင့်တွင် မအောင်မြင်ဘဲ
-  ဘာမှ မထုတ်ပြန်ပါ — README link များကို "pending Pages enable"
-  ဟု အမှတ်အသားပြုထားသည်။
-- Enable လုပ်ပြီးလျှင် မျှော်လင့်ရသော URL သည်
-  <https://hidecard.github.io/db-quick-browser/> ဖြစ်ပြီး demo က
-  `…/db-quick-browser/demo/` တွင် ရှိသည်။ နှစ်ခုလုံးကို ဖွင့်၍
+- **ပြီးပါပြီ (v1.1.1 ကတည်းက live)** — Pages Source =
+  "GitHub Actions" သတ်မှတ်ထားပြီး site က
+  <https://hidecard.github.io/db-quick-browser/> မှာ
+  ထုတ်ပြန်ထားကာ demo က `…/db-quick-browser/demo/` တွင်
+  ရှိသည်။ Website ပြောင်းပြီးတိုင်း နှစ်ခုလုံးကို ဖွင့်၍
   EN/မြန်မာ switcher၊ download button များ (နောက်ဆုံး release /
   တိုက်ရိုက် asset များ) နှင့် demo က query run ကြောင်း
   အတည်ပြုပါ (sql.js က cdnjs မှ load လုပ်ပြီး pinned + SRI
@@ -405,7 +402,7 @@ Static product site နှင့် WASM SQLite demo သည်
 
 ## နောက်ဆက်တွဲ — GitHub About description + topic များ (အကြံပြုချက်)
 
-**[Smith သာ]** Repo → About (gear icon)။ ဤနေရာရှိ မည်သည့်အရာမျှ
+**[Arkar Yan သာ]** Repo → About (gear icon)။ ဤနေရာရှိ မည်သည့်အရာမျှ
 အလိုအလျောက် မသက်ရောက်ပါ။ အကြံပြုထားသော description (GitHub ၏
 စာလုံး 350 ကန့်သတ်ချက်အောက်၊ လူတွေ ရှာသော engine များကို
 အမည်ပေးပြီး အဟောင်းကို ရှာသူများအတွက် နာမည်ဟောင်းကို ဆက်ထား
@@ -426,9 +423,9 @@ Static product site နှင့် WASM SQLite demo သည်
 `schema-designer` · `data-engineering` · `developer-tools` ·
 `desktop-app` · `offline-first`
 
-About panel အတူတူတွင်ပင် အပိုင်း 8 enable လုပ်ပြီးလျှင် Website ကို
-Pages URL သို့ သတ်မှတ်ပါ (ထိုအချိန်အထိ 404 သို့ link မလုပ်ဘဲ
-အလွတ်ထားပါ)၊ "Releases" / "Packages" မြင်နိုင်မှုကို ဆက်ဖွင့်ထားပါ။
+About panel အတူတူတွင်ပင် Website ကို အပိုင်း 8 က Pages URL
+သို့ သတ်မှတ်ပြီး "Releases" / "Packages" မြင်နိုင်မှုကို
+ဆက်ဖွင့်ထားပါ။
 Repository ကို တစ်ချိန်ချိန်တွင် အမည်ပြောင်းလျှင်
 (`docs/STUDIO_SPEC.md` §10.1 depth C ကိုကြည့်ပါ) `packaging/`
 ထဲက manifest URL တိုင်းကို ပြောင်းလဲမှုအတူတူတွင် update လုပ်ပါ —

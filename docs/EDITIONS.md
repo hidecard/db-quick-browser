@@ -2,7 +2,7 @@
 
 **English** | [မြန်မာ](EDITIONS.my.md)
 
-Status: **decided — open-core (Smith, 2026-12-17)**. The Phase 15
+Status: **decided — open-core (Arkar Yan, 2026-12-17)**. The Phase 15
 foundation is implemented: edition/feature registry
 (`internal/edition`), offline Ed25519 licence verification
 (`internal/license`), Settings > Edition & Licence, and the offline
@@ -37,7 +37,7 @@ MIT (see §2).
   app ကို MIT ဆက်ထား၊ အနာဂတ် Team/Professional feature အသစ်များ
   ကိုသာ သီးခြား အခကြေးငွေ module အဖြစ် ထားခြင်း၊ (၃) အနာဂတ်
   version များကို source-available (ဥပမာ BSL) ပြောင်းခြင်း။
-- Smith ဆုံးဖြတ်ချက် (2026-12-17): **(၂) Open-core** ကို ရွေးပြီး
+- Arkar Yan ဆုံးဖြတ်ချက် (2026-12-17): **(၂) Open-core** ကို ရွေးပြီး
   foundation (registry + offline licence verify + Settings UI)
   တည်ဆောက်ပြီးပြီ။ ပထမဆုံး Professional feature **Audit Export &
   Compliance** ကို `pro/` ထဲမှာ source-available (MIT မဟုတ်)
@@ -238,11 +238,11 @@ MIT features are unaffected either way). Mechanics:
   the public key is injected at build time via
   `-ldflags -X dbquickbrowser/internal/license.PublicKeyBase64=...`.
   Community/dev builds embed no key and always run as Community.
-- `tools/licensegen keygen|sign` is Smith's offline tool: it creates
+- `tools/licensegen keygen|sign` is Arkar Yan's offline tool: it creates
   the key pair (private key file 0600, refuses overwrite) and issues
   signed licence files. The private key must never enter git or CI.
   No production key pair exists yet — generating and backing it up
-  is a Smith action (§8).
+  is an Arkar Yan action (§8).
 - `internal/edition` is the extension boundary: Community features
   are always usable; a future module registers new features and they
   need module + licence entitlement. Registering a module that
@@ -253,7 +253,7 @@ MIT features are unaffected either way). Mechanics:
 
 ## 7. Decided direction, pricing and channels (sketch)
 
-Smith chose **open-core** on 2026-12-17, with Phase 14 (Team)
+Arkar Yan chose **open-core** on 2026-12-17, with Phase 14 (Team)
 skipped for now. The foundation above is built and the first
 Professional feature (Audit Export & Compliance, §4.1) is
 implemented, but with no price, production key or sales channel
@@ -268,7 +268,7 @@ decided (§8) nothing is sellable today. The open choices are:
 | Myanmar local pricing | Lower MMK price via local payment (e.g. KBZPay/Wave) + manual licence issuing | Fits local teams; manual issuing is fine at small volume with `licensegen` |
 | International pricing | USD via a merchant-of-record (e.g. Paddle/Lemon Squeezy) handling tax/VAT | Needed before selling abroad at scale; they take a percentage |
 
-Indicative anchors only (Smith to set): comparable DB tools charge
+Indicative anchors only (Arkar Yan to set): comparable DB tools charge
 roughly USD 99–299/seat/year for professional tiers; a one-time
 licence is often priced at 2–3x the annual rate. A Myanmar-local
 price would sensibly be a fraction of the international one.
@@ -295,7 +295,7 @@ for licence-file desktop software. Support/training/consulting
   vs keeping the Pro module 100% first-party before merging code
   near the boundary (§2.3).
 
-## 8. Remaining decisions for Smith
+## 8. Remaining decisions for Arkar Yan
 
 Foundation done; these are still open, roughly in order:
 
@@ -320,7 +320,7 @@ Foundation done; these are still open, roughly in order:
 
 ## 9. Trial steps (self-generated key, evaluation)
 
-Until a production key and price exist (§8), Smith (or an evaluator)
+Until a production key and price exist (§8), Arkar Yan (or an evaluator)
 can trial Audit Export & Compliance end to end with a throwaway key.
 Never commit the private key or use a trial key for real customers.
 

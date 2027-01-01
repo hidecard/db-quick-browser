@@ -26,7 +26,7 @@ or `--assets-dir DIR` (hash local asset files).
 **Package identifiers are unchanged** (`db-quick-browser`,
 `db-quick-browser-bin`, the `dbqb` Homebrew formula,
 `hidecard.DBQuickBrowser`, `io.github.hidecard.DBQuickBrowser`):
-whether to rename them permanently is Smith's decision (defect 3
+whether to rename them permanently is Arkar Yan's decision (defect 3
 below), not something a manifest edit should pre-empt. What did
 change on 2026-12-17: every manifest now downloads the `dbes_*`
 CLI release asset (not the deprecated `dbqb_*` alias asset) and
@@ -35,11 +35,11 @@ alias (symlink/shim) during the transition.
 
 **Submission state (2026-12-30): Scoop is live; the Winget PR
 (microsoft/winget-pkgs #517777) is open — validation passed, waiting
-on Smith's CLA agreement and a moderator.** Everything else in
+on Arkar Yan's CLA agreement and a moderator.** Everything else in
 `packaging/` (Homebrew tap, AUR, Flatpak) has not been submitted.
 Creating accounts/repos, opening further PRs and applying for signing
 are owner-only actions — they are listed below and marked
-**[Smith only]**. No agent should do them without Smith's explicit
+**[Arkar Yan only]**. No agent should do them without Arkar Yan's explicit
 go-ahead for that specific submission.
 
 Current state of the artifacts (asset names are
@@ -127,7 +127,7 @@ decisions/work before any submission:
 (CLI; formula name unchanged, downloads the `dbes_*` asset and
 installs `dbes` + a `dbqb` alias symlink).
 
-1. **[Smith only]** Create a public GitHub repo named exactly
+1. **[Arkar Yan only]** Create a public GitHub repo named exactly
    `hidecard/homebrew-tap` (the `homebrew-` prefix is what makes
    `brew tap hidecard/tap` work).
 2. Copy `packaging/homebrew/Casks/` and `packaging/homebrew/Formula/`
@@ -149,7 +149,7 @@ installs `dbes` + a `dbqb` alias symlink).
 
 ## 2. Scoop bucket (Windows) — `packaging/scoop/db-quick-browser.json`
 
-1. **[Smith only]** Create a public GitHub repo for the bucket, e.g.
+1. **[Arkar Yan only]** Create a public GitHub repo for the bucket, e.g.
    `hidecard/scoop-bucket`, with a `bucket/` folder.
 2. Copy the filled manifest to `bucket/db-quick-browser.json` in that
    repo. Users run:
@@ -170,11 +170,11 @@ installs `dbes` + a `dbqb` alias symlink).
 Three-file manifest set (`hidecard.DBQuickBrowser` version /
 installer / locale.en-US), NSIS installer, silent switch `/S`.
 
-1. **[Smith only]** Fork `microsoft/winget-pkgs` on GitHub.
+1. **[Arkar Yan only]** Fork `microsoft/winget-pkgs` on GitHub.
 2. After filling placeholders, copy the three files to
    `manifests/h/hidecard/DBQuickBrowser/<version>/` in the fork.
 3. Validate locally if possible (`winget validate --manifest <dir>`
-   on Windows, or `wingetcreate`), then **[Smith only]** open the PR
+   on Windows, or `wingetcreate`), then **[Arkar Yan only]** open the PR
    to `microsoft/winget-pkgs`. Their CI installs the package in a
    sandbox and checks the hash — the installer URL must be a stable
    GitHub release asset (it is).
@@ -195,7 +195,7 @@ Binary package `db-quick-browser-bin` (prebuilt tarball + `dbes`
 with a `dbqb` alias symlink,
 depends on `gtk3` + `webkit2gtk-4.1`).
 
-1. **[Smith only]** Create an AUR account at
+1. **[Arkar Yan only]** Create an AUR account at
    <https://aur.archlinux.org> and add your SSH public key.
 2. Before submitting: fix defect 1 (tarball binary is
    `database-engineering-studio`, not `db-quick-browser`), add the
@@ -205,7 +205,7 @@ depends on `gtk3` + `webkit2gtk-4.1`).
    name (`db-quick-browser-bin` vs a `database-engineering-studio-bin`
    rename — AUR names are permanent once submitted), and test on
    Arch: `makepkg -si` and `namcap PKGBUILD`.
-3. **[Smith only]** Clone `ssh://aur@aur.archlinux.org/db-quick-browser-bin.git`,
+3. **[Arkar Yan only]** Clone `ssh://aur@aur.archlinux.org/db-quick-browser-bin.git`,
    copy `PKGBUILD`, generate `.SRCINFO`
    (`makepkg --printsrcinfo > .SRCINFO`), commit + push.
 4. Per release: bump `pkgver`, refresh sha256sums (update script),
@@ -228,7 +228,7 @@ runtime, repacks the Linux tarball).
    should be tightened (portal file chooser) before review;
    broad filesystem access for a database tool will draw reviewer
    questions, so be ready to justify or narrow it.
-2. **[Smith only]** Flathub submission: fork `flathub/flathub`,
+2. **[Arkar Yan only]** Flathub submission: fork `flathub/flathub`,
    branch from **`new-pr`** (not master), add the manifest, open a
    PR titled "Add io.github.hidecard.DBQuickBrowser" and go through
    review (GitHub account needs 2FA; accept the app-repo invite
@@ -251,7 +251,7 @@ runtime, repacks the Linux tarball).
 Options, cheapest first:
 
 - **SignPath (free for open source)** — SignPath Foundation offers
-  free code signing for qualifying OSS projects. **[Smith only]**
+  free code signing for qualifying OSS projects. **[Arkar Yan only]**
   Apply at <https://signpath.org> / the SignPath Foundation OSS
   program. Eligibility (their terms,
   <https://signpath.org/terms.html>, re-check at application time):
@@ -278,7 +278,7 @@ Options, cheapest first:
   away. Each release needs a human approver in their flow.
 - **Azure Trusted Signing** (~US$10/month) — Microsoft's cloud
   signing; needs an Azure account + identity validation
-  (**[Smith only]**, paid).
+  (**[Arkar Yan only]**, paid).
 - **OV/EV certificate from a CA** (hundreds of US$/year, hardware
   token or cloud HSM) — most expensive, EV gives instant SmartScreen
   reputation. Probably overkill for this project.
@@ -289,15 +289,15 @@ this), fall back to staying unsigned with the documented
 
 ## 7. macOS signing + notarization
 
-- **[Smith only]** Join the Apple Developer Program
-  (**US$99/year**) with Smith's own Apple ID — this cannot be done
+- **[Arkar Yan only]** Join the Apple Developer Program
+  (**US$99/year**) with Arkar Yan's own Apple ID — this cannot be done
   by anyone else and needs identity/payment details.
 - Then: create a "Developer ID Application" certificate, sign the
   `.app` with hardened runtime (`codesign --options runtime`),
   notarize with `notarytool` (app-specific password or API key stored
   as CI secrets), and staple the ticket. Wails documents the flow;
   CI (`.github/workflows/build.yml`) would gain sign + notarize steps
-  on the macOS job using secrets only Smith can create.
+  on the macOS job using secrets only Arkar Yan can create.
 - Until then: unsigned universal build, right-click → Open on first
   launch, as the README and the Homebrew cask caveat already say.
 
@@ -309,7 +309,7 @@ this), fall back to staying unsigned with the documented
 3. `scripts/update-packaging.sh --version X.Y.Z`
 4. Copy filled manifests to the tap/bucket repos; PR winget; push
    AUR; (Flatpak: update manifest + Flathub PR) — each only where
-   Smith has set the channel up.
+   Arkar Yan has set the channel up.
 5. Verify one install per channel that exists.
 6. Release notes: today CI uses `generate_release_notes: true`
    plus a fixed Downloads table, so the GitHub release page is an
@@ -329,22 +329,19 @@ The static product site and the WASM SQLite demo live in
 `.github/workflows/pages.yml` on pushes to `main` touching
 `website/**`, plus manual `workflow_dispatch`.
 
-- **[Smith only, once]** Repo **Settings → Pages → Build and
-  deployment → Source = "GitHub Actions"**. Until this is set, the
-  workflow fails at the `deploy-pages` step and nothing is
-  published — the README links are marked "pending Pages enable".
-- Once enabled, the expected URL is
+- **Done (live since v1.1.1):** Pages Source = "GitHub Actions"
+  is set and the site is published at
   <https://hidecard.github.io/db-quick-browser/> with the demo at
-  `…/db-quick-browser/demo/`. Verify by opening both, checking the
-  EN/မြန်မာ switcher, the download buttons (latest release / direct
-  assets) and that the demo runs a query (sql.js loads from cdnjs,
-  pinned + SRI).
+  `…/db-quick-browser/demo/`. After a website change, verify by
+  opening both, checking the EN/မြန်မာ switcher, the download
+  buttons (latest release / direct assets) and that the demo runs
+  a query (sql.js loads from cdnjs, pinned + SRI).
 - No custom domain is configured; adding one later is a Settings →
   Pages step plus a `CNAME` file in `website/`.
 
 ## Appendix: GitHub About description + topics (suggestion)
 
-**[Smith only]** Repo → About (gear icon). Nothing here is applied
+**[Arkar Yan only]** Repo → About (gear icon). Nothing here is applied
 automatically. Suggested description (under GitHub's 350-character
 limit, names the engines people search for, keeps the former name
 for anyone searching the old one):
@@ -363,9 +360,8 @@ Suggested topics (GitHub allows 20; these are 20):
 `schema-designer` · `data-engineering` · `developer-tools` ·
 `desktop-app` · `offline-first`
 
-Also in the same About panel: set Website to the Pages URL once
-section 8 is enabled (until then, leave it empty rather than
-linking a 404), and keep "Releases" / "Packages" visibility on.
+Also in the same About panel: set Website to the Pages URL from
+section 8, and keep "Releases" / "Packages" visibility on.
 If the repository is ever renamed (see `docs/STUDIO_SPEC.md`
 §10.1 depth C), update every manifest URL in `packaging/` in the
 same change — GitHub redirects cover browsers, but package-manager

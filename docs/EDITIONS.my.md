@@ -2,7 +2,7 @@
 
 [English](EDITIONS.md) | **မြန်မာ**
 
-အခြေအနေ — **ဆုံးဖြတ်ပြီးပါပြီ — open-core (Smith, 2026-12-17)**။
+အခြေအနေ — **ဆုံးဖြတ်ပြီးပါပြီ — open-core (Arkar Yan, 2026-12-17)**။
 Phase 15 foundation ကို တည်ဆောက်ပြီးပါပြီ — edition/feature
 registry (`internal/edition`)၊ offline Ed25519 licence
 verification (`internal/license`)၊ Settings > Edition & Licence
@@ -41,7 +41,7 @@ MIT ဖြင့် ထုတ်ပြီးပါပြီ (§2 ကိုကြ
   app ကို MIT ဆက်ထား၊ အနာဂတ် Team/Professional feature အသစ်များ
   ကိုသာ သီးခြား အခကြေးငွေ module အဖြစ် ထားခြင်း၊ (၃) အနာဂတ်
   version များကို source-available (ဥပမာ BSL) ပြောင်းခြင်း။
-- Smith ဆုံးဖြတ်ချက် (2026-12-17) — **(၂) Open-core** ကို ရွေးပြီး
+- Arkar Yan ဆုံးဖြတ်ချက် (2026-12-17) — **(၂) Open-core** ကို ရွေးပြီး
   foundation (registry + offline licence verify + Settings UI)
   တည်ဆောက်ပြီးပြီ။ ပထမဆုံး Professional feature **Audit Export &
   Compliance** ကို `pro/` ထဲမှာ source-available (MIT မဟုတ်)
@@ -276,12 +276,12 @@ feature များ မည်သို့ပင်ဖြစ်စေ မထိ�
   `-ldflags -X dbquickbrowser/internal/license.PublicKeyBase64=...`
   ဖြင့် ထည့်သွင်းသည်။ Community/dev build များတွင် key မပါဘဲ
   အမြဲ Community အဖြစ် run သည်။
-- `tools/licensegen keygen|sign` သည် Smith ၏ offline tool
+- `tools/licensegen keygen|sign` သည် Arkar Yan ၏ offline tool
   ဖြစ်သည် — key pair ကို ဖန်တီးပြီး (private key file 0600၊
   overwrite ကို ငြင်းသည်) လက်မှတ်ပါ licence file များ
   ထုတ်ပေးသည်။ Private key သည် git သို့မဟုတ် CI ထဲသို့
   ဘယ်တော့မှ မဝင်ရပါ။ Production key pair မရှိသေးပါ — ၎င်းကို
-  ထုတ်လုပ်ပြီး backup ယူခြင်းသည် Smith ၏ လုပ်ဆောင်ချက်ဖြစ်သည်
+  ထုတ်လုပ်ပြီး backup ယူခြင်းသည် Arkar Yan ၏ လုပ်ဆောင်ချက်ဖြစ်သည်
   (§8)။
 - `internal/edition` သည် extension နယ်နိမိတ်ဖြစ်သည် — Community
   feature များ အမြဲ သုံးနိုင်သည်။ အနာဂတ် module တစ်ခုက feature
@@ -295,7 +295,7 @@ feature များ မည်သို့ပင်ဖြစ်စေ မထိ�
 
 ## 7. ဆုံးဖြတ်ထားသော ဦးတည်ချက်၊ ဈေးနှုန်းနှင့် channel များ (အကြမ်းဖျင်း)
 
-Smith က 2026-12-17 တွင် **open-core** ကို ရွေးခဲ့ပြီး Phase 14
+Arkar Yan က 2026-12-17 တွင် **open-core** ကို ရွေးခဲ့ပြီး Phase 14
 (Team) ကို လောလောဆယ် ကျော်ထားသည်။ အထက်ပါ foundation ကို
 တည်ဆောက်ပြီးဖြစ်ပြီး ပထမဆုံး Professional feature (Audit Export &
 Compliance၊ §4.1) ကို အကောင်အထည်ဖော်ပြီးသော်လည်း price၊
@@ -311,7 +311,7 @@ production key သို့မဟုတ် sales channel မဆုံးဖြ�
 | မြန်မာ local ဈေးနှုန်း | Local payment (ဥပမာ KBZPay/Wave) ဖြင့် MMK ဈေးနှုန်း နိမ့်နိမ့် + manual licence ထုတ်ပေးခြင်း | Local team များနှင့် ကိုက်ညီသည်၊ အသေးစား ပမာဏတွင် `licensegen` ဖြင့် manual ထုတ်ပေးခြင်း အဆင်ပြေသည် |
 | နိုင်ငံတကာ ဈေးနှုန်း | အခွန်/VAT ကိုင်တွယ်သော merchant-of-record (ဥပမာ Paddle/Lemon Squeezy) မှတစ်ဆင့် USD | နိုင်ငံခြားသို့ အကြီးစား မရောင်းခင် လိုအပ်သည်၊ ၎င်းတို့က ရာခိုင်နှုန်း ယူသည် |
 
-ညွှန်ပြချက် anchor များသာ (Smith သတ်မှတ်ရန်) — နှိုင်းယှဉ်နိုင်သော
+ညွှန်ပြချက် anchor များသာ (Arkar Yan သတ်မှတ်ရန်) — နှိုင်းယှဉ်နိုင်သော
 DB tool များသည် professional tier များအတွက် တစ်နှစ်လျှင် seat
 တစ်ခုကို USD 99–299 ခန့် ကောက်ခံသည်။ တစ်ကြိမ်တည်း licence ကို
 နှစ်စဉ်နှုန်း၏ 2–3 ဆ ဈေးသတ်မှတ်လေ့ရှိသည်။ မြန်မာ local
@@ -342,7 +342,7 @@ model အောက်တွင်မဆို ယခုမှစ၍ ရောင
   ရောက်လာလျှင် နယ်နိမိတ်အနီး code merge မလုပ်ခင် CLA နှင့် Pro
   module ကို 100% first-party ထားခြင်းအကြား ဆုံးဖြတ်ပါ (§2.3)။
 
-## 8. Smith အတွက် ကျန်ရှိသော ဆုံးဖြတ်ချက်များ
+## 8. Arkar Yan အတွက် ကျန်ရှိသော ဆုံးဖြတ်ချက်များ
 
 Foundation ပြီးပြီ၊ ၎င်းတို့ ပွင့်လင်းဆဲဖြစ်ပြီး အစဉ်အတိုင်း
 အကြမ်းဖျင်း —
@@ -374,7 +374,7 @@ Foundation ပြီးပြီ၊ ၎င်းတို့ ပွင့်လ�
 
 ## 9. Trial အဆင့်များ (ကိုယ်ပိုင် key၊ အကဲဖြတ်ရန်)
 
-Production key နှင့် price မရှိသေးချိန်တွင် (§8) Smith (သို့မဟုတ်
+Production key နှင့် price မရှိသေးချိန်တွင် (§8) Arkar Yan (သို့မဟုတ်
 အကဲဖြတ်သူတစ်ဦး) က Audit Export & Compliance ကို throwaway key
 ဖြင့် အစမှ အဆုံး trial စမ်းနိုင်သည်။ Private key ကို ဘယ်တော့မှ
 commit မလုပ်ပါနှင့်၊ trial key ကို တကယ့် customer များအတွက်
