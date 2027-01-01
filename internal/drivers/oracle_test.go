@@ -192,7 +192,10 @@ func TestLiveOracle(t *testing.T) {
 		TLSMode:           "disable",
 		ConnectTimeoutSec: 10, QueryTimeoutSec: 30,
 	}
-	password := envOr("DBQB_TEST_ORACLE_PASS", "dbqb-pass")
+	password := os.Getenv("DBQB_TEST_ORACLE_PASS")
+	if password == "" {
+		t.Skip("DBQB_TEST_ORACLE_PASS not set (no default password; see SECURITY.md)")
+	}
 	d := Oracle{Username: profile.Username}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
