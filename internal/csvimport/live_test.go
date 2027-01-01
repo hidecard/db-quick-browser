@@ -47,7 +47,7 @@ func liveImport(t *testing.T, d drivers.Dialect, driver string, defaultPort int)
 		Schema:   "public", TLSMode: "disable",
 		ConnectTimeoutSec: 5, QueryTimeoutSec: 10,
 	}
-	password := env("DBQB_LIVE_PASS", "dbqb-pass")
+	password := os.Getenv("DBQB_LIVE_PASS") // no default; see SECURITY.md
 	db, err := d.Open(profile, password)
 	if err != nil {
 		t.Fatal(err)
