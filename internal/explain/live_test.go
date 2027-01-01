@@ -51,11 +51,11 @@ func liveProfile(driver string, defaultPort int) model.Profile {
 	}
 }
 
+// livePassword has no built-in default: the throwaway CI/local
+// container password comes from the environment (repository
+// secret DBQB_TEST_USER_PASSWORD in CI; see SECURITY.md).
 func livePassword() string {
-	if v := os.Getenv("DBQB_LIVE_PASS"); v != "" {
-		return v
-	}
-	return "dbqb-pass"
+	return os.Getenv("DBQB_LIVE_PASS")
 }
 
 func exerciseLiveExplain(t *testing.T, d drivers.Dialect, p model.Profile) {
