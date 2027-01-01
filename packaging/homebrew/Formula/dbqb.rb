@@ -1,6 +1,6 @@
 # Homebrew formula for the dbes CLI companion (tap-ready).
 # The formula/package name stays `dbqb` (identifier unchanged;
-# the permanent-name decision is Smith's — docs/PACKAGING.md).
+# the permanent-name decision is Arkar Yan's — docs/PACKAGING.md).
 # It downloads the dbes_* release asset and installs `dbes`
 # plus a `dbqb` alias symlink during the transition.
 #
