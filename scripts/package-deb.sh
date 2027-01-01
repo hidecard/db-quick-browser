@@ -43,7 +43,7 @@ Priority: optional
 Architecture: amd64
 Depends: libgtk-3-0, libwebkit2gtk-4.1-0
 Installed-Size: $SIZE_KB
-Maintainer: Smith <hidecard@users.noreply.github.com>
+Maintainer: Arkar Yan <hidecard@users.noreply.github.com>
 Homepage: https://github.com/hidecard/db-quick-browser
 Description: Database Engineering Studio
  Design. Query. Compare. Engineer. Professional local database
