@@ -1,7 +1,7 @@
 {
   "$schema": "https://wails.io/schemas/config.v2.json",
   "author": {
-    "name": "Smith"
+    "name": "Arkar Yan"
   },
   "frontend:build": "npm run build",
   "frontend:dev:serverUrl": "auto",
@@ -9,7 +9,7 @@
   "frontend:install": "npm install",
   "info": {
     "comments": "Design. Query. Compare. Engineer. \u2014 professional database engineering desktop application (formerly DB Quick-Browser).",
-    "companyName": "Smith",
+    "companyName": "Arkar Yan",
     "productName": "Database Engineering Studio",
     "productVersion": "1.1.5"
   },

@@ -16,7 +16,7 @@
 [Edition နှင့် licence](docs/EDITIONS.my.md) ·
 [Website](https://hidecard.github.io/db-quick-browser/) ·
 [Web demo](https://hidecard.github.io/db-quick-browser/demo/)
-*(website/demo က GitHub Pages enable လုပ်ဖို့ စောင့်နေပါတယ် —
+*(website/demo က GitHub Pages မှာ live ဖြစ်နေပါပြီ —
 [docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages)
 ကိုကြည့်ပါ၊ source က [website/](website/) ထဲမှာပါ)*
 
@@ -45,7 +45,7 @@ profile တွေကို database session level မှာ lock ထားပါ
 > system** (exporter template များ၊ faker locale များ၊ theme
 > အရောင်များ — JSON manifest သက်သက်၊ code မ run ပါ) ပါဝင်ပါတယ်။
 > Group B မှာ product website + WASM web demo (`website/`၊ GitHub
-> Pages deploy က owner enable လုပ်ဖို့ စောင့်နေပါတယ်) ပါဝင်ပါတယ်။
+> Pages မှာ live ဖြစ်နေပါပြီ) ပါဝင်ပါတယ်။
 > Group A မှာ **Oracle** dialect
 > (pure-Go `go-ora`)၊ **read-replica routing** (read တွေကို link
 > ထားတဲ့ replica ဆီ၊ write တွေကို primary ဆီ၊ badge + fallback
@@ -870,9 +870,9 @@ WASM SQLite [web demo](https://hidecard.github.io/db-quick-browser/demo/)
 (နမူနာ data ပေါ်က demo အပိုင်းသေးလေး၊ browser ထဲမှာပဲ run ပါတယ်)
 ပါတဲ့ static product website လည်း
 <https://hidecard.github.io/db-quick-browser/> မှာ ရှိပါတယ် —
-**GitHub Pages enable လုပ်ဖို့ စောင့်နေပါတယ်** (owner step က
+**GitHub Pages မှာ live ဖြစ်နေပါပြီ** (v1.1.1 ကတည်းက၊
 [docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages)
-ထဲမှာပါ၊ source က [website/](website/)၊ deploy က
+ကိုကြည့်ပါ၊ source က [website/](website/)၊ deploy က
 `.github/workflows/pages.yml`)။
 
 - **Release များ** (tagged version များ, နောက်ဆုံး **v1.1.5**):
@@ -909,11 +909,14 @@ OS အလိုက် install လုပ်ပါ:
 > မှာ သတိပေးနိုင်ပြီး ("More info" → "Run anyway"), macOS Gatekeeper က
 > ပထမအကြိမ်မှာ **right-click → Open** လိုအပ်ပါတယ်။
 
-Package-manager manifest များ (Homebrew tap, Scoop, Winget, AUR,
-Flatpak) ကို [`packaging/`](packaging/) အောက်မှာ draft ရေးထားပေမဲ့
-**ဘယ်နေရာကိုမှ မတင်ရသေးပါ** — owner အဆင့်များနဲ့ signing ရွေးချယ်စရာများ
+Package-manager manifest များကို [`packaging/`](packaging/) အောက်မှာ
+ထားရှိပါတယ် — **Scoop က live ဖြစ်နေပါပြီ**၊ **Winget** တင်သွင်းမှု
+(PR #517777) က validation အောင်ပြီး CLA + moderator review ကို
+စောင့်နေပါတယ်။ Homebrew tap, AUR နဲ့ Flatpak ကတော့ draft
+ရေးထားပြီး မတင်ရသေးပါ။ Owner အဆင့်များနဲ့ signing ရွေးချယ်စရာများ
 (SignPath free OSS signing, Apple Developer ID + notarization) ကို
-[docs/PACKAGING.md](docs/PACKAGING.md) မှာ ကြည့်ပါ။ Release history:
+[docs/PACKAGING.md](docs/PACKAGING.md) မှာ ကြည့်ပါ၊ build တွေက
+လောလောဆယ် unsigned ပါ။ Release history:
 [CHANGELOG.md](CHANGELOG.md)။
 
 <a id="build-from-source"></a>
@@ -924,7 +927,7 @@ Platform တိုင်းမှာ ကြိုတင်လိုအပ်ခ�
 [Wails v2 CLI](https://wails.io/docs/gettingstarted/installation):
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.8
 wails doctor   # checks platform dependencies
 ```
 

@@ -181,7 +181,7 @@
 - [x] Packaging drafts (`packaging/`: Homebrew cask + dbqb formula, Scoop, Winget set, AUR PKGBUILD, Flatpak draft) + `scripts/update-packaging.sh` (version/sha256 placeholders, --dry-run) + docs/PACKAGING.md owner steps
 - [x] Docs EN/MY updated for v0.8.0 (passphrase SSH, FK preview, builder, query diff, Redis/Mongo CLI; stale "passphrase unsupported" claims removed); internal link check run
 - [x] Release v0.8.0 (version bump + `v0.8.0` tag + release assets, released 2026-12-12)
-- [ ] Owner-only distribution steps (homebrew-tap repo, AUR account, Flathub, SignPath application, Apple Developer ID + notarization) — see docs/PACKAGING.md; Scoop live, Winget PR #517777 open (CLA + moderator owed by Smith) as of 2026-12-30
+- [ ] Owner-only distribution steps (homebrew-tap repo, AUR account, Flathub, SignPath application, Apple Developer ID + notarization) — see docs/PACKAGING.md; Scoop live, Winget PR #517777 open (CLA + moderator owed by Arkar Yan) as of 2026-12-30
 - [ ] Phase 10 UX in the real Wails window; passphrase key against a real SSH host; builder/diff/FK preview on live PG/MySQL
 
 ## Phase 11 — v0.9.0 hardening (released 2026-12-13)
@@ -189,7 +189,7 @@
 Acceptance criteria for the hardening batch. A group is done only
 when its criteria are met and verified (tests/CI evidence recorded
 here), not when the code merely exists. Released as v0.9.0 on
-2026-12-13 under Smith's standing push/release permission.
+2026-12-13 under Arkar Yan's standing push/release permission.
 
 ### Group A — docs consistency, security audit + CI (this batch)
 
@@ -216,7 +216,7 @@ here), not when the code merely exists. Released as v0.9.0 on
 - [x] SELECT-only account guidance EN+MY, especially SQL Server
 - [x] CI green on the pushed commits (CodeQL/security/build) —
       evidence recorded in Group C below (f9236bf) and c919bf3;
-      real-machine checklist run by Smith on actual desktops
+      real-machine checklist run by Arkar Yan on actual desktops
 - Scan evidence (2026-12-13, local): govulncheck 13 reachable
   (x/net GO-2026-7051; excelize x12) → upgraded x/net v0.65.0,
   excelize v2.11.1 (+x/crypto/text/sys/sync) → 0 vulnerabilities;
@@ -372,10 +372,10 @@ here), not when the code merely exists. Released as v0.9.0 on
       kept out of the desktop bundle
 - [x] Docs EN+MY (README website/demo links marked pending Pages
       enable), CHANGELOG Unreleased
-- [ ] **[Smith only]** Enable GitHub Pages (Settings → Pages →
-      Source = GitHub Actions), then verify the Pages run goes
-      green and https://hidecard.github.io/db-quick-browser/
-      + /demo/ load; remove "pending" wording from READMEs
+- [x] GitHub Pages enabled (Source = GitHub Actions); website +
+      demo live since v1.1.1 at
+      https://hidecard.github.io/db-quick-browser/ (+ /demo/);
+      "pending" wording removed from READMEs/docs 2027-01-01
 
 ### v0.10 Group C — declarative plugin system (this batch, final)
 
@@ -474,16 +474,45 @@ here), not when the code merely exists. Released as v0.9.0 on
       CI wiring; placeholder hub replaced — no placeholder screens
       remain (HubScreen component removed)
 - [ ] Phase 14 Team Collaboration — later phase, separate spec,
-      skipped until Smith reopens it
-- [x] Phase 15 Licensing foundation — Smith chose open-core
+      skipped until Arkar Yan reopens it
+- [x] Phase 15 Licensing foundation — Arkar Yan chose open-core
       (2026-12-17): edition/feature registry + offline Ed25519
       licence verify + Settings edition UI; v1.0.0 features stay
-      free MIT forever, no gates. Remaining Smith decisions:
+      free MIT forever, no gates. Remaining Arkar Yan decisions:
       price, first Professional feature, private repo, production
       signing key (docs/EDITIONS.md). Distribution submits still
       owner actions.
-- [ ] **[Smith only]** Enable GitHub Pages (Settings -> Pages ->
-      Source = GitHub Actions) for website/demo; real-desktop
-      (Windows/macOS/Linux Wails window) verification; signing
-      certificates + store/tap/bucket submits; v1.0 release
-      decision (criteria in docs/STUDIO_SPEC.md §10.2)
+- [ ] **[Arkar Yan only]** Real-desktop (Windows/macOS/Linux
+      Wails window) verification; signing certificates +
+      store/tap/bucket submits (GitHub Pages done — live since
+      v1.1.1; v1.0.0 released 2026-12-17)
+
+## Post-v1.1.5 quality batch (2027-01-01)
+
+- [x] SonarCloud hardcoded-credential fix: CI live-test database
+      passwords moved out of `.github/workflows/build.yml`,
+      `docker-compose.test.yml` and the Go live tests into five
+      repository secrets / environment variables
+      (`DBQB_TEST_USER_PASSWORD`, `DBQB_TEST_ROOT_PASSWORD`,
+      `DBQB_TEST_MSSQL_SA_PASSWORD`,
+      `DBQB_TEST_ORACLE_ROOT_PASSWORD`,
+      `DBQB_TEST_ORACLE_USER_PASSWORD` — see SECURITY.md).
+      No built-in default password remains in the live tests.
+- [x] **[Arkar Yan only]** Five repository secrets above created
+      (Settings → Secrets and variables → Actions) before this
+      batch was pushed (confirmed 2027-01-02); without them the
+      live-test / live-matrix jobs fail at container start.
+- [x] Dependencies: direct Go updates applied (parquet-go
+      0.34.2, Wails 2.17.8 + CI CLI pin sync); frontend only
+      @xyflow/react 13 major outstanding (not bumped blind);
+      npm audit endpoint blocked by registry policy locally,
+      CI runs it.
+- [x] Docs current: Pages-live wording (README EN/MY,
+      docs/PACKAGING EN/MY §8, website/README, pages.yml),
+      Scoop-live / Winget PR #517777 state in README EN/MY,
+      owner name Arkar Yan in current docs/metadata
+      (wails.json, .deb maintainer, Winget locale Author).
+- [ ] SonarCloud re-analysis on the pushed commit clears the
+      hardcoded-credential findings (owner check; old commits
+      keep theirs). Winget PR #517777 CLA + moderator and
+      Scoop-live state unchanged by this batch.

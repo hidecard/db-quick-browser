@@ -11,7 +11,7 @@
 [Editions & licensing](docs/EDITIONS.md) ·
 [Website](https://hidecard.github.io/db-quick-browser/) ·
 [Web demo](https://hidecard.github.io/db-quick-browser/demo/)
-**English** | မြန်မာ · User Guide (English) · အသုံးပြုသူ လမ်းညွှန် (မြန်မာ) · Changelog · Editions & licensing · Website · Web demo *(live on GitHub Pages; source in website/)*
+*(website/demo live on GitHub Pages — see
 [docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages);
 source in [website/](website/))*
 
@@ -42,7 +42,9 @@ level.
 > Group C adds the **declarative plugin system** (exporter templates,
 > faker locales, theme colours — JSON manifests only, no code runs).
 > Group B adds the product website + WASM web demo in
-is also a static product website with a WASM SQLite web demo (demo subset over sample data, runs entirely in the browser), live at https://hidecard.github.io/db-quick-browser/ (source in [website/](website/), deployed by .github/workflows/pages.yml).
+> [website/](website/) (live on GitHub Pages since v1.1.1 at
+> <https://hidecard.github.io/db-quick-browser/>, deployed by
+> `.github/workflows/pages.yml`).
 > Group A adds the **Oracle** dialect (pure-Go `go-ora`), **read-replica
 > routing** (reads to a linked replica, writes to the primary, badge +
 > fallback notice) and **cross-database** reads (SQLite ATTACH +
@@ -818,11 +820,10 @@ Prebuilt binaries are produced by GitHub Actions for every push to
 is also a static product website with a WASM SQLite
 [web demo](https://hidecard.github.io/db-quick-browser/demo/)
 (demo subset over sample data, runs entirely in the browser) at
-<https://hidecard.github.io/db-quick-browser/> — **pending GitHub
-Pages enable** (owner step in
-[docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages);
-source in [website/](website/), deployed by
-`.github/workflows/pages.yml`).
+<https://hidecard.github.io/db-quick-browser/> (live on GitHub
+Pages since v1.1.1; source in [website/](website/), deployed by
+`.github/workflows/pages.yml` — see
+[docs/PACKAGING.md](docs/PACKAGING.md#8-product-website--web-demo-github-pages)).
 
 - **Releases** (tagged versions, latest **v1.1.5**):
   https://github.com/hidecard/db-quick-browser/releases
@@ -856,10 +857,13 @@ Install per OS:
 > run ("More info" → "Run anyway"), and macOS Gatekeeper requires
 > **right-click → Open** the first time.
 
-Package-manager manifests live under [`packaging/`](packaging/): **Scoop is live**; the **Winget** submission (PR #517777) passed validation and awaits CLA + moderator review. Homebrew tap, AUR and Flatpak are drafted, not yet submitted. Signing options (SignPath free OSS signing, Apple Developer ID + notarization) are in docs/PACKAGING.md; builds remain unsigned for now.
-**Scoop is live** and the Winget submission passed validation (CLA + moderator review pending); Homebrew tap, AUR and Flatpak manifests are drafted in the repo, not yet submitted.
-free OSS signing, Apple Developer ID + notarization) are in
-[docs/PACKAGING.md](docs/PACKAGING.md). Release history:
+Package-manager manifests live under [`packaging/`](packaging/):
+**Scoop is live**; the **Winget** submission (PR #517777) passed
+validation and awaits CLA + moderator review. Homebrew tap, AUR
+and Flatpak are drafted, not yet submitted. Owner steps and
+signing options (SignPath free OSS signing, Apple Developer ID +
+notarization) are in [docs/PACKAGING.md](docs/PACKAGING.md);
+builds remain unsigned for now. Release history:
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Build from source
@@ -868,7 +872,7 @@ Prerequisites on every platform: **Go ≥ 1.26**, **Node ≥ 20**, and
 the [Wails v2 CLI](https://wails.io/docs/gettingstarted/installation):
 
 ```bash
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.2
+go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.8
 wails doctor   # checks platform dependencies
 ```
 
@@ -1062,8 +1066,15 @@ please report anything that breaks with a screenshot.
 
 ## License
 
-The Community edition is free and MIT licensed (everything through v1.0.0 stays MIT), Copyright 2026 Arkar Yan. The first Professional feature (Audit Export & Compliance) is source-available in `pro/`, not MIT, and nothing is on sale yet — see Editions & licensing. Source, issues and releases are on GitHub.
+The Community edition is free and MIT licensed — see
+[LICENSE](LICENSE) (everything through v1.0.0 stays MIT),
+Copyright 2026 Arkar Yan. The first Professional feature (Audit
+Export & Compliance) is source-available in `pro/`, not MIT, and
+nothing is on sale yet — see
+[Editions & licensing](docs/EDITIONS.md). Source, issues and
+releases are on GitHub.
 Exception: [`pro/`](pro/README.md) (Professional modules) is
 source-available under its own commercial licence
 ([pro/LICENSE](pro/LICENSE)), not MIT.
-Latest release: **v1.1.5** (Windows, Linux and macOS installers + `dbes` CLI, unsigned, with SPDX SBOM and `SHA256SUMS`).
+Latest release: **v1.1.5** (Windows, Linux and macOS installers +
+`dbes` CLI, unsigned, with SPDX SBOM and `SHA256SUMS`).

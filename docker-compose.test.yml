@@ -1,13 +1,29 @@
 # Throwaway database stack for the env-gated live tests.
 #
+# Passwords are never hardcoded in this file (SonarCloud flags
+# literals, and this repo is public). Export the same five names
+# CI reads from repository secrets (see SECURITY.md) first —
+# throwaway values for local containers only, never a real
+# credential. The Aa1- prefix satisfies SQL Server/Oracle
+# complexity rules; keep the charset URL-safe ([A-Za-z0-9-])
+# because the MSSQL DSN below embeds the password:
+#
+#   export DBQB_TEST_USER_PASSWORD="Aa1-$(openssl rand -hex 12)"
+#   export DBQB_TEST_ROOT_PASSWORD="Aa1-$(openssl rand -hex 12)"
+#   export DBQB_TEST_MSSQL_SA_PASSWORD="Aa1-$(openssl rand -hex 12)"
+#   export DBQB_TEST_ORACLE_ROOT_PASSWORD="Aa1-$(openssl rand -hex 12)"
+#   export DBQB_TEST_ORACLE_USER_PASSWORD="Aa1-$(openssl rand -hex 12)"
 #   docker compose -f docker-compose.test.yml up -d --wait
 #   DBQB_LIVE_PG=1 DBQB_LIVE_MYSQL=1 \
 #   DBQB_LIVE_PG_PORT=55432 DBQB_LIVE_MYSQL_PORT=53306 \
-#   DBQB_TEST_REDIS_ADDR=127.0.0.1:56379 DBQB_TEST_REDIS_PASS=dbqb-pass \
+#   DBQB_LIVE_PASS="$DBQB_TEST_USER_PASSWORD" \
+#   DBQB_TEST_REDIS_ADDR=127.0.0.1:56379 \
+#   DBQB_TEST_REDIS_PASS="$DBQB_TEST_USER_PASSWORD" \
 #   DBQB_TEST_MONGO_URI=mongodb://127.0.0.1:57017/dbqb_test \
 #   DBQB_TEST_MSSQL_HOST=127.0.0.1 DBQB_TEST_MSSQL_PORT=51433 \
-#   DBQB_TEST_MSSQL_USER=sa DBQB_TEST_MSSQL_PASS='Dbqb-pass-123' \
-#   DBQB_TEST_MSSQL_DSN='sqlserver://sa:Dbqb-pass-123@127.0.0.1:51433?database=dbqb_test&encrypt=disable' \
+#   DBQB_TEST_MSSQL_USER=sa \
+#   DBQB_TEST_MSSQL_PASS="$DBQB_TEST_MSSQL_SA_PASSWORD" \
+#   DBQB_TEST_MSSQL_DSN="sqlserver://sa:${DBQB_TEST_MSSQL_SA_PASSWORD}@127.0.0.1:51433?database=dbqb_test&encrypt=disable" \
 #     go test -p 1 ./internal/... -run Live -v -count=1
 #   docker compose -f docker-compose.test.yml down -v
 #
@@ -15,8 +31,8 @@
 # dump, so live packages must not share a database in parallel.
 # SQL Server needs its database created once after first start:
 #   docker compose -f docker-compose.test.yml exec sqlserver \
-#     /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C \
-#     -Q 'CREATE DATABASE dbqb_test'
+#     sh -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa \
+#       -P "$MSSQL_SA_PASSWORD" -C -Q "CREATE DATABASE dbqb_test"'
 # PostGIS/pgvector tests skip unless the postgres image ships the
 # extensions (swap in postgis/postgis + pgvector, or apt packages).
 #
@@ -44,7 +60,7 @@ services:
     image: postgres:16
     environment:
       POSTGRES_USER: dbqb
-      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
       POSTGRES_DB: dbqb_test
     ports: ["55432:5432"]
     healthcheck:
@@ -56,10 +72,10 @@ services:
   mariadb:
     image: mariadb:10.11
     environment:
-      MARIADB_ROOT_PASSWORD: dbqb-root-pass
+      MARIADB_ROOT_PASSWORD: ${DBQB_TEST_ROOT_PASSWORD:?set DBQB_TEST_ROOT_PASSWORD first (see header / SECURITY.md)}
       MARIADB_DATABASE: dbqb_test
       MARIADB_USER: dbqb
-      MARIADB_PASSWORD: dbqb-pass
+      MARIADB_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
     ports: ["53306:3306"]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -69,10 +85,12 @@ services:
 
   redis:
     image: redis:7
-    command: ["redis-server", "--requirepass", "dbqb-pass"]
+    environment:
+      DBQB_TEST_USER_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$DBQB_TEST_USER_PASSWORD\""]
     ports: ["56379:6379"]
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "dbqb-pass", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$DBQB_TEST_USER_PASSWORD\" ping"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -90,10 +108,10 @@ services:
     image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
       ACCEPT_EULA: "Y"
-      MSSQL_SA_PASSWORD: "Dbqb-pass-123"
+      MSSQL_SA_PASSWORD: ${DBQB_TEST_MSSQL_SA_PASSWORD:?set DBQB_TEST_MSSQL_SA_PASSWORD first (see header / SECURITY.md)}
     ports: ["51433:1433"]
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C -Q 'SELECT 1'"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1'"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -103,7 +121,7 @@ services:
     profiles: ["matrix"]
     environment:
       POSTGRES_USER: dbqb
-      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
       POSTGRES_DB: dbqb_test
     ports: ["55414:5432"]
     healthcheck:
@@ -117,7 +135,7 @@ services:
     profiles: ["matrix"]
     environment:
       POSTGRES_USER: dbqb
-      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
       POSTGRES_DB: dbqb_test
     ports: ["55415:5432"]
     healthcheck:
@@ -131,7 +149,7 @@ services:
     profiles: ["matrix"]
     environment:
       POSTGRES_USER: dbqb
-      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
       POSTGRES_DB: dbqb_test
     ports: ["55416:5432"]
     healthcheck:
@@ -145,7 +163,7 @@ services:
     profiles: ["matrix"]
     environment:
       POSTGRES_USER: dbqb
-      POSTGRES_PASSWORD: dbqb-pass
+      POSTGRES_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
       POSTGRES_DB: dbqb_test
     ports: ["55417:5432"]
     healthcheck:
@@ -158,13 +176,13 @@ services:
     image: mysql:8.0
     profiles: ["matrix"]
     environment:
-      MYSQL_ROOT_PASSWORD: dbqb-root-pass
+      MYSQL_ROOT_PASSWORD: ${DBQB_TEST_ROOT_PASSWORD:?set DBQB_TEST_ROOT_PASSWORD first (see header / SECURITY.md)}
       MYSQL_DATABASE: dbqb_test
       MYSQL_USER: dbqb
-      MYSQL_PASSWORD: dbqb-pass
+      MYSQL_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
     ports: ["53308:3306"]
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 -uroot -pdbqb-root-pass"]
+      test: ["CMD-SHELL", "mysqladmin ping -h127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\""]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -173,10 +191,10 @@ services:
     image: mariadb:10.11
     profiles: ["matrix"]
     environment:
-      MARIADB_ROOT_PASSWORD: dbqb-root-pass
+      MARIADB_ROOT_PASSWORD: ${DBQB_TEST_ROOT_PASSWORD:?set DBQB_TEST_ROOT_PASSWORD first (see header / SECURITY.md)}
       MARIADB_DATABASE: dbqb_test
       MARIADB_USER: dbqb
-      MARIADB_PASSWORD: dbqb-pass
+      MARIADB_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
     ports: ["53311:3306"]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -188,10 +206,10 @@ services:
     image: mariadb:11.4
     profiles: ["matrix"]
     environment:
-      MARIADB_ROOT_PASSWORD: dbqb-root-pass
+      MARIADB_ROOT_PASSWORD: ${DBQB_TEST_ROOT_PASSWORD:?set DBQB_TEST_ROOT_PASSWORD first (see header / SECURITY.md)}
       MARIADB_DATABASE: dbqb_test
       MARIADB_USER: dbqb
-      MARIADB_PASSWORD: dbqb-pass
+      MARIADB_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
     ports: ["53314:3306"]
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
@@ -202,10 +220,12 @@ services:
   redis7:
     image: redis:7
     profiles: ["matrix"]
-    command: ["redis-server", "--requirepass", "dbqb-pass"]
+    environment:
+      DBQB_TEST_USER_PASSWORD: ${DBQB_TEST_USER_PASSWORD:?set DBQB_TEST_USER_PASSWORD first (see header / SECURITY.md)}
+    command: ["sh", "-c", "exec redis-server --requirepass \"$$DBQB_TEST_USER_PASSWORD\""]
     ports: ["56307:6379"]
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "dbqb-pass", "ping"]
+      test: ["CMD-SHELL", "redis-cli -a \"$$DBQB_TEST_USER_PASSWORD\" ping"]
       interval: 5s
       timeout: 3s
       retries: 12
@@ -236,11 +256,11 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: "Developer"
-      SA_PASSWORD: "Dbqb-pass-123"
-      MSSQL_SA_PASSWORD: "Dbqb-pass-123"
+      SA_PASSWORD: ${DBQB_TEST_MSSQL_SA_PASSWORD:?set DBQB_TEST_MSSQL_SA_PASSWORD first (see header / SECURITY.md)}
+      MSSQL_SA_PASSWORD: ${DBQB_TEST_MSSQL_SA_PASSWORD:?set DBQB_TEST_MSSQL_SA_PASSWORD first (see header / SECURITY.md)}
     ports: ["51419:1433"]
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -Q 'SELECT 1'"]
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1'"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -251,10 +271,10 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: "Developer"
-      MSSQL_SA_PASSWORD: "Dbqb-pass-123"
+      MSSQL_SA_PASSWORD: ${DBQB_TEST_MSSQL_SA_PASSWORD:?set DBQB_TEST_MSSQL_SA_PASSWORD first (see header / SECURITY.md)}
     ports: ["51422:1433"]
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C -Q 'SELECT 1'"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1'"]
       interval: 10s
       timeout: 5s
       retries: 12
@@ -263,9 +283,9 @@ services:
     image: gvenzl/oracle-free:23-slim-faststart
     profiles: ["matrix"]
     environment:
-      ORACLE_PASSWORD: DbqbRoot123
+      ORACLE_PASSWORD: ${DBQB_TEST_ORACLE_ROOT_PASSWORD:?set DBQB_TEST_ORACLE_ROOT_PASSWORD first (see header / SECURITY.md)}
       APP_USER: dbqb
-      APP_USER_PASSWORD: DbqbPass123
+      APP_USER_PASSWORD: ${DBQB_TEST_ORACLE_USER_PASSWORD:?set DBQB_TEST_ORACLE_USER_PASSWORD first (see header / SECURITY.md)}
     ports: ["51521:1521"]
     healthcheck:
       test: ["CMD", "/opt/oracle/healthcheck.sh"]

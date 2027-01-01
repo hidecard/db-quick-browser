@@ -10,6 +10,29 @@ Release dates below are the dates of the corresponding `v*` git tags
 Summaries are taken from the tag messages and the commit history between
 tags; nothing is listed that did not ship in that range.
 
+## [Unreleased]
+
+### Security
+
+- CI live-test database passwords are no longer hardcoded in
+  the workflow, `docker-compose.test.yml` or the Go live tests
+  (SonarCloud hardcoded-credential findings): they come from
+  five repository secrets / environment variables
+  (`DBQB_TEST_*_PASSWORD`, see SECURITY.md). The owner created
+  the five secrets before this change reached `main`; without
+  them the live-test jobs fail at container start.
+
+### Changed
+
+- Dependencies: parquet-go 0.34.2, Wails 2.17.8 (CI Wails CLI
+  pin synced to the library version; it lagged at 2.17.2).
+- Docs: website/demo marked live on GitHub Pages (since
+  v1.1.1) instead of "pending Pages enable" (README EN/MY,
+  packaging docs EN/MY, website README, `pages.yml` comment);
+  Scoop-live / Winget PR #517777 state kept in README EN/MY;
+  owner name updated to Arkar Yan in current docs and package
+  metadata.
+
 ## [1.1.5] - 2026-12-27
 
 ### Changed
