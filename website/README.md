@@ -49,10 +49,8 @@ part of the desktop bundle and cannot connect to real databases.
 `main` that touch `website/**` (or the workflow), plus manual
 `workflow_dispatch`.
 
-**Owner step, once:** repo **Settings → Pages → Build and
-deployment → Source = "GitHub Actions"**. Until that is set, the
-workflow's `deploy-pages` step fails and no site is published.
-Expected URL once enabled:
+Pages is enabled (Source = "GitHub Actions") and the site is
+live since v1.1.1 at
 <https://hidecard.github.io/db-quick-browser/> (demo at
 `…/db-quick-browser/demo/`).
 
