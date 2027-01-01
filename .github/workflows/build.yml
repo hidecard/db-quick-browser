@@ -25,7 +25,7 @@ concurrency:
 # with the go directive in go.mod.
 env:
   GO_VERSION: "1.26"
-  WAILS_VERSION: v2.17.2
+  WAILS_VERSION: v2.17.8
 
 jobs:
   test:
@@ -75,7 +75,7 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: dbqb
-          POSTGRES_PASSWORD: dbqb-pass
+          POSTGRES_PASSWORD: ${{ secrets.DBQB_TEST_USER_PASSWORD }}
           POSTGRES_DB: dbqb_test
         ports: ["5432:5432"]
         options: >-
@@ -84,10 +84,10 @@ jobs:
       mariadb:
         image: mariadb:10.11
         env:
-          MARIADB_ROOT_PASSWORD: dbqb-root-pass
+          MARIADB_ROOT_PASSWORD: ${{ secrets.DBQB_TEST_ROOT_PASSWORD }}
           MARIADB_DATABASE: dbqb_test
           MARIADB_USER: dbqb
-          MARIADB_PASSWORD: dbqb-pass
+          MARIADB_PASSWORD: ${{ secrets.DBQB_TEST_USER_PASSWORD }}
         ports: ["3306:3306"]
         options: >-
           --health-cmd "healthcheck.sh --connect --innodb_initialized"
@@ -108,10 +108,10 @@ jobs:
         image: mcr.microsoft.com/mssql/server:2022-latest
         env:
           ACCEPT_EULA: "Y"
-          MSSQL_SA_PASSWORD: "Dbqb-pass-123"
+          MSSQL_SA_PASSWORD: ${{ secrets.DBQB_TEST_MSSQL_SA_PASSWORD }}
         ports: ["1433:1433"]
         options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Dbqb-pass-123' -C -Q 'SELECT 1'"
+          --health-cmd "sh -c '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\"'"
           --health-interval 10s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@v7
@@ -125,12 +125,15 @@ jobs:
       # Service containers take no command, so set the Redis
       # password after start; SQL Server needs its test database.
       - name: Prepare Redis auth + SQL Server database
+        env:
+          DBQB_TEST_USER_PASSWORD: ${{ secrets.DBQB_TEST_USER_PASSWORD }}
+          DBQB_TEST_MSSQL_SA_PASSWORD: ${{ secrets.DBQB_TEST_MSSQL_SA_PASSWORD }}
         run: |
           docker exec ${{ job.services.redis.id }} \
-            redis-cli CONFIG SET requirepass dbqb-pass
+            redis-cli CONFIG SET requirepass "$DBQB_TEST_USER_PASSWORD"
           docker exec ${{ job.services.sqlserver.id }} \
             /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa \
-            -P 'Dbqb-pass-123' -C -Q 'CREATE DATABASE dbqb_test'
+            -P "$DBQB_TEST_MSSQL_SA_PASSWORD" -C -Q 'CREATE DATABASE dbqb_test'
 
       # -p 1: the restore round-trip restores a whole-database dump,
       # so live packages must not share a database in parallel.
@@ -140,13 +143,18 @@ jobs:
           DBQB_LIVE_PG: "1"
           DBQB_LIVE_MYSQL: "1"
           DBQB_TEST_REDIS_ADDR: 127.0.0.1:6379
-          DBQB_TEST_REDIS_PASS: dbqb-pass
+          DBQB_TEST_REDIS_PASS: ${{ secrets.DBQB_TEST_USER_PASSWORD }}
           DBQB_TEST_MONGO_URI: mongodb://127.0.0.1:27017/dbqb_test
           DBQB_TEST_MSSQL_HOST: 127.0.0.1
           DBQB_TEST_MSSQL_USER: sa
-          DBQB_TEST_MSSQL_PASS: Dbqb-pass-123
-          DBQB_TEST_MSSQL_DSN: "sqlserver://sa:Dbqb-pass-123@127.0.0.1:1433?database=dbqb_test&encrypt=disable"
-        run: go test -p 1 ./internal/... -run Live -v -count=1
+          DBQB_TEST_MSSQL_PASS: ${{ secrets.DBQB_TEST_MSSQL_SA_PASSWORD }}
+          DBQB_LIVE_PASS: ${{ secrets.DBQB_TEST_USER_PASSWORD }}
+        # DSN assembled here so the SA password never sits in the
+        # workflow file; secret charset is restricted (SECURITY.md)
+        # to URL-safe characters, so no encoding is needed.
+        run: |
+          export DBQB_TEST_MSSQL_DSN="sqlserver://sa:${DBQB_TEST_MSSQL_PASS}@127.0.0.1:1433?database=dbqb_test&encrypt=disable"
+          go test -p 1 ./internal/... -run Live -v -count=1
 
   # Database compatibility matrix: one real server per job, all in
   # parallel (fail-fast off so one version's failure never hides
@@ -183,6 +191,17 @@ jobs:
       IMAGE: ${{ matrix.image }}
       HOST_PORT: ${{ matrix.hostPort }}
       CONTAINER_PORT: ${{ matrix.containerPort }}
+      # Throwaway CI database passwords come from repository
+      # secrets (see SECURITY.md "CI test database secrets") —
+      # never hardcode them here; SonarCloud flags literals and
+      # they would be public. Arkar Yan must create all five
+      # secrets before this workflow runs on a branch without
+      # them, or the live jobs fail at container start.
+      DBQB_TEST_USER_PASSWORD: ${{ secrets.DBQB_TEST_USER_PASSWORD }}
+      DBQB_TEST_ROOT_PASSWORD: ${{ secrets.DBQB_TEST_ROOT_PASSWORD }}
+      DBQB_TEST_MSSQL_SA_PASSWORD: ${{ secrets.DBQB_TEST_MSSQL_SA_PASSWORD }}
+      DBQB_TEST_ORACLE_ROOT_PASSWORD: ${{ secrets.DBQB_TEST_ORACLE_ROOT_PASSWORD }}
+      DBQB_TEST_ORACLE_USER_PASSWORD: ${{ secrets.DBQB_TEST_ORACLE_USER_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
 
@@ -195,15 +214,27 @@ jobs:
       # Plain docker run (not service containers) so one job
       # definition covers every image, including per-image env,
       # commands and the SQL Server 2019/2022 sqlcmd differences.
-      # Credentials are throwaway CI-only values, same as
-      # docker-compose.test.yml.
+      # Credentials are throwaway CI-only values from repository
+      # secrets (job env above); docker-compose.test.yml reads
+      # the same five names from the local environment.
       - name: Start ${{ matrix.name }} and wait until ready
         run: |
           set -u
+          # Fail clearly (instead of a container that never becomes
+          # ready) when the owner has not created the secrets yet,
+          # e.g. on fork pull requests where secrets are withheld.
+          for name in DBQB_TEST_USER_PASSWORD DBQB_TEST_ROOT_PASSWORD \
+              DBQB_TEST_MSSQL_SA_PASSWORD DBQB_TEST_ORACLE_ROOT_PASSWORD \
+              DBQB_TEST_ORACLE_USER_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Repository secret $name is not set — see SECURITY.md (CI test database secrets). Arkar Yan creates all five before live CI can run."
+              exit 1
+            fi
+          done
           case "$KIND" in
             postgres)
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
-                -e POSTGRES_USER=dbqb -e POSTGRES_PASSWORD=dbqb-pass \
+                -e POSTGRES_USER=dbqb -e POSTGRES_PASSWORD="$DBQB_TEST_USER_PASSWORD" \
                 -e POSTGRES_DB=dbqb_test "$IMAGE"
               check() { docker exec dbqb-matrix pg_isready -U dbqb -d dbqb_test >/dev/null 2>&1; }
               ;;
@@ -211,19 +242,19 @@ jobs:
               # MYSQL_* works for MySQL 8.0; MariaDB accepts the
               # MARIADB_* names (and MYSQL_* aliases). Set both.
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
-                -e MYSQL_ROOT_PASSWORD=dbqb-root-pass \
+                -e MYSQL_ROOT_PASSWORD="$DBQB_TEST_ROOT_PASSWORD" \
                 -e MYSQL_DATABASE=dbqb_test -e MYSQL_USER=dbqb \
-                -e MYSQL_PASSWORD=dbqb-pass \
-                -e MARIADB_ROOT_PASSWORD=dbqb-root-pass \
+                -e MYSQL_PASSWORD="$DBQB_TEST_USER_PASSWORD" \
+                -e MARIADB_ROOT_PASSWORD="$DBQB_TEST_ROOT_PASSWORD" \
                 -e MARIADB_DATABASE=dbqb_test -e MARIADB_USER=dbqb \
-                -e MARIADB_PASSWORD=dbqb-pass "$IMAGE"
-              check() { docker exec dbqb-matrix sh -c \
-                'mysqladmin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1 || mariadb-admin ping -h127.0.0.1 -uroot -pdbqb-root-pass >/dev/null 2>&1'; }
+                -e MARIADB_PASSWORD="$DBQB_TEST_USER_PASSWORD" "$IMAGE"
+              check() { docker exec -e DBQB_TEST_ROOT_PASSWORD dbqb-matrix sh -c \
+                'mysqladmin ping -h127.0.0.1 -uroot -p"$DBQB_TEST_ROOT_PASSWORD" >/dev/null 2>&1 || mariadb-admin ping -h127.0.0.1 -uroot -p"$DBQB_TEST_ROOT_PASSWORD" >/dev/null 2>&1'; }
               ;;
             redis)
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
-                "$IMAGE" redis-server --requirepass dbqb-pass
-              check() { docker exec dbqb-matrix redis-cli -a dbqb-pass ping 2>/dev/null | grep -q PONG; }
+                "$IMAGE" redis-server --requirepass "$DBQB_TEST_USER_PASSWORD"
+              check() { docker exec dbqb-matrix redis-cli -a "$DBQB_TEST_USER_PASSWORD" ping 2>/dev/null | grep -q PONG; }
               ;;
             mongo)
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" "$IMAGE"
@@ -237,13 +268,13 @@ jobs:
               # only exists in tools18, so try with, then without.
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
                 -e ACCEPT_EULA=Y -e MSSQL_PID=Developer \
-                -e MSSQL_SA_PASSWORD='Dbqb-pass-123' \
-                -e SA_PASSWORD='Dbqb-pass-123' "$IMAGE"
+                -e MSSQL_SA_PASSWORD="$DBQB_TEST_MSSQL_SA_PASSWORD" \
+                -e SA_PASSWORD="$DBQB_TEST_MSSQL_SA_PASSWORD" "$IMAGE"
               sqlcmd_run() {
-                docker exec dbqb-matrix sh -c '
+                docker exec -e DBQB_TEST_MSSQL_SA_PASSWORD dbqb-matrix sh -c '
                   SQLCMD=$(ls /opt/mssql-tools18/bin/sqlcmd /opt/mssql-tools/bin/sqlcmd 2>/dev/null | head -1)
-                  "$SQLCMD" -S localhost -U sa -P "Dbqb-pass-123" -C -Q "$1" 2>/dev/null ||
-                  "$SQLCMD" -S localhost -U sa -P "Dbqb-pass-123" -Q "$1"
+                  "$SQLCMD" -S localhost -U sa -P "$DBQB_TEST_MSSQL_SA_PASSWORD" -C -Q "$1" 2>/dev/null ||
+                  "$SQLCMD" -S localhost -U sa -P "$DBQB_TEST_MSSQL_SA_PASSWORD" -Q "$1"
                 ' sh "$1"
               }
               check() { sqlcmd_run 'SELECT 1' >/dev/null 2>&1; }
@@ -254,8 +285,8 @@ jobs:
               # healthcheck script. First start takes a while
               # even with the faststart variant.
               docker run -d --name dbqb-matrix -p "$HOST_PORT:$CONTAINER_PORT" \
-                -e ORACLE_PASSWORD=DbqbRoot123 \
-                -e APP_USER=dbqb -e APP_USER_PASSWORD=DbqbPass123 \
+                -e ORACLE_PASSWORD="$DBQB_TEST_ORACLE_ROOT_PASSWORD" \
+                -e APP_USER=dbqb -e APP_USER_PASSWORD="$DBQB_TEST_ORACLE_USER_PASSWORD" \
                 "$IMAGE"
               check() { docker exec dbqb-matrix /opt/oracle/healthcheck.sh >/dev/null 2>&1; }
               ;;
@@ -286,14 +317,14 @@ jobs:
           run_tests() {
           case "$KIND" in
             postgres)
-              export DBQB_LIVE_PG=1 DBQB_LIVE_PG_PORT="$HOST_PORT"
+              export DBQB_LIVE_PG=1 DBQB_LIVE_PG_PORT="$HOST_PORT" DBQB_LIVE_PASS="$DBQB_TEST_USER_PASSWORD"
               go test -p 1 ./internal/drivers/ ./internal/mutate/ \
                 ./internal/explain/ ./internal/perfstats/ \
                 -run 'TestLive(Postgres|MutatePostgres|ExplainPostgres|PerfPostgres)$' \
                 -v -count=1
               ;;
             mysql)
-              export DBQB_LIVE_MYSQL=1 DBQB_LIVE_MYSQL_PORT="$HOST_PORT"
+              export DBQB_LIVE_MYSQL=1 DBQB_LIVE_MYSQL_PORT="$HOST_PORT" DBQB_LIVE_PASS="$DBQB_TEST_USER_PASSWORD"
               go test -p 1 ./internal/drivers/ ./internal/mutate/ \
                 ./internal/explain/ ./internal/perfstats/ \
                 -run 'TestLive(MySQL|MutateMySQL|ExplainMySQL|PerfMySQL)$' \
@@ -301,7 +332,7 @@ jobs:
               ;;
             redis)
               export DBQB_TEST_REDIS_ADDR="127.0.0.1:$HOST_PORT" \
-                DBQB_TEST_REDIS_PASS=dbqb-pass
+                DBQB_TEST_REDIS_PASS="$DBQB_TEST_USER_PASSWORD"
               go test -p 1 ./internal/nosql/ ./internal/cli/ ./internal/app/ \
                 -run 'TestLiveRedis(CLI|App)?$' -v -count=1
               ;;
@@ -313,8 +344,8 @@ jobs:
             sqlserver)
               export DBQB_TEST_MSSQL_HOST=127.0.0.1 \
                 DBQB_TEST_MSSQL_PORT="$HOST_PORT" \
-                DBQB_TEST_MSSQL_USER=sa DBQB_TEST_MSSQL_PASS='Dbqb-pass-123' \
-                DBQB_TEST_MSSQL_DSN="sqlserver://sa:Dbqb-pass-123@127.0.0.1:$HOST_PORT?database=dbqb_test&encrypt=disable"
+                DBQB_TEST_MSSQL_USER=sa DBQB_TEST_MSSQL_PASS="$DBQB_TEST_MSSQL_SA_PASSWORD" \
+                DBQB_TEST_MSSQL_DSN="sqlserver://sa:${DBQB_TEST_MSSQL_SA_PASSWORD}@127.0.0.1:$HOST_PORT?database=dbqb_test&encrypt=disable"
               go test -p 1 ./internal/drivers/ ./internal/app/ \
                 ./internal/perfstats/ \
                 -run 'TestLive(SQLServer|SQLServerApp|PerfSQLServer)$' \
@@ -323,7 +354,7 @@ jobs:
             oracle)
               export DBQB_TEST_ORACLE_HOST=127.0.0.1 \
                 DBQB_TEST_ORACLE_PORT="$HOST_PORT" \
-                DBQB_TEST_ORACLE_USER=dbqb DBQB_TEST_ORACLE_PASS=DbqbPass123 \
+                DBQB_TEST_ORACLE_USER=dbqb DBQB_TEST_ORACLE_PASS="$DBQB_TEST_ORACLE_USER_PASSWORD" \
                 DBQB_TEST_ORACLE_SERVICE=FREEPDB1
               go test -p 1 ./internal/drivers/ ./internal/app/ \
                 ./internal/perfstats/ \

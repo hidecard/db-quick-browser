@@ -1,9 +1,8 @@
 name: Pages
 
 # Product website (website/) + WASM demo (website/demo/), deployed to
-# GitHub Pages. Owner step, once: repo Settings > Pages > Build and
-# deployment > Source = "GitHub Actions". Until that is set this
-# workflow fails at deploy-pages; see docs/PACKAGING.md.
+# GitHub Pages (enabled, Source = "GitHub Actions"; live since
+# v1.1.1). See docs/PACKAGING.md section 8.
 on:
   push:
     branches: [main]
