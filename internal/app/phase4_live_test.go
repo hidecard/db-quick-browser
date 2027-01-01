@@ -34,10 +34,9 @@ func liveAppProfile(driver string, defaultPort int) model.Profile {
 		}
 		return fallback
 	}
+	// No default password: DBQB_LIVE_PASS comes from the
+	// environment (CI secret DBQB_TEST_USER_PASSWORD).
 	password := os.Getenv("DBQB_LIVE_PASS")
-	if password == "" {
-		password = "dbqb-pass"
-	}
 	return model.Profile{
 		Name: "live-phase4-" + driver, Driver: driver,
 		Host: env("DBQB_LIVE_HOST", "127.0.0.1"), Port: port,

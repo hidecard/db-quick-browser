@@ -31,7 +31,7 @@ func TestLiveOracleApp(t *testing.T) {
 		Name: "live-oracle", Driver: "oracle", Host: host, Port: port,
 		Database:          envOr("DBQB_TEST_ORACLE_SERVICE", "FREEPDB1"),
 		Username:          envOr("DBQB_TEST_ORACLE_USER", "dbqb"),
-		Password:          envOr("DBQB_TEST_ORACLE_PASS", "dbqb-pass"),
+		Password:          os.Getenv("DBQB_TEST_ORACLE_PASS"), // no default; see SECURITY.md
 		TLSMode:           "disable",
 		ConnectTimeoutSec: 10, QueryTimeoutSec: 30,
 	}
