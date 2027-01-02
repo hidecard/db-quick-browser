@@ -12,6 +12,8 @@ tags; nothing is listed that did not ship in that range.
 
 ## [Unreleased]
 
+## [1.1.6] - 2027-01-02
+
 ### Security
 
 - CI live-test database passwords are no longer hardcoded in
