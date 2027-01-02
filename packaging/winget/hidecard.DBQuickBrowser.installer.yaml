@@ -1,10 +1,10 @@
 # Winget installer manifest.
-# Filled values: 1.1.5 and 4ee8242e10709057178caa97510ccba63f6a5e0616a383bd3db25bd2fa979536 are
+# Filled values: 1.1.6 and cf85248682713d8691d7092fc541861a7258d418759bf44750e69ac8f2976bf1 are
 # filled by scripts/update-packaging.sh from the GitHub release
 # assets. The release installer is an NSIS installer (silent: /S).
 # Builds are currently unsigned, so SmartScreen may warn on first run.
 PackageIdentifier: hidecard.DBQuickBrowser
-PackageVersion: 1.1.5
+PackageVersion: 1.1.6
 InstallerType: nullsoft
 Scope: user
 InstallModes:
@@ -16,7 +16,7 @@ InstallerSwitches:
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/hidecard/db-quick-browser/releases/download/v1.1.5/database-engineering-studio_1.1.5_windows_amd64_installer.exe
-    InstallerSha256: 4ee8242e10709057178caa97510ccba63f6a5e0616a383bd3db25bd2fa979536
+    InstallerUrl: https://github.com/hidecard/db-quick-browser/releases/download/v1.1.6/database-engineering-studio_1.1.6_windows_amd64_installer.exe
+    InstallerSha256: cf85248682713d8691d7092fc541861a7258d418759bf44750e69ac8f2976bf1
 ManifestType: installer
 ManifestVersion: 1.6.0
