@@ -2,4 +2,4 @@
 // version. Release tooling also stamps wails.json/package metadata.
 package version
 
-const Current = "1.1.5"
+const Current = "1.1.6"
